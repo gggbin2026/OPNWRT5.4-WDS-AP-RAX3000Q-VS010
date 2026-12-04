@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>WDS/AP（仿UBNT） · 概览</title>
+<style>
+:root{
+  --nav:#0b1422; --nav2:#132238; --navtx:#8fa3bf; --brand:#2f7bff;
+  --bg:#0e1520; --card:#132033; --soft:#17273c; --line:#22334b; --tx:#e8eef7; --mut:#8fa3bd;
+  --ok:#3ddc97; --warn:#ffc46b; --bad:#ff7b7b; --blue:#8ab4ff;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--tx);
+  font:14px/1.55 system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei","WenQuanYi Micro Hei",sans-serif}
+a{color:inherit;text-decoration:none}
+.wrap{display:flex;min-height:100vh}
+
+/* ── 左侧深色导航（UBNT / UniFi 风）── */
+.side{width:224px;flex:0 0 224px;background:var(--nav);color:var(--navtx);
+  display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:20px 18px 16px;
+  border-bottom:1px solid rgba(255,255,255,.07);color:#fff;font-weight:700;font-size:16px;letter-spacing:.5px}
+.brand i{width:30px;height:30px;border-radius:9px;background:var(--brand);display:inline-block;position:relative;flex:0 0 30px}
+.brand i::after{content:"";position:absolute;inset:9px 7px;border:2px solid #fff;border-radius:50%;opacity:.95}
+.brand small{display:block;font-weight:400;font-size:10px;opacity:.55;letter-spacing:1px}
+.navlbl{padding:16px 18px 6px;font-size:10px;letter-spacing:1.4px;text-transform:uppercase;opacity:.45}
+.nav a{display:flex;align-items:center;gap:11px;padding:10px 18px;font-size:13.5px;
+  border-left:3px solid transparent;transition:.15s}
+.nav a:hover{background:rgba(255,255,255,.05);color:#fff}
+.nav a.on{background:var(--nav2);color:#fff;border-left-color:var(--brand)}
+.nav a b{width:16px;text-align:center;font-weight:400;font-size:14px;opacity:.85}
+.navfoot{margin-top:auto;padding:14px 18px;font-size:11px;opacity:.5;border-top:1px solid rgba(255,255,255,.07)}
+
+/* ── 主区 ── */
+.main{flex:1;min-width:0}
+.top{background:var(--card);border-bottom:1px solid var(--line);padding:0 22px;height:62px;
+  display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:5}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px rgba(22,163,74,.13);flex:0 0 9px}
+.top h1{font-size:16px;margin:0;font-weight:700;white-space:nowrap}
+.top .sub{font-size:12px;color:var(--mut);white-space:nowrap}
+.pill{display:inline-block;padding:3px 11px;border-radius:999px;font-size:11px;font-weight:700;
+  background:rgba(47,123,255,.14);color:var(--blue);border:1px solid rgba(47,123,255,.32);white-space:nowrap}
+.top .sp{flex:1}
+.top .kv{font-size:12px;color:var(--mut);white-space:nowrap}
+.top .kv b{color:var(--tx);font-weight:600}
+.btn{border:1px solid var(--line);background:var(--soft);border-radius:999px;padding:6px 14px;
+  font-size:12px;cursor:pointer;color:var(--tx);white-space:nowrap}
+.btn:hover{border-color:var(--brand);color:var(--blue)}
+.content{padding:20px 22px 40px;max-width:1440px}
+.secTitle{font-size:12px;font-weight:700;color:var(--mut);letter-spacing:1px;margin:22px 0 10px;text-transform:uppercase}
+
+/* ── 卡片 ── */
+.grid{display:grid;gap:14px}
+.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;
+  box-shadow:0 1px 2px rgba(16,26,43,.03);overflow:hidden}
+.card h3{margin:0;padding:13px 16px;font-size:13px;font-weight:700;border-bottom:1px solid var(--line);
+  display:flex;align-items:center;gap:8px}
+.card h3 span{font-size:11px;font-weight:400;color:var(--mut);margin-left:auto}
+.card .body{padding:16px}
+.kpi .body{padding:16px 16px 14px}
+.kpi .lab{font-size:11.5px;color:var(--mut);letter-spacing:.3px}
+.kpi .num{font-size:27px;font-weight:700;line-height:1.25;margin:4px 0 8px;letter-spacing:-.5px}
+.kpi .num small{font-size:12px;font-weight:500;color:var(--mut);margin-left:3px}
+.bar{height:5px;border-radius:999px;background:rgba(255,255,255,.09);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:999px;background:var(--brand);transition:width .4s}
+.bar.g i{background:var(--ok)} .bar.w i{background:var(--warn)} .bar.r i{background:var(--bad)}
+.kpi .foot{font-size:11px;color:var(--mut);margin-top:8px}
+
+/* ── 拓扑 ── */
+.topo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0}
+.node{border:1px solid var(--line);border-radius:9px;padding:10px 14px;background:var(--soft);min-width:112px;text-align:center}
+.node b{display:block;font-size:12.5px} .node small{color:var(--mut);font-size:10.5px}
+.node.me{border-color:rgba(0,111,255,.4);background:rgba(47,123,255,.13);box-shadow:0 0 0 3px rgba(0,111,255,.06)}
+.arrow{color:#b6c2d1;font-size:16px;flex:0 0 auto}
+
+/* ── 双栏 ── */
+.two{grid-template-columns:1.15fr .85fr}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{text-align:left;font-size:11px;color:var(--mut);font-weight:600;padding:9px 12px;background:var(--soft);border-bottom:1px solid var(--line)}
+td{padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.06);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+tr:hover td{background:rgba(255,255,255,.035)}
+.tag2{display:inline-block;padding:2px 9px;border-radius:999px;font-size:10.5px;font-weight:700}
+.tag2.ok{background:rgba(61,220,151,.13);color:#3ddc97}
+.tag2.warn{background:rgba(255,196,107,.13);color:#ffc46b}
+.tag2.bad{background:rgba(255,123,123,.13);color:#ff7b7b}
+.tag2.gray{background:var(--soft);color:var(--mut)}
+.radio{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid #f0f3f7}
+.radio:last-child{border-bottom:0}
+.radio b{font-size:13px} .radio small{display:block;color:var(--mut);font-size:11px}
+.ports{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.port{border:1px solid var(--line);border-radius:8px;padding:9px 10px;background:var(--soft)}
+.port b{font-size:11.5px} .port small{display:block;color:var(--mut);font-size:10.5px;margin-top:3px}
+.port.up{border-left:3px solid var(--ok)} .port.down{border-left:3px solid #cbd5e1;opacity:.7}
+.hint{font-size:11.5px;color:var(--mut);padding:10px 16px;background:var(--soft);border-top:1px solid var(--line)}
+.err{display:none;margin:14px 22px;padding:11px 14px;border-radius:8px;background:rgba(255,123,123,.13);color:#ff7b7b;font-size:12.5px}
+
+/* ── 竖屏：侧栏折叠成顶部横向 pill 导航 ── */
+@media(max-width:900px){
+  .wrap{display:block}
+  .side{width:auto;height:auto;position:sticky;top:0;z-index:8;flex-direction:row;align-items:center;
+    overflow-x:auto;padding:0 8px;box-shadow:0 2px 8px rgba(16,26,43,.12)}
+  .brand{padding:11px 10px;border-bottom:0;font-size:14px;flex:0 0 auto}
+  .brand small,.navlbl,.navfoot{display:none}
+  .nav{display:flex;flex:1;gap:2px;overflow-x:auto}
+  .nav a{padding:8px 11px;border-left:0;border-radius:999px;white-space:nowrap;font-size:12px;margin:6px 0}
+  .nav a.on{background:var(--brand);border-left-color:transparent}
+  .nav a b{display:none}
+  .navExt{display:none}
+  .top{height:auto;min-height:54px;padding:9px 12px;flex-wrap:wrap;gap:8px;position:static}
+  .top h1{font-size:14px} .top .sub{display:none}
+  .top .kv{font-size:11px} .top .sp{display:none}
+  .content{padding:14px 12px 32px}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .two{grid-template-columns:1fr}
+  .ports{grid-template-columns:repeat(2,1fr)}
+  .card h3{padding:11px 13px} .card .body{padding:13px}
+  th,td{padding:8px 9px;font-size:11.5px}
+  .scroll{overflow-x:auto}
+  .jumpbar{padding:8px 12px;flex-wrap:nowrap;overflow-x:auto;gap:6px}
+  .jumpbar a{font-size:11px;padding:4px 10px;flex:0 0 auto}
+}
+  /* r29.10：全界面互访按钮条 + 登录态 */
+  .jumpbar{display:flex;gap:7px;flex-wrap:wrap;align-items:center;padding:9px 22px;
+    background:rgba(255,255,255,.04);border-bottom:1px solid var(--line)}
+  .jumpbar a{display:inline-flex;align-items:center;gap:5px;padding:5px 13px;border-radius:999px;
+    background:rgba(96,165,250,.10);border:1px solid rgba(96,165,250,.28);color:#93c5fd;
+    font-size:11.5px;font-weight:700;white-space:nowrap;text-decoration:none}
+  .jumpbar a:hover{background:rgba(96,165,250,.22)}
+  .jumpbar a.on{background:rgba(47,123,255,.22);border-color:var(--brand);color:#8ab4ff}
+  .jumpbar a.jauth{background:rgba(74,222,128,.12);border-color:rgba(74,222,128,.32);color:#86efac}
+  .jumpbar a.jauth.on{background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.32);color:#fcd34d}
+  .authstate{font-size:11px;color:var(--mut);white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <aside class="side">
+    <div class="brand"><i></i><div>WDS/AP（仿UBNT）<small>NWRT · UBNT STYLE</small></div></div>
+    <div class="navlbl">状态</div>
+    <nav class="nav" id="nav">
+      <a href="/ubnt/" class="on"><b>◧</b>概览</a>
+      <a href="/bridge/"><b>⇄</b>网桥状态</a>
+      <a href="/ap/"><b>≋</b>AP 状态</a>
+      <a href="#clients"><b>☷</b>客户端</a>
+      <a href="#settings"><b>⚙</b>常用设置</a>
+      <a href="/cgi-bin/luci/"><b>↗</b>高级后台</a>
+    </nav>
+    <div class="navlbl">外部</div>
+    <nav class="nav navExt">
+      <a href="/cgi-bin/luci/"><b>↗</b>高级设置后台</a>
+      <a href="/bridge/"><b>↗</b>网桥状态</a>
+      <a href="/ap/"><b>↗</b>AP 状态</a>
+    </nav>
+    <div class="navfoot">WDS/AP（仿UBNT） · 三入口共存 · 复用现有 CGI<br>未登录只读 · 设置需 LuCI 会话 · /bridge/ /ap/ 同款皮肤</div>
+  </aside>
+
+  <div class="main">
+    <header class="top">
+      <span class="dot" id="dot"></span>
+      <h1 id="devname">—</h1>
+      <span class="pill" id="modepill">读取中</span>
+        <span class="pill" style="background:rgba(61,220,151,.12);color:#9ff0c9">WDS/AP · 仿 UBNT</span>
+      <span class="sub" id="model">—</span>
+      <span class="sp"></span>
+      <span class="kv">时间 <b id="clock">—</b></span>
+      <span class="kv">运行 <b id="uptime">—</b></span>
+      <button class="btn" id="refresh">立即刷新</button>
+    </header>
+    <div class="jumpbar" id="jumpbar">
+      <a href="/ubnt/" class="on">◧ 概览</a>
+      <a href="/bridge/">⇄ 网桥状态</a>
+      <a href="/ap/">≋ AP 状态</a>
+      <a href="/cgi-bin/luci/admin/status/vs010_setup">⚙ 常用设置</a>
+      <a href="/cgi-bin/luci/">↗ OpenWrt / LuCI</a>
+      <a class="jauth" id="authBtn" href="/cgi-bin/luci/">🔑 登录 LuCI</a>
+    </div>
+
+    <div class="err" id="err"></div>
+
+    <div class="content" id="overview">
+      <div class="secTitle">设备概览 / Overview</div>
+      <div class="grid kpis">
+        <div class="card kpi"><div class="body"><div class="lab">在线客户端</div>
+          <div class="num" id="kCli">—<small>台</small></div>
+          <div class="bar g"><i id="bCli" style="width:0%"></i></div>
+          <div class="foot" id="fCli">—</div></div></div>
+        <div class="card kpi"><div class="body"><div class="lab">运行时长</div>
+          <div class="num" id="kUp" style="font-size:20px">—</div>
+          <div class="bar"><i id="bUp" style="width:100%"></i></div>
+          <div class="foot" id="fUp">自上次启动</div></div></div>
+        <div class="card kpi"><div class="body"><div class="lab">CPU 使用率</div>
+          <div class="num" id="kCpu">—<small>%</small></div>
+          <div class="bar" id="barCpu"><i id="bCpu" style="width:0%"></i></div>
+          <div class="foot" id="fCpu">—</div></div></div>
+        <div class="card kpi"><div class="body"><div class="lab">内存使用率</div>
+          <div class="num" id="kMem">—<small>%</small></div>
+          <div class="bar" id="barMem"><i id="bMem" style="width:0%"></i></div>
+          <div class="foot" id="fMem">—</div></div></div>
+      </div>
+
+      <div class="secTitle">上行链路 / Uplink</div>
+      <div class="card"><div class="body">
+        <div class="topo">
+          <div class="node"><b>Internet</b><small>上级网络</small></div><span class="arrow">→</span>
+          <div class="node"><b id="tGw">上级 DHCP</b><small id="tProto">—</small></div><span class="arrow">→</span>
+          <div class="node me"><b id="tMe">本机</b><small id="tIp">172.10.10.241</small></div><span class="arrow">→</span>
+          <div class="node"><b>客户端</b><small id="tCli">— 台</small></div>
+        </div>
+      </div><div class="hint" id="netHint">🔴 内网始终只允许一台 DHCP；WDS 网桥模式本机服务端被硬禁止，AP 模式可在「常用设置 → ⑥ DHCP 服务」按需开启。</div></div>
+
+      <div class="secTitle">无线与客户端 / Wireless &amp; Clients</div>
+      <div class="grid two">
+        <div class="card" id="wireless"><h3>无线射频 <span id="radioCnt">—</span></h3>
+          <div class="body" id="radios"><div class="foot">读取中…</div></div></div>
+        <div class="card" id="ports"><h3>网口状态 <span id="portCnt">—</span></h3>
+          <div class="body"><div class="ports" id="portList"><div class="foot">读取中…</div></div></div></div>
+      </div>
+
+      <div class="card scroll" id="clients" style="margin-top:14px"><h3>已连接客户端 <span id="cliCnt">—</span></h3>
+        <table><thead><tr><th>客户端</th><th>频段</th><th>信号</th><th>速率</th><th>状态</th></tr></thead>
+        <tbody id="cliBody"><tr><td colspan="5" style="color:var(--mut)">读取中…</td></tr></tbody></table>
+        <div class="hint">信号颜色：优 ≥ -55 dBm · 良 ≥ -70 · 一般 ≥ -80 · 弱 &lt; -80。数据来自本机 CGI，10 秒自动刷新。</div></div>
+
+      <div class="secTitle">配置 / Settings</div>
+      <div class="card" id="settings"><h3>常用设置 <span>沿用两页同一份控制台，需登录 LuCI</span></h3>
+        <div class="body"><div id="vs010-setup" data-mode="auto"><div style="color:var(--mut);font-size:12.5px">读取中…</div></div>
+        <div id="demoNote" style="display:none;color:var(--mut);font-size:12.5px;padding:6px 0">
+          📴 离线预览模式：设置控制台需固件内的 LuCI 会话，刷入后此处与网桥 / AP 两页完全一致。
+        </div></div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ── UBNT / UniFi 风格概览页 · r29.8 ──
+   零侵入：不改现有 /bridge/ 与 /ap/，复用 3 个公开 CGI。
+   file:// 或 ?demo=1 自动切离线预览（内嵌 mock），方便先看效果再决定要不要正式替换。
+*/
+var DEMO = (location.protocol==='file:' || /[?&]demo=1/.test(location.search));
+var MOCK = {
+  mode:'ap', host:'VS010', model:'CUCC VS010', board:'cucc,vs010',
+  uptime:'3天 04:12:56', time:'2026-11-28 10:42:07 CST', time_synced:1,
+  admin_ip:'172.10.10.241', proto:'static', gateway:'172.10.10.1', dns:'172.10.10.1',
+  sys:{cpu_usage_pct:12,mem_used_pct:34,mem_used:'87 MB',mem_total:'256 MB',mem_avail:'169 MB',temp_c:46,temp_has:1,cpu_cores:2},
+  radios:[
+    {band:'5 GHz',ssid:'AP-5G',channel:'36',htmode:'HT160',txpower:'auto',clients:3,disabled:0},
+    {band:'2.4 GHz',ssid:'AP',channel:'6',htmode:'HT40',txpower:'auto',clients:1,disabled:0}
+  ],
+  stations:[
+    {mac:'A4:83:E7:21:0C:9F',host:'客厅电视',band:'5 GHz',signal:-48,rx:'866 Mbps',tx:'866 Mbps',state:'已连接'},
+    {mac:'3C:22:FB:8E:11:04',host:'手机-01',band:'5 GHz',signal:-61,rx:'433 Mbps',tx:'390 Mbps',state:'已连接'},
+    {mac:'B0:7B:25:4D:AA:36',host:'笔记本',band:'5 GHz',signal:-74,rx:'195 Mbps',tx:'180 Mbps',state:'已连接'},
+    {mac:'E8:DE:27:90:1F:52',host:'摄像头',band:'2.4 GHz',signal:-82,rx:'65 Mbps',tx:'58 Mbps',state:'弱信号'}
+  ],
+  links:[
+    {name:'LAN1',operstate:'up',speed:'1000',duplex:'full'},
+    {name:'LAN2',operstate:'up',speed:'1000',duplex:'full'},
+    {name:'LAN3',operstate:'down',speed:'-',duplex:'-'},
+    {name:'LAN4',operstate:'up',speed:'100',duplex:'full'},
+    {name:'WAN',operstate:'down',speed:'-',duplex:'-'},
+    {name:'CPU',operstate:'up',speed:'1000',duplex:'full'}
+  ],
+  dhcp_server:'off'
+};
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function num(v,d){v=parseInt(String(v==null?'':v).replace(/[^0-9-]/g,''),10);return isNaN(v)?(d||0):v}
+function sigTag(db){
+  var t='ok',v='优';
+  if(db>=-55){t='ok';v='优'}else if(db>=-70){t='ok';v='良'}
+  else if(db>=-80){t='warn';v='一般'}else{t='bad';v='弱'}
+  return '<span class="tag2 '+t+'">'+v+' '+db+' dBm</span>';
+}
+function bar(id,pct){var e=$(id);if(!e)return;pct=Math.max(0,Math.min(100,pct));e.style.width=pct+'%';
+  var p=e.parentNode;p.className='bar '+(pct>=80?'r':pct>=60?'w':'g');}
+
+function render(j,L){
+  var mode=j.mode||j.wds&&j.wds.mode||'wds';
+  if(mode!=='ap')mode='wds';
+  $('devname').textContent=j.host||j.model||'Nwrt';
+  $('model').textContent=j.model||j.board||'—';
+  $('modepill').textContent=(mode==='ap'?'AP 模式':'WDS 网桥');
+  $('clock').textContent=j.time||'—';
+  $('uptime').textContent=j.uptime||'—';
+  $('kUp').textContent=j.uptime||'—'; $('fUp').textContent='自上次启动 · '+(j.time||'').slice(0,10);
+  var y=j.sys||{},cpu=num(y.cpu_usage_pct,0),mem=num(y.mem_used_pct,0);
+  $('kCpu').innerHTML=cpu+'<small>%</small>'; $('kMem').innerHTML=mem+'<small>%</small>';
+  bar('bCpu',cpu); bar('bMem',mem);
+  $('fCpu').textContent=(y.cpu_cores?y.cpu_cores+' 核 · ':'')+(y.cpu_mhz?y.cpu_mhz+' MHz':'双采样实算');
+  $('fMem').textContent=(y.mem_used||'—')+' / '+(y.mem_total||'—')+(y.temp_has?' · '+y.temp_c+' °C':'');
+
+  var net=(L&&L.net)||j.net||{};
+  $('tGw').textContent=net.gateway||j.gateway||'上级 DHCP';
+  $('tProto').textContent=net.proto||j.proto||'static';
+  $('tIp').textContent=net.admin_ip||j.admin_ip||'172.10.10.241';
+  $('tMe').textContent=(mode==='ap'?'本机 AP':'本机网桥');
+  var dh=(net.dhcp_server||j.dhcp_server||'off');
+  $('netHint').innerHTML=(dh==='on'
+    ? '🟢 本机 DHCP 服务端已开启（仅 AP 模式允许）'
+    : '🔴 本机 DHCP 服务端关闭，内网由上级分配地址')+
+    '；WDS 网桥模式后端硬禁止开启，AP 模式可在「常用设置 → ⑥ DHCP 服务」按需开启。';
+
+  // 无线射频
+  var rs=j.radios||[];
+  if(!rs.length){
+    rs=[{band:'5 GHz',ssid:j.wds&&j.wds.ssid||'—',channel:'auto',htmode:'HT160',txpower:'auto',clients:0},
+        {band:'2.4 GHz',ssid:'—',channel:'auto',htmode:'HT40',txpower:'auto',clients:0}];
+  }
+  $('radioCnt').textContent=rs.length+' 个射频';
+  $('radios').innerHTML=rs.map(function(r){
+    var band=r.band||r.hwmode||'—', nm=r.ssid||'—';
+    return '<div class="radio"><div><b>'+esc(nm)+'</b><small>'+esc(band)+' · 信道 '+esc(r.channel||'auto')+
+      ' · '+esc(r.htmode||'—')+' · 功率 '+esc(r.txpower||'auto')+'</small></div>'+
+      '<span class="tag2 '+(r.disabled?'gray':'ok')+'">'+num(r.clients,0)+' 客户端</span></div>';
+  }).join('');
+
+  // 客户端
+  var st=j.stations||[];
+  $('cliCnt').textContent=st.length+' 台'; $('kCli').innerHTML=st.length+'<small>台</small>';
+  $('tCli').textContent=st.length+' 台'; bar('bCli',Math.min(100,st.length*8+12));
+  $('fCli').textContent=(st.length?'关联客户端':'暂无关联客户端')+' · 10 秒刷新';
+  $('cliBody').innerHTML=st.length?st.map(function(s){
+    var db=num(s.signal,s.rssi||-99);
+    return '<tr><td><b>'+esc(s.host||s.hostname||s.mac||'—')+'</b><br><small style="color:var(--mut)">'+esc(s.mac||'')+
+      '</small></td><td>'+esc(s.band||'—')+'</td><td>'+sigTag(db)+'</td><td>'+
+      esc(s.rx||s.rate||'—')+' / '+esc(s.tx||'—')+'</td><td><span class="tag2 '+
+      (/弱|断开|down/i.test(s.state||'')?'bad':'ok')+'">'+esc(s.state||'已连接')+'</span></td></tr>';
+  }).join(''):'<tr><td colspan="5" style="color:var(--mut)">暂无关联客户端</td></tr>';
+
+  // 网口
+  var ps=(L&&L.links)||j.links||[];
+  $('portCnt').textContent=ps.length+' 个端口';
+  $('portList').innerHTML=ps.length?ps.map(function(p){
+    var up=/up|1|unknown/i.test(p.operstate||p.state||'')&&!/down/i.test(p.operstate||'');
+    var sp=p.speed||p.phy_speed||'—';
+    return '<div class="port '+(up?'up':'down')+'"><b>'+esc(p.name||p.dev||p.ifname||'—')+'</b><small>'+
+      (up?esc(sp)+' Mbps · '+esc(p.duplex||'full'):'未连接')+'</small></div>';
+  }).join(''):'<div style="color:var(--mut);font-size:12px">网口数据不可用</div>';
+}
+
+function load(){
+  if(DEMO){render(MOCK,MOCK);return;}
+  fetch('/cgi-bin/vs010?_='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(m){
+    var mode=(m&&m.mode==='ap')?'ap':'wds';
+    var main=(mode==='ap')?'/cgi-bin/apstatus':'/cgi-bin/bridge';
+    return Promise.all([
+      fetch(main+'?_='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}),
+      fetch('/cgi-bin/vs010-links?_='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).catch(function(){return null})
+    ]);
+  }).then(function(a){
+    var j=a[0]||{}; j.mode=j.mode||(/apstatus/.test(location.pathname)?'ap':'wds');
+    render(j,a[1]); $('err').style.display='none';
+  }).catch(function(e){
+    $('err').style.display='block';$('err').textContent='状态读取失败：'+e;
+  });
+}
+// 导航高亮
+var navs=document.querySelectorAll('#nav a');
+for(var i=0;i<navs.length;i++)navs[i].onclick=function(){
+  for(var k=0;k<navs.length;k++)navs[k].className='';
+  this.className='on';
+};
+$('refresh').onclick=load;
+/* r29.10：登录态 —— 复用 LuCI probe（只读 GET），未登录给「登录 LuCI」，已登录给「退出」。
+   DEMO / file:// 不发请求，按钮保持静态登录入口。 */
+function setAuth(on){
+  var b=$('authBtn'), st=$('authState');
+  if(b){b.href=on?'/cgi-bin/luci/admin/logout':'/cgi-bin/luci/';
+        b.textContent=on?'🔑 已登录 · 退出':'🔑 登录 LuCI';
+        b.className=on?'jauth on':'jauth';}
+  if(st) st.textContent=on?'已登录 · 可保存设置':'未登录 · 只读';
+}
+if(DEMO){$('demoNote').style.display='block';setAuth(false);}
+else{
+  var s=document.createElement('script');s.src='../vs010-setup.js';s.defer=true;document.body.appendChild(s);
+  fetch('/cgi-bin/luci/admin/status/vs010_setup/probe?_='+Date.now(),
+        {credentials:'same-origin',cache:'no-store'})
+    .then(function(r){return r.json();}).then(function(j){setAuth(!!j.ok);})
+    .catch(function(){setAuth(false);});
+}
+load(); if(!DEMO) setInterval(load,10000);
+</script>
+</body>
+</html>

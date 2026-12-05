@@ -1,0 +1,28 @@
+From: FlyFish-go <2541290956@qq.com>  # r29.65j 适配为 openwrt 树新增文件
+Subject: [PATCH] add upstream 5.4 fix 853-hwd-q6-handoff-store-barrier.patch
+
+启用前必读：/data/workspace/r2954/repo/sourcebuild/reference/upstream/h3c-rt3000-qsdk-5.4/r14-fixes/README-同线修复核验.md
+---
+diff --git a/target/linux/ipq50xx/patches/853-hwd-q6-handoff-store-barrier.patch b/target/linux/ipq50xx/patches/853-hwd-q6-handoff-store-barrier.patch
+new file mode 100644
+--- /dev/null
++++ b/target/linux/ipq50xx/patches/853-hwd-q6-handoff-store-barrier.patch
+@@ -0,0 +1,18 @@
++--- a/drivers/remoteproc/qcom_q6v5_mpd.c
+++++ b/drivers/remoteproc/qcom_q6v5_mpd.c
++@@ -640,6 +640,15 @@
++ 	qcom_q6v5_prepare(&wcss->q6);
++ 
++ 	if (wcss->need_mem_protection) {
+++		/*
+++		 * HW-D loads the authenticated image into write-combined reserved
+++		 * memory. Drain prior stores before asking the secure monitor to
+++		 * authenticate and start that image.
+++		 */
+++		if (of_machine_is_compatible("h3c,nx30-hw-d") &&
+++		    of_machine_is_compatible("qcom,ipq5018-mp02.1"))
+++			wmb();
+++
++ 		ret = qcom_scm_pas_auth_and_reset(MPD_WCNSS_PAS_ID, debug_wcss,
++ 					wcss->reset_cmd_id);
++ 		if (ret) {

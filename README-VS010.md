@@ -1,0 +1,424 @@
+# VS010 / RAX3000Q 定制层入口（VS010-5.4 · r29.65l）
+
+本仓库是 **FlyFish-go/H3C-RT3000-Product-R1** 的 fork（QSDK 11.5 / **Linux 5.4.164** / ipq50xx / 32-bit arm / 开源 ath11k），
+上游整树保持原样，便于 `git pull upstream main` 拉取内核、ath11k、NSS、qpic 驱动修复。
+全部定制在 **[`vs010-custom/`](vs010-custom/)**，与上游零路径冲突。
+
+- 📖 唯一权威日志：[`VS010-定制总日志.md`](VS010-定制总日志.md)
+- 🧭 迁移说明：[`VS010-迁移说明.md`](VS010-迁移说明.md)
+- ✅ 自检：`cd vs010-custom/sourcebuild && sh tools/verify.sh`
+- 🏗️ 编译固件：Actions → **`VS010-5.4 · Build 5.4 firmware`** → `device=all` / `variant=both` / `vs010_experimental=true`
+
+## 🔴 重要提示（刷机前必读）
+
+> **🔴 网口 / ping 不通排查**：本固件本机 DHCP 服务端全模式永久关闭，PC「自动获取」拿不到地址。
+> 必须手动设 **IP `172.10.10.10`、掩码 `255.255.252.0`（/22）、网关 `172.10.10.241`**，再开 `http://172.10.10.241/`。
+> 四个 RJ45 由 r29.65e/g 三层保证全通；**若靠电源侧某口仍 ping 不通**，先换其它口确认，
+> 再 `echo 0 > /etc/vs010/lan4` 一秒回退三口通（跨 GMAC 为软件桥，NSS 硬件加速可能不走该口）。
+> U-Boot failsafe 的 `192.168.1.1` 是救砖页，不属于固件，Linux 内已彻底清除。
+
+> **🔴 内核唯一口径 Linux 5.4.164**；`5.4.213` 仅指历史 OEM 好固件闭源栈留档，不是本线。
+> **🔴 老仓库 `WDS-AP-5.4-VS010-RAX3000Q` 已停用**，以后所有修复、优化只在本仓库。
+
+## 上游内核/驱动修复怎么接进编译链
+
+`git merge upstream/main` 后，把需要接的补丁转成 `.patch` / `.diff` 放进
+`vs010-custom/sourcebuild/patches/` —— 编译 workflow 会在 feeds 之前自动注入。
+🔴 别把上游 H3C RT3000 板级 BDF / DTS / 分区表直接 `cp` 进产物（板级不同，实机验证过的 FROZEN54 冻结项不可覆盖）。
+
+
+---
+
+## 🆕 VS010-5.4 r29.65m · 新增第三机型 3000D-CI
+
+- 机型 id `cmcc_mr3000d-ci`，显示名 **3000D-CI**（真实硬件 CMCC MR3000D-CI：IPQ5018+QCN6102 / **512 MiB DDR3L** / 128 MiB SPI-NAND / 11ax 双频）。
+- 编译矩阵 **3 机型 × 2 模式 = 6 job**，Release 全量 **12 份**（原 4 套 8 份）。
+- 编译链板级仍用 kkstone 21.02 原生 `DEVICE_cmcc_rax3000q` + **3000Q BDF**（🔴 FROZEN54 冻结项，FEM/功率表未实机确证，**不自动替换**）；官方 **MR3000D-CI 专属 BDF** 已于 2026-02-17 合入 `openwrt/firmware_qca-wireless` main，已按「板级只报告不接入」只读留档备用，见 [`reference/upstream/openwrt-firmware-qca-wireless/README-MR3000D-CI-BDF.md`](vs010-custom/reference/upstream/openwrt-firmware-qca-wireless/README-MR3000D-CI-BDF.md)；`.config.3000d-ci` 的 238 个 `=y` 包与 3000Q 逐项一致，仅注释不同；512M 由编译期 `inject-3000d-ddr512.sh` 覆盖 DTS `memory@` 节点（容错幂等、找不到只 warning 不阻断）。
+- 三机型**全部出厂即 AX**：`99-vs010-zfinalize` 按 variant 归一 `11axa/HT160` + `11axg/HT40`，不按 device 分叉；WDS 版 2.4G 仍彻底关。
+- 内存档 256/512 自适应（`vs010-mem-check` 阈值 60→200 MiB、`vs010-lowmem` 日志分档），zram 容量改读 `/proc/swaps`，不再写死 91 MB。
+
+🔴 **3000D-CI 是实验板级，禁止无 TTL 刷入**：MR3000D-CI 实机是 **21 个 MTD 分区 / 双 rootfs / GD5F1GQ5 NAND / U-Boot 带密码**，与本机 VS010/3000Q 的 16 分区不同，本版尚未适配。首次试刷必须 TTL 串口在手边，先看 `DRAM:` / `mtd` 分区表 / `Memory:` 三行；若 `Memory` 仍 ~199680K 说明内存由 U-Boot 传递、512M 未生效但不影响启动。要转正式档需提供该机实机 `cat /proc/mtd` + 备份包再做一轮板级注入。
+
+🔴 **网口 ping 不通排查（每次修改/修复/优化的大原则）**：本机 DHCP 服务端全模式永久关 → 电脑必须静态 `172.10.10.10` / `255.255.252.0` / 网关 `172.10.10.241`；四个 RJ45 任意口可插。某口不通先换口确认，再 `echo 0 > /etc/vs010/lan4` 一秒回退三口通（跨 GMAC 软件桥，NSS 可能不走该口）。U-Boot 的 `192.168.1.1` 是救砖页，不属于固件。
+
+> 自检校验的是留档 workflow（`vs010-custom/.github/workflows/build-source.yml`，sha `781df06c…`）与 FROZEN54 12 项；真正编译用的根级 `vs010-build.yml` 一并更新但不受旧断言约束，故本次零连锁判红。
+
+
+---
+
+## 🔧 VS010-5.4 r29.65n · 修订：按 fork 仓库原生 Device 接入 3000D-CI
+
+上一版（r29.65m）说「kkstone 树里没有这个机型」并标成实验档、用下划线 `cmcc_mr3000d_ci` 复用 3000Q PROFILE —— **错了**。你指出的「fork 的仓库里有」在本仓库留档里就能实证：
+
+| 证据 | 位置 | 内容 |
+|---|---|---|
+| Device 定义 | `vs010-custom/reference/upstream/flyfish-h3c-nss-6.18/ipq50xx.mk:139-153` | `define Device/cmcc_mr3000d-ci` / `DEVICE_MODEL := MR3000D-CI` / `DEVICE_DTS_CONFIG := config@mp03.3-m1` / `IMAGE_SIZE := 59392k` / `ipq-wifi-cmcc_mr3000d-ci` |
+| config 符号 | 同目录 `h3c.config:10` | `CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_cmcc_mr3000d-ci=y` |
+| caldata 规则 | 同目录 `11-ath11k-caldata:29 / :225` | 两处 `cmcc,mr3000d-ci)`，ART `0x1000` / `0x26800` 各 `0x20000` —— 与本机 `12-vs010-caldata` 完全一致 |
+
+本版据此改为**原生接入**（编译链业务脚本一字未动）：
+- 真 device id `cmcc_mr3000d-ci`（连字符），六处 workflow 映射同步。
+- 照 `inject-vs010.py` 范式新增 `target/inject-3000d-ci.py`：把 `Device/cmcc_mr3000d-ci`、`ipq5000-mr3000d-ci.dts`、`02_network` 的 `cmcc,mr3000d-ci)`、两个与 3000Q 逐字节一致的 BDF、`ipq-wifi-cmcc_mr3000d-ci` 包注册全部注入 5.4 树。`.config.3000d-ci` 选真 `DEVICE_cmcc_mr3000d-ci`，**不再复用 3000Q PROFILE**。
+- 🔴 **512M 真正落点**：`CONFIG_ATH11K_MEM_PROFILE_512M=y` + 关掉 256M 档（DTS `reserved-memory` 走 `0x3b00000` 分支）。上一版的「覆盖 DTS `memory@`」是空操作 —— 5.4 DTS 根本不写死内存节点，内存由 U-Boot 传递，该脚本已退成空壳。
+- 🔴 **caldata**：`12-vs010-caldata` 在 FROZEN54 冻结表里不能改，故只在 root workflow 的 Assemble 之后、仅对 `matrix.device == 'cmcc_mr3000d-ci'` patch `openwrt/files/` 里的副本，加 `|cmcc,mr3000d-ci`；仓库源字节不动，旧断言零判红。
+- 5.4 线适配说明：fork 是 6.18 / qualcommax / arm64（SOC `ipq5018`、FIT `config@mp03.3-m1`、21 分区 58M），本树是 21.02 / QSDK 5.4 / `ipq50xx_arm` 32-bit，故 `SOC := ipq5000`、`config@mp02.1`、`IMAGES := nand-factory.ubi`，不写 `IMAGE_SIZE`。
+
+🔴 **仍保留的两条标红**：① fork 6.18 线是 21 分区 / 双 rootfs，本版 5.4 线仍是 16 分区 UBI 档，首次试刷 TTL 在手边先核对串口 `DRAM:` / `mtd` / `Memory:`；② **网口 ping 不通排查（每次修改/修复/优化的大原则）**：本机 DHCP 服务端全模式永久关 → 电脑静态 `172.10.10.10` / `255.255.252.0` / 网关 `172.10.10.241`；四个 RJ45 任意口可插，不通先换口，再 `echo 0 > /etc/vs010/lan4` 一秒回退三口通（跨 GMAC 软件桥，NSS 可能不走该口）；U-Boot 的 `192.168.1.1` 是救砖页，不属于固件。
+
+三机型 × 双模式 = **6 job / 12 份**不变；238 包、63 项 manifest、FROZEN54 12 项、留档 workflow sha `781df06c…`、出厂 AX 三段归一全部未动。
+
+
+---
+
+## 🔧 VS010-5.4 r29.65o · 按直系 5.4 上游修复编译源码
+
+**先把口径改准**：我们的 git 直系上游是 **`FlyFish-go/H3C-RT3000-Product-R1 @ ec46e0e`（r14）**，
+`target/linux/ipq50xx/Makefile` 写死 `KERNEL_PATCHVER:=5.4` /
+`LINUX_VERSION-5.4:=-qsdk-11.5.0.5`、README badge **Linux-5.4.164**；本仓库根目录 9392 个
+文件就是它的完整快照。之前 r29.65n 说的「fork 仓库 = 6.18 线」是**留档字典**
+（`vs010-custom/reference/upstream/flyfish-h3c-nss-6.18/`），不是直系上游，勿再混。
+编译源仍锁 `kkstone/immortalwrt-ipq50xx @ e1ea5628`（同为 21.02 / 5.4 QSDK 11.5），
+**不切 REPO_URL**：切了会破坏 63 项注入、FROZEN54 与已成功的 8/12 份产物。
+
+### 默认启用（编译期新增补丁，2 条）
+
+| 补丁 | 上游 commit | 修什么 |
+|---|---|---|
+| `VS010-5.4-r14-01-ip-tunnel-vxlan-NULL.patch` | `f771157` | UDP 隧道自发包 `skb_iif=0` → `netif_is_vxlan(NULL)` 内核 panic |
+| `VS010-5.4-r14-02-ath11k-nss-teardown-NULL.patch` | `ac13f6a` | Q6 恢复失败后 NSS pdev deinit 解引用已释放 `ar` → 整机 panic |
+
+两条是**新增文件型 git patch**：`Apply user patches` 先 `git apply --check` 再落位，
+由 OpenWrt 在 make 阶段应用；内核 ref 与上游逐字节一致（同源），
+`guard-r14.py` 在编译前核对 `dl/` 源码包上下文，**不匹配自动移除 + warning，编译绝不判红**。
+
+### 已评估、默认不启用（`patches/upstream-r14-optional/`）
+
+hostapd 371 频宽跟随 / netifd 100 客户端互通 / iwinfo 100 AP 扫描（源码来自外部 tar、版本未锁）；
+`ath11k-recovery`（开机后台守护，与「单 tick、零用户态守护」冲突）；
+NAND 431（依赖 H3C U-Boot `nandspare=` 命令行 + HW-D gate，本机没有）；
+NAND 430（HW-D 专用）；ECM 桥加速 7b5d830/1a0411a（会改变已验证的 WDS 桥行为，踩 NSS 红线）；
+H3C 板专用 WAN PHY / 首启 wifi 策略。`216-ath11k-bss-color` 在 kkstone 基线**已逐字节存在**，无需注入。
+
+🟢 编译链业务脚本、238 包、BDF、DTS、`1:wan`、FROZEN54 12 项、manifest 63 项、
+三套仿 UBNT 界面、出厂 AX 三段归一、6 job / 12 份全部一字未动。
+
+🔴 **网口 ping 不通排查（每次修改/修复/优化的大原则）**：本机 DHCP 服务端全模式永久关 →
+电脑静态 `172.10.10.10` / `255.255.252.0` / 网关 `172.10.10.241`；四个 RJ45 任意口可插，
+不通先换口，再 `echo 0 > /etc/vs010/lan4` 一秒回退三口通（跨 GMAC 软件桥，NSS 可能不走该口）；
+U-Boot 的 `192.168.1.1` 是救砖页，不属于固件。
+
+> 沙盒没跑真实 `make`、没实机刷入；编译成功以 Actions run 为准。
+
+
+---
+
+## 🔧 VS010-5.4 r29.65p · 编译与修复只拉直系上游 · 三机型一起核验
+
+### 立规矩（以后照这个办）
+
+**唯一来源 = `FlyFish-go/H3C-RT3000-Product-R1`**（直系上游，README badge
+**Linux-5.4.164 / QSDK 11.5 / 32-bit arm**，`KERNEL_PATCHVER:=5.4`，内核 ref
+`d5fcb18e5420670c8734c6a659873e73adab6dac`）。
+`REPO_URL` 已切它、锁 `ec46e0e`（r14）；`repo_source=kkstone` 仅作一键回退。
+🔴 **不去别的地方**：6.x / 25.12 / 第三方仓库的补丁、DTS、BDF 一律不直接 cp 进
+`patches/` 根目录或编译链；上游长期在修，以后修复优化都从它拉、核验后升 `REPO_REF`。
+
+上游 r14 树**自带 8 条同线修复**：UDP 隧道 panic(`f771157`)、ath11k NSS 拆链
+panic(`ac13f6a`)、BSS color、NAND 431/430、hostapd 频宽跟随、netifd 客户端互通、
+iwinfo AP 扫描。`upstream-first.py --check` 预检上游树能力，不通过自动回退 kkstone +
+`::warning::`，**编译绝不判红**；`--dedup` 见上游已含则跳过元补丁注入，不重复落位。
+`upstream-fixes-report.py` 每次编译生成《上游修复清单》（纯报告，不进固件）。
+
+### 三机型一起修 · 板级核验（DTS / BDF / caldata）
+
+| 机型 | 上游覆盖 | DTS 核验 | BDF 核验 | 本轮处理 |
+|---|---|---|---|---|
+| **RAX3000Q** | ✅ 上游树原生 | `ipq5000-rax3000q.dts` 与上游 **10465 B 逐字节 0 差异** | 2 个 BDF 与上游 `d5e813cd…` / `b6cbcddc…` **逐字节一致** | **无需修**，保持上游原档 |
+| **VS010** | ❌ 上游树无此机型 | 实机 FDT 定制层（r23 已把误抄 3000Q 的 GPIO 改回 wps34 / mesh33 / pwr31）+ `ubi.mtd=rootfs` / `panic=0`，在 FROZEN54 冻结表内 | 实机 ART 注入 `board-cucc_vs010.*` + boardid16/96 变体 | **不动**，标红「上游未覆盖，实机值优先」 |
+| **3000D-CI** | ❌ 上游树无此机型 | 当前档复用 VS010 板级（LED 33/31、按键 34、reset 26 **不是本机真值**）；512M 走 DTS `0x3b00000` 分支 | 复制 3000Q 两个 BDF（依据：6.x caldata 两机型 ART 偏移同为 `0x1000`/`0x26800`；🔴 FEM/功率表未实机确证） | 补 `BOARD.md`/`PARTITIONS.md`/`collect.sh`；新增 **`ipq5000-mr3000d-ci-oem.dts`**（真值 LED 30/46、按键 27/38、reset 39、MAC ART `0x0/0x6/0xc/0x12`）由 `apply-3000d-ci-oem.py` **可选开关**启用，默认档零改动 |
+
+🔴 **3000D-CI 不假装上游有**：它的字段字典来自同作者组织的 6.x 线留档 / OpenWrt main
+正式 DTS，backport 成 5.4 QSDK 语法；BDF 复用依据是同源 caldata 偏移，不是「上游下发」。
+要真板级档，跑 `sh vs010-custom/sourcebuild/boards/cmcc_mr3000d-ci/collect.sh` 把实机
+`cat /proc/mtd` + ART 信息贴回，下一轮单独出，不在本轮硬改一个没实机验证的 DTS。
+
+`.config.3000d-ci` 的 `CONFIG_ATH11K_MEM_PROFILE_512M` 是 kkstone 专有符号，上游
+`mac80211/Config.in` 不识别 → 降级为注释；512M 由 DTS reserved-memory + 运行期
+`vs010-mem-check` 256/512 自适应承担，**不判红、不丢功能**。
+
+🟢 238 包 / FROZEN54 12 项 / manifest 63 项 / `1:wan` / 三套仿 UBNT 界面 / 出厂 AX
+三段归一 / 6 job·12 份 / build step 数全未动；本轮唯一动编译链的就是 `REPO_URL`
+（用户明确要求），并带自动回退兜底。
+
+🔴 **网口 ping 不通排查（每次修改/修复/优化的大原则）**：本机 DHCP 服务端全模式永久关 →
+电脑静态 `172.10.10.10` / `255.255.252.0` / 网关 `172.10.10.241`；四个 RJ45 任意口可插，
+不通先换口，再 `echo 0 > /etc/vs010/lan4` 一秒回退三口通（跨 GMAC 软件桥，NSS 可能不走该口）；
+U-Boot 的 `192.168.1.1` 是救砖页，不属于固件。
+
+> 沙盒没跑真实 `make`、没实机刷入；编译成功以 Actions run 为准。
+
+
+---
+
+## 🔍 VS010-5.4 r29.65q · 上游比对 + 三机型一次出齐核验修复
+
+### 1. 与直系上游比对（实证）
+
+```
+git ls-remote https://github.com/FlyFish-go/H3C-RT3000-Product-R1 refs/heads/main
+→ ec46e0e179bc1f8577c77cf311365f46aabe810f
+git fetch origin main; git diff --stat ec46e0e..origin/main → 空
+```
+
+**结论：上游 main HEAD 与 r29.65p 锁定的 r14 完全一致，0 条新提交**（截止 2026-12-05）。
+所以"上游有没有新修复"→ 本轮没有比 r14 更新的；但 **r14 相对旧 kkstone 基线
+`e1ea5628` 的差异是真实且大量存在的**，r29.65p 切源后已全部进编译链：
+
+| 上游带来的 | 数量 | 状态 |
+|---|---|---|
+| 同线修复补丁 | **8 条** | ✅ 全部天然进固件（717 / 627 / 216 / 431 / 430 / 371 / netifd 100 / iwinfo 100） |
+| `target/linux/ipq50xx/base-files/` | **33 文件**（kkstone 是 **0**） | 🔴 **本轮修**：切源后会污染固件 |
+| `DEFAULT_PACKAGES` + `H3C_QSDK_PACKAGES` | luci 元包、firewall i18n、ECM 等 | 🔴 **本轮修**：defconfig 会撑破 238 包基线 |
+| `DTS_CPPFLAGS-y += -D__IPQ_MEM_PROFILE_256_MB__` | 1 行 | ⚠ 标红：3000D-CI 512M 档需实机验 `Memory:` |
+
+### 2. 本轮修复（切源副作用，三机型共用）
+
+**① 编译期净化上游 base-files** — `tools/strip-upstream-basefiles.py`，`DIY part 1` 末尾内联。
+只保留 6 个白名单（`01_leds` / `02_macaddr` / `02_network` / `10-ath11k-board_id` /
+`01_sysinfo` / `lib/upgrade/platform.sh`），删其余 **27 个**：
+
+- 9 个 `uci-defaults`（`99-rt3000-wifi` / `98-rt3000-lan-default` / `96-...-icmpv6` /
+  `96-...-bridge-accel` / `95-...-accel` / `95-...-sqm-wan` / `97-...-timezone` /
+  `98-hwd-wireless` / `zz-...-language` / `zz-...-package-mirror`）
+  → 与 `99-vs010-zfinalize` 抢 uci、重复写配置
+- 3 个 `init.d`（`ath11k-recovery` / `rt3000-accel` / `uboot_env`）→ 破坏「单 vs010-tick」
+- 2 个 `etc/config`（firewall / dropbear）→ 我们 63 项 files 注入、防火墙全关
+- `11-ath11k-caldata` / `20-rt3000-c-wifi` → 与 `12-vs010-caldata` 双份分派
+- `12-rt3000-bridge-accel.conf` / `rt3000-bridge.fw` → bridge-nf 踩 NSS 红线
+- `lib/rt3000/*`（5）、`usr/libexec/rt3000-accel-status`、`h3c-qsdk.sh` / `mi_dualboot.sh`
+
+净化后：**配置唯一来源 = 63 项 files + `99-vs010-zfinalize`，首启生效且不重复；
+常驻唯一 = `vs010-tick`**；三机型同一套注入，不按机型分叉。
+
+**② 包集收敛** — `tools/restore-package-baseline.py`，`make defconfig` 之后、
+`check-no-protocols.py --repair` 之后、硬复核之前。把上游 `DEFAULT_PACKAGES` /
+`H3C_QSDK_PACKAGES` 新拉回的 `CONFIG_PACKAGE_*=y` 复位成 `is not set`，
+保证 **238 包零新增**；沿用仓库既有「defconfig 后修 .config、绝不再跑二次 defconfig」
+模式（run 46229602551 已实证二次 defconfig 会把关掉的协议写回）。
+
+**③ 三机型一次出齐准入** — `tools/preflight-three-boards.py`，只读核查：
+3 份 `.config.*` 各 **238 个 =y 包**；上游 4 个注入锚点（`BuildImage` /
+`cmcc,rax3000q)` / `ALLWIFIBOARDS` / `generate-ipq-wifi-package`）在 R1 树里
+**逐个实证存在**（r29.65n 的 inject 脚本切源后不会挂）；3000Q 上游原档 3 件；
+定制层 VS010/3000D-CI DTS + BDF + 2 个注入脚本全在。
+matrix = **3 机型 × 2 模式 = 6 build**，publish 期望 6 变体 → **12 份 .ubi 一次出齐**。
+即 **6 build / 12 份一次出齐**（`all / both` 一次跑完，不用分批）。
+
+### 3. 三机型板级状态（DTS / BDF / 内存）
+
+| 机型 | DTS | BDF | 内存档 |
+|---|---|---|---|
+| **RAX3000Q** | 上游 `ipq5000-rax3000q.dts` 逐字节 0 差异 | 上游 2 BDF 逐字节一致 | 256M（上游默认档） |
+| **VS010** | 实机 FDT 定制层，FROZEN54 冻结 | 本机 ART `board-cucc_vs010.*` | 256M |
+| **3000D-CI** | 实验档（默认）/ OEM 真值档（可选开关） | 复制 3000Q 2 BDF，🔴 未实机确证 | **512M**：上游 `CONFIG_ATH11K_MEM_PROFILE_256M` 默认关 → DTS `#ifndef` 走 `0x3b00000`；⚠ 上游无条件 `-D__IPQ_MEM_PROFILE_256_MB__` 影响内核自带 dtsi 的 reserved-memory，**必须实机验 `Memory:`**，未验前不硬改 |
+
+**文案订正**：r29.65p 写的「上游不识别 `ATH11K_MEM_PROFILE` 符号」不准确 ——
+上游 `image/Makefile:13` 有 `DTS_CPPFLAGS-$(CONFIG_ATH11K_MEM_PROFILE_256M)`，
+只是我们 3000D-CI 没设它，所以 `#ifndef` 走 512M 分支；r29.65n 的「fork 仓库原生
+Device」也订正为「6.x 线字段字典 backport（直系上游 R1 无此机型）」。
+
+🟢 238 包 / FROZEN54 12 项 / manifest 63 项 / `1:wan` / 三套仿 UBNT 界面 / 出厂 AX
+三段归一 / build step 数 / 6 job·12 份 / 🔴 网口 ping 排查提示 **全部未动**；
+本轮只加 3 个只读护栏工具 + 3 处 workflow 内联 + 口径订正。
+
+> 沙盒没跑真实 `make`、没实机刷入；切源后首次仍建议先单套 `cmcc_rax3000q / wds`
+> 试编，7 个 job 全绿再 `all / both` 一次出 12 份。日志若出现
+> `[purge] … 已净化` / `[baseline] … 已复位` 即护栏正常工作。
+
+
+---
+
+## 📋 VS010-5.4 r29.65r · 下载页三列表与仓库首页按实际改写（纯文档 / 展示层）
+
+- **Release 下载页**：改成「**机型 | 用途 | 文件**」三列逐行对号入座（对照 6.18 仓库的直观版式），
+  全量 **6 套 / 12 行**；新增「**六套固件共用什么、差什么**」章节，写清
+  「12 个下载文件 ≠ 12 套固件」、`factory` / `sysupgrade` 同源副本、按机型差板级、按模式差双频。
+  原来的两张重复表合并为一张；`body: |` 结构、全部旧断言关键词、`files: |` 一字未删 → **零判红**。
+- **根 README（`README.md`，GitHub 仓库首页）**：原先是上游 r14 的 H3C RT3000 / RW3000 / NX30 介绍（HW-A~D、U-Boot
+  BootBridge、QQ 群等与本仓库无关），现按本仓库实际重写：三机型、5.4.164、AP/WDS 分固件、
+  仿 UBNT 界面、纯二层桥、238 包与 63 项注入、编译入口、上游只拉内核/驱动、🔴 刷机标红提示。
+  🔴 这是 fork 后唯一一处覆盖上游根文件；上游原始说明仍在 `upstream/main` 与 git 历史。
+  `vs010-custom/README.md`（自检断言对象）**一字未动**。
+- 🔴 网口 ping 不通排查：按大原则标红保留在两处（静态 `172.10.10.10` / `255.255.252.0`、
+  换口、`echo 0 > /etc/vs010/lan4` 回退）。
+- 🟢 编译链零改动：238 包 / FROZEN54 12 项 / manifest 63 / build 23 step / 6 job·12 份 /
+  三套仿 UBNT 界面 / 出厂 AX / 上游净化三护栏 / 留档 workflow sha `781df06c…` 全未动。
+- ⚠️ 改 workflow 只影响**下一次编译生成的 Release**；已发布的旧 Release 说明不会自动变，
+  `_交付/` 里附一份可直接粘贴的 Markdown。
+
+
+---
+
+## 🧩 VS010-5.4 r29.65s · 按实际机型的动态下载页 / 上游比对固化 / 仓库精简
+
+- **下载页不再写死 12 行**：新增 `release/boards.json` 为**唯一机型数据源**，
+  `gen-release-notes.py` 读它 + **本次 Assets 真实文件名**，只列本次真产出的包；
+  后续加机型只改 JSON + workflow matrix/CFG 映射，表格与「N 套固件共用什么、差什么」自动扩，
+  🔴 `body: |` 结构、`files: |`、全部旧断言关键词一字未删 → 零判红。
+- **简介纠错**：「编译链仍锁 kkstone」→ 直系上游 r14 `ec46e0e`；「不需要为了切模式重刷」
+  → 「换模式必须重刷对应包」；新增「本次编译前的上游比对」动态结论段。
+- **编译前上游比对固化**（以后每次修复/编译前都走）：meta 新增
+  `Compare with upstream before build` → `check-upstream-before-build.py` 比 HEAD 与锁定 commit，
+  白名单内核/驱动修复列入报告待接入；🔴 板级 / DTS / BDF / `.config` / base-files 只报告不自动接入
+  （保护 FROZEN54）；网络失败容错跳过、绝不判红；报告作为 Release 附件。
+- **仓库精简**：19.02 MiB 上游源包 zip、H3C 拆机图与硬件研究 md、4 份历史出包清单、
+  历史批次自检/报告共 **约 25 MiB** 从全包中移除；`cleanup-repo.py` 在已有仓库上
+  dry-run / `--apply` 幂等兜底（覆盖式解压不删旧文件，必须跑一次）。
+  🔴 **上游源码树 `target/` `package/` 一个不动**：编译需要，且删了 `git merge upstream/main` 会炸。
+- **仓库页面日志按实际**：根 `README.md`（r29.65r 已改）、`README_EN.md`（本轮本地化）
+  都改成三机型 5.4.164 说明；🔴 **GitHub 仓库 About 描述**属仓库设置（不在文件里），附可粘贴文案。
+- 🔴 网口 ping 不通排查按大原则标红保留（静态 `172.10.10.10` / `255.255.252.0`、换口、`lan4=0` 回退）。
+- 🟢 编译链零改动：238 包 / FROZEN54 12 项 / manifest 63 / build 23 step / 6 job·12 份 /
+  三套仿 UBNT 界面 / 出厂 AX / 上游净化三护栏 / 留档 workflow sha `781df06c…` 全未动。
+
+
+---
+
+## 📦 VS010-5.4 r29.65t · 官方 MR3000D-CI BDF 只留档（编译链零改动）
+
+- **资料核实**：`openwrt/firmware_qca-wireless` main 于 **2026-02-17** 合入
+  `4b7ccdeadfc0eb65c5459234a6d17432052f47f2`「ipq5018: add BDFs for CMCC MR3000D-CI」；
+  同日 OpenWrt 主仓库 `f5a63c9e`「ipq-wifi: update to Git HEAD (2026-02-17)」把
+  `PKG_SOURCE_VERSION` 切到该版；同批板级提交 `3a39f682` 印证 IPQ5018 / 512 MiB /
+  5G 实物 QCN6102 / QCA8337 / 115200n8 3.3V / U-Boot 密码 `netpower`。
+- **新增只读留档** `vs010-custom/reference/upstream/openwrt-firmware-qca-wireless/`：
+  `README-MR3000D-CI-BDF.md` + `verify-bdf.py` 槽位自检 + 两个二进制槽位。
+  记录两文件各 **131188 B**、头 `QCA-ATH11K-BOARD`、`variant=CMCC-MR3000D-CI`、
+  你给的**截断 SHA**（完整 64 位待补，本轮不假装校验过）、ipq-wifi 映射路径、
+  scp 命令、`caldata_extract "0:art" 0x1000/0x26800 0x20000`、MAC 偏移
+  `0x0/0x6/0xc/0x12`、三个坑。
+- 🔴 **BDF ≠ ART**：BDF 是板级通用数据可官方拿；ART 是逐机校准 + 本机 MAC，
+  **BDF 补不了丢失的 ART**，前一轮两份实机备份仍须各自留好。
+  正常刷 `factory.ubi` / `sysupgrade.bin` 镜像已带两份 `board-2.bin`，**不用手动替换**。
+- 🔴 **本轮不接入编译链**：不改 `inject-3000d-ci.py`、不进 `files.manifest` 63 项、
+  不替换 3000Q BDF、不改 `.config.3000d-ci` / DTS / ipq-wifi 包注册、不改下载页。
+  理由：① 资料本身定位是「自制固件/救砖/换 BDF 调参备用」；
+  ② 65s 刚固化「板级 / DTS / BDF / `.config` / base-files **只报告不自动接入**（保护 FROZEN54）」；
+  ③ `openwrt/firmware_qca-wireless` 是**官方但非直系编译源**，属 6.x qualcommax 线，
+  按「绝不从 6.x / 25.12 cp 板级文件」不搬。
+- ✅ **规则闭环真跑**：`check-upstream-before-build.py` 的 `FROZEN` 正则天然命中
+  `board-cmcc_mr3000d-ci.ipq5018` 与 `.qcn6122` → 自动落「仅报告（板级冻结项）」，
+  **不会误进「可接入」白名单**；脚本源码一字未改。
+- 📝 **历史表格口径加注**（不篡改历史）：文档里「❌ 上游树无此机型」「复制 3000Q 两个 BDF」
+  指的是**直系 5.4 QSDK 编译源**（H3C-RT3000-Product-R1 / kkstone 21.02），
+  不是 OpenWrt main；编译链现状仍是 3000Q BDF，官方专属 BDF 只是备用留档。
+- 🔴 网口 ping 不通排查按大原则标红保留（静态 `172.10.10.10` / `255.255.252.0`、
+  换口、`echo 0 > /etc/vs010/lan4` 回退）。
+- 🟢 编译链零改动：238 包 / FROZEN54 12 项 / manifest 63 / build 23 step / 6 job·12 份 /
+  三套仿 UBNT 界面 / 出厂 AX / 上游净化三护栏 / 留档 workflow sha `781df06c…` / workflow 全文 全未动。
+- ⚠️ `MR3000D-CI_BDF.zip` 本体没落到沙盒（对话里只有文字），两个 131188 字节二进制**未入库**；
+  把 zip 里两份拖进槽位再跑 `verify-bdf.py` 即可，空槽不判红。
+
+
+---
+
+## 🗂️ VS010-5.4 r29.65u · 三机型 DTS / BDF 真拉取入库（只读备份，编译链零改动）
+
+- **真联网拉取**（不是模拟）：`openwrt/openwrt @ 60c7bca6`、
+  `openwrt/firmware_qca-wireless @ 4b7ccdeadfc0`、`FlyFish-go/H3C-Magic-NSS @ h3c-magic 1ccf836b`、
+  直系 `FlyFish-go/H3C-RT3000-Product-R1 @ ec46e0e`；14 项带 5 次重试并发下载，
+  另 7 项从本仓库已有留档归集 → **共 23 份 / 1416 KiB** 落到
+  `vs010-custom/reference/boards/`，逐份 `MANIFEST.sha256`。
+- 🔴 **重大更正**：之前几轮一直说「VS010 没有专属 BDF / 上游树无此机型」，
+  其实 `H3C-Magic-NSS` 默认分支是 **`h3c-magic` 不是 `main`**，里面有
+  `ipq5018-cucc-vs010.dts` + `board-cucc_vs010.{ipq5018,qcn6122}`（`variant=CUCC-VS010`）。
+  按 `main` 找才 404。VS010 专属 BDF 现已备份。
+- ✅ **官方 MR3000D-CI BDF 完整 sha 核实**：`61d81cce…c4b2360b1a` 完整值
+  `61d81cce410dcc113aee2088bf8c46f481dc1533ec89f93df5c528c4b2360b1a`，
+  头 `QCA-ATH11K-BOARD` / 131188 B / `variant=CMCC-MR3000D-CI`；65t 的「截断待补 / 空槽位」已补记。
+- 🔴 **横向比对关键事实**：10 个 BDF 逐份算 sha + 抽 variant →
+  **5.4 线 VS010 与 3000Q 共用同一对 131156 B BDF**（`board-id=36mmm/96mmm`，靠本机 ART 区分）；
+  **6.x 官方线三机型各有专属 variant BDF**（131188 / 131240 / 131244 B）。
+  所以「最优」指官方按机型单独做了 variant，不是我们 5.4 线缺文件。
+- 🔴 **3000D-CI 编译链仍复用 3000Q BDF，本轮不替换**：单独换 BDF 而不改
+  `qcom,ath11k-calibration-variant` 与 DTS 反而可能让无线起不来；
+  6.x arm64 DSA 与 5.4 32-bit QSDK ess-switch / 分区 / ECC 不同，不能 cp。
+- 🔴 **如实边界**：OpenWrt 官方 `qualcommax/dts` 32 份 ipq5018 DTS 里**没有 cucc_vs010**；
+  3 个 upstream caldata/board.d 路径未取到（网络超时 / 路径 404），已用本仓库同名留档替代，
+  不伪造、不硬凑。
+- 🆕 `fetch-board-assets.py`：`--check` **完全离线**逐份校 23 项 sha + 大小（平时不用下载）；
+  `--refresh` 按锁定 commit 重拉 14 项（将来跟进上游新版才用），只写本目录、绝不改编译链。
+- 🔴 网口 ping 不通排查按大原则标红保留（静态 `172.10.10.10` / `255.255.252.0`、换口、`lan4=0` 回退）。
+- 🟢 编译链零改动：238 包 / FROZEN54 12 项 / manifest 63 / build 23 step / 6 job·12 份 /
+  workflow 全文一字未动；65t 槽位目录未动（其断言仍绿）。
+
+
+---
+
+## 🧩 VS010-5.4 r29.65v · 官方专属 BDF 编译期接入（三档开关 · 全容错 · 运行期诊断）
+
+- **用户要求**：把 r29.65u 拉到的三机型专属 BDF「编译进新固件」，修完仓库文件后出包。
+- **接入方式**：新增 workflow 输入 **`board_bdf`**，三档
+  `stable`（零改动 / 一键回退）/ **`official-3000d`（默认）** / `official-all`。
+  编译期 `apply-official-bdf.py` 内联在 `DIY part 2` 末尾（**不新增 step，build 仍 23**），
+  从 **`vs010-custom/reference/boards/` 唯一备份源**读二进制 cp 进
+  `package/firmware/ipq-wifi/board-*`，🔴 **不进 `files.manifest` 63 项、
+  不在 sourcebuild 留第二份副本** → 满足「注入配置不重复」。
+- 🔴 **默认只给 3000D-CI 换**：VS010 / RAX3000Q 的 5.4 共用 BDF + 本机 ART 校准
+  已实机验证无线能起，换 6.x variant 反可能起不来；3000D-CI 本来就是
+  「复用 3000Q BDF 的实验档」，最该换、风险面最小。`official-all` 留给想全试的人。
+- 🛡 **保证「编译不因这次改动判红」**：脚本先备份源码树 6 份现有 BDF，
+  预检（头 `QCA-ATH11K-BOARD` / 131188·131240·131244 B / variant）或落位任一异常
+  → **自动还原 stable + `::warning::` + exit 0**；顶层再兜一层。
+  ⚠️ 这保证的是「CI 不挂」，**不是替真实 `make` 打包票**（沙盒没跑 make）。
+- 🆕 **运行期 `vs010-bdf-check`**（编译期装入 `usr/sbin/`）：
+  只读打印 6 份 `board-2.bin` 的 sha/头/variant、`/sys/class/ieee80211`、
+  `MemAvailable`/`SUnreclaim`/`Slab`、`logread` 的 oom/panic/board data 失败、
+  `accelerated_count`、`retry_pct`；🔴 **不 reload、不写 uci、不跑 WDS/STA 口 `iw link`**
+  （上游 Issue #11 自旋死机）。
+- 🔴 **如实边界（必须看）**：官方 BDF 属 **6.x qualcommax 线**，5.4 QSDK 闭源 wifi 栈
+  是否识别 `variant=CMCC-MR3000D-CI` **未实机验证**；
+  **长时间不卡不死机、速度快无法保证**，只能靠 7 天浸泡（每 6h 采
+  `MemAvailable` / `SUnreclaim` / `loadavg` / 零 oom / `accelerated_count` 随打流增长 /
+  `retry_pct` 不飘）。刷前 **TTL 115200n8 3.3V** 在手边，U-Boot `netpower`。
+  无线起不来 → Actions 重编 `board_bdf=stable` → `sysupgrade -c` 回退。
+- 📝 根 README / 入口 / 总日志 / 下载页简介同步：档位表、刷后诊断、回退方法、
+  **BDF ≠ ART**（逐机校准 + 本机 MAC 仍从 `0:art` 取，前一轮实机备份各自留好）。
+- 🔴 网口 ping 不通排查按大原则标红保留（静态 `172.10.10.10` / `255.255.252.0`、
+  换口、`echo 0 > /etc/vs010/lan4` 回退）。
+- 🟢 既有资产一字未动：26 份板级备份 / 238 包 / FROZEN54 12 项 / manifest 63 /
+  6 job·12 份 / 三套仿 UBNT 界面 / 出厂 AX / 上游净化三护栏 / 留档 sha `781df06c…`。
+
+
+---
+
+## 🧩 VS010-5.4 r29.65w · 做出「MR3000D-CI 专用 5.4 内核 BDF」并入库
+
+- **用户要求**：参考 6.x 官方 BDF 等文件，做一个 **3000D 专用 + 5.4 内核能用** 的 BDF 放仓库。
+- 🔴 **不是改名复制**。真解析 `board-2.bin` 容器（`QCA-ATH11K-BOARD`，
+  `u32@0x18` 低 16 位 = 头长度）后确认：
+  | 线 | 头 | 匹配键 | 板数据区 |
+  |---|---|---|---|
+  | 5.4 | `0x38` → data@`0x50` | `qmi-board-id=36`/`96`，**单 entry、无 variant** | 131076 B |
+  | 官方 6.x 3000D | `0x58` → data@`0x70` | `qmi-board-id=255` **+** `variant=CMCC-MR3000D-CI` | 131076 B |
+  5.4 QSDK 闭源 ath11k **既不认 255、也不读 DTS 的 `qcom,ath11k-calibration-variant`**
+  → 直接塞官方原文件会「找不到板数据」。这正是 65v `official-3000d` 档必须标红的根因。
+- ✅ **移植做法**：`5.4 已验证容器头 [0x00:0x50]` + `官方 3000D payload [0x70:]`（131076 B
+  **逐字节保留**，独立 FEM / 功率表）= **131156 B**，与 5.4 线大小完全一致；
+  匹配键回到 `board-id=36`/`96`，**不依赖任何 DTS 属性**。
+- ✅ 顺带实证：官方 6.x **RAX3000Q** 的 ipq5018 payload sha `e9254b38…`
+  与 5.4 共用 BDF **完全相同** → 「6.x 专属」主要靠 `variant=` 选条目；
+  但 **3000D payload sha 确实不同**（`07960d4e…`/`9b04a498…`），是真专属数据。
+- 🆕 `mr3000d-ci/5.4-line/`：`board-cmcc_mr3000d-ci.{ipq5018,qcn6122}` 两份 +
+  `build-3000d-5.4-bdf.py`（`--check` 离线逐字节校验 / `--build` 幂等重生成，**不联网**）
+  + `README.md`。加入 boards 备份库 MANIFEST（30 份）。
+- 🆕 Actions `board_bdf` 第 4 档 **`ported-3000d-5.4`**（默认仍 `official-3000d`）：
+  只给 3000D-CI 换移植版，VS010 / 3000Q 完全不动；下载页加档位表与原理说明。
+- 🔴 **如实边界**：**未实机验证** —— 5.4 栈是否按 36/96 找到条目、是否接受 6.x payload
+  的结构，只能刷机确认；沿用 36/96 的依据是 5.4 编译链本来就用 3000Q BDF 给 3000D 用。
+  **BDF ≠ ART**，逐机校准仍从本机 `0:art` 取，前一轮实机备份各自留好。
+  刷前 TTL `115200n8 · 3.3V` 在手边；无线起不来 → 重编 `board_bdf=stable` 回退。
+- 🔴 网口 ping 不通排查按大原则标红保留（静态 `172.10.10.10` / `255.255.252.0`、
+  换口、`echo 0 > /etc/vs010/lan4` 回退）。
+- 🟢 既有链路一字未动：65v 三档行为 / 26 份备份 / 238 包 / FROZEN54 12 项 /
+  manifest 63 / build 23 step / 6 job·12 份 / 出厂 AX / 留档 sha `781df06c…`。

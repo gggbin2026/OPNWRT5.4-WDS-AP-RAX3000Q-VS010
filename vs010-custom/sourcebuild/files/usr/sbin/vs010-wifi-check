@@ -1,0 +1,134 @@
+#!/bin/sh
+# r29.54 · 无线 / BDF / caldata 诊断（只读，绝不改配置 / 不重载驱动）
+#
+# ⚠️ 本脚本 r29.54 之前写的是【原厂闭源 cnss2 栈】的期望值
+#    （phy#2/phy#3、ath0/wifi0、bdwlan.b10/b60、qmi-board-id 容器），
+#    那是 VS010文件.txt 里 Nwrt 原厂固件的日志，不是我们 5.4 编译出来的固件。
+#    r29.44 起我们用的是【开源 ath11k + 同栈实机 BDF】，期望值全变了：
+#      phy#0(2.4G,wlan0) + phy#1(5G,wlan1)、board-2.bin 131156 B、
+#      QCA-ATH11K-BOARD 容器 board-id 36/96、qmi caldata downloaded: type: 2。
+#    继续拿旧期望看，会把「正常的两个 phy」误判成故障。
+#
+# 完整「无线 + 有线 + 加速」验收请用：vs010-nss-check
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+FW=${VS010_LIBFIRM:-/lib/firmware}
+SYS=${VS010_SYS:-/sys}
+echo "── 5.4 开源 ath11k 无线诊断 $(date '+%F %T') ──"
+echo "[机型] $(cat /tmp/sysinfo/board_name 2>/dev/null || cat /etc/firmware_model 2>/dev/null || echo unknown) / mode=$(cat /etc/vs010/mode 2>/dev/null || echo ?)"
+echo
+echo "[1] 无线设备（开源 ath11k 栈）"
+iw dev 2>/dev/null | grep -E 'Interface|phy#|ssid|type|txpower' || echo '  ⚠ iw dev 无输出（ath11k 未注册）'
+echo
+echo "[2] BDF 与 caldata（r29.44 / r29.52 现状）"
+for f in "$FW/ath11k/IPQ5018/hw1.0/board-2.bin" \
+         "$FW/ath11k/qcn6122/hw1.0/board-2.bin"; do
+  if [ -s "$f" ]; then
+    id=$(dd if="$f" bs=1 skip=36 count=37 2>/dev/null | tr -d '\0')
+    echo "  $f  $(wc -c < "$f") B  $id"
+  else echo "  ⚠ 缺 $f → ipq-wifi-cucc_vs010 包没进固件"; fi
+done
+for f in "$FW/ath11k/IPQ5018/hw1.0/caldata.bin" \
+         "$FW/ath11k/qcn6122/hw1.0/caldata_1.bin"; do
+  if [ -s "$f" ]; then
+    echo "  $f  $(wc -c < "$f") B（本机 ART raw extract，期望 131072）"
+  else echo "  ⚠ 缺 $f → 12-vs010-caldata 未执行；cat /proc/mtd | grep -i art，并检查脚本可执行位"; fi
+done
+echo "  🔴 caldata 必须原样加载：禁止 ath11k_patch_mac / ath11k_set_macflag /"
+echo "     ath11k_remove_regdomain / caldata_patch_data（0x0e-0x13 是 RF tables）"
+echo
+echo "[3] ath11k / BDF / caldata 日志（最近 40 行）"
+logread 2>/dev/null | grep -iE 'ath11k|board-2|board_id|qmi.*board|bdf|caldata|minimal performance|phyrf' | tail -40 \
+  || echo '  （无匹配日志；也可 dmesg | grep -i caldata）'
+echo
+echo "[4] Q6 / remoteproc"
+for r in "$SYS"/class/remoteproc/remoteproc*; do [ -e "$r" ] && echo "  $(basename "$r"): $(cat "$r/state" 2>/dev/null) $(cat "$r/firmware" 2>/dev/null)"; done
+echo
+echo "[5] 实机基线对照（同栈 ByteArray0 / 5.4.164 开源 ath11k 日志）"
+echo "  期望：phy#0 2.4G(wlan0) + phy#1 5G(wlan1)，共 2 phy / 2 interface"
+echo "  期望：txpower 2.4G≈25 / 5G≈24 dBm（r29.52 caldata 生效后的目标）"
+echo "  期望：dmesg 有 qmi caldata downloaded: type: 2 ×2，无 failed to load CAL data file"
+echo "  期望：两个 board-2.bin 各 131156 B（r29.44 整份对齐同栈实机档）"
+nphy=0; for q in "$SYS"/class/ieee80211/phy*; do [ -e "$q" ] && nphy=$((nphy+1)); done
+nif=$(iw dev 2>/dev/null | grep -c 'Interface')
+echo "  实测：phy=$nphy / interface=$nif"
+echo
+echo "[6] 分区表版本"
+grep -E '"(0:ART|0:art|0:TRAINING|rootfs)"' /proc/mtd 2>/dev/null | sed 's/^/  /' \
+  || echo '  ⚠ /proc/mtd 读不到'
+echo "  5.4 是 16 固定分区、分区名 0:ART（大写）；6.18 主线是 0:art（小写 smem-part），勿混用"
+echo "  大分区特征：rootfs = 0x06e00000 (110 MiB)；原厂是 0x02840000"
+echo
+echo "[7] 判定"
+if [ "$nphy" -ge 2 ]; then
+  echo '  ✅ 两个 phy 已注册。若信号差，重点看 txpower 与 [3] 的 caldata 日志：'
+  echo '     · txpower 明显偏低 / dmesg 有 minimal performance → 12-vs010-caldata 没生成文件'
+  echo '     · 有 qmi caldata downloaded: type: 2 且 txpower≈25/24 → caldata 已生效'
+  echo '     · 完整正常性 + 加速验收：vs010-nss-check'
+else
+  echo '  🔴 无线未注册。优先看 [3]：'
+  echo '     ① failed to fetch board data / -12 → 缺 board-2.bin 或容器 board-id 不匹配'
+  echo '     ② phyrf_bdf.c:6245 / phyrf_reset.c:1191 → BDF 或 caldata 被 patch 过，禁止 MAC patch'
+  echo '     ③ q6_fw.mdt / m3_fw.mdt 缺失 → ath11k-firmware-ipq5018 / qcn6122 包没进固件'
+fi
+echo
+echo "[8] SSID / 运行态自证（r29.65c · 只读，一条命令判『无线到底起没起』）"
+echo "  ★ 刷后首启看到出厂 SSID（immXX 等）是【零 reload 护栏】的必然："
+echo "    vs010-wds-pair converge 只把 ssid=WDS-Z 写进 UCI，不下发到正在跑的 VAP；"
+echo "    重启后 netifd 才读新配置。WDS 固件的 5G 是 4addr 回程，不是给手机连的普通 AP。"
+echo "  ── UCI 期望（WDS：5G 单 VAP / 2.4G 全关 / WDS-Z；AP：双频 AP / 自定义 SSID）──"
+uci show wireless 2>/dev/null | grep -E '\.(ssid|disabled|mode|wds|wds_bridge|device|hwmode|htmode)=' | sed 's/^/    /' \
+  || echo '    ⚠ uci show wireless 不可用'
+echo "  ── 运行态实际 VAP ──"
+for q in /sys/class/net/wlan* /sys/class/net/ath*; do
+  [ -e "$q" ] || continue
+  n=${q##*/}
+  st=$(cat "$q/operstate" 2>/dev/null || echo '?')
+  br=$(cat "$q/master" 2>/dev/null | xargs -r basename 2>/dev/null || echo '-')
+  echo "    $n: operstate=$st  桥=${br:-无}  $(iw dev "$n" info 2>/dev/null | grep -E '^\s*(ssid|type|channel)' | tr '\n' ' ')"
+done
+echo "  ── 角色 / 管理地址 ──"
+echo "    role=$(cat /etc/vs010/role 2>/dev/null || echo ap)  host=$(cat /proc/sys/kernel/hostname 2>/dev/null)"
+ip -4 -o addr show br-lan 2>/dev/null | sed 's/^/    /'
+echo "  ── 出厂归一验收（r29.65h）──"
+echo "  ── 配置注入链路验收（r29.65i）──"
+echo "    · variant=$(cat /etc/vs010/variant 2>/dev/null || echo -) / mode=$(cat /etc/vs010/mode 2>/dev/null || echo -)  ← 两者必须一致（不一致=/etc/vs010/mode 残留旧模式）"
+echo "    · 运行态 IP：$(ip -4 -o addr show br-lan scope global 2>/dev/null | awk '{print $4}' | tr '\n' ' ')"
+echo "    · uci 记录：ipaddr=$(uci -q get network.lan.ipaddr 2>/dev/null || echo 空=自动获取) / proto=$(uci -q get network.lan.proto 2>/dev/null || echo static)  ← AP 自动获取时界面应显示运行态"
+echo "    · 桥端口：$(ls /sys/class/net/br-lan/brif 2>/dev/null | tr '\n' ' ')  ← 四口全通应含 eth0 与 eth1"
+echo "    · LED 档：$([ -f /etc/vs010/led_alternate ] && echo '真绿黄交替(守护)' || echo '默认netdev绿常亮+黄闪(零常驻)')"
+echo "    · finalized=$(cat /etc/vs010/finalized 2>/dev/null || echo '无（旧固件升级上来，S99 兜底）')"
+echo "    · UCI SSID：$(uci -q show wireless 2>/dev/null | grep '\.ssid=' | tr '\n' ' ')"
+echo "    · hwmode / htmode：$(uci -q show wireless 2>/dev/null | grep -E '\.(hwmode|htmode)=' | tr '\n' ' ')"
+echo "    · 2.4G radio.disabled：$(uci -q show wireless 2>/dev/null | grep 'radio0.disabled' || echo '未设置')"
+echo "    · LED 事件：$(uci -q show system 2>/dev/null | grep -c 'vs010_.*=led') 段（就绪绿 / 流量黄）"
+echo "  ── 判读 ──"
+echo "    · hwmode 仍是 11ng/11na 或 htmode=HT20/HT40（LuCI 显示「N / 20·40MHz」）→ 旧固件配置没注入；本版应全是 11axa(5G)/11axg(2.4G) + HT160/HT40"
+echo "    · 搜到 immXX / UCI SSID 不是 WDS-Z(AP 版为 AP) → 刷的是旧固件；本版 uci-defaults 在 netifd 之前已归一，重刷即首启生效"
+echo "    · WDS 重启后 wlan* 全无 → 本版已修「出厂只挂 2.4G 的 iface 被全关」；若仍无，贴 /etc/config/wireless"
+echo "    · 重启后搜不到 WDS-Z → WDS 回程本就不对普通终端广播，属设计；用对端 WDS 主/客验证"
+echo "    · wlan* 一个都没有 / operstate=down → 才是真没起来，贴 vs010-wifi-bringup 日志"
+echo "    · 有线：四个 RJ45 全部桥进 br-lan（含靠电源第 1/2 个）；PC 须静态 172.10.10.x / 255.255.252.0"
+echo "    · eth0 入桥状态：$(readlink /sys/class/net/eth0/master 2>/dev/null || echo '未入桥（写 /etc/vs010/lan4=0 是有意关闭）')"
+exit 0
+
+# ── [9] 上游同线修复对照（r29.65j · 只读，不下发、不 reload）──────────
+echo
+echo "[9] 上游同线修复对照（FlyFish r14 / QSDK 11.5 / 5.4.164）"
+echo "  本线唯一内核口径：Linux 5.4.164 · QSDK 11.5 · ipq50xx · 32-bit arm · 开源 ath11k"
+echo "  实机内核：$(uname -r 2>/dev/null || echo '?')（应为 5.4.164；历史 OEM 好固件 5.4.213 是另一条闭源栈，不是本线）"
+FW=/lib/firmware/qca-nss0.bin
+if [ -f "$FW" ]; then
+  echo "  NSS 固件：$(wc -c < "$FW") B / sha256 $(sha256sum "$FW" 2>/dev/null | cut -c1-16)…"
+  echo "           本线用 QSDK 11.5 自带固件；6.18 线的 12.2-156 / 12.5-210 编号不是同一套，不替换"
+else
+  echo "  ⚠ NSS 固件未找到（$FW）"
+fi
+REC=$(find /sys/kernel/debug/ath11k -name set_fw_recovery -type f 2>/dev/null | head -1)
+if [ -n "$REC" ]; then
+  echo "  Q6 自恢复开关：$(cat "$REC" 2>/dev/null)（只读查询；本固件绝不在此写入，避免惊动 NSS VIF）"
+else
+  echo "  Q6 自恢复开关：未暴露 debugfs（正常，闭源栈可能不建）"
+fi
+echo "  同线修复补丁留档：sourcebuild/reference/upstream/h3c-rt3000-qsdk-5.4/r14-fixes/"
+echo "    627 ath11k NSS 拆链 panic / 717 UDP 隧道 panic / 430+431 NAND ECC / 853 Q6 barrier"
+echo "    🔴 默认不接编译链：quilt 上下文依赖上游补丁序，启用前必须真编译验证；绝不在现网执行"

@@ -1,0 +1,1 @@
+VS010-5.4 · CUCC VS010 / CMCC RAX3000Q / CMCC MR3000D-CI 的 AP 与 WDS 网桥分固件（仿 UBNT 界面）｜Linux 5.4.164 · QSDK 11.5 · 出厂即 Wi-Fi 6 AX · 纯二层桥｜fork 自 FlyFish-go/H3C-RT3000-Product-R1，仅用于内核与驱动源码

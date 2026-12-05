@@ -1,0 +1,73 @@
+#!/bin/sh
+# r29.63 · 绿 / 黄交替流量灯（被 vs010-led-apply 以 sh 显式拉起，不依赖 x 位）
+#
+# 硬件：VS010 两颗 GPIO LED —— GPIO33/mesh=绿、GPIO31/pwr=红。
+#   dual（默认）：黄 = 绿+红同亮（双色 LED 合成橙黄），红单独亮的时间为 0
+#   swap        ：两颗独立单色灯，绿/红灯轮流亮
+# 无流量 → 绿灯常亮、红灯灭（=「刷机后指示灯变绿色」）。
+#
+# 为什么绑 br-lan 就够：wlan0/wlan1 都桥进 br-lan，有线 LAN 与无线 STA 的
+# rx/tx 全部计入 br-lan 统计，一个计数即覆盖「WIFI 和 LAN 有活动」。
+#
+# ★ r29.64g 低占用修订（如实口径）：
+#   busybox ash 的 sleep 是外部 applet，每次调用都会 fork；原 200ms 固定档
+#   = 5 fork/s 全天候，是整机唯一持续 fork 点。改成分级：
+#     · 空闲（绝大多数时间）：1s 查一次 → 1 fork/s（降 80%）
+#     · WIFI/LAN 有收发：保持 0.2s 相位，绿黄交替仍 ≈2.5Hz
+#   零新增进程 / 零新增文件 / 零新增包 / 零日志；CPU 与内存长时间不累积。
+#   读 sysfs 计数用内建 read，不 fork。
+ROOT=${VS010_LED_ROOT:-/sys/class/leds}
+NET=${VS010_NET_ROOT:-/sys/class/net}
+DEV=${VS010_LED_DEV:-br-lan}
+GREEN=${VS010_LED_GREEN:-mesh}
+YELLOW=${VS010_LED_YELLOW:-pwr}
+MODE=${VS010_LED_MODE:-dual}
+G="$ROOT/$GREEN/brightness"
+Y="$ROOT/$YELLOW/brightness"
+S="$NET/$DEV/statistics"
+
+[ -w "$G" ] && [ -w "$Y" ] || exit 0
+LED_BUSY=0
+nap() {
+  if [ "$LED_BUSY" = 1 ]; then sleep 0.2 2>/dev/null || sleep 1
+  else sleep 1 2>/dev/null || sleep 2; fi
+}
+idle() { echo 1 > "$G" 2>/dev/null; echo 0 > "$Y" 2>/dev/null; }   # 绿常亮
+
+phase_green() {
+  echo 1 > "$G" 2>/dev/null
+  echo 0 > "$Y" 2>/dev/null
+}
+phase_yellow() {
+  if [ "$MODE" = dual ]; then
+    # 绿 + 红同亮 = 黄（双色 LED 合成）；红从不单独亮
+    echo 1 > "$G" 2>/dev/null
+    echo 1 > "$Y" 2>/dev/null
+  else
+    # swap：两颗独立单色灯轮流
+    echo 0 > "$G" 2>/dev/null
+    echo 1 > "$Y" 2>/dev/null
+  fi
+}
+trap 'idle; exit 0' INT TERM EXIT
+
+idle
+# netifd 还没把 br-lan / statistics 建出来：保持绿灯，等它出现再开始交替
+while [ ! -r "$S/rx_packets" ] || [ ! -r "$S/tx_packets" ]; do nap; done
+
+pr=0; pt=0; on=0
+while :; do
+  r=0; t=0
+  read -r r < "$S/rx_packets" 2>/dev/null || :
+  read -r t < "$S/tx_packets" 2>/dev/null || :
+  if [ "$r" != "$pr" ] || [ "$t" != "$pt" ]; then
+    LED_BUSY=1   # 有流量：0.2s 快相位（绿黄交替 ≈2.5Hz）
+    on=$((1 - on))
+    if [ "$on" = 0 ]; then phase_green; else phase_yellow; fi
+    pr=$r; pt=$t
+  else
+    LED_BUSY=0   # 无流量：1s 低频查询，绿灯常亮、不残留黄灯
+    idle
+  fi
+  nap
+done

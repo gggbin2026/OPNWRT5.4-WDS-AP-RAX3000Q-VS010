@@ -1,0 +1,146 @@
+#!/bin/sh
+# r29.52 · VS010 本机 ART caldata（QSDK 5.4 / ath11k）
+# r29.59 · 🔴 全面对齐【同栈 QSDK 11.5 / OpenWrt 21.02.7 / Linux 5.4】
+#   FlyFish-go/H3C-RT3000-Product-R1 的 `target/linux/ipq50xx/base-files/etc/
+#   hotplug.d/firmware/11-ath11k-caldata`（留档见 reference/upstream/
+#   h3c-rt3000-qsdk-5.4/11-ath11k-caldata-ipq50xx）。同栈实机双频 Wi-Fi 正常，
+#   用的就是：带路径 FIRMWARE + raw extract + 0:ART @0x1000/@0x26800 各 0x20000，
+#   零 MAC patch。官方 case 没有 cucc,vs010 → 我们补 12-*，逐行同构。
+#   该仓库的 BDF 与咱逐字节一致（README-只读取证.md），所以不再到处找 BDF。
+# r29.58 · 🔴 修 r29.52 的漏匹配：QSDK 5.4 的 QMI 走裸名
+#   `qmi failed to load CAL data file:caldata.bin` / `caldata_1.bin`，
+#   而官方 11-* 与本机 12-* 只匹配带路径的 `ath11k/IPQ5018/hw1.0/...`。
+#   6.18 主线请求的是 `ath11k/.../cal-ahb-*.wifi.bin`（两套栈不同，不能照搬）。
+#   🔴 自检实测 `. /lib/functions.sh` 会在 source 时 exit 2 → 已改为自包含 helper。
+#   现在两种名字都匹配，且一次把 4 个候选路径全写齐（5.4 驱动到底查哪个
+#   没在串口给全，全写最稳），绝不 patch MAC（r29.53 实证）。
+#
+# ★ r29.53 跨内核实证（6.18 commit 1ccf836）：caldata 必须【原样加载】，
+#   禁止 ath11k_patch_mac / ath11k_set_macflag / ath11k_remove_regdomain /
+#   caldata_patch_data。ath11k_patch_mac 改写的 0x0e-0x13 在 AP-MP02.1 上
+#   属于 RF tables；ART 无 MAC 时写全 ff 会让 Q6 在 phyrf_reset.c:1191
+#   断言 → wmi unified ready -110 → 双 radio 重启循环。
+#   6.18 的 cmcc,rax3000q 已改 raw extract；cucc,vs010 case 仍带 patch，
+#   但咱用 3000Q BDF，按 3000Q 规则 raw，不跟它一致。
+#   ART 偏移沿用官方：0:ART @0x1000 0x20000 / @0x26800 0x20000。
+#
+# 上游 target/linux/ipq50xx/base-files/etc/hotplug.d/firmware/11-ath11k-caldata
+# 只给 cmcc,rax3000q / redmi,ax3000 / xiaomi,cr881x 分派，没有 cucc,vs010。
+# 于是内核请求 caldata.bin / caldata_1.bin 时永远拿不到文件，
+# 驱动走 110-ath11k-boot-without-caldata.patch 的
+# "qmi failed to load CAL data file:... booting with minimal performance"
+# → 无线能注册，但发射功率被压到最小（用户实机「信号非常差」）。
+#
+# 本脚本是【独立新增】，不覆盖官方 11-*：hotplug.d 按文件名顺序执行，
+# 官方脚本尾部 *) exit 1 不影响后面的 12-*。
+# 偏移与官方 11-* 完全一致：0:ART @0x1000 / @0x26800，各 0x20000(131072 B)，
+# 即从每台机器自己的 ART 取本机校准（不是任何静态参考板数据）。
+#
+# ★ r29.53 跨内核实证（FlyFish-go/H3C-Magic-NSS 6.18 commit 1ccf836）：
+#   caldata 必须【原样加载】，禁止 ath11k_patch_mac / ath11k_set_macflag /
+#   ath11k_remove_regdomain / caldata_patch_data。
+#   ath11k_patch_mac 会改写 cal blob 的 0x0e-0x13，而在 AP-MP02.1 这块板上
+#   这些字节属于 RF tables；ART 无 MAC 时写入 ff:ff:ff:ff:ff:ff 会让 Q6 在
+#   phyrf_reset.c:1191 断言 → wmi unified ready -110 → 双 radio 重启循环。
+#   原厂固件与 6.18 最新修复都是 raw extract。6.18 的 cucc,vs010 case 仍带
+#   MAC patch（未修），我们按更安全的做法，不跟它一致。
+#   MAC 由 ath11k / BDF 决定，不靠这里 patch（串口 wlan0/wlan1 MAC 已实证）。
+#
+# ★ 分区名：5.4 串口 mtd 是 "0:ART"（大写，fixed-partitions）；6.18 主线是
+#   "0:art"（小写，qcom,smem-part）。下面自动探测两者，勿改成单一字面量。
+
+[ -n "$FIRMWARE" ] || exit 1
+
+# 🔴 r29.58 自检实证：`. /lib/functions.sh` 在某些环境下 source 时会直接
+#   `exit 2`，`|| true` 救不了（整个 hotplug 静默死掉 → caldata 永远不生成）。
+#   这里改成完全自包含：只在文件存在时 source caldata.sh，三个 helper 都有
+#   不依赖任何外部脚本的兜底实现。
+HELPER=${VS010_CALDATA_HELPER:-/lib/functions/caldata.sh}
+[ -f "$HELPER" ] && . "$HELPER" 2>/dev/null || true
+type board_name >/dev/null 2>&1 || board_name(){
+	cat /tmp/sysinfo/board_name 2>/dev/null || echo unknown
+}
+type find_mtd_chardev >/dev/null 2>&1 || find_mtd_chardev(){
+	awk -v n="$1" '$4 == "\"" n "\"" { sub(/^mtd/,"",$1); sub(/:$/,"",$1); print "/dev/mtd" $1; exit }' \
+		/proc/mtd 2>/dev/null
+}
+type caldata_extract >/dev/null 2>&1 || caldata_extract(){
+	_d=$(find_mtd_chardev "$1"); [ -c "$_d" ] || return 1
+	dd if="$_d" of="$OUT" bs=2048 skip=$(( $2 / 2048 )) count=$(( $3 / 2048 )) \
+		>/dev/null 2>&1
+}
+
+board=$(board_name 2>/dev/null || echo unknown)
+case "$board" in
+cucc,vs010|cmcc,rax3000q|cmcc,rax3000qy) ;;
+*) exit 1 ;;
+esac
+
+# ART 分区名大小写在不同批次可能不同，自动探测（与官方脚本同一套 helper）
+art="0:ART"
+[ -z "$(find_mtd_chardev "$art" 2>/dev/null)" ] && art="0:art"
+[ -z "$(find_mtd_chardev "$art" 2>/dev/null)" ] && art="art"
+
+# FIRMWARE 两种形态都认：QSDK 5.4 裸名 + 主线带路径名。
+case "$FIRMWARE" in
+"caldata.bin"|"ath11k/IPQ5018/hw1.0/caldata.bin")
+	OFF=0x1000
+	PEERS="/lib/firmware/caldata.bin /lib/firmware/ath11k/IPQ5018/hw1.0/caldata.bin /lib/firmware/IPQ5018/caldata.bin"
+	;;
+"caldata_1.bin"|"ath11k/qcn6122/hw1.0/caldata_1.bin")
+	OFF=0x26800
+	PEERS="/lib/firmware/caldata_1.bin /lib/firmware/ath11k/qcn6122/hw1.0/caldata_1.bin /lib/firmware/qcn6122/caldata_1.bin"
+	;;
+*) exit 1 ;;
+esac
+
+OUT="/lib/firmware/$FIRMWARE"
+
+# 所有候选路径都已有非空文件 → 不用重复切（掉电留空文件则重切）
+ALL_PRESENT=1
+for q in $PEERS; do [ -s "$q" ] || ALL_PRESENT=0; done
+[ "$ALL_PRESENT" = 1 ] && exit 0
+
+mkdir -p "$(dirname "$OUT")"
+
+# ① 优先用官方 helper（与 11-* 完全同口径：raw extract，无 MAC patch）
+if type caldata_extract >/dev/null 2>&1; then
+	caldata_extract "$art" "$OFF" 0x20000 >/dev/null 2>&1 || true
+fi
+
+# ② 兜底：helper 不存在 / 未写出时，直接从 mtd 字符设备 dd。
+#    0x1000=2*2048, 0x26800=77*2048, 0x20000=64*2048
+if [ ! -s "$OUT" ]; then
+	dev=$(find_mtd_chardev "$art" 2>/dev/null)
+	if [ -n "$dev" ] && [ -c "$dev" ]; then
+		# r29.59：dd 参数照抄同栈 05_*_caldata 的 preinit 工作方式
+		#   IPQ5018 bs=4096 skip=1 count=32 / QCN6122 PD1 bs=2048 skip=77 count=64
+		case "$OFF" in
+		0x1000) dd if="$dev" of="$OUT.tmp$$" bs=4096 skip=1 count=32 >/dev/null 2>&1 || true ;;
+		*)      dd if="$dev" of="$OUT.tmp$$" bs=2048 skip=77 count=64 >/dev/null 2>&1 || true ;;
+		esac
+		[ -s "$OUT.tmp$$" ] && mv -f "$OUT.tmp$$" "$OUT" || rm -f "$OUT.tmp$$"
+		# 同栈 HW-D 还有一路 PD2 @0x46800（bs=2048 skip=141 count=64）。
+		# 驱动不请求就不读，多放一个候选不触发任何解析；以防某批次 Q6 要它。
+		case "$OFF" in
+		0x26800)
+			q3="$(dirname "$OUT")/caldata_2.bin"
+			[ -s "$q3" ] || dd if="$dev" of="$q3.tmp$$" bs=2048 skip=141 count=64 >/dev/null 2>&1 || true
+			[ -s "$q3.tmp$$" ] && mv -f "$q3.tmp$$" "$q3" || rm -f "$q3.tmp$$"
+			;;
+		esac
+	fi
+fi
+
+[ -s "$OUT" ] || { logger -t vs010-caldata "ART $art @$OFF 读取失败（$FIRMWARE）" 2>/dev/null || true; exit 1; }
+
+# ③ 同步到其余候选路径（不覆盖已有非空文件）
+for q in $PEERS; do
+	[ "$q" = "$OUT" ] && continue
+	[ -s "$q" ] && continue
+	mkdir -p "$(dirname "$q")"
+	cp "$OUT" "$q" 2>/dev/null || true
+done
+
+logger -t vs010-caldata "r29.58: 本机 ART $art @$OFF → $OUT（raw，无 MAC patch）" 2>/dev/null || true
+exit 0

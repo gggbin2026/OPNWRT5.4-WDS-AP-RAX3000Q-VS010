@@ -1,3 +1,0 @@
-VS010-5.4 · CUCC VS010 / CMCC RAX3000Q / MR3000D-CI 的 AP·WDS 分固件（仿 UBNT 界面）。
-Linux 5.4.164 / QSDK 11.5 / 32-bit arm；三机型 × 双模式，出厂即 802.11ax；
-纯二层桥、精简长稳、NSS 硬件加速。仅 fork 直系上游 FlyFish-go/H3C-RT3000-Product-R1 的 5.4 内核源码，不是 H3C 固件仓库。

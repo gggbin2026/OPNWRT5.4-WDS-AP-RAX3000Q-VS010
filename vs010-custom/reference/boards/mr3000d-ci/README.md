@@ -34,3 +34,10 @@ IPQ5018 / **512 MiB DDR3L** / 128 MiB GD5F1GQ5 SPI-NAND / QCN6102 / QCA8337 /
 
 🔴 **BDF ≠ ART**：校准仍 `caldata_extract "0:art" 0x1000 0x20000` /
 `0x26800 0x20000`，MAC `0x0/0x6/0xc/0x12`；BDF 补不了丢失的 ART，实机备份各自留好。
+
+
+## r29.65z · 本机 ART 实证
+
+见 [`art/README.md`](art/README.md)：1 MiB、两段 caldata 偏移与 `12-vs010-caldata`
+一致、MAC 槽一致、尾标 `18040003` 与 3000Q 同系。二进制唯一源在
+`vs010-custom/reference/art-backups/3000D-CI_ART.bin`，**不进编译链**。

@@ -10065,6 +10065,95 @@ print('  r29.65y ⑤ 23 step / 3×238 包 / manifest 63 / 默认 5.4 档 / 留�
 PY65Y
 [ $? = 0 ] && ok 'r29.65y Actions #2 自检真失败修复 · 完整 verify 覆盖 64a~65y' || bad 'r29.65y 缺项'
 
-[ "$F" = 0 ] && echo "RESULT: PASS —— 第 29.65y 次（配置注入链路核查 / 出厂 AX 归一 / 四口三层保证 / 固件标识 / 界面单排 / 配置前移 / 实机四问 / #34 散件自愈 / Actions 只留 5 次 · 相对线上 1f355b1 累积含 r29.64q/r/s）：① 核查旧口径是半关：r25 只把非 5G radio 写 disabled=1，vs010-wds-pair converge 对 2.4G iface 仍「保留普通 AP 本地覆盖」→ uci 里 2.4G iface 仍 enabled；② converge 补齐：遍历所有 wifi-device 非 5G 一律 disabled=1 + 2.4G 分支清残留 wds 标记后 iface 一并 disabled=1，5G 仍只留一个 WDS 回程 VAP（HT160/11axa/4addr），其余同 radio iface 关掉；③ vs010-mode apply() WDS 分支补一段把所有非 5G iface 也 disabled=1，与 converge 双保险，AP 模式双频一字不动；④ 首启 scrub（STAMP_OK=0 收敛一次）+ 面板保存 apply-config→converge 两路径共用，wifi-bringup 跳过 disabled radio、safe-reload 仍零 reload，不删段避免闭源 qca-wifi VAP 索引错乱；⑤ WDS 文案统一「2.4G 已关闭（仅 5G 桥接）」：设置台 / 装配模板 WDS·AP 两套替换 / 4 个演示页 / wds-pair status / 自检断言全同步；⑥ 前情全保留：首启清 192.168.1.1 统一 .241/22、10/20/30s 无线自愈快速复查、6 红项修完、完整时区名 ✅ Asia/Shanghai（IANA）打勾、AP 出厂 dhcp / 服务端全关 / 双界面大写 MB/s 流量、r29.64n 发布页动态期望 / r29.64m 环境分流 / r29.64l 日志收敛；🟢 编译链零改动：workflow sha 781df06c8855 / 238 包 / BDF / DTS / 1:wan / manifest 63 项 / 内核 config / rc.d 全未动" \
+
+# ══════════ r29.65z · 65y 上传核验 + 3000D ART 实证归档 + 清单冲突修复 ══════════
+python3 - <<'PY65Z'
+import pathlib,re,hashlib,subprocess,sys,json,tempfile,shutil
+R=pathlib.Path('../..'); S=pathlib.Path('.')
+AB=R/'vs010-custom/reference/art-backups'; D3=R/'vs010-custom/reference/boards/mr3000d-ci/art'
+A=AB/'3000D-CI_ART.bin'; J=json.loads((D3/'ART-布局核验.json').read_text())
+WF=(R/'.github/workflows/vs010-build.yml').read_text()
+# ① 二进制唯一源 / 不重复
+assert A.is_file() and A.stat().st_size==1048576
+b=A.read_bytes(); assert hashlib.sha256(b).hexdigest()==J['sha256']
+assert not (D3/'3000D-CI_ART.bin').is_file(),'板级目录复制了第二份二进制'
+assert not (S/'package/ipq-wifi/3000D-CI_ART.bin').is_file()
+MAN=(S/'files.manifest').read_text()
+assert '3000D-CI_ART.bin' not in MAN and 'art-backups' not in MAN
+assert '3000D-CI_ART.bin' not in WF
+for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
+    assert '3000D-CI_ART.bin' not in (S/n).read_text()
+# ② ART 布局实证
+assert b[0x1000:0x1004]==bytes.fromhex('01000404') and b[0x26800:0x26804]==bytes.fromhex('01000404')
+assert b[0x100c:0x1010]==bytes.fromhex('18040003') and b[0x2680c:0x26810]==bytes.fromhex('18040003')
+for off in (0,6,12,18):
+    m=b[off:off+6]; assert m!=b'\xff'*6 and m!=b'\x00'*6 and (m[0]&1)==0
+CAL=(S/'files/etc/hotplug.d/firmware/12-vs010-caldata').read_text()
+assert '0x1000' in CAL and '0x26800' in CAL and '0x20000' in CAL
+assert 'Extend caldata board case for 3000D-CI' in WF and 'cmcc,mr3000d-ci' in WF
+print('  r29.65z ① ART 唯一源 / 偏移·MAC槽·尾标 / caldata·workflow 分派一致 ✅')
+# ③ 两个离线校验器真跑
+for p in [AB/'verify-art-backups.py',D3/'verify-3000d-art.py']:
+    r=subprocess.run([sys.executable,str(p),'--check'],capture_output=True,text=True)
+    assert r.returncode==0,(p,r.stdout,r.stderr)
+print('  r29.65z ② 两个 ART 校验器 --check 真跑 rc=0 ✅')
+# ④ 归位脚本 dry-run / --apply / 幂等 真跑
+T=pathlib.Path(tempfile.mkdtemp())
+MAP={
+ 'ATR文件/3000D-CI(IPQ5000)_ART.bin':'vs010-custom/reference/art-backups/3000D-CI_ART.bin',
+ 'ATR文件/d83dcc685b5a-VS010-smem_0-ART.bin':'vs010-custom/reference/art-backups/VS010-smem_0-ART-d83dcc685b5a.bin',
+ 'ATR文件/VS010文件.txt':'vs010-custom/reference/art-backups/notes/VS010文件.txt',
+ 'ATR文件/cmcc,rax3000qy刷机教程.txt':'vs010-custom/reference/art-backups/notes/cmcc,rax3000qy刷机教程.txt',
+ 'ATR文件/RAX3000Q-mtd13-0ART':'vs010-custom/reference/rax3000q-6.4-baseline/art/RAX3000Q-mtd13-0ART.bin',
+ 'ATR文件/VS010-smem_0-ART.bin':'vs010-custom/reference/vs010-6.4-baseline/art/VS010-smem_0-ART.bin',
+}
+for rel,canon in MAP.items():
+    for q in [T/rel,T/canon]:
+        q.parent.mkdir(parents=True,exist_ok=True); q.write_bytes((R/canon).read_bytes())
+C=S/'tools/cleanup-art-root.py'
+r=subprocess.run([sys.executable,str(C),'--root',str(T)],capture_output=True,text=True)
+assert r.returncode==0 and '可归位 6 文件' in r.stdout,(r.stdout,r.stderr)
+assert all((T/rel).is_file() for rel in MAP)
+r=subprocess.run([sys.executable,str(C),'--root',str(T),'--apply'],capture_output=True,text=True)
+assert r.returncode==0 and '已归位 6 文件' in r.stdout,(r.stdout,r.stderr)
+assert not (T/'ATR文件').exists()
+r=subprocess.run([sys.executable,str(C),'--root',str(T)],capture_output=True,text=True)
+assert r.returncode==0 and '可归位 0 文件' in r.stdout
+# 负例：改坏一份 → 拒绝运行且不删
+p=T/'ATR文件'; p.mkdir()
+(p/'3000D-CI(IPQ5000)_ART.bin').write_bytes(b'BROKEN')
+r=subprocess.run([sys.executable,str(C),'--root',str(T),'--apply'],capture_output=True,text=True)
+assert r.returncode==2 and '拒绝' in r.stdout and (p/'3000D-CI(IPQ5000)_ART.bin').is_file()
+shutil.rmtree(T,ignore_errors=True)
+print('  r29.65z ③ 归位脚本 dry-run/--apply/幂等/坏文件拒绝 四场景真跑 ✅')
+# ⑤ 65y 上传核验与清单冲突修复
+assert (R/'_交付/VS010-5.4-r29.65z-增量清单.txt').is_file()
+assert (R/'_交付/VS010-5.4-r29.65z-全包清单.txt').is_file()
+old=(R/'_交付/VS010-5.4-r29.65y-出包清单与大小.txt').read_text()
+assert '已废弃' in old and '增量清单.txt' in old
+tot=(R/'VS010-定制总日志.md').read_text()+(R/'README-VS010.md').read_text()+(R/'README.md').read_text()
+for k in ['r29.65z','8 项一致','9864','18040003','BDF ≠ ART','Settings → General','ec46e0e']:
+    assert k in tot,'总日志缺 '+k
+bd=(S/'boards/cmcc_mr3000d-ci/BOARD.md').read_text()
+assert 'r29.65z' in bd and '18040003' in bd
+pt=(S/'boards/cmcc_mr3000d-ci/PARTITIONS.md').read_text()
+assert 'r29.65z' in pt and 'mtd13' in pt
+print('  r29.65z ④ 65y 核验 / 清单拆分 / 三份日志按实际 / 板级实证 全在 ✅')
+# ⑥ 防漂移：编译链一字未动
+assert WF.count('body: |')==1 and WF[WF.index('  build:'):WF.index('  publish:')].count('- name:')==23
+assert "default: 'ported-3000d-5.4'" in WF
+assert 'Compare with upstream before build' in WF
+mf=[x for x in MAN.splitlines() if x.strip() and not x.startswith('#')]
+assert len(mf)==63
+rows=[l for l in (R/'vs010-custom/reference/boards/MANIFEST.sha256').read_text().splitlines() if l and not l.startswith('#') and '  ' in l]
+assert len(rows)==30,'板级 30 份清单被 ART 污染'
+for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
+    assert len(re.findall(r'^CONFIG_PACKAGE_[\w.\-]+=y$',(S/n).read_text(),re.M))==238,n
+assert hashlib.sha256((R/'vs010-custom/.github/workflows/build-source.yml').read_bytes()).hexdigest().startswith('781df06c8855')
+print('  r29.65z ⑤ 23 step / 3×238 包 / manifest 63 / 板级清单 30 / 留档 sha 全未动 ✅')
+PY65Z
+[ $? = 0 ] && ok 'r29.65z 65y 上传核验 · 3000D ART 实证归档 · 清单冲突修复' || bad 'r29.65z 缺项'
+
+[ "$F" = 0 ] && echo "RESULT: PASS —— 第 29.65z 次（配置注入链路核查 / 出厂 AX 归一 / 四口三层保证 / 固件标识 / 界面单排 / 配置前移 / 实机四问 / #34 散件自愈 / Actions 只留 5 次 · 相对线上 1f355b1 累积含 r29.64q/r/s）：① 核查旧口径是半关：r25 只把非 5G radio 写 disabled=1，vs010-wds-pair converge 对 2.4G iface 仍「保留普通 AP 本地覆盖」→ uci 里 2.4G iface 仍 enabled；② converge 补齐：遍历所有 wifi-device 非 5G 一律 disabled=1 + 2.4G 分支清残留 wds 标记后 iface 一并 disabled=1，5G 仍只留一个 WDS 回程 VAP（HT160/11axa/4addr），其余同 radio iface 关掉；③ vs010-mode apply() WDS 分支补一段把所有非 5G iface 也 disabled=1，与 converge 双保险，AP 模式双频一字不动；④ 首启 scrub（STAMP_OK=0 收敛一次）+ 面板保存 apply-config→converge 两路径共用，wifi-bringup 跳过 disabled radio、safe-reload 仍零 reload，不删段避免闭源 qca-wifi VAP 索引错乱；⑤ WDS 文案统一「2.4G 已关闭（仅 5G 桥接）」：设置台 / 装配模板 WDS·AP 两套替换 / 4 个演示页 / wds-pair status / 自检断言全同步；⑥ 前情全保留：首启清 192.168.1.1 统一 .241/22、10/20/30s 无线自愈快速复查、6 红项修完、完整时区名 ✅ Asia/Shanghai（IANA）打勾、AP 出厂 dhcp / 服务端全关 / 双界面大写 MB/s 流量、r29.64n 发布页动态期望 / r29.64m 环境分流 / r29.64l 日志收敛；🟢 编译链零改动：workflow sha 781df06c8855 / 238 包 / BDF / DTS / 1:wan / manifest 63 项 / 内核 config / rc.d 全未动" \
              || echo "RESULT: FAIL"
 exit $F

@@ -2,7 +2,7 @@
 # 格式：sha256  bytes  path  ← 来源
 # 校验：python3 vs010-custom/reference/boards/fetch-board-assets.py --check
 
-68507397fc862e8d7add61ac4846d9f30a7ee800755cddf662e6965526bb0e7d  11344  README.md  <- generated@r29.65u · 索引/说明/刷新脚本
+93c1ced3ea6cb374452cb8c0734934f86a61b7e6014a9c007b0ab67303f228f8  11769  README.md  <- generated@r29.65u · 索引/说明/刷新脚本 + r29.65z ART 指针
 e220c589517817e0f3ebb5e0c67361fd01e540fc62e70253d85c683f99cd4c22  14185  common/11-ath11k-caldata.6.x  <- local@r29.65t · 6.x caldata 留档
 779da0ff114963d17c0f0cabcb80af6949071d241e733abb770b4e8678aad049  569  common/11-ath11k-caldata.r1-5.4  <- local@r29.65t · 5.4 caldata 留档
 45d1892fcbd3cb130fceb57c0196a4fb5b8c5f4d1f25b797fd16173e03ec5687  16113  common/ipq-wifi.Makefile.openwrt  <- downloaded@openwrt 60c7bca644dd / package/firmware/ipq-wifi/Makefile
@@ -12,7 +12,7 @@ d4dd490a94217ed58903902962f3d76e552abe44fa17625ec0ea2aae48a68b03  33557  common/
 76194d62979742c20e4addcbcd0e90b51092e6a2ae0986f59ccb1e316e2cd240  131156  mr3000d-ci/5.4-line/board-cmcc_mr3000d-ci.ipq5018  <- generated@r29.65w · 移植生成：5.4 容器头 + 官方 3000D payload
 56ef3da4f28f94a6d77b5a037e09827c876a152f27ef14edbfd97abb9367ed6b  131156  mr3000d-ci/5.4-line/board-cmcc_mr3000d-ci.qcn6122  <- generated@r29.65w · 移植生成：5.4 容器头 + 官方 3000D payload
 2d179ecff7dd498091644a6b0576db6b6127334c14991a17781fe91d35d8a2f4  3716  mr3000d-ci/5.4-line/build-3000d-5.4-bdf.py  <- generated@r29.65w · 移植生成：5.4 容器头 + 官方 3000D payload
-6ad2cdbae3c961ae182dc603ab31fdeaa5899b833628b90c134b0549c8bd8dde  2286  mr3000d-ci/README.md  <- generated@r29.65u · 索引/说明/刷新脚本
+f29e64a1445d4aa74e656deddf0d28be39730bd304d013034ebac3da1b32e9f9  2575  mr3000d-ci/README.md  <- generated@r29.65u · 索引/说明 + r29.65z ART 实证
 61d81cce410dcc113aee2088bf8c46f481dc1533ec89f93df5c528c4b2360b1a  131188  mr3000d-ci/official-6.x/board-cmcc_mr3000d-ci.ipq5018  <- downloaded@fqca 4b7ccdeadfc0 / board-cmcc_mr3000d-ci.ipq5018
 8f810c5ee16afe844e55845c1c5c78337dadc71aaada6623f54b4f063620b934  131188  mr3000d-ci/official-6.x/board-cmcc_mr3000d-ci.qcn6122  <- downloaded@fqca 4b7ccdeadfc0 / board-cmcc_mr3000d-ci.qcn6122
 7347864091d12c3da41b4ab05aea2b0f373fcc232b66ebd4d98f4734932d6ff2  7367  mr3000d-ci/official-6.x/ipq5018-mr3000d-ci.dts  <- downloaded@openwrt 60c7bca644dd / target/linux/qualcommax/dts/ipq5018-mr3000d-ci.dts

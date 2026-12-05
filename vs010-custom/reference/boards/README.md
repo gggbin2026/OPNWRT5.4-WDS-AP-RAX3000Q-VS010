@@ -162,3 +162,11 @@ vs010-custom/reference/boards/
   换口、`echo 0 > /etc/vs010/lan4` 回退）。
 - 🟢 既有链路一字未动：65v 三档行为 / 26 份备份 / 238 包 / FROZEN54 12 项 /
   manifest 63 / build 23 step / 6 job·12 份 / 出厂 AX / 留档 sha `781df06c…`。
+
+
+## r29.65z · 逐机 ART 备份（独立于本备份库）
+
+`vs010-custom/reference/art-backups/` 存放 3000D-CI 与第二台 VS010 的本机 ART
+（**逐机唯一、含 MAC、只读、不参与编译**），另有自己的 `MANIFEST.sha256` 与
+`verify-art-backups.py`。本目录 `MANIFEST.sha256` 仍是 **30 份板级资产**，不混入 ART，
+避免 `fetch-board-assets.py --check` 与 65w/65x 断言连锁判红。

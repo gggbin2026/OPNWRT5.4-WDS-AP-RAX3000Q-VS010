@@ -186,3 +186,9 @@ DTS / BDF / Device 定义 / caldata 共 **23 份已按 commit 锁定入库**，
   `MemAvailable` / `SUnreclaim` / `accelerated_count` / `retry_pct` 曲线为准。
 
 > 🔴 r29.65y：已修复 Actions #2 自检真失败（`verify.sh` 历史腰斩行 + 诊断段缺失）；完整自检 PASS 后再编译。
+
+> 🔴 **r29.65z**：65y 上传核验通过（9864 文件 / 共有 0 差异）；3000D 本机 ART 已只读归档到
+> `vs010-custom/reference/art-backups/`，`cleanup-art-root.py` 可归位根目录 `ATR文件/` 散件；
+> 直系上游 `ec46e0e` **0 条新提交**，编译链零改动。🔴 **仓库页 About 描述仍是上游 H3C 介绍**
+> —— 这不是文件，请到 **Settings → General → About → Description** 贴
+> `_交付/VS010-5.4-r29.65z-仓库About描述.txt`。完整 `sh tools/verify.sh` 已 PASS 第 29.65z 次。

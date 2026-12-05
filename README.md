@@ -192,3 +192,8 @@ DTS / BDF / Device 定义 / caldata 共 **23 份已按 commit 锁定入库**，
 > 直系上游 `ec46e0e` **0 条新提交**，编译链零改动。🔴 **仓库页 About 描述仍是上游 H3C 介绍**
 > —— 这不是文件，请到 **Settings → General → About → Description** 贴
 > `_交付/VS010-5.4-r29.65z-仓库About描述.txt`。完整 `sh tools/verify.sh` 已 PASS 第 29.65z 次。
+
+> 🔴 **r29.65aa**：6.18 迁移后「配置 / 界面 / 主题 / 设置」逐项核验通过（文件层一项没丢）；
+> 新增 `MIGRATION-CONTRACT.json` + `tools/verify-migration.py` + `tools/check-all.sh` 护栏，
+> 以后清空重传一键可查。🔴 **GitHub 网页级设置（About / Secrets / 权限 / 旧 Release 说明）
+> 不在 git 里，仍须手动核对** → `_交付/VS010-5.4-r29.65aa-仓库设置核对清单.md`。

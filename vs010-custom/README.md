@@ -81,3 +81,19 @@ sh verify.sh && git add -A && git commit -m "build" && git push
 
 
 固件标识 **WDS/AP（仿UBNT）**：编译产物名带 `WDS-AP-UBNT`、Release 名称标注、`/etc/vs010/product` + SSH banner、三界面侧栏与顶栏均可见。
+
+
+## r29.65aa · 迁移后完整性自检（6.18 → 5.4）
+
+```bash
+sh vs010-custom/sourcebuild/tools/check-all.sh
+# 或：python3 vs010-custom/sourcebuild/tools/verify-migration.py --check
+```
+
+`sourcebuild/MIGRATION-CONTRACT.json` 把配置 / 界面 / 主题 / 设置 / 工具共 100+ 项
+业务资产逐项锁 sha256，缺一项即判红。🔴 非文件类 GitHub 设置（About / Secrets /
+Actions 权限 / 旧 Release 说明）不在 git 里，清空仓库后须按
+`_交付/VS010-5.4-r29.65aa-仓库设置核对清单.md` 手动核对。
+
+唯一编译入口是**根级** `.github/workflows/vs010-build.yml`；
+`vs010-custom/.github/workflows/build-source.yml` 只是双机型历史留档，GitHub 不执行。

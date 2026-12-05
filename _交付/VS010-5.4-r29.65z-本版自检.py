@@ -4,7 +4,7 @@ import pathlib,re,hashlib,json,subprocess,sys
 R=pathlib.Path('.'); S=R/'vs010-custom/sourcebuild'
 AB=R/'vs010-custom/reference/art-backups'; D3=R/'vs010-custom/reference/boards/mr3000d-ci/art'
 V=(S/'tools/verify.sh').read_text()
-assert '第 29.65z 次' in V and 'r29.65z 缺项' in V
+assert ('第 29.65z 次' in V or '第 29.65aa 次' in V) and 'r29.65z 缺项' in V
 assert "rl=[l for l in VT.splitlines() if l.startswith('[ \"$F\" = 0 ] && echo \"RESULT: PASS')]" in V
 assert not any(l.strip()=='[ "$F" = 0 ] && echo "RESULT: PASS\')]' for l in V.splitlines())
 b=(AB/'3000D-CI_ART.bin').read_bytes(); J=json.loads((D3/'ART-布局核验.json').read_text())

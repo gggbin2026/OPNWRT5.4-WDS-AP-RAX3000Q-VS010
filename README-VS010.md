@@ -546,3 +546,59 @@ workflow / 238 包 ×3 / FROZEN54 12 项 / manifest 63 / 30 份板级资产 / BD
 and hardware research for H3C IPQ50xx routers…」）。这不是仓库文件，改文件无效：
 **Settings → General → About → Description** 贴
 `_交付/VS010-5.4-r29.65z-仓库About描述.txt` 里的本仓库文案。
+
+
+---
+
+## 🔧 VS010-5.4 r29.65aa · 6.18 迁移后「配置 / 界面 / 主题 / 设置」全量核验 + 契约护栏
+
+**用户问题**：咱不是从 6.18 迁移过来的吗？配置、界面、主题、相关设置是不是都迁过来了？
+（背景：6.18 迁移新仓库后发现配置丢失，要求再核验修复优化。）
+
+### ① 逐项点名结果：文件层**一项没丢**
+
+- **配置**：3 份 `.config.*` 各 238 包、`diy-part2.sh` 7 个硬必备包三份全在、
+  `autocore-arm` 全关；`files.manifest` **63 项 ↔ `files/` 63 实体 0 缺 0 多**；
+  `mode-exclude` / `variant/*.exclude` / `diy-part1/2.sh` / `files/etc/vs010/*` / 3 个 sysctl.d 全在。
+- **界面**：`www/{ap,bridge,ubnt}/index.html` + 门户 + 4 个 CGI + LuCI 3 controller / 7 view
+  （含 `sysauth.htm`）+ `variant/{portal.html,vs010-upgrade,variant-tune.py}` +
+  `vs010-custom/demo/` **25 项**预览与截图全在。
+- **主题**：`vendor/argon-2.4.3` 51 实体 / MANIFEST 52 项（50 必需 + 2 可选）、v2.4.3；
+  workflow 四段装配（Load → PYREWRITE → menu-argon.js → 合并 CSS）全在；
+  **启用链完整**：S18 注册 `luci.themes.UBNT` 并写 `mediaurlbase=/luci-static/vs010-ubnt`、
+  S99 白名单、`vs010-apply-config` 的 `theme.chosen`、`variant-tune.py` 登录卡片内嵌。
+- **设置**：11 个 init.d / 19 个 usr/sbin / caldata 偏移 / tick 四口自愈 / 静态 IP /
+  DHCP 全关 / WDS 2.4G 关闭 / 出厂 AX / IGMP·STP 全关 / `sysupgrade -c` / 🔴 ping 排查全在。
+- workflow 引用 **37 条 `sourcebuild/...` 路径全有实体**；Bridge step 三个软链目录全在。
+
+### ② 🔴 丢失感的真实来源（必须分清）
+
+1. **老 6.18 仓库不可访问**：`WDS-AP-5.4-VS010-RAX3000Q` / `gggbin2026-vs010-rax3000q-25.12`
+   `git ls-remote` 要求用户名、codeload `main`/`master` 全 404 → 私有或已删，
+   **无法逐字节对比 6.18 源仓库**。本轮基准 = 本仓库 65s~65z 历史全包清单 +
+   `verify.sh` 硬断言 + 新增迁移契约三方交叉，如实说明。
+2. **非文件类 GitHub 设置确实会丢**：About / Secrets / Variables / Actions 权限 /
+   Environments / 分支保护 / Pages / 旧 Release 说明 / run 历史与缓存 —— 不在 git 里，
+   任何全包带不回来。已出 `_交付/VS010-5.4-r29.65aa-仓库设置核对清单.md`（9 项逐项核对）。
+3. **两个易混淆入口**：`vs010-custom/.github/workflows/build-source.yml` 是双机型历史留档
+   （不在根 `.github/`，GitHub 不执行）；`.github/workflows/ci.yml` 是上游单测（PR 才触发）。
+   唯一编译入口是根级 `.github/workflows/vs010-build.yml`。
+
+### ③ 本轮修复优化（以后再丢能立刻发现）
+
+- 🆕 `MIGRATION-CONTRACT.json`：**211 项业务资产**逐项锁 sha256 + 大小，11 组关键开关 +
+  8 组结构断言，并写明「哪些非文件类设置无法由仓库恢复」。
+- 🆕 `tools/verify-migration.py --check / --report`：离线逐项校验；负例真跑
+  （删 `files/www/ubnt/index.html` → `rc=1` 报精确路径）。
+- 🆕 `tools/check-all.sh`：一键 `verify.sh` → 迁移契约 → boards 30 → ART 2。
+- 🆕 仓库设置核对清单 + 刷前说明 + 核验报告。
+- `verify.sh` 推进 `第 29.65aa 次`，新增 65aa 段真跑契约与防漂移。
+
+🟢 **编译链一字未动**：workflow / 238 包 ×3 / FROZEN54 12 项 / manifest 63 /
+板级 30 / ART 2 / BDF / 三套仿 UBNT 界面 / 出厂 AX / 默认 `ported-3000d-5.4` /
+meta 上游比对 / 🔴 网口 ping 排查标红 —— 全是 65z 终态。
+
+### ④ 编译前上游比对
+
+`git ls-remote FlyFish-go/H3C-RT3000-Product-R1 main` → **`ec46e0e179bc…`**，
+与 `REPO_REF` 一致，**0 条新提交**（截止 2026-12-05），无需先修即可编译。

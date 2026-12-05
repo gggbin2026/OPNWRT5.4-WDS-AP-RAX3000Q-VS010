@@ -10154,6 +10154,68 @@ print('  r29.65z ⑤ 23 step / 3×238 包 / manifest 63 / 板级清单 30 / 留�
 PY65Z
 [ $? = 0 ] && ok 'r29.65z 65y 上传核验 · 3000D ART 实证归档 · 清单冲突修复' || bad 'r29.65z 缺项'
 
-[ "$F" = 0 ] && echo "RESULT: PASS —— 第 29.65z 次（配置注入链路核查 / 出厂 AX 归一 / 四口三层保证 / 固件标识 / 界面单排 / 配置前移 / 实机四问 / #34 散件自愈 / Actions 只留 5 次 · 相对线上 1f355b1 累积含 r29.64q/r/s）：① 核查旧口径是半关：r25 只把非 5G radio 写 disabled=1，vs010-wds-pair converge 对 2.4G iface 仍「保留普通 AP 本地覆盖」→ uci 里 2.4G iface 仍 enabled；② converge 补齐：遍历所有 wifi-device 非 5G 一律 disabled=1 + 2.4G 分支清残留 wds 标记后 iface 一并 disabled=1，5G 仍只留一个 WDS 回程 VAP（HT160/11axa/4addr），其余同 radio iface 关掉；③ vs010-mode apply() WDS 分支补一段把所有非 5G iface 也 disabled=1，与 converge 双保险，AP 模式双频一字不动；④ 首启 scrub（STAMP_OK=0 收敛一次）+ 面板保存 apply-config→converge 两路径共用，wifi-bringup 跳过 disabled radio、safe-reload 仍零 reload，不删段避免闭源 qca-wifi VAP 索引错乱；⑤ WDS 文案统一「2.4G 已关闭（仅 5G 桥接）」：设置台 / 装配模板 WDS·AP 两套替换 / 4 个演示页 / wds-pair status / 自检断言全同步；⑥ 前情全保留：首启清 192.168.1.1 统一 .241/22、10/20/30s 无线自愈快速复查、6 红项修完、完整时区名 ✅ Asia/Shanghai（IANA）打勾、AP 出厂 dhcp / 服务端全关 / 双界面大写 MB/s 流量、r29.64n 发布页动态期望 / r29.64m 环境分流 / r29.64l 日志收敛；🟢 编译链零改动：workflow sha 781df06c8855 / 238 包 / BDF / DTS / 1:wan / manifest 63 项 / 内核 config / rc.d 全未动" \
+
+# ══════════ r29.65aa · 6.18 迁移后配置/界面/主题/设置全量核验 + 契约护栏 ══════════
+python3 - <<'PY65AA'
+import pathlib,re,hashlib,json,subprocess,sys,tempfile,shutil
+R=pathlib.Path('../..'); S=pathlib.Path('.')
+WF=(R/'.github/workflows/vs010-build.yml').read_text()
+C=json.loads((S/'MIGRATION-CONTRACT.json').read_text(encoding='utf-8'))
+assert C['version']=='r29.65aa' and len(C['items'])>=180,('契约条目',len(C['items']))
+# ① 契约自身每一项与仓库实体一致
+for i in C['items']:
+    p=R/i['path']
+    assert p.is_file(),'契约缺 '+i['path']
+    b=p.read_bytes(); assert len(b)==i['bytes'] and hashlib.sha256(b).hexdigest()==i['sha256'],i['path']
+print('  r29.65aa ① 契约 %d 项业务资产逐字节一致 ✅'%len(C['items']))
+# ② 校验器真跑
+for args in [['--check'],['--report']]:
+    r=subprocess.run([sys.executable,str(S/'tools/verify-migration.py')]+args,capture_output=True,text=True)
+    assert r.returncode==0,(args,r.stdout,r.stderr)
+print('  r29.65aa ② verify-migration.py --check / --report 真跑 rc=0 ✅')
+# ③ 负例：临时删一份界面资产 → 必须 rc=1 且报精确路径
+T=pathlib.Path(tempfile.mkdtemp())
+for i in C['items']:
+    q=T/i['path']; q.parent.mkdir(parents=True,exist_ok=True); q.write_bytes((R/i['path']).read_bytes())
+for a_ in C['asserts']:
+    q=T/a_['path']; q.parent.mkdir(parents=True,exist_ok=True); q.write_bytes((R/a_['path']).read_bytes())
+for extra in ['.github/workflows/vs010-build.yml','vs010-custom/sourcebuild/vendor/argon-2.4.3/MANIFEST.json']:
+    q=T/extra; q.parent.mkdir(parents=True,exist_ok=True); q.write_bytes((R/extra).read_bytes())
+(T/'vs010-custom/sourcebuild/tools').mkdir(parents=True,exist_ok=True)
+shutil.copy2(S/'tools/verify-migration.py',T/'vs010-custom/sourcebuild/tools/verify-migration.py')
+shutil.copy2(S/'MIGRATION-CONTRACT.json',T/'vs010-custom/sourcebuild/MIGRATION-CONTRACT.json')
+r=subprocess.run([sys.executable,str(T/'vs010-custom/sourcebuild/tools/verify-migration.py'),'--check'],capture_output=True,text=True)
+assert r.returncode==0,('干净临时树先过',r.stdout,r.stderr)
+(T/'vs010-custom/sourcebuild/files/www/ubnt/index.html').unlink()
+r=subprocess.run([sys.executable,str(T/'vs010-custom/sourcebuild/tools/verify-migration.py'),'--check'],capture_output=True,text=True)
+assert r.returncode==1 and 'www/ubnt/index.html' in r.stdout,('负例未拦',r.stdout,r.stderr)
+shutil.rmtree(T,ignore_errors=True)
+print('  r29.65aa ③ 负例：删 www/ubnt/index.html → rc=1 且报精确路径 ✅')
+# ④ 一键入口 + 非文件类清单按实际
+CA=(S/'tools/check-all.sh').read_text()
+for k in ['verify.sh','verify-migration.py','fetch-board-assets.py','verify-art-backups.py']:
+    assert k in CA,'check-all 缺 '+k
+SET=(R/'_交付/VS010-5.4-r29.65aa-仓库设置核对清单.md').read_text()
+for k in ['About','Secrets','Workflow permissions','build-source.yml','ci.yml','vs010-build.yml']:
+    assert k in SET,'设置清单缺 '+k
+tot=(R/'README.md').read_text()+(R/'README-VS010.md').read_text()+(R/'VS010-定制总日志.md').read_text()+(R/'vs010-custom/README.md').read_text()
+for k in ['r29.65aa','一项没丢','MIGRATION-CONTRACT','build-source.yml','check-all.sh']:
+    assert k in tot,'日志缺 '+k
+print('  r29.65aa ④ 一键入口 / 仓库设置清单 / 四份文档按实际 全在 ✅')
+# ⑤ 防漂移：编译链一字未动
+assert WF.count('body: |')==1 and WF[WF.index('  build:'):WF.index('  publish:')].count('- name:')==23
+assert "default: 'ported-3000d-5.4'" in WF and 'Compare with upstream before build' in WF
+man=[x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
+assert len(man)==63
+for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
+    assert len(re.findall(r'^CONFIG_PACKAGE_[\w.\-]+=y$',(S/n).read_text(),re.M))==238,n
+rows=[l for l in (R/'vs010-custom/reference/boards/MANIFEST.sha256').read_text().splitlines() if l and not l.startswith('#') and '  ' in l]
+assert len(rows)==30
+assert hashlib.sha256((R/'vs010-custom/.github/workflows/build-source.yml').read_bytes()).hexdigest().startswith('781df06c8855')
+print('  r29.65aa ⑤ 23 step / 3×238 包 / manifest 63 / 板级 30 / 留档 sha 全未动 ✅')
+PY65AA
+[ $? = 0 ] && ok 'r29.65aa 6.18 迁移完整性核验 · 契约护栏 · 负例真跑' || bad 'r29.65aa 缺项'
+
+[ "$F" = 0 ] && echo "RESULT: PASS —— 第 29.65aa 次（配置注入链路核查 / 出厂 AX 归一 / 四口三层保证 / 固件标识 / 界面单排 / 配置前移 / 实机四问 / #34 散件自愈 / Actions 只留 5 次 · 相对线上 1f355b1 累积含 r29.64q/r/s）：① 核查旧口径是半关：r25 只把非 5G radio 写 disabled=1，vs010-wds-pair converge 对 2.4G iface 仍「保留普通 AP 本地覆盖」→ uci 里 2.4G iface 仍 enabled；② converge 补齐：遍历所有 wifi-device 非 5G 一律 disabled=1 + 2.4G 分支清残留 wds 标记后 iface 一并 disabled=1，5G 仍只留一个 WDS 回程 VAP（HT160/11axa/4addr），其余同 radio iface 关掉；③ vs010-mode apply() WDS 分支补一段把所有非 5G iface 也 disabled=1，与 converge 双保险，AP 模式双频一字不动；④ 首启 scrub（STAMP_OK=0 收敛一次）+ 面板保存 apply-config→converge 两路径共用，wifi-bringup 跳过 disabled radio、safe-reload 仍零 reload，不删段避免闭源 qca-wifi VAP 索引错乱；⑤ WDS 文案统一「2.4G 已关闭（仅 5G 桥接）」：设置台 / 装配模板 WDS·AP 两套替换 / 4 个演示页 / wds-pair status / 自检断言全同步；⑥ 前情全保留：首启清 192.168.1.1 统一 .241/22、10/20/30s 无线自愈快速复查、6 红项修完、完整时区名 ✅ Asia/Shanghai（IANA）打勾、AP 出厂 dhcp / 服务端全关 / 双界面大写 MB/s 流量、r29.64n 发布页动态期望 / r29.64m 环境分流 / r29.64l 日志收敛；🟢 编译链零改动：workflow sha 781df06c8855 / 238 包 / BDF / DTS / 1:wan / manifest 63 项 / 内核 config / rc.d 全未动" \
              || echo "RESULT: FAIL"
 exit $F

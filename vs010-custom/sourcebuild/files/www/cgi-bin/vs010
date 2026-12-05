@@ -1,0 +1,59 @@
+#!/bin/sh
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+# 只读状态 JSON：/bridge/ 与 /ap/ 两个页面共用
+echo 'Content-Type: application/json; charset=utf-8'; echo
+j(){ printf '"%s":"%s"' "$1" "$(printf '%s' "$2" | sed 's/"/\\"/g')"; }
+PORT_JSON=$(/usr/sbin/portstat --json 2>/dev/null | sed -n 's/^{"ports":\[\(.*\)\]}$/\1/p')
+[ -z "$PORT_JSON" ] && PORT_JSON=''
+RADIOS=0
+for p in /sys/class/ieee80211/phy*; do [ -d "$p" ] && RADIOS=$((RADIOS+1)); done
+BDF=0
+for f in /lib/firmware/IPQ5018/bdwlan.b10 /lib/firmware/IPQ5018/qcn6122/bdwlan.b60; do
+  [ -s "$f" ] && BDF=$((BDF+1)); done
+STACK='unknown'
+lsmod 2>/dev/null | grep -qiE 'qca_ol|wifi_3_0|ipq_cnss2' && STACK='qca-wifi 闭源 (5.4.213 满血)'
+SSIDS=$(uci show wireless 2>/dev/null | sed -n 's/.*\.ssid=//p' | tr -d "'" | tr '\n' ' ')
+TTYD='未装'
+[ -x /etc/init.d/ttyd ] && { /etc/init.d/ttyd enabled 2>/dev/null && TTYD='已启用' || TTYD='已装未启用'; }
+printf '{'
+j mode "$(cat /etc/vs010/mode 2>/dev/null || echo wds)"; printf ','
+j model "$(cat /etc/firmware_model 2>/dev/null || echo unknown)"; printf ','
+j kernel "$(uname -r 2>/dev/null || echo '?')"; printf ','
+j stack "$STACK"; printf ','
+j build "$(cat /etc/firmware_build 2>/dev/null || echo unknown)"; printf ','
+# ★ r29.65i 链路修复：门户 / 系统界面共用的状态源原来只读 uci.ipaddr。
+#   AP 出厂 proto=dhcp（自动获取）时 uci 里要么是空、要么只是回落值 .241，
+#   界面会一直【假显示 172.10.10.241】；apstatus 早在 r29.64o 已改运行态，
+#   这个共用 CGI 漏了 → 两套界面口径不一致。改读 br-lan 真实地址 + 前缀换算。
+RIP=$(ip -4 -o addr show br-lan scope global 2>/dev/null \
+      | awk '{print $4}' | grep -v '^169\.254\.' | head -1)
+RADDR=${RIP%%/*}; RPREFIX=${RIP##*/}
+[ -n "$RADDR" ] || RADDR=$(uci -q get network.lan.ipaddr 2>/dev/null || echo 172.10.10.241)
+[ -n "$RPREFIX" ] || RPREFIX=22
+RMASK=''; _p=$RPREFIX; _i=0
+while [ "$_i" -lt 4 ]; do
+  if [ "$_p" -ge 8 ]; then _b=255; else _b=$((256 - (1 << (8 - _p)))); fi
+  [ "$_b" -lt 0 ] && _b=0; [ "$_b" -gt 255 ] && _b=255
+  RMASK="$RMASK${RMASK:+.}$_b"
+  _p=$((_p - 8)); [ "$_p" -lt 0 ] && _p=0
+  _i=$((_i + 1))
+done
+PROTO=$(uci -q get network.lan.proto 2>/dev/null || echo static)
+j ip "$RADDR"; printf ','
+j admin_ip "$RADDR"; printf ','        # ubnt 系统界面的 net.admin_ip / j.admin_ip
+j netmask "$RMASK"; printf ','
+j proto "$PROTO"; printf ','            # ubnt 的「IP 获取方式」，不再 fallback 假 static
+j dhcp_server "off"; printf ','         # 全模式永久关，显式给 JSON，别靠前端兜底
+j stp "0"; printf ','   # r29.61 STP_PERMANENT_OFF：恒 0
+j ttyd "$TTYD"; printf ','
+j ntp "$(cat /etc/vs010/ntp.interval 2>/dev/null || echo 300) 秒循环 / $(cat /etc/vs010/ntp.round 2>/dev/null || echo 0) 轮"; printf ','
+j snooping "$(uci -q get dhcp-guard.main.mode 2>/dev/null || echo monitor) / $(cat /etc/vs010/snooping.state 2>/dev/null | tr -d '\n' || echo 待扫描)"; printf ','
+j pairing "$(cat /etc/vs010/role 2>/dev/null || echo unknown) / peer=$(cat /etc/vs010/peer 2>/dev/null || echo 未发现)"; printf ','
+j ipv6 "$(uci -q get network.lan.ipv6 2>/dev/null || echo 0)  (0=已关)"; printf ','
+j ssid "$SSIDS"; printf ','
+MEM_AVAIL=$(awk '/^MemAvailable:/{printf "%.0f",$2/1024}' /proc/meminfo 2>/dev/null || echo 0)
+MEM_TOTAL=$(awk '/^MemTotal:/{printf "%.0f",$2/1024}' /proc/meminfo 2>/dev/null || echo 0)
+LOW=0; [ -f /etc/sysctl.d/99-vs010-lowmem.conf ] && LOW=1
+printf '"radios":%s,"bdf":%s,' "$RADIOS" "$BDF"
+printf '"mem_avail":%s,"mem_total":%s,"lowmem":%s,"ports":[%s]' "$MEM_AVAIL" "$MEM_TOTAL" "$LOW" "$PORT_JSON"
+printf '}\n'

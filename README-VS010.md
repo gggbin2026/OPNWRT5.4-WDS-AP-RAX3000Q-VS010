@@ -455,3 +455,43 @@ build 23 step / 6 job·12 份 / 三套仿 UBNT 界面 / 出厂 AX /
 ⚠️ **如实边界**：本轮是仓库文件层修复与真跑自检，**沙盒没跑真实 `make`、没实机刷入**；
 `ported-3000d-5.4` 的 6.x payload 与 5.4 闭源栈兼容性**仍未实机验证**，
 无线起不来 → Actions 重编 `board_bdf=stable` 回退。3000D-CI 仍是实验板级，刷前 TTL 在手边。
+
+
+---
+
+## 🔧 VS010-5.4 r29.65y · 修复 Actions #2「自检真失败，拒绝编译」
+
+**现象**：Run `47488899184`（`badfee8`）6 个 build job 全在自检 gate 挂，
+`[verify] 自检真失败（两轮均 RESULT: FAIL，rc=1/1）`，连 `make` 都没开始。
+
+**根因（真跑复现，非猜测）**：`vs010-custom/sourcebuild/tools/verify.sh` 里
+r29.64k 段的一行 Python 被 **65n 轮次误插 1162 行新段**拦腰斩断——
+
+```
+L6988  rl=[l for l in VT.splitlines() if l.startswith('      ← 字符串没闭合
+L6989..L8150   ← 65n 第一处 / 65o / 65p / 65q / 65r / 65s / 65t / 65u / 65v / 65w / 65x 段被插在这里
+L8151  [ "$F" = 0 ] && echo "RESULT: PASS')]   ← 原字符串的另半截
+L8218  PY64K                                    ← heredoc 直到这里才闭合
+```
+
+后果：`PY64K` heredoc 把 65n~65x **全部吞掉（从未执行）**，Python 因
+`SyntaxError: unterminated string literal` 退出 → `r29.64k 缺项`；
+同时 L8220 之后那段 r29.65n 断言 `'配置注入链路验收（r29.65n）' in vs010-wifi-check`
+因诊断段缺失 → `r29.65n 缺项`。两处 `bad` → `F=1` → 两轮 `RESULT: FAIL`。
+
+🔴 **为什么之前没发现**：r29.65m~65x 每轮都只按 `# ══════════` 标记抽「分段」真跑，
+这两处破损段没有该标记（一个被吞、一个在 L8220 后），**从没跑过完整 `sh tools/verify.sh`**。
+本轮改为完整跑内层单遍（`VS010_VERIFY_NOWRAP=1`）复现并迭代到 PASS。
+
+**修复**：
+1. 把 L6988 + L8151 接回完整一行 `rl=[l for l in VT.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]`；
+2. 把误插的 65n~65x 段**整体挪到 `PY64K` 闭合之后**，作为正常 shell 段执行
+   —— 至此 verify.sh 才真正完整覆盖 r29.64a~r29.65x；
+3. `vs010-wifi-check` 补「配置注入链路验收（r29.65n）」只读诊断段（不 reload、不写 overlay、不新增常驻）；
+4. `RESULT` 次数推进 65y，新增 65y 段真跑核验修复本身 + 防漂移。
+
+🟢 **编译链一字未动**：workflow / 238 包 ×3 / FROZEN54 12 项 / manifest 63 /
+BDF 备份库 / 三套仿 UBNT 界面 / 出厂 AX / 默认 `ported-3000d-5.4` /
+直系上游锁 `ec46e0e` / meta 编译前上游比对 / 网口 ping 排查标红。
+
+⚠️ 本轮只修自检，不产出固件；沙盒完整跑 `verify.sh` 内层到 `RESULT: PASS` 为准。

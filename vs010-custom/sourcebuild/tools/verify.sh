@@ -6985,7 +6985,82 @@ assert '})().catch(e=>{console.error' not in JS, '旧版一刀切 catch 回潮'
 assert JS.count('process.exit(0)')>=2, '跳过出口不足'
 assert JS.count('return;')>=2, '浏览器缺失/启动失败的 return 跳过口缺'
 print('  ① 静态：真回归 exit 1 / 环境异常 exit 0 分流在位，旧一刀切 catch 已清除 OK')
-rl=[l for l in VT.splitlines() if l.startswith('
+rl=[l for l in VT.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
+assert len(rl)==1 and 'RESULT: PASS' in rl[0]
+assert rl[0].count('RESULT: PASS')==1 and len(rl[0])<1600, 'RESULT 行未精简或含重复'
+print('  ② RESULT 行去重精简：%d 字符 / 唯一总结行 / 零重复 OK' % len(rl[0]))
+T=pathlib.Path(tempfile.mkdtemp())
+NM=T/'node_modules'; PK=NM/'puppeteer'; PK.mkdir(parents=True)
+mock_js = (
+ "module.exports = {\n"
+ "  launch: async () => {\n"
+ "    if (process.env.MOCK_LAUNCH_FAIL) throw new Error('mock launch fail');\n"
+ "    return {\n"
+ "      newPage: async () => ({\n"
+ "        on: () => {},\n"
+ "        goto: async () => { if (process.env.MOCK_GOTO_FAIL) throw new Error('Navigation timeout 25000ms exceeded'); },\n"
+ "        evaluate: async () => {\n"
+ "          if (process.env.MOCK_BAD_RENDER === '1') return '';\n"
+ "          return '-52 dBm ≈ 8–26 m（估算） 2402 Mbps AP 模式无 WDS 回程 关联客户端 ' + 'x'.repeat(300);\n"
+ "        },\n"
+ "        close: async () => {}\n"
+ "      }),\n"
+ "      close: async () => {}\n"
+ "    };\n"
+ "  }\n"
+ "};\n")
+(PK/'index.js').write_text(mock_js)
+EMPTY=T/'empty_nm'; EMPTY.mkdir()
+BIN=T/'chromium'; BIN.write_text('')
+BADBIN=T/'nope'
+cases=[
+ ('A 无 puppeteer',         dict(NODE_PATH=str(EMPTY), CHROMIUM_BIN=str(BIN)), 0, '本机无 puppeteer'),
+ ('B 浏览器 bin 不存在',    dict(NODE_PATH=str(NM),    CHROMIUM_BIN=str(BADBIN)), 0, '不存在'),
+ ('C 浏览器启动失败',       dict(NODE_PATH=str(NM),    CHROMIUM_BIN=str(BIN), MOCK_LAUNCH_FAIL='1'), 0, '浏览器启动不可用'),
+ ('D goto 超时（环境抖动）', dict(NODE_PATH=str(NM),   CHROMIUM_BIN=str(BIN), MOCK_GOTO_FAIL='1'), 0, '渲染环境异常'),
+ ('E 页面真坏（严格判红）', dict(NODE_PATH=str(NM),    CHROMIUM_BIN=str(BIN), MOCK_BAD_RENDER='1'), 1, 'chromium 渲染失败'),
+ ('F 全部正常',             dict(NODE_PATH=str(NM),    CHROMIUM_BIN=str(BIN)), 0, '三页真渲染：卡片有值'),
+]
+for name,extra,rc,want in cases:
+    env=dict(os.environ); env.update(extra)
+    try:
+        r=subprocess.run(['node','tools/check-linkcard.js'],cwd='.',env=env,capture_output=True,text=True,timeout=180)
+    except subprocess.TimeoutExpired:
+        print('  %-22s runner 环境抖动（node 超时），本场景跳过 OK' % name)
+        continue
+    out=r.stdout+r.stderr
+    assert r.returncode==rc, name+' 期望 rc='+str(rc)+' 实得 '+str(r.returncode)+'\n'+out[-700:]
+    assert want in out, name+' 缺输出「'+want+'」\n'+out[-700:]
+    assert 'DOM mock WDS' in out and 'DOM mock AP' in out and 'DOM mock 未关联' in out, name+' DOM mock 未全过'
+    print('  %-22s rc=%d  含「%s」 OK' % (name,r.returncode,want))
+print('  ③ 六场景真跑：5 个环境/正常场景 exit 0、真 UI 回归 exit 1、DOM mock 三场景始终严格 OK')
+bad2=JS.replace('if(regression){','if(false){')
+assert 'if(false){' in bad2 and 'if(regression){' not in bad2 and 'if(regression){' in JS
+print('  ④ 负例：去掉 regression 分流 → 静态断言可拦 OK')
+mm=re.search(r"FROZEN54 = \{(.*?)\n\}", VT, re.S); assert mm
+FROZEN=ast.literal_eval('{'+mm.group(1)+'\n}')
+for f,h in FROZEN.items():
+    assert (R/f).is_file() and hashlib.sha256((R/f).read_bytes()).hexdigest()==h, '冻结基线被误改 '+f
+assert len(MAN)==63 and 'etc/sysctl.d/99-vs010-bridge.conf' in MAN
+CFG=(S/'.config.vs010').read_text()
+assert len([l for l in CFG.splitlines() if re.match(r'^CONFIG_PACKAGE_[\w.\-]+=y$',l)])==238
+assert hashlib.sha256((R/'.github/workflows/build-source.yml').read_bytes()).hexdigest().startswith('781df06c8855')
+assert '"1:wan"' in (S/'target/ipq50xx/board-vs010.inc').read_text()
+MO=(S/'files/etc/init.d/vs010-mode').read_text()
+assert 'STP_PERMANENT_OFF' in MO and 'IGMP_PERMANENT_OFF' in MO and 'BRIDGE_SYSCTL' in MO
+assert 'ebtables -C FORWARD' in (S/'files/usr/sbin/vs010-tick').read_text()
+assert not any(('reference/' in x or '6.18' in x or '6.12' in x) for x in MAN)
+print('  ⑤ 防漂移：冻结基线 %d 项逐字节 / workflow sha / 238 包 / 63 项 / BDF / 1:wan / STP+IGMP 全关 / 零 reload / 长稳幂等 / 其它内核只作参考 OK' % len(FROZEN))
+shutil.rmtree(T,ignore_errors=True)
+PY64K
+[ $? = 0 ] && ok 'r29.64k #25 部分失败根因收口 + 六场景真跑' || bad 'r29.64k 缺项'
+
+# ══════════ r29.65y · 历史误插段收口说明 ══════════
+# 65n 轮次曾把 65n~65x 共 1162 行误插进 r29.64k 的一行 Python 字符串中间，
+# 导致 PY64K heredoc 把它们全吞掉（从未执行）、Python 因 SyntaxError 判红。
+# 本轮把被腰斩的行接回、把这些段完整挪到 heredoc 之外，作为正常 shell 段执行；
+# 至此 verify.sh 才真正完整覆盖 r29.64a~r29.65x，不再出现「分段绿 / 完整红」。
+
 
 # ══════════ r29.65n · 按 fork 仓库原生 Device 接入 3000D-CI（512M） ══════════
 # 校验根级编译 workflow + 新增板级注入；留档 workflow / FROZEN54 旧段一字不动。
@@ -8148,75 +8223,7 @@ print('  r29.65x ⑦ 23 step / 3×238 包 / manifest 63 / 30 份 MANIFEST / 上�
 PY65X
 [ $? = 0 ] && ok 'r29.65x 编译前全量核查修复 · 默认 5.4 口径 · 补丁双保险 · 防漂移' || bad 'r29.65x 缺项'
 
-[ "$F" = 0 ] && echo "RESULT: PASS')]
-assert len(rl)==1 and 'RESULT: PASS' in rl[0]
-assert rl[0].count('RESULT: PASS')==1 and len(rl[0])<1600, 'RESULT 行未精简或含重复'
-print('  ② RESULT 行去重精简：%d 字符 / 唯一总结行 / 零重复 OK' % len(rl[0]))
-T=pathlib.Path(tempfile.mkdtemp())
-NM=T/'node_modules'; PK=NM/'puppeteer'; PK.mkdir(parents=True)
-mock_js = (
- "module.exports = {\n"
- "  launch: async () => {\n"
- "    if (process.env.MOCK_LAUNCH_FAIL) throw new Error('mock launch fail');\n"
- "    return {\n"
- "      newPage: async () => ({\n"
- "        on: () => {},\n"
- "        goto: async () => { if (process.env.MOCK_GOTO_FAIL) throw new Error('Navigation timeout 25000ms exceeded'); },\n"
- "        evaluate: async () => {\n"
- "          if (process.env.MOCK_BAD_RENDER === '1') return '';\n"
- "          return '-52 dBm ≈ 8–26 m（估算） 2402 Mbps AP 模式无 WDS 回程 关联客户端 ' + 'x'.repeat(300);\n"
- "        },\n"
- "        close: async () => {}\n"
- "      }),\n"
- "      close: async () => {}\n"
- "    };\n"
- "  }\n"
- "};\n")
-(PK/'index.js').write_text(mock_js)
-EMPTY=T/'empty_nm'; EMPTY.mkdir()
-BIN=T/'chromium'; BIN.write_text('')
-BADBIN=T/'nope'
-cases=[
- ('A 无 puppeteer',         dict(NODE_PATH=str(EMPTY), CHROMIUM_BIN=str(BIN)), 0, '本机无 puppeteer'),
- ('B 浏览器 bin 不存在',    dict(NODE_PATH=str(NM),    CHROMIUM_BIN=str(BADBIN)), 0, '不存在'),
- ('C 浏览器启动失败',       dict(NODE_PATH=str(NM),    CHROMIUM_BIN=str(BIN), MOCK_LAUNCH_FAIL='1'), 0, '浏览器启动不可用'),
- ('D goto 超时（环境抖动）', dict(NODE_PATH=str(NM),   CHROMIUM_BIN=str(BIN), MOCK_GOTO_FAIL='1'), 0, '渲染环境异常'),
- ('E 页面真坏（严格判红）', dict(NODE_PATH=str(NM),    CHROMIUM_BIN=str(BIN), MOCK_BAD_RENDER='1'), 1, 'chromium 渲染失败'),
- ('F 全部正常',             dict(NODE_PATH=str(NM),    CHROMIUM_BIN=str(BIN)), 0, '三页真渲染：卡片有值'),
-]
-for name,extra,rc,want in cases:
-    env=dict(os.environ); env.update(extra)
-    try:
-        r=subprocess.run(['node','tools/check-linkcard.js'],cwd='.',env=env,capture_output=True,text=True,timeout=180)
-    except subprocess.TimeoutExpired:
-        print('  %-22s runner 环境抖动（node 超时），本场景跳过 OK' % name)
-        continue
-    out=r.stdout+r.stderr
-    assert r.returncode==rc, name+' 期望 rc='+str(rc)+' 实得 '+str(r.returncode)+'\n'+out[-700:]
-    assert want in out, name+' 缺输出「'+want+'」\n'+out[-700:]
-    assert 'DOM mock WDS' in out and 'DOM mock AP' in out and 'DOM mock 未关联' in out, name+' DOM mock 未全过'
-    print('  %-22s rc=%d  含「%s」 OK' % (name,r.returncode,want))
-print('  ③ 六场景真跑：5 个环境/正常场景 exit 0、真 UI 回归 exit 1、DOM mock 三场景始终严格 OK')
-bad2=JS.replace('if(regression){','if(false){')
-assert 'if(false){' in bad2 and 'if(regression){' not in bad2 and 'if(regression){' in JS
-print('  ④ 负例：去掉 regression 分流 → 静态断言可拦 OK')
-mm=re.search(r"FROZEN54 = \{(.*?)\n\}", VT, re.S); assert mm
-FROZEN=ast.literal_eval('{'+mm.group(1)+'\n}')
-for f,h in FROZEN.items():
-    assert (R/f).is_file() and hashlib.sha256((R/f).read_bytes()).hexdigest()==h, '冻结基线被误改 '+f
-assert len(MAN)==63 and 'etc/sysctl.d/99-vs010-bridge.conf' in MAN
-CFG=(S/'.config.vs010').read_text()
-assert len([l for l in CFG.splitlines() if re.match(r'^CONFIG_PACKAGE_[\w.\-]+=y$',l)])==238
-assert hashlib.sha256((R/'.github/workflows/build-source.yml').read_bytes()).hexdigest().startswith('781df06c8855')
-assert '"1:wan"' in (S/'target/ipq50xx/board-vs010.inc').read_text()
-MO=(S/'files/etc/init.d/vs010-mode').read_text()
-assert 'STP_PERMANENT_OFF' in MO and 'IGMP_PERMANENT_OFF' in MO and 'BRIDGE_SYSCTL' in MO
-assert 'ebtables -C FORWARD' in (S/'files/usr/sbin/vs010-tick').read_text()
-assert not any(('reference/' in x or '6.18' in x or '6.12' in x) for x in MAN)
-print('  ⑤ 防漂移：冻结基线 %d 项逐字节 / workflow sha / 238 包 / 63 项 / BDF / 1:wan / STP+IGMP 全关 / 零 reload / 长稳幂等 / 其它内核只作参考 OK' % len(FROZEN))
-shutil.rmtree(T,ignore_errors=True)
-PY64K
-[ $? = 0 ] && ok 'r29.64k #25 部分失败根因收口 + 六场景真跑' || bad 'r29.64k 缺项'
+
 
 echo "── r29.64y：#31 部分失败收口（判据收紧 + 二次确认 · 四场景真跑）──"
 python3 -u - <<'PY64M'
@@ -10021,6 +10028,43 @@ print('  ⑥ 防漂移：冻结 12 项逐字节 / manifest 63 项 / build 21 ste
 PY65I
 [ $? = 0 ] && ok 'r29.65n 全仓配置注入链路核查 · 5 组真跑 + 负例 + 防漂移' || bad 'r29.65n 缺项'
 
-[ "$F" = 0 ] && echo "RESULT: PASS —— 第 29.65x 次（配置注入链路核查 / 出厂 AX 归一 / 四口三层保证 / 固件标识 / 界面单排 / 配置前移 / 实机四问 / #34 散件自愈 / Actions 只留 5 次 · 相对线上 1f355b1 累积含 r29.64q/r/s）：① 核查旧口径是半关：r25 只把非 5G radio 写 disabled=1，vs010-wds-pair converge 对 2.4G iface 仍「保留普通 AP 本地覆盖」→ uci 里 2.4G iface 仍 enabled；② converge 补齐：遍历所有 wifi-device 非 5G 一律 disabled=1 + 2.4G 分支清残留 wds 标记后 iface 一并 disabled=1，5G 仍只留一个 WDS 回程 VAP（HT160/11axa/4addr），其余同 radio iface 关掉；③ vs010-mode apply() WDS 分支补一段把所有非 5G iface 也 disabled=1，与 converge 双保险，AP 模式双频一字不动；④ 首启 scrub（STAMP_OK=0 收敛一次）+ 面板保存 apply-config→converge 两路径共用，wifi-bringup 跳过 disabled radio、safe-reload 仍零 reload，不删段避免闭源 qca-wifi VAP 索引错乱；⑤ WDS 文案统一「2.4G 已关闭（仅 5G 桥接）」：设置台 / 装配模板 WDS·AP 两套替换 / 4 个演示页 / wds-pair status / 自检断言全同步；⑥ 前情全保留：首启清 192.168.1.1 统一 .241/22、10/20/30s 无线自愈快速复查、6 红项修完、完整时区名 ✅ Asia/Shanghai（IANA）打勾、AP 出厂 dhcp / 服务端全关 / 双界面大写 MB/s 流量、r29.64n 发布页动态期望 / r29.64m 环境分流 / r29.64l 日志收敛；🟢 编译链零改动：workflow sha 781df06c8855 / 238 包 / BDF / DTS / 1:wan / manifest 63 项 / 内核 config / rc.d 全未动" \
+
+# ══════════ r29.65y · Actions #2 自检真失败修复（完整 verify 真跑 PASS） ══════════
+python3 - <<'PY65Y'
+import pathlib,re,subprocess,sys
+R=pathlib.Path('../..'); S=pathlib.Path('.')
+V=(S/'tools/verify.sh').read_text()
+# ① 被腰斩行已接回：整行合法、RESULT 行唯一
+assert "rl=[l for l in VT.splitlines() if l.startswith('[ \"$F\" = 0 ] && echo \"RESULT: PASS')]" in V
+assert not any(l.strip()=='[ "$F" = 0 ] && echo "RESULT: PASS\')]' for l in V.splitlines()),'独立残片行仍在'
+# ② 65n~65x 段在 PY64K 闭合之后（不再被 heredoc 吞）
+assert V.index('PY64K') < V.index('# ══════════ r29.65n · 按 fork 仓库原生 Device')
+assert V.index('PY64K') < V.index('# ══════════ r29.65x · 编译前全量核查修复')
+# ③ 65k ② 的断言仍在且合法（用 py_compile 校验整个 heredoc 语法）
+k=V.index("python3 -u - <<'PY64K'"); e=V.index('\nPY64K',k)
+code=V[k:e].split('\n',1)[1]
+r=subprocess.run([sys.executable,'-c','import ast,sys; ast.parse(sys.stdin.read()); print("AST_OK")'],
+                 input=code,capture_output=True,text=True)
+assert r.returncode==0 and 'AST_OK' in r.stdout,(r.stdout,r.stderr[-400:])
+print('  r29.65y ① 腰斩行接回 / ② 65n~65x 段解放 / ③ 64K heredoc AST 合法 ✅')
+# ④ 诊断段补齐
+WC=(S/'files/usr/sbin/vs010-wifi-check').read_text()
+assert '配置注入链路验收（r29.65n）' in WC,'诊断段仍缺'
+print('  r29.65y ④ vs010-wifi-check 诊断段补齐 ✅')
+# ⑤ 防漂移：编译链一字未动
+WF=(R/'.github/workflows/vs010-build.yml').read_text()
+assert WF.count('body: |')==1 and WF[WF.index('  build:'):WF.index('  publish:')].count('- name:')==23
+assert "default: 'ported-3000d-5.4'" in WF
+mf=[x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
+assert len(mf)==63
+for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
+    assert len(re.findall(r'^CONFIG_PACKAGE_[\w.\-]+=y$',(S/n).read_text(),re.M))==238,n
+import hashlib
+assert hashlib.sha256((R/'vs010-custom/.github/workflows/build-source.yml').read_bytes()).hexdigest().startswith('781df06c8855')
+print('  r29.65y ⑤ 23 step / 3×238 包 / manifest 63 / 默认 5.4 档 / 留档 sha 全未动 ✅')
+PY65Y
+[ $? = 0 ] && ok 'r29.65y Actions #2 自检真失败修复 · 完整 verify 覆盖 64a~65y' || bad 'r29.65y 缺项'
+
+[ "$F" = 0 ] && echo "RESULT: PASS —— 第 29.65y 次（配置注入链路核查 / 出厂 AX 归一 / 四口三层保证 / 固件标识 / 界面单排 / 配置前移 / 实机四问 / #34 散件自愈 / Actions 只留 5 次 · 相对线上 1f355b1 累积含 r29.64q/r/s）：① 核查旧口径是半关：r25 只把非 5G radio 写 disabled=1，vs010-wds-pair converge 对 2.4G iface 仍「保留普通 AP 本地覆盖」→ uci 里 2.4G iface 仍 enabled；② converge 补齐：遍历所有 wifi-device 非 5G 一律 disabled=1 + 2.4G 分支清残留 wds 标记后 iface 一并 disabled=1，5G 仍只留一个 WDS 回程 VAP（HT160/11axa/4addr），其余同 radio iface 关掉；③ vs010-mode apply() WDS 分支补一段把所有非 5G iface 也 disabled=1，与 converge 双保险，AP 模式双频一字不动；④ 首启 scrub（STAMP_OK=0 收敛一次）+ 面板保存 apply-config→converge 两路径共用，wifi-bringup 跳过 disabled radio、safe-reload 仍零 reload，不删段避免闭源 qca-wifi VAP 索引错乱；⑤ WDS 文案统一「2.4G 已关闭（仅 5G 桥接）」：设置台 / 装配模板 WDS·AP 两套替换 / 4 个演示页 / wds-pair status / 自检断言全同步；⑥ 前情全保留：首启清 192.168.1.1 统一 .241/22、10/20/30s 无线自愈快速复查、6 红项修完、完整时区名 ✅ Asia/Shanghai（IANA）打勾、AP 出厂 dhcp / 服务端全关 / 双界面大写 MB/s 流量、r29.64n 发布页动态期望 / r29.64m 环境分流 / r29.64l 日志收敛；🟢 编译链零改动：workflow sha 781df06c8855 / 238 包 / BDF / DTS / 1:wan / manifest 63 项 / 内核 config / rc.d 全未动" \
              || echo "RESULT: FAIL"
 exit $F

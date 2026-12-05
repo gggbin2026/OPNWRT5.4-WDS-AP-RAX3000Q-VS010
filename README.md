@@ -184,3 +184,5 @@ DTS / BDF / Device 定义 / caldata 共 **23 份已按 commit 锁定入库**，
 - 🔴 **3000D-CI 官方专属 BDF 已于 2026-02-17 合入 OpenWrt 官方固件仓库**，本仓库按「板级冻结项只报告不接入」**只读留档**（不替换编译链里的 3000Q BDF）；🔴 **BDF ≠ ART**，逐机校准与本机 MAC 仍只能从你自己机器 `0:art` 提取，**BDF 补不了丢失的 ART**，前一轮实机备份各自留好。正常刷机镜像已带 `board-2.bin`，不用手动换。
 - **没有针对这三台机器、跑满 7 天以上的可核验长稳对比报告**；长稳请以实机
   `MemAvailable` / `SUnreclaim` / `accelerated_count` / `retry_pct` 曲线为准。
+
+> 🔴 r29.65y：已修复 Actions #2 自检真失败（`verify.sh` 历史腰斩行 + 诊断段缺失）；完整自检 PASS 后再编译。

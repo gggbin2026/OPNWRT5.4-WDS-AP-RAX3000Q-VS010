@@ -132,3 +132,22 @@ fi
 echo "  同线修复补丁留档：sourcebuild/reference/upstream/h3c-rt3000-qsdk-5.4/r14-fixes/"
 echo "    627 ath11k NSS 拆链 panic / 717 UDP 隧道 panic / 430+431 NAND ECC / 853 Q6 barrier"
 echo "    🔴 默认不接编译链：quilt 上下文依赖上游补丁序，启用前必须真编译验证；绝不在现网执行"
+
+# ── 配置注入链路验收（r29.65n）────────────────────────────────────
+# 只读核对：编译期注入 → 首启 uci-defaults → 运行期收敛 三段是否都有落点。
+# 绝不改配置、绝不 reload、绝不写 overlay；仅打印，供刷后核验留档。
+vs010_inject_chain_check() {
+  echo "── 配置注入链路验收（r29.65n）· 只读 ──"
+  for f in /etc/vs010/mode /etc/vs010/bdf_mode /etc/vs010/lan4; do
+    [ -e "$f" ] && echo "  [ok] $f = $(cat "$f" 2>/dev/null)" \
+                || echo "  [--] $f 未写入（按模式可缺省）"
+  done
+  uci -q show wireless 2>/dev/null | grep -E 'hwmode|htmode|disabled|ssid' \
+    | sed 's/^/  [uci] /' || echo "  [--] wireless 尚未生成"
+  uci -q show network 2>/dev/null | grep -E 'proto|ipaddr|ports|igmp_snooping' \
+    | sed 's/^/  [uci] /' || echo "  [--] network 尚未生成"
+  echo "  [tip] 四口各插一次 ping 172.10.10.241；某口不通先换口，再 echo 0 > /etc/vs010/lan4 回退"
+  echo "── 配置注入链路验收结束（只读，未改任何配置）──"
+}
+# r29.65y：显式挂到诊断输出末尾（原脚本主体不变、不新增常驻、不 reload）
+vs010_inject_chain_check

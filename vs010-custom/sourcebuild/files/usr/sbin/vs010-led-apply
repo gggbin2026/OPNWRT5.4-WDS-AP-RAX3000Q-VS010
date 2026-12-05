@@ -1,0 +1,151 @@
+#!/bin/sh
+# r29.63 · VS010 LED 应用器（被 /etc/init.d/vs010-led 调用，也可手动 start/stop/status）
+# 纯 POSIX sh；所有路径可注入，便于自检真跑。绝不改 .config / 内核模块。
+#
+# 硬件事实（用户 2026-12-01 实机）：上电常亮的 GPIO31/pwr 是【红】灯，
+# GPIO33/mesh 是【绿】灯。DTS 已把 mesh 设 on、pwr 设 off → 从上电起就是绿。
+#
+# 行为：
+#   · 系统就绪 → 绿常亮（mesh=1, pwr=0）
+#   · WIFI / LAN 有收发 → 绿 ↔ 黄 交替（黄 = 绿+红同亮，双色 LED 合成）
+#   · 无流量 → 回绿常亮
+#
+# 三种模式（环境变量，零重编可切）：
+#   VS010_LED_MODE=dual （默认）双色合成：绿=mesh，黄=mesh+pwr
+#   VS010_LED_MODE=swap          两颗独立灯：绿=mesh，黄=pwr（实机若非双色用这个）
+#   VS010_LED_ALTERNATE=0        退回 r29.46 的 netdev 单灯兼容档
+#   VS010_LED_GREEN / VS010_LED_YELLOW 可对调灯名（实机颜色相反时）
+ROOT=${VS010_LED_ROOT:-/sys/class/leds}
+NET=${VS010_NET_ROOT:-/sys/class/net}
+DEV=${VS010_LED_DEV:-br-lan}
+BIN=${VS010_LED_TRAFFIC_BIN:-/usr/sbin/vs010-led-traffic}
+PIDF=${VS010_LED_PID:-/var/run/vs010-led-traffic.pid}
+GREEN=${VS010_LED_GREEN:-mesh}
+YELLOW=${VS010_LED_YELLOW:-pwr}
+MODE=${VS010_LED_MODE:-dual}
+ALT=${VS010_LED_ALTERNATE:-1}
+
+SYS="$ROOT/$GREEN"        # 绿灯（系统就绪）
+TRAFFIC="$ROOT/$YELLOW"   # 红/黄灯（流量相位）
+
+led_write() { # <led-dir> <file> <value>
+  [ -e "$1/$2" ] && echo "$3" > "$1/$2" 2>/dev/null
+  return 0
+}
+
+system_ready() {
+  # 摘掉 DTS default-trigger，绿灯常亮 / 红灯灭
+  led_write "$SYS" trigger none
+  led_write "$TRAFFIC" trigger none
+  led_write "$SYS" brightness 1
+  led_write "$TRAFFIC" brightness 0
+  logger -t vs010-led '系统启动成功：绿灯常亮（r29.63 GPIO33=绿 / GPIO31=红灭）' 2>/dev/null || true
+}
+
+has_netdev_trigger() {
+  [ -r "$TRAFFIC/trigger" ] || return 1
+  grep -qw netdev "$TRAFFIC/trigger" 2>/dev/null
+}
+
+native_mode() {
+  # r29.46 兼容档（ALT=0）：Linux 5.4 ledtrig-netdev sysfs 属性。
+  # device_name / interval / link / tx / rx —— 5.4 没有 mode 文件，逐个写 1。
+  led_write "$TRAFFIC" trigger netdev
+  led_write "$TRAFFIC" device_name "$DEV"
+  led_write "$TRAFFIC" interval 50
+  led_write "$TRAFFIC" link 1
+  led_write "$TRAFFIC" tx 1
+  led_write "$TRAFFIC" rx 1
+  logger -t vs010-led "兼容档：netdev 单灯模式（dev=$DEV）" 2>/dev/null || true
+}
+
+alternate_mode() {
+  led_write "$SYS" trigger none
+  led_write "$TRAFFIC" trigger none
+  led_write "$SYS" brightness 1
+  led_write "$TRAFFIC" brightness 0
+  fallback_mode
+}
+
+fallback_mode() {
+  # ★ r29.47：GitHub 网页上传全是 100644（无 x 位）→「文件在即可 + sh 显式解释」。
+  # ★ r29.63：守护会自己等 netdev 计数文件出现，不要求 br-lan 此刻已建好。
+  if [ -f "$BIN" ] && [ -w "$SYS/brightness" ] && [ -w "$TRAFFIC/brightness" ]; then
+    # 🔴 必须重定向：常驻进程若继承调用方管道，父进程会一直等 EOF 挂死。
+    VS010_LED_ROOT="$ROOT" VS010_NET_ROOT="$NET" VS010_LED_DEV="$DEV" \
+      VS010_LED_GREEN="$GREEN" VS010_LED_YELLOW="$YELLOW" \
+      VS010_LED_MODE="$MODE" \
+      sh "$BIN" >/dev/null 2>&1 &
+    echo $! > "$PIDF" 2>/dev/null || true
+    logger -t vs010-led "绿黄交替模式($MODE)：$DEV 收发时绿/黄轮流亮，无流量回绿" 2>/dev/null || true
+  else
+    logger -t vs010-led 'LED 守护条件不足（LED 不可写），仅保留绿灯常亮' 2>/dev/null || true
+  fi
+}
+
+kill_daemon() {
+  [ -f "$PIDF" ] || return 0
+  p=$(cat "$PIDF" 2>/dev/null)
+  [ -n "$p" ] && kill "$p" 2>/dev/null || true
+  rm -f "$PIDF" 2>/dev/null || true
+}
+
+# ★ r29.65i 链路修复：r29.65d 的 finalized 分支【无条件 exit 0】，把
+#   VS010_LED_ALTERNATE / VS010_LED_MODE 全吞了 —— 注释承诺「可退回守护档」
+#   实际永远走 netdev，用户要的「网口活动绿黄交替」切不过来。
+#   默认仍是零常驻 netdev；写 /etc/vs010/led_alternate（或环境变量）即切守护档。
+LED_FORCE_ALT=${VS010_LED_FORCE_ALTERNATE:-0}
+[ -f /etc/vs010/led_alternate ] && LED_FORCE_ALT=1
+case "${1:-start}" in
+  start)
+    kill_daemon
+    # ★ r29.65d：uci-defaults 已把两段 LED 登记进 /etc/config/system，
+    #   LuCI「系统 → LED 配置 / LED 事件」页可见。这里走内核 netdev trigger：
+    #   绿常亮 + br-lan 收发黄闪，零用户态常驻守护（更省 CPU / 长时间更稳）。
+    #   内核没编 ledtrig-netdev 时自动回退原来的守护档，功能不丢。
+    if [ "$LED_FORCE_ALT" != 1 ] && [ -f /etc/vs010/finalized ] && has_netdev_trigger; then
+      led_write "$SYS" trigger none
+      led_write "$SYS" brightness 1
+      led_write "$TRAFFIC" brightness 0
+      native_mode
+      logger -t vs010-led 'LED 事件已登记：绿常亮 + br-lan 收发黄闪（内核 netdev / 零常驻）' 2>/dev/null || true
+      exit 0
+    fi
+    # 顺序要紧：system_ready 会把两颗灯 trigger 写成 none，先探测 netdev
+    HAS_NETDEV=0
+    has_netdev_trigger && HAS_NETDEV=1
+    system_ready
+    if [ "$LED_FORCE_ALT" = 1 ] || [ "$ALT" = 1 ]; then
+      alternate_mode
+    elif [ "$HAS_NETDEV" = 1 ]; then
+      native_mode
+    else
+      fallback_mode
+    fi
+    ;;
+  stop)
+    kill_daemon
+    system_ready   # 服务停了系统仍在跑：回绿灯常亮、红灯灭
+    ;;
+  status)
+    if [ "$LED_FORCE_ALT" = 1 ]; then
+      echo "vs010-led: 绿黄交替守护档（真·绿↔黄，空闲 1s 低频；touch /etc/vs010/led_alternate 已生效）"
+      exit 0
+    fi
+    if [ -f /etc/vs010/finalized ] && has_netdev_trigger; then
+      echo "vs010-led: LED 事件页已登记 · 绿常亮 + br-lan 收发黄闪（内核 netdev / 零常驻守护）"
+      exit 0
+    fi
+    if [ "$ALT" = 1 ] && [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF" 2>/dev/null)" 2>/dev/null; then
+      echo "vs010-led: 绿黄交替($MODE)（守护，dev=$DEV，无流量绿灯常亮）"
+    elif has_netdev_trigger && grep -qx netdev "$TRAFFIC/trigger" 2>/dev/null; then
+      echo "vs010-led: 原生 netdev（dev=$DEV）"
+    elif [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF" 2>/dev/null)" 2>/dev/null; then
+      echo "vs010-led: 守护兜底（pid=$(cat "$PIDF")）"
+    else
+      echo "vs010-led: 仅绿灯常亮 / 未启用流量闪灯"
+    fi
+    ;;
+  *) echo "用法: $0 start|stop|status" ;;
+esac
+exit 0

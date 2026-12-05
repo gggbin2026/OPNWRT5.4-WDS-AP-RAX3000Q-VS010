@@ -1,0 +1,118 @@
+#!/bin/sh /etc/rc.common
+# ★ LuCI / Argon 主题不报错修复（START=18 → 早于 uhttpd 的 50）
+# 只做 4 件事，全部幂等；绝不删 controller、绝不改 dispatcher.lua、绝不重启。
+# 官方 dispatcher.lua:225 读 luci.config.main.mediaurlbase —— core 段必须是
+# named section "main"；匿名段会取到 nil → 主题/页面异常（旧仓 427 那类错）。
+START=18
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+uci(){ command uci "$@" 2>/dev/null; }
+log(){ logger -t vs010-luci-fix "$*" 2>/dev/null || true; }
+
+luci_fix(){
+  # ① named main：用 rename 把第一个 core 段直接改名，绝不 delete @core[0]
+  #    （上一版先 set luci.main=core 再 delete @core[0]，可能把刚建的 main 删掉，
+  #     反而制造主题异常 —— 这里改为一步 rename，零创建零删除。）
+  # 按「段名」判断，不依赖 uci get 的退出码（部分版本对不存在项返回空串但退出 0）
+  sect=$(uci show luci 2>/dev/null \
+         | sed -n 's/^luci\.\([^.=]*\)=core$/\1/p' | head -n 1)
+  if [ "$sect" != main ]; then
+    if [ -n "$sect" ]; then
+      uci -q rename "luci.$sect=main"        # 匿名段一步改名，零创建零删除
+    else
+      uci -q set luci.main=core
+    fi
+    uci -q set luci.main.resourcebase=/luci-static/resources
+    log 'luci core 段已归一为 named main'
+  fi
+  # ★ r29.26：default-settings-chn 不再编入（它原本负责把 lang 设成 zh_cn）。
+  #   这里只在【lang 为空】时兜底设中文；用户之后在 LuCI 里改语言不会被开机打回，
+  #   延续「用户改了就保存」的口径。luci-i18n-*-zh-cn 语言包仍在两份 .config 里。
+  [ -n "$(uci -q get luci.main.lang 2>/dev/null)" ] || {
+    uci -q set luci.main.lang=zh_cn
+    log 'lang 为空：兜底设 zh_cn（default-settings-chn 已不编入）'
+  }
+  # ② 第 17 次：注册两个主题，但【绝不覆盖用户选中的那个】
+  #   上一版这里无条件把 mediaurlbase 改回 /luci-static/argon，用户切到新版
+  #   argon2 后一开机就被打回去了 —— 已修：只在「空 / 指向不存在的目录」时兜底。
+    # ★ r29.13：LuCI 后台也换 UBNT 皮。源码编译线里 Argon 目录【本身就是 v2.4.3】
+    #   （workflow「Replace Argon theme」把 v2.4.3 clone 覆盖进 luci-theme-argon），
+    #   所以 /luci-static/argon2 在这条线【并不存在】——旧版注册 Argon_243 是个
+    #   点了就花屏的死选项，已移除。新增真实的 UBNT overlay 目录。
+    # ★ r29.16：先保险创建 themes 段。没有它下面两条 set 静默失败，
+    #   LuCI「系统 → 语言与界面 → 设计」下拉里根本不会出现 UBNT 项。
+    uci -q set luci.themes=internal
+    # ★ r29.17：Argon 包不编入，下拉里不再有 Argon 项；只注册 UBNT 独立主题。
+    uci -q set luci.themes.UBNT=/luci-static/vs010-ubnt
+    cur=$(uci -q get luci.main.mediaurlbase 2>/dev/null)
+    # ★ r29.16 真 BUG 修复：Argon 官方 90_luci-theme-argon 在首启 uci-defaults
+    #   会把 mediaurlbase 设成 /luci-static/argon；旧白名单把它当「用户选择」尊重
+    #   → 新刷机刷完高级后台永远是 Argon，UBNT 皮形同虚设。
+    #   现改为：只有用户在状态页 ⑦ 外观 / 常用设置里显式保存过主题（留下
+    #   /etc/vs010/theme.chosen）才尊重选择；否则无条件设成 UBNT。
+    if [ -f /etc/vs010/theme.chosen ]; then
+      case "$cur" in
+        /luci-static/vs010-ubnt|/luci-static/argon|/luci-static/argon2|/luci-static/bootstrap) : ;;  # 尊重用户选择
+        *) uci -q set luci.main.mediaurlbase=/luci-static/vs010-ubnt ;;
+      esac
+    else
+      [ "$cur" = /luci-static/vs010-ubnt ] || {
+        uci -q set luci.main.mediaurlbase=/luci-static/vs010-ubnt
+        log '首启：覆盖 Argon uci-defaults 默认值，高级后台设为 UBNT 皮'
+      }
+    fi
+  uci -q commit luci
+
+  # ③ 清 indexcache：官方 uci-defaults 只清 /var，dispatcher 实际用 /tmp
+  #    （dispatcher.lua:394/398 明确提示删 /tmp/luci-indexcache）。两侧都清，
+  #    避免精简掉 7 个 controller 后旧缓存里 require 到已删模块。
+  rm -rf /tmp/luci-indexcache /tmp/luci-modulecache \
+         /var/luci-indexcache /var/luci-modulecache 2>/dev/null || true
+
+  # ④ 🔴 官方 rootfs 没有 uhttpd.crt/key，却 redirect_https=1 + listen 443
+  #    → 所有 HTTP 80 被 302 到起不来的 443，LuCI 主题界面打不开。
+  if [ ! -s /etc/uhttpd.crt ] || [ ! -s /etc/uhttpd.key ]; then
+    uci -q set uhttpd.main.redirect_https=0
+    uci -q delete uhttpd.main.listen_https
+    uci -q commit uhttpd
+    log '无证书：已关 HTTPS 重定向与 443 监听（纯 HTTP 80）'
+  fi
+  # ⑤ lua_prefix 兜底（官方已配，丢了就补）
+  [ -n "$(uci -q get uhttpd.main.lua_prefix 2>/dev/null)" ] || {
+    uci -q set uhttpd.main.lua_prefix='/cgi-bin/luci=/usr/lib/lua/luci/sgi/uhttpd.lua'
+    uci -q commit uhttpd
+  }
+  # ⑥ ★ r28 核验修复：luci-base postinst 会把 uhttpd.main.index_page 设成
+  #   'cgi-bin/luci'，那样访问 http://设备IP/ 直接进 LuCI，/www/index.html
+  #   永远不会被返回 →「只输 IP 自动跳网桥/AP 界面」根本不生效。
+  #   显式指回静态 index.html；/cgi-bin/luci/ 是显式路径，不受 index_page 影响。
+  [ "$(uci -q get uhttpd.main.index_page 2>/dev/null)" = index.html ] || {
+    uci -q set uhttpd.main.index_page=index.html
+    uci -q commit uhttpd
+    log '根路径 index_page 已指向 /www/index.html（LuCI 仍走 /cgi-bin/luci/）'
+  }
+}
+# ★ r29.32：内核 panic 兜底 —— 绝不让设备 3 秒无限重启。
+#   实机串口：Q6 WLAN 固件崩 → ath11k SSR 回调 BUG() →
+#   `Kernel panic - not syncing: Fatal exception` → `Rebooting in 3 seconds..`
+#   → 循环。S18 在 procd init（约 9.1s）阶段跑，远早于无线崩溃（约 18.7s）。
+#   kernel.panic=0 = panic 后停在串口现场，不再自动重启；
+#   修好根因后这条永不触发，不影响正常开机。
+#   🔴 只停 procd 内建硬件 WDT；用户态守护插件 r29.59 已彻底删除。
+panic_guard(){
+  sysctl -w kernel.panic=0 >/dev/null 2>&1 \
+    || echo 0 > /proc/sys/kernel/panic 2>/dev/null || true
+  log 'kernel.panic=0：内核异常停在串口现场，不再 3 秒循环重启'
+  # ★ r29.60：恢复 procd 正常喂狗，绝不再停硬件 WDT。
+  #   实机串口（批次 20261201-173821）四次启动四次：
+  #     [ 47.09] watchdog0: pretimeout event
+  #     [ 47.09] Watchdog bark! Now = 47.090854
+  #     [ 47.09] Causing a watchdog?   → 直接回 U-Boot banner
+  #   通篇没有 Kernel panic、没有 Rebooting in 3 seconds —— BDF/caldata 修好后
+  #   Q6 不再崩，r39 那道「防 panic 复位」的 stop 反而成了唯一重启源：
+  #   QSDK qcom-wdt 硬件 WDT 不吃 procd 的 magic close，停止喂狗后
+  #   pretimeout 直接 bark 复位。kernel.panic=0 + DTS panic=0 保留（真 panic
+  #   仍停在串口现场），但正常开机必须让 procd 继续喂狗。
+  #   🔴 VS010_WDT_KEEP_ALIVE=1：不再下发任何 system watchdog stop / 超大 timeout。
+}
+start(){ panic_guard; luci_fix; }
+boot(){ panic_guard; luci_fix; }

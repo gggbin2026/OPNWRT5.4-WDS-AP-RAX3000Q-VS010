@@ -12,6 +12,13 @@ r29.65af 修复：复位前先读 tmp/.packageinfo 计算「无条件 +name 依�
 并保留 ensure-deps.sh 在 defconfig 之前钉死的编译期依赖；
 只复位真正的上游冗余。MUST_OFF / INTENTIONAL_OFF 协议包绝不因依赖闭包留回。
 
+r29.65ag 补漏（Actions run 47600117510 / head c0f753e0）：上游 curl 的条件依赖
+"+LIBCURL_NGHTTP2:libnghttp2" 带冒号，旧 load_deps 一行 "':' in t: continue"
+整条跳过 → defconfig 拉回的 libnghttp2 被当成上游冗余复位 → 编到
+package/install 才以 "Package libcurl is missing dependencies" 炸。
+现在按 .config 里 CONFIG_<COND> 实际值展开条件依赖，依赖闭包把它保留。
+238 包基线 / 三份 .config.* / 协议包红线一字不动。
+
 沿用 r29.15 模式：defconfig 之后修 .config、【绝不再跑二次 defconfig】。
 只改 openwrt/.config 编译期副本，不写仓库三份 .config.*；永远 exit 0。
 
@@ -36,8 +43,49 @@ kmod-ppp kmod-pppoe kmod-pppox kmod-pptp""".split())
 def yset(text):
     return set(re.findall(r'^CONFIG_PACKAGE_([\w.\-]+)=y$',text,re.M))
 
-def load_deps(pi):
-    """解析 tmp/.packageinfo → {pkg: [无条件 +name 依赖]}（与 check-package-deps.py 同口径）。"""
+def enabled(text):
+    """从 .config 提取所有 =y/=m 的 CONFIG_ 符号（条件依赖展开依据）。"""
+    return {'CONFIG_'+m for m in re.findall(r'^CONFIG_([\w.\-]+)=(?:y|m)$',text,re.M)}
+
+def dep_tokens(d,on,allow_bare=False):
+    """把 OpenWrt DEPENDS 字符串展开成包名列表（r29.65ag）。
+
+    · +name                    → 无条件依赖
+    · +COND:name / +@COND:name  → 仅当 CONFIG_<COND>=y/=m 时生效
+    · +!COND:name              → 仅当 CONFIG_<COND> 关闭时生效
+    · 裸 name（allow_bare=True）→ .packageinfo 另一种写法，按是否有 Package 定义兜底
+
+    上游 packages@48242ee 的 net/curl/Makefile 写 +LIBCURL_NGHTTP2:libnghttp2，
+    Config.in 里 LIBCURL_NGHTTP2 default y；旧版一行 "':' in t: continue" 把它
+    整条跳过 → defconfig 拉回的 libnghttp2 被当冗余复位 → run #7 编到
+    package/install 报 "Package libcurl is missing dependencies"。
+    """
+    out=[]
+    for t in d.split():
+        t=t.strip().rstrip(',')
+        if not t: continue
+        if t.startswith('+'):
+            body=t[1:]
+            if ':' in body:
+                cond,n=body.split(':',1)
+                neg=cond.startswith('!')
+                c=cond.lstrip('!@')
+                hit=('CONFIG_'+c) in on if c else False
+                if neg: hit=not hit
+                if not hit: continue
+            else:
+                n=body
+                if n.startswith('@'): continue
+        else:
+            if not allow_bare: continue
+            n=t
+            if n.startswith('@'): continue
+        n=n.strip()
+        if n: out.append(n)
+    return out
+
+def load_deps(pi,on,allow_bare=False):
+    """解析 tmp/.packageinfo → {pkg: [按 .config 条件展开后的依赖]}。"""
     txt=pi.read_text(errors='replace')
     parts=re.split(r'(?=^(?:Source-Makefile|Package): )',txt,flags=re.M)
     deps={}
@@ -46,13 +94,7 @@ def load_deps(pi):
         for l in block.splitlines():
             if l.startswith('Package: '): name=l[9:].strip()
             elif l.startswith('Depends: '): d=l[9:].strip()
-        if name:
-            toks=[]
-            for t in d.split():
-                if not t.startswith('+') or '@' in t or ':' in t: continue
-                n=t[1:].strip()
-                if n: toks.append(n)
-            deps[name]=toks
+        if name: deps[name]=dep_tokens(d,on,allow_bare)
     return deps
 
 def dep_closure(sel,deps):
@@ -75,8 +117,8 @@ def main():
         p=sb/name
         if p.is_file(): base |= yset(p.read_text(errors='replace'))
     if not base: print('[baseline] 三份基线均未读到，跳过（不判红）'); return 0
-    s=cfg.read_text(errors='replace'); cur=yset(s)
-    deps=load_deps(pi) if pi.is_file() else {}
+    s=cfg.read_text(errors='replace'); cur=yset(s); on=enabled(s)
+    deps=load_deps(pi,on) if pi.is_file() else {}
     keep=dep_closure(cur,deps) if deps else set()
     if not deps:
         print('::warning::[baseline] 缺 tmp/.packageinfo，无法计算依赖闭包；仅复位基线外新增（建议由 close-deps.py 兜底）')

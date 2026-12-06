@@ -45,6 +45,9 @@ OPKG = re.compile(
 # 上游 QSDK 包元数据自带的非致命警告（qca-nss-ecm / clients / drv / ssdk 的
 # 条件依赖包在 ipq50xx 下不存在，每轮 make 都会刷一遍）。
 NOISE = re.compile(r"^WARNING: Makefile '.*' has a dependency on '.*', which does not exist$")
+# ★ r29.65ag："Package X is missing dependencies for the following libraries:"
+#   的库名在紧随其后的若干行，旧版只抓到标题行 → 看不到到底缺哪个 .so。
+MISSING_DEPS = re.compile(r'is missing dependencies')
 
 
 def esc(s):
@@ -72,6 +75,14 @@ def main():
     opkg = [l for l in lines if OPKG.search(l)]
     # 把 opkg 冲突行排在前面，别被 40 条 make 递归错误挤掉
     hits = (opkg[-12:] + ded[-28:]) if opkg else ded[-40:]
+    # ★ r29.65ag：把 missing dependencies 后面列出的缺失 .so 库名带进 annotation
+    ctx=[]
+    for i,l in enumerate(lines):
+        if MISSING_DEPS.search(l):
+            for j in range(i+1,min(len(lines),i+14)):
+                if not lines[j].strip(): break
+                ctx.append(lines[j])
+    if ctx: hits = ctx[-12:] + hits[:40]
     if not hits:
         hits = ['[未捕获到致命错误行] 以下为日志最后 60 行原文：'] + lines[-60:]
     emit('compile 错误行', hits)

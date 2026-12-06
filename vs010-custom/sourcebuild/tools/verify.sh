@@ -10682,12 +10682,115 @@ assert len(rows)==30 and len(list((R/'ATR文件').iterdir()))==6
 assert not (R/'_交付').exists() and not (R/'vs010-custom/_交付').exists()
 assert hashlib.sha256((R/'vs010-custom/.github/workflows/build-source.yml').read_bytes()).hexdigest().startswith('781df06c8855')
 rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
-assert len(rl)==1 and '第 29.65af 次' in rl[0] and len(rl[0])<1600
+assert len(rl)==1 and '第 29.65ag 次' in rl[0] and len(rl[0])<1600
 print('  r29.65af ⑤ 契约 211 / 3×238 / manifest 63 / 板级 30 / ATR 6 / 留档 sha / 零 _交付 / RESULT 精简 全绿 ✅')
 shutil.rmtree(T,ignore_errors=True)
 PY65AF
 [ $? = 0 ] && ok 'r29.65af 依赖闭包根治 · 全仓预检' || bad 'r29.65af 缺项'
 
-[ "$F" = 0 ] && echo "RESULT: PASS —— 第 29.65af 次（配置注入链路核查 / 出厂 AX 归一 / 四口三层保证 / 固件标识 / 界面单排 / 配置前移 / 实机四问 / #34 散件自愈 / Actions 只留 5 次 · 相对线上 1f355b1 累积含 r29.64q/r/s）：① 核查旧口径是半关：r25 只把非 5G radio 写 disabled=1，vs010-wds-pair converge 对 2.4G iface 仍「保留普通 AP 本地覆盖」→ uci 里 2.4G iface 仍 enabled；② converge 补齐：遍历所有 wifi-device 非 5G 一律 disabled=1 + 2.4G 分支清残留 wds 标记后 iface 一并 disabled=1，5G 仍只留一个 WDS 回程 VAP（HT160/11axa/4addr），其余同 radio iface 关掉；③ vs010-mode apply() WDS 分支补一段把所有非 5G iface 也 disabled=1，与 converge 双保险，AP 模式双频一字不动；④ 首启 scrub（STAMP_OK=0 收敛一次）+ 面板保存 apply-config→converge 两路径共用，wifi-bringup 跳过 disabled radio、safe-reload 仍零 reload，不删段避免闭源 qca-wifi VAP 索引错乱；⑤ WDS 文案统一「2.4G 已关闭（仅 5G 桥接）」：设置台 / 装配模板 WDS·AP 两套替换 / 4 个演示页 / wds-pair status / 自检断言全同步；⑥ 前情全保留：首启清 192.168.1.1 统一 .241/22、10/20/30s 无线自愈快速复查、6 红项修完、完整时区名 ✅ Asia/Shanghai（IANA）打勾、AP 出厂 dhcp / 服务端全关 / 双界面大写 MB/s 流量、r29.64n 发布页动态期望 / r29.64m 环境分流 / r29.64l 日志收敛；🟢 编译链零改动：workflow sha 781df06c8855 / 238 包 / BDF / DTS / 1:wan / manifest 63 项 / 内核 config / rc.d 全未动" \
+# ══════════ r29.65ag · run #7 curl 条件依赖根治（上游逐行取证） ══════════
+python3 -u - <<'PY65AG'
+import pathlib,re,json,hashlib,subprocess,sys,tempfile,shutil,ast
+R=pathlib.Path('../..'); S=pathlib.Path('.')
+WF=(R/'.github/workflows/vs010-build.yml').read_text()
+V=(S/'tools/verify.sh').read_text()
+# ① 三工具具备条件依赖展开 / 诊断脚本补上下文 / 历史断言字符串全兼容
+for f in ['restore-package-baseline.py','close-deps.py','check-package-deps.py']:
+    t=(S/'tools'/f).read_text(); ast.parse(t)
+    assert 'dep_tokens' in t and 'CONFIG_' in t,f
+    if f=='restore-package-baseline.py':
+        assert 'FORBIDDEN' in t and 'dep_closure' in t and 'PROTECT' in t
+        assert '包已复位' in t and '零新增' in t,'65q 历史断言被破坏'
+    if f=='close-deps.py':
+        assert 'FORBIDDEN' in t and '只补不删' in t and '永远 exit 0' in t
+    if f=='check-package-deps.py':
+        for k in ['依赖断裂','VS010_DEPS_PRECHECK','INTENTIONAL_OFF',"re.split(r'(?=^(?:Source-Makefile|Package): )'"]:
+            assert k in t,'预检历史断言被破坏: '+k
+an=(S/'tools/compile-error-annotation.py').read_text()
+assert 'MISSING_DEPS' in an and 'NOISE = re.compile' in an and 'compile 日志尾部' in an
+print('  r29.65ag ① 三工具条件依赖展开 / 诊断上下文 / 历史断言兼容 ✅')
+# ② 上游取证留档在位
+EV=(R/'vs010-custom/reference/upstream/curl-deps/上游curl条件依赖取证.md').read_text()
+for k in ['+LIBCURL_NGHTTP2:libnghttp2','default y','48242ee','missing dependencies','238 包基线']:
+    assert k in EV,k
+print('  r29.65ag ② 上游 packages@48242ee 逐行取证在位 ✅')
+# ③ 真跑：复刻 run #7（238 基线 + defconfig 拉回 + 条件符号 + 上游原版 DEPENDS）
+T=pathlib.Path(tempfile.mkdtemp(prefix='vs65ag_')); SB=T/'sb'; SB.mkdir()
+for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']: shutil.copy(S/n,SB/n)
+base=(S/'.config.vs010').read_text()
+sel=set(re.findall(r'^CONFIG_PACKAGE_([\w.\-]+)=y$',base,re.M))
+extra=['libpcre','libcurl','kmod-br-netfilter','libnghttp2']
+CFG=T/'.config'
+CFG.write_text(base+'CONFIG_LIBCURL_NGHTTP2=y\n'+''.join('CONFIG_PACKAGE_'+x+'=y\n' for x in extra))
+DEP_CURL=('+LIBCURL_WOLFSSL:libwolfssl +LIBCURL_OPENSSL:libopenssl '
+          '+LIBCURL_GNUTLS:libgnutls +LIBCURL_MBEDTLS:libmbedtls '
+          '+LIBCURL_ZLIB:zlib +LIBCURL_ZSTD:libzstd +LIBCURL_LIBIDN2:libidn2 '
+          '+LIBCURL_SSH2:libssh2 +LIBCURL_NGHTTP2:libnghttp2 +ca-bundle')
+DEP={'wget-ssl':'+libpcre +libopenssl','curl':'+libcurl +zlib',
+     'kmod-qca-nss-ecm-standard':'+kmod-br-netfilter','libcurl':DEP_CURL}
+PI=T/'packageinfo'
+PI.write_text(''.join(f'Package: {n}\nVersion: 1\nDepends: {DEP.get(n,"+libc")}\n\n' for n in sorted(sel|set(extra))))
+def run(a): return subprocess.run([sys.executable,str(S/'tools'/a[0])]+a[1:],capture_output=True,text=True)
+for nm,a in [('baseline',['restore-package-baseline.py',str(CFG),str(SB),str(PI)]),
+             ('close-deps',['close-deps.py',str(CFG),str(PI)]),
+             ('check-no-protocols',['check-no-protocols.py',str(CFG)]),
+             ('check-package-deps',['check-package-deps.py',str(CFG),str(PI)])]:
+    r=run(a); assert r.returncode==0,(nm,r.stdout[-400:],r.stderr[-300:])
+assert re.search(r'^CONFIG_PACKAGE_libnghttp2=y$',CFG.read_text(),re.M),'libnghttp2 仍被误复位'
+assert '无条件依赖全部闭合' in run(['check-package-deps.py',str(CFG),str(PI)]).stdout
+print('  r29.65ag ③ 复刻 run #7：libnghttp2 保留 / 四步 rc=0 / 零复位 ✅')
+# ④ 负例：旧逻辑（条件依赖全跳过）确实会误复位 → 证明修复有效
+BL=(S/'tools/restore-package-baseline.py').read_text()
+OLD=BL.replace('deps=load_deps(pi,on) if pi.is_file() else {}','deps=load_deps(pi,set()) if pi.is_file() else {}')
+assert OLD!=BL
+op=T/'old.py'; op.write_text(OLD)
+CFG2=T/'.config.neg'
+CFG2.write_text(base+'CONFIG_LIBCURL_NGHTTP2=y\n'+''.join('CONFIG_PACKAGE_'+x+'=y\n' for x in extra))
+subprocess.run([sys.executable,str(op),str(CFG2),str(SB),str(PI)],check=True,capture_output=True)
+assert '# CONFIG_PACKAGE_libnghttp2 is not set' in CFG2.read_text(),'旧逻辑不再误复位（负例失效）'
+print('  r29.65ag ④ 负例：旧逻辑精确复位 libnghttp2（修复对症）✅')
+# ⑤ 双保险：.packageinfo 写成裸包名时 close-deps 仍只补不删补回
+BAR=T/'packageinfo.bare'
+BAR.write_text(''.join(f'Package: {n}\nVersion: 1\nDepends: '+('libc libnghttp2 ca-bundle' if n=='libcurl' else '+libc')+'\n\n'
+                      for n in sorted(sel|{'libnghttp2','libcurl'})))
+CFG3=T/'.config.bare'; CFG3.write_text(base+'CONFIG_PACKAGE_libcurl=y\n')
+r=run(['close-deps.py',str(CFG3),str(BAR)]); assert r.returncode==0
+assert re.search(r'^CONFIG_PACKAGE_libnghttp2=y$',CFG3.read_text(),re.M),'裸包名格式兜底失败'
+print('  r29.65ag ⑤ 两种 packageinfo 格式双保险 ✅')
+# ⑥ annotation 真跑：缺失库名进 annotation
+LOG=T/'build.log'
+LOG.write_text('compiling...\nPackage libcurl is missing dependencies for the following libraries:\nlibnghttp2.so.14\nlibc.so\n\nmake[3]: *** [Makefile:192: libcurl4.ipk] Error 1\n')
+o=subprocess.run([sys.executable,str(S/'tools/compile-error-annotation.py'),str(LOG)],capture_output=True,text=True).stdout
+assert 'libnghttp2.so.14' in o,'缺失库名没进 annotation'
+print('  r29.65ag ⑥ annotation 带出缺失 .so 库名 ✅')
+# ⑦ 功能配置齐备（用户硬要求）：238 包 / 关键服务 / 界面 / 主题 / 出厂 AX / 23 step
+C=json.loads((S/'MIGRATION-CONTRACT.json').read_text()); assert len(C['items'])==211
+r=subprocess.run([sys.executable,str(S/'tools/verify-migration.py'),'--check'],capture_output=True,text=True)
+assert r.returncode==0,(r.stdout[-300:],r.stderr[-300:])
+KEYS=['CONFIG_PACKAGE_curl=y','CONFIG_PACKAGE_wget-ssl=y','CONFIG_PACKAGE_dropbear=y',
+      'CONFIG_PACKAGE_ttyd=y','CONFIG_PACKAGE_luci-base=y','CONFIG_PACKAGE_kmod-ath11k=y',
+      'CONFIG_PACKAGE_kmod-qca-nss-drv=y','CONFIG_PACKAGE_kmod-qca-nss-ecm-standard=y',
+      'CONFIG_PACKAGE_dnsmasq-full=y','CONFIG_PACKAGE_ca-bundle=y','CONFIG_PACKAGE_libwolfssl=y']
+for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
+    t=(S/n).read_text()
+    assert len(re.findall(r'^CONFIG_PACKAGE_[\w.\-]+=y$',t,re.M))==238,n
+    for k in KEYS: assert k in t,(n,k)
+man=[x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
+assert len(man)==63
+for p in ['files/www/index.html','files/www/ap/index.html','files/www/bridge/index.html',
+          'files/www/ubnt/index.html','files/usr/lib/lua/luci/view/sysauth.htm']:
+    assert (S/p).is_file(),p
+assert 'vs010-ubnt' in WF and 'ported-3000d-5.4' in WF and '11axa' in WF
+assert WF[WF.index('  build:'):WF.index('  publish:')].count('- name:')==23
+assert WF.count('body: |')==1 and WF.count('body_path:')==0
+rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
+assert len(rl)==1 and '第 29.65ag 次' in rl[0] and len(rl[0])<1600
+print('  r29.65ag ⑦ 契约 211 / 3×238 包 / 关键服务 11 项 / manifest 63 / 界面主题 / 出厂 AX / 23 step 全齐 ✅')
+shutil.rmtree(T,ignore_errors=True)
+PY65AG
+[ $? = 0 ] && ok 'r29.65ag curl 条件依赖根治 · 功能配置齐备' || bad 'r29.65ag 缺项'
+
+
+[ "$F" = 0 ] && echo "RESULT: PASS —— 第 29.65ag 次（配置注入链路核查 / 出厂 AX 归一 / 四口三层保证 / 固件标识 / 界面单排 / 配置前移 / 实机四问 / #34 散件自愈 / Actions 只留 5 次 · 相对线上 1f355b1 累积含 r29.64q/r/s）：① 核查旧口径是半关：r25 只把非 5G radio 写 disabled=1，vs010-wds-pair converge 对 2.4G iface 仍「保留普通 AP 本地覆盖」→ uci 里 2.4G iface 仍 enabled；② converge 补齐：遍历所有 wifi-device 非 5G 一律 disabled=1 + 2.4G 分支清残留 wds 标记后 iface 一并 disabled=1，5G 仍只留一个 WDS 回程 VAP（HT160/11axa/4addr），其余同 radio iface 关掉；③ vs010-mode apply() WDS 分支补一段把所有非 5G iface 也 disabled=1，与 converge 双保险，AP 模式双频一字不动；④ 首启 scrub（STAMP_OK=0 收敛一次）+ 面板保存 apply-config→converge 两路径共用，wifi-bringup 跳过 disabled radio、safe-reload 仍零 reload，不删段避免闭源 qca-wifi VAP 索引错乱；⑤ WDS 文案统一「2.4G 已关闭（仅 5G 桥接）」：设置台 / 装配模板 WDS·AP 两套替换 / 4 个演示页 / wds-pair status / 自检断言全同步；⑥ 前情全保留：首启清 192.168.1.1 统一 .241/22、10/20/30s 无线自愈快速复查、6 红项修完、完整时区名 ✅ Asia/Shanghai（IANA）打勾、AP 出厂 dhcp / 服务端全关 / 双界面大写 MB/s 流量、r29.64n 发布页动态期望 / r29.64m 环境分流 / r29.64l 日志收敛；🟢 编译链零改动：workflow sha 781df06c8855 / 238 包 / BDF / DTS / 1:wan / manifest 63 项 / 内核 config / rc.d 全未动" \
              || echo "RESULT: FAIL"
 exit $F

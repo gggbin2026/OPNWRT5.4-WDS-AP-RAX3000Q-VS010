@@ -7,12 +7,59 @@ tmp/.packageinfo 比对：若某个已选中包的 Depends 里有纯 "+<name>" �
 package/install 阶段必然报 satisfy_dependencies_for / Cannot install package，
 最后 make 255。这里直接 ::error:: 停编并列出完整清单。
 
-只检查【无条件的 +name】；带条件前缀（+@VAR / +COND:name）与不在 .packageinfo
-里的虚拟包（libc / libgcc 之流）只给 notice，绝不误报阻断编译。
+r29.65ag：上游 curl 的 +LIBCURL_NGHTTP2:libnghttp2 是条件依赖，旧版整条跳过，
+导致 libnghttp2 没编入却在 curl 链接时被引用 → 编到 package/install 才炸。
+现在按 .config 里 CONFIG_<COND> 的实际值展开 "+COND:name / +@COND:name /
++!COND:name"，与 restore-package-baseline.py / close-deps.py 同口径；
+不在 .packageinfo 里的虚拟包（libc / libgcc 之流）仍只给 notice，不误报。
+
+只检查【展开后真实存在的包】；不在 .packageinfo 里的虚拟包只给 notice。
 
 用法：python3 check-package-deps.py .config tmp/.packageinfo
 """
 import pathlib,re,sys,os
+
+
+def enabled(text):
+    """从 .config 提取所有 =y/=m 的 CONFIG_ 符号（条件依赖展开依据）。"""
+    return {'CONFIG_'+m for m in re.findall(r'^CONFIG_([\w.\-]+)=(?:y|m)$',text,re.M)}
+
+def dep_tokens(d,on,allow_bare=False):
+    """把 OpenWrt DEPENDS 字符串展开成包名列表（r29.65ag）。
+
+    · +name                    → 无条件依赖
+    · +COND:name / +@COND:name  → 仅当 CONFIG_<COND>=y/=m 时生效
+    · +!COND:name              → 仅当 CONFIG_<COND> 关闭时生效
+    · 裸 name（allow_bare=True）→ .packageinfo 另一种写法，按是否有 Package 定义兜底
+
+    上游 packages@48242ee 的 net/curl/Makefile 写 +LIBCURL_NGHTTP2:libnghttp2，
+    Config.in 里 LIBCURL_NGHTTP2 default y；旧版一行 "':' in t: continue" 把它
+    整条跳过 → defconfig 拉回的 libnghttp2 被当冗余复位 → run #7 编到
+    package/install 报 "Package libcurl is missing dependencies"。
+    """
+    out=[]
+    for t in d.split():
+        t=t.strip().rstrip(',')
+        if not t: continue
+        if t.startswith('+'):
+            body=t[1:]
+            if ':' in body:
+                cond,n=body.split(':',1)
+                neg=cond.startswith('!')
+                c=cond.lstrip('!@')
+                hit=('CONFIG_'+c) in on if c else False
+                if neg: hit=not hit
+                if not hit: continue
+            else:
+                n=body
+                if n.startswith('@'): continue
+        else:
+            if not allow_bare: continue
+            n=t
+            if n.startswith('@'): continue
+        n=n.strip()
+        if n: out.append(n)
+    return out
 
 def main():
     cfg=pathlib.Path(sys.argv[1] if len(sys.argv)>1 else '.config')
@@ -21,7 +68,8 @@ def main():
         print('::warning::[依赖预检] 缺 tmp/.packageinfo（源码树未 prepare-tmpinfo），跳过')
         return 0
     # ★ r29.28：=m 也是「已编入」（OpenWrt 模块包），旧版只认 =y 会误报断裂
-    sel={m.group(1) for m in re.finditer(r'^CONFIG_PACKAGE_([\w.\-]+)=(?:y|m)$',cfg.read_text(),re.M)}
+    cfgtext=cfg.read_text(); on=enabled(cfgtext)
+    sel={m.group(1) for m in re.finditer(r'^CONFIG_PACKAGE_([\w.\-]+)=(?:y|m)$',cfgtext,re.M)}
     # ★ r29.28：真实 tmp/.packageinfo 的 Description 等字段可能含空行，
     #   旧版按 '\n\n' 分块会把一个包拆成两半 → Depends 丢失 → 漏报。
     #   改为按元数据起始行切块，块内任意空行都不影响。
@@ -50,10 +98,7 @@ def main():
     }
     missing=[]; soft=[]
     for pkg in sorted(sel):
-        for tok in deps.get(pkg,'').split():
-            if not tok.startswith('+') or '@' in tok or ':' in tok:
-                continue                       # 条件依赖 / config 符号 → 不判定
-            n=tok[1:].strip()
+        for n in dep_tokens(deps.get(pkg,''),on):
             if not n or n in sel or n not in deps: continue
             if n in INTENTIONAL_OFF:
                 soft.append((pkg,n)); continue

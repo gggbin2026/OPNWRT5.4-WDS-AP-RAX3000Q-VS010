@@ -36,3 +36,34 @@ Full-repo audit against the upstream baseline: 477 blobs byte-identical, 57 sh /
 
 Honest limit: file-level audit only; no real `make`, no device flash. Compile success is judged by the Actions run; long-term stability / no OOM / throughput require a 7-day soak test on hardware.
 
+
+
+## r29.65ag · curl 条件依赖根治（上游逐行取证，不砍功能）
+
+Actions run `47600117510`（head `c0f753e0`）的 `cmcc_mr3000d-ci / ap` 在 step20
+`Compile the firmware` 跑了 27 分钟后报 `Package libcurl is missing dependencies`。
+
+按直系上游 `feeds.conf.default` 锁定的 `packages@48242ee` 逐行核对：
+
+- `net/curl/Makefile` L94-96：`+LIBCURL_NGHTTP2:libnghttp2`（带冒号的条件依赖）
+- `net/curl/Config.in`：`config LIBCURL_NGHTTP2 / default y`
+
+而咱三份 `.config.*` 冻结的是 `# CONFIG_PACKAGE_libnghttp2 is not set`。
+`make defconfig` 按上游默认打开 HTTP/2 并把 `libnghttp2` 拉成 `=y`，但
+`restore-package-baseline.py` / `close-deps.py` / `check-package-deps.py` 三个工具
+当时都有同一行 `':' in t: continue`，把条件依赖整条跳过 → `libnghttp2` 被当成
+「上游冗余 1 包」复位 → curl 链接了 `libnghttp2.so.14` 却没编入该包 → pack 阶段拒打包。
+
+**修复**：三个工具统一 `dep_tokens()`，按 `.config` 里 `CONFIG_<COND>` 的实际值展开
+`+COND:name` / `+@COND:name` / `+!COND:name`，并兼容 `.packageinfo` 的裸包名写法；
+`compile-error-annotation.py` 把 `is missing dependencies` 后面列出的缺失库名带进 annotation。
+取证留档：`vs010-custom/reference/upstream/curl-deps/上游curl条件依赖取证.md`。
+
+🔴 **功能一个没砍**：238 包基线、三份 `.config.*`、FROZEN54 12 项、63 项 manifest、
+三套仿 UBNT 界面与主题、出厂 AX、默认 `ported-3000d-5.4` 全一字未动；
+curl 的 HTTP/2 是**保留**（把 libnghttp2 正确编进去），不是关掉 NGHTTP2 换编译通过。
+
+编译前上游比对：`FlyFish-go/H3C-RT3000-Product-R1/main = ec46e0e179bc… = REPO_REF`，
+0 条新提交。沙盒未跑真实 `make`、未实机刷入；编译成功以 Actions run 为准。
+刷机照旧：PC 静态 `172.10.10.10` / `255.255.252.0` / 网关 `172.10.10.241`；
+某口 ping 不通先换口、再 `echo 0 > /etc/vs010/lan4` 回退。

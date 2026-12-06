@@ -355,6 +355,14 @@ def drop_other_links(text):
     return ''.join(out)
 
 def structural():
+    # ★ r29.65ai：根页（www/index.html）与门户副本（www/portal.html）里的
+    #   断网兜底占位符按本固件 variant 固化 —— AP 版不会错跳 /bridge/。
+    for rel in ('www/index.html', 'www/portal.html'):
+        f = root / rel
+        if f.is_file():
+            t = f.read_text('utf8')
+            if 'VARIANT_FALLBACK' in t:
+                f.write_text(t.replace('VARIANT_FALLBACK', v), 'utf8')
     # ① 系统界面（仿UBNT）：删另一模式入口，保留本模式普通界面互跳 + 已有登录按钮
     ub = root / 'www/ubnt/index.html'
     t = ub.read_text('utf8')

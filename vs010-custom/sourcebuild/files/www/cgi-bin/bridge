@@ -220,10 +220,16 @@ BOARD=$(cat /tmp/sysinfo/board_name 2>/dev/null || echo 'ipq50xx')
 
 UP=$(num "$(awk '{print int($1)}' /proc/uptime 2>/dev/null)")
 UP_H=$(awk -v s="$UP" 'BEGIN{printf "%d天 %02d:%02d:%02d",s/86400,(s%86400)/3600,(s%3600)/60,s%60}')
+# ★ r29.65ai：统一 24 小时制（%H:%M:%S，不用 12 小时制标记）；
+#   %Z 由 /etc/TZ = CST-8 提供，完整 IANA 名 Asia/Shanghai 仍在 uci zonename。
 NOW=$(date '+%Y-%m-%d %H:%M:%S %Z' 2>/dev/null || echo 'unknown')
-YEAR=$(date '+%Y' 2>/dev/null || echo 1970)
-case "$YEAR" in ''|*[!0-9]*) YEAR=1970 ;; esac
-if [ "$YEAR" -ge 2000 ]; then SYNCED=1; else SYNCED=0; fi
+# ★ r29.65ai：旧判定只看「年份 ≥ 2000」—— SOURCE_DATE_EPOCH 固定为编译当天，
+#   年份恒为 2026，NTP 一次都没成功也会显示「已校时」，真问题被掩盖。
+#   改读 vs010-tick 同步成功时写下的真实标记（24 小时内算已校时）。
+SYNCED=0; NOWTS=$(date +%s 2>/dev/null || echo 0)
+LAST=$(cat /etc/vs010/ntp.last_ok 2>/dev/null || echo 0)
+case "$LAST" in ''|*[!0-9]*) LAST=0 ;; esac
+[ "$LAST" -gt 0 ] && [ $((NOWTS-LAST)) -ge 0 ] && [ $((NOWTS-LAST)) -lt 86400 ] && SYNCED=1
 
 # ── 网桥信息 ────────────────────────────────────────────────────
 BR_NAME=br-lan

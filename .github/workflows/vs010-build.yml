@@ -83,6 +83,12 @@ jobs:
       board_count: ${{ steps.st.outputs.board_count }}
       upstream_summary: ${{ steps.upstream.outputs.summary }}
     steps:
+    # ★ r29.65ah：每个 job 是独立 runner，build 的 checkout 不会传过来。
+    #   meta 里 Build batch stamp 要读 release/boards.json 算机型数、上游比对要跑
+    #   check-upstream-before-build.py —— 没 checkout 时前者在命令替换里静默失败
+    #   （board_count 一直是空）、后者走 || echo 兜底（上游比对永远「跳过」）。
+    - name: Checkout repository for meta helpers
+      uses: actions/checkout@v4
     - name: Build batch stamp (single source, second precision)
       id: st
       run: |
@@ -131,18 +137,29 @@ jobs:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
         set -u
+        # ★ r29.65ah：脚本用 Path.write_text 写报告，不会自建父目录。
+        #   旧顺序 mkdir 在 python3 之后 → 报告写不出 → 整条被 || 兜底成「跳过」。
+        mkdir -p release-assets
         python3 vs010-custom/sourcebuild/tools/check-upstream-before-build.py \
           --upstream https://github.com/FlyFish-go/H3C-RT3000-Product-R1.git \
           --locked ec46e0e179bc1f8577c77cf311365f46aabe810f \
           --out /tmp/upstream-summary.txt \
           --report release-assets/VS010-5.4-上游比对报告.md \
           || echo '⚠️ 上游比对跳过，本次按锁定 commit 编译' > /tmp/upstream-summary.txt
-        mkdir -p release-assets
         {
           echo 'summary<<VS010_UP_EOF'
           cat /tmp/upstream-summary.txt
           echo 'VS010_UP_EOF'
         } >> "$GITHUB_OUTPUT"
+    # ★ r29.65ah：命名进 fw-5.4-*-<run_id> 集合，publish 的 download pattern
+    #   原样不变就能把它 merge 进 release-assets → 真正成为 Release 附件。
+    - name: Upload upstream comparison report
+      uses: actions/upload-artifact@v4
+      with:
+        name: fw-5.4-meta-${{ github.run_id }}
+        path: release-assets/VS010-5.4-上游比对报告.md
+        retention-days: 90
+        if-no-files-found: ignore
 
   build:
     needs: meta
@@ -410,6 +427,10 @@ jobs:
         printf '%s\n' "$V" > openwrt/files/etc/vs010/variant
         cp sourcebuild/variant/portal.html openwrt/files/www/index.html
         chmod 644 openwrt/files/www/index.html
+        # ★ r29.65ai：根页内置「按模式自动跳 /ap/ 或 /bridge/」（用户硬要求）；
+        #   同一份门户另存 /portal.html，想看运行概览 + 左手边菜单时直接访问。
+        cp sourcebuild/variant/portal.html openwrt/files/www/portal.html
+        chmod 644 openwrt/files/www/portal.html
         cp sourcebuild/variant/vs010-upgrade openwrt/files/www/cgi-bin/vs010-upgrade
         chmod 755 openwrt/files/www/cgi-bin/vs010-upgrade
         EX=sourcebuild/variant/$V.exclude
@@ -823,6 +844,14 @@ jobs:
     if: always() && needs.build.result == 'success'
     runs-on: ubuntu-22.04
     steps:
+    # ★ r29.65ah · run #8 (47615721923) 根因修复：publish 是独立 runner，
+    #   没有 checkout 时 workspace 里只有 download-artifact 的 release-assets/，
+    #   没有仓库文件 → step「Generate board-aware release table」的
+    #   `python3 vs010-custom/sourcebuild/tools/gen-release-notes.py`
+    #   直接 can't open file [Errno 2]，默认 bash -e 立刻退出 exit code 2。
+    #   🔴 必须放在 download-artifact 之前：checkout 默认 clean=true 会清未跟踪文件。
+    - name: Checkout repository for release helpers
+      uses: actions/checkout@v4
     # ★ r29.31：三个机型的固件合并到【一个下载页】。
     #   旧版每个 matrix job 各建一个 Release → 翻两页找，插件/设置说明还重复两遍。
     - name: Download all device artifacts
@@ -840,6 +869,10 @@ jobs:
       run: |
         set -u
         echo "[notes] 本轮 BDF 档位 = $BDF_MODE"
+        # ★ r29.65ah：缺仓库文件时给明确 ::error::，不再只留一个 exit 2 让人猜
+        for f in vs010-custom/sourcebuild/tools/gen-release-notes.py vs010-custom/sourcebuild/release/boards.json; do
+          [ -f "$f" ] || { echo "::error::[notes] 缺 $f（publish 未 checkout 或文件未上传）"; exit 1; }
+        done
         python3 vs010-custom/sourcebuild/tools/gen-release-notes.py \
           --boards vs010-custom/sourcebuild/release/boards.json \
           --assets release-assets \

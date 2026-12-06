@@ -2,6 +2,33 @@
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>WDS/AP（仿UBNT） · 运行概览</title>
+<script>
+/* ★ r29.65ai · 只输管理 IP 必须自动进【本模式】AP / 网桥界面 -------------------
+   本文件装配成根页 www/index.html；S18 vs010-luci-fix 已把 uhttpd.index_page
+   指回 index.html，所以 http://172.10.10.241/ 一定走这里。
+   - 根路径 / 或 /index.html → 立即按 /cgi-bin/vs010 的 mode 跳 /ap/ 或 /bridge/；
+     CGI 不通时 3 秒兜底按装配期固化的 VARIANT_FALLBACK 跳（AP 版不会错跳 bridge）。
+   - 想看「运行概览 + 左手边菜单」门户：访问 /portal.html 或加 ?portal=1。
+   - 用 location.replace（不写历史，浏览器后退不会回到跳板）；不用 location.href。
+   - window!==TOP 判断：iframe 内不会重复跳。
+   🔴 这是用户硬要求；跳转脚本排在最前，门户主体仍完整保留，不改任何懒加载逻辑。 */
+(function(){
+  if(window!==TOP) return;
+  var p=location.pathname;
+  if(p!=='/' && !/\/index\.html$/.test(p)) return;   /* /portal.html 等：显示门户 */
+  if(/[?&]portal=1/.test(location.search)) return;    /* 显式要看门户 */
+  var done=false;
+  var go=function(m){ location.replace(m==='ap'?'/ap/':'/bridge/'); };
+  var timer=setTimeout(function(){ if(!done){done=true;go('VARIANT_FALLBACK');} },3000);
+  fetch('/cgi-bin/vs010?_='+Date.now(),{cache:'no-store'})
+    .then(function(r){return r.json();})
+    .then(function(j){
+      if(done)return; done=true; clearTimeout(timer);
+      go(j&&(j.mode==='ap'||j.mode==='wds')?j.mode:'VARIANT_FALLBACK');
+    })
+    .catch(function(){ if(done)return; done=true; clearTimeout(timer); go('VARIANT_FALLBACK'); });
+})();
+</script>
 <style>
 :root{--bg:#0f1724;--card:#172033;--line:#26334a;--txt:#e8eef8;--dim:#93a3bd;--acc:#4ade80;--blue:#8ab4ff}
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);
@@ -50,9 +77,9 @@
 <div id="app">
  <nav id="nav">
   <h1>WDS/AP（仿UBNT）</h1><div class="sub" id="dev">设备运行中</div>
-  <a class="on" data-k="overview">▤ 运行概览</a>
+  <a class="on" data-k="overview">▤ 运行概览（门户）</a>
   <div class="grp">本固件 · 单排导航</div>
-  <a data-k="plain" id="navPlain">▤ 普通界面</a>
+  <a data-k="plain" id="navPlain">▤ AP / 网桥状态页（本模式默认界面）</a>
   <a data-k="system" id="navSystem">◧ 系统界面（仿UBNT）</a>
   <a data-k="wireless">≋ 无线参数</a>
   <a data-k="network">⇄ 网络参数</a>
@@ -61,7 +88,7 @@
   <a data-k="upgrade">⬆ 固件升级</a>
   <a class="ext" href="/cgi-bin/luci/" target="_top" title="整页打开独立的 UBNT 主题系统后台，不与本门户共用 iframe">↗ 高级后台（独立界面）</a>
   <a class="auth" id="authBtn" href="/cgi-bin/luci/" target="_top">🔑 登录 LuCI</a>
-  <div class="foot" id="foot">首屏只加载运行概览<br>点导航才进设置，一次只开一个<br>高级后台整页打开 · 共享登录<br>模式由固件固化 · 无 AP⇄WDS 切换</div>
+  <div class="foot" id="foot">只输 IP → 自动进本模式 AP / 网桥状态页<br>本门户 = /portal.html 或 ?portal=1（左手边菜单）<br>系统界面 / 高级后台 = 仿 UBNT 左侧菜单主题<br>点导航才建 iframe，一次只开一个 · 快且稳<br>模式由固件固化 · 无 AP⇄WDS 切换</div>
  </nav>
  <main id="main">
   <div class="hd"><span class="dot"></span><h2 id="title">运行概览</h2>
@@ -69,13 +96,15 @@
   <div id="view"></div>
   <div id="loading" style="display:none">正在加载设置页…</div>
   <iframe id="panel" title="设置面板" loading="lazy"></iframe>
-  <p class="note" id="note">只读状态，无需登录。修改参数点左侧导航；<b>同一时刻只加载一个设置页</b>，切走即销毁。
+  <p class="note" id="note">只读状态，无需登录。<b>只输设备 IP 会自动进本模式 AP / 网桥状态页</b>；这里是运行概览门户（左手边菜单），系统界面与高级后台同为仿 UBNT 主题。修改参数点左侧导航；<b>同一时刻只加载一个设置页</b>，切走即销毁。
    普通界面与系统界面（仿UBNT）都能调试，且共享同一个 LuCI 登录。</p>
   <div class="warn" id="warn" style="display:none"></div>
  </main>
 </div>
 <script>
-/* r29.64b · 单页门户：首屏只渲染概览；左侧导航按需懒加载（iframe 同时最多 1 个）。
+/* r29.65ai · 根页自动跳本模式状态页（见 head 里的跳转脚本）；本门户仍可用
+   /portal.html 或 ?portal=1 打开，#nav 左手边竖排菜单（仿 UBNT）。
+   r29.64b · 单页门户：首屏只渲染概览；左侧导航按需懒加载（iframe 同时最多 1 个）。
    普通界面 ⇄ 系统界面（仿UBNT）互跳 + 共享 LuCI 登录态；后台标签暂停轮询。 */
 (function(){
  var V={mode:'wds'},poll=null,cur='overview';

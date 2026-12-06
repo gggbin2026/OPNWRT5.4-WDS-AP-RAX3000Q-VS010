@@ -94,6 +94,7 @@ BOARD=$(cat /tmp/sysinfo/board_name 2>/dev/null || echo 'unknown')
 MODE=$(cat /etc/firmware_mode 2>/dev/null || echo 'unknown')
 UP=$(num "$(awk '{print int($1)}' /proc/uptime 2>/dev/null)")
 UP_H=$(awk -v s="$UP" 'BEGIN{printf "%d天 %02d:%02d:%02d",s/86400,(s%86400)/3600,(s%3600)/60,s%60}')
+# ★ r29.65ai：统一 24 小时制（%H:%M:%S）；%Z 由 /etc/TZ = CST-8 提供
 NOW=$(date '+%Y-%m-%d %H:%M:%S %Z' 2>/dev/null || echo '-')
 
 ADMIN_IP=$(uci -q get network.lan.ipaddr 2>/dev/null || echo '172.10.10.241')

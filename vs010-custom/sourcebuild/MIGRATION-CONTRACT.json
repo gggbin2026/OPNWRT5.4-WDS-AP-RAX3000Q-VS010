@@ -264,8 +264,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/etc/init.d/vs010-mode",
-      "sha256": "8cb7c916acf5815858c57d613f6c61d781935a419883e3a849035c20c611b3f1",
-      "bytes": 49655,
+      "sha256": "64e74012654f2a4e7eaef56e8cea7d00300554113827d6928ac3409c9d0d903d",
+      "bytes": 51660,
       "group": "settings"
     },
     {
@@ -438,8 +438,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/usr/sbin/vs010-apply-config",
-      "sha256": "4bf14bdf26d10343952ef015dc518d61f07ccd38e3bbc1d97e8707cbab38f64c",
-      "bytes": 27265,
+      "sha256": "888727a71d725b6ceb8510fb1740da4263828bac3b9103b8f4854d4e7513459f",
+      "bytes": 27308,
       "group": "settings"
     },
     {
@@ -492,8 +492,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/usr/sbin/vs010-tick",
-      "sha256": "45ae43f2f6c775fbda82447ba79b4c7f1834bc1da24a23502c56d084bc16ef4c",
-      "bytes": 11800,
+      "sha256": "e6f609ded28c0723303b45a91be728f6ca67e39c8630a2e25713460aa1e7cd5a",
+      "bytes": 12936,
       "group": "settings"
     },
     {
@@ -534,14 +534,14 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/cgi-bin/apstatus",
-      "sha256": "74a7f3e22e42e26e77d3f9e9280d4e7bb7bd308047374833fb999d0ebf179e3c",
-      "bytes": 20738,
+      "sha256": "c20b6f7ff19b0301f2338863428417feb45bc226c46192b46d3bfc1134b4dc13",
+      "bytes": 20821,
       "group": "ui"
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/cgi-bin/bridge",
-      "sha256": "4e4098022b63710f90fc20464185fcdb6204a555eb506fd16d7f0b41fcfebc31",
-      "bytes": 38402,
+      "sha256": "e48e61ad80b0ce40cf811734c05ef749da0727e8be3183e4882ed20213ac9d6e",
+      "bytes": 38960,
       "group": "ui"
     },
     {
@@ -582,8 +582,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/vs010-setup.js",
-      "sha256": "a92306565b52b080203a2520ba09941708cc04b05a353098c0974195828b231c",
-      "bytes": 40127,
+      "sha256": "02f9f143f74cc5d91c05d8029a71073117e6de689bb1b213a5ad28ea35e2158b",
+      "bytes": 40157,
       "group": "ui"
     },
     {
@@ -924,14 +924,14 @@
     },
     {
       "path": "vs010-custom/sourcebuild/variant/portal.html",
-      "sha256": "a3609e57888a88e76cf6cd97a5ef7d6c773b134097fa8581c598a682957b86dc",
-      "bytes": 10428,
+      "sha256": "9c2d1ffea4bb194b71b9a9e5f5a899f53f5f311c2154ec320b6de09a2247d796",
+      "bytes": 12593,
       "group": "ui"
     },
     {
       "path": "vs010-custom/sourcebuild/variant/variant-tune.py",
-      "sha256": "a40295aec1a0ea1b5618274a16125cdd28074afdd148979ba0b3c0507fba5a29",
-      "bytes": 30901,
+      "sha256": "58c7c9a570a1c524ddfb3aaa949b0db18681dc5a5278e528b70450f7893c13b5",
+      "bytes": 31334,
       "group": "ui"
     },
     {
@@ -1290,7 +1290,9 @@
         "REPO_REF: ec46e0e179bc1f8577c77cf311365f46aabe810f",
         "menu-argon.js",
         "( cd \"$GITHUB_WORKSPACE/openwrt\" && \"$GITHUB_WORKSPACE/sourcebuild/diy-part2.sh\" )",
-        "python3 \"$GITHUB_WORKSPACE/sourcebuild/tools/apply-official-bdf.py\" \"$GITHUB_WORKSPACE/openwrt\""
+        "python3 \"$GITHUB_WORKSPACE/sourcebuild/tools/apply-official-bdf.py\" \"$GITHUB_WORKSPACE/openwrt\"",
+        "r29.65ah",
+        "r29.65ai"
       ]
     },
     {
@@ -1403,5 +1405,5 @@
   "slim_note": "r29.65ab：仓库根级 OpenWrt 上游源码树（9364 项）已删，编译期由 workflow git clone 直系上游获得；r29.65ad 起 _交付/ 按用户要求移除；ATR文件/ 6 项、vs010-custom/reference/ 130 项仍全部原样保留；本契约 211 项业务资产全在 vs010-custom/ 定制层，未受精简影响。",
   "ci_fix_note": "r29.65ac：Actions run #3 step 17「Load custom configuration + DIY part 2」裸 cd openwrt 污染 cwd，导致 python3 找不到 apply-official-bdf.py → exit code 2。已改 subshell + $GITHUB_WORKSPACE 绝对前缀。",
   "delivery_note": "r29.65ad：按用户要求，仓库根 _交付/ 与 vs010-custom/_交付/ 全部移除且后续不再生成；verify.sh 的 65x/65z/65aa/65ab 段已解耦交付目录硬断言，PYR31 散件归位改到 /tmp/vs010-scatter；workflow 上游修复报告改 $RUNNER_TEMP；编译链与 211 项业务资产一字未动。",
-  "build_fix_note": "r29.65ae：直系上游 R1 的 feeds.conf.default 用官方 git.openwrt.org/project/luci.git，不含 ImmortalWrt 特有的 luci-app-turboacc / luci-i18n-turboacc-zh-cn；make defconfig 丢弃这两个未知符号，check-no-protocols.py 的 KEEP 硬护栏在 run #5 的 6 个 build job 全报「缺 luci-app-turboacc」→ step 19 exit 1。修复：KEEP 清单逐字节不动，最终校验按 tmp/.packageinfo 真实包定义分流（源码树有定义却漏选仍硬拦；源码树无定义则 notice 放行）；新增 adapt-upstream-packages.py 只把白名单孤儿符号在编译期 .config 降级，不写仓库三份 .config.*、不动 238 基线。workflow 内联一行、23 step 不变。 | r29.65af：restore-package-baseline.py 改为保留 defconfig 依赖闭包 + ensure-deps 钉死项；新增 close-deps.py 兜底；修 Actions run 47589677325 的 3 条依赖断裂 | r29.65ag：Actions run 47600117510 step20 编到 package/install 报 \"Package libcurl is missing dependencies\"；逐行比对上游 packages@48242ee 的 net/curl/Makefile(+LIBCURL_NGHTTP2:libnghttp2) 与 Config.in(default y)，确认三个依赖工具 统一跳过带冒号条件依赖，导致 defconfig 拉回的 libnghttp2 被误复位。修复为按 .config 的 CONFIG_<COND> 实际值展开条件依赖(restore/close-deps/check-package-deps 同口径)，compile-error-annotation 补抓缺失库名上下文；238 包基线/三份 .config.*/63 项 manifest/界面主题/出厂 AX 一字未动，curl 的 HTTP/2 功能保留而非关闭。"
+  "build_fix_note": "r29.65ae：直系上游 R1 的 feeds.conf.default 用官方 git.openwrt.org/project/luci.git，不含 ImmortalWrt 特有的 luci-app-turboacc / luci-i18n-turboacc-zh-cn；make defconfig 丢弃这两个未知符号，check-no-protocols.py 的 KEEP 硬护栏在 run #5 的 6 个 build job 全报「缺 luci-app-turboacc」→ step 19 exit 1。修复：KEEP 清单逐字节不动，最终校验按 tmp/.packageinfo 真实包定义分流（源码树有定义却漏选仍硬拦；源码树无定义则 notice 放行）；新增 adapt-upstream-packages.py 只把白名单孤儿符号在编译期 .config 降级，不写仓库三份 .config.*、不动 238 基线。workflow 内联一行、23 step 不变。 | r29.65af：restore-package-baseline.py 改为保留 defconfig 依赖闭包 + ensure-deps 钉死项；新增 close-deps.py 兜底；修 Actions run 47589677325 的 3 条依赖断裂 | r29.65ag：Actions run 47600117510 step20 编到 package/install 报 \"Package libcurl is missing dependencies\"；逐行比对上游 packages@48242ee 的 net/curl/Makefile(+LIBCURL_NGHTTP2:libnghttp2) 与 Config.in(default y)，确认三个依赖工具 统一跳过带冒号条件依赖，导致 defconfig 拉回的 libnghttp2 被误复位。修复为按 .config 的 CONFIG_<COND> 实际值展开条件依赖(restore/close-deps/check-package-deps 同口径)，compile-error-annotation 补抓缺失库名上下文；238 包基线/三份 .config.*/63 项 manifest/界面主题/出厂 AX 一字未动，curl 的 HTTP/2 功能保留而非关闭。 | r29.65ah：run #8 (47615721923) 六个 build 全绿、6 个 fw artifact 齐，publish step「Generate board-aware release table」却 exit code 2 —— publish 是独立 runner 且没有 checkout，workspace 里没有仓库文件，python3 找不到 gen-release-notes.py。修复：meta / publish 两个 job 首个 step 加 actions/checkout@v4（publish 的必须在 download-artifact 之前，避免 clean 清掉 release-assets）；meta 上游比对的 mkdir 移到 python3 之前让报告真能写出，并把报告以 fw-5.4-meta-<run_id> 上传、由原 download pattern merge 进 Release 附件；publish notes 加文件预检 ::error::。build 23 step / 238 包 / 63 项 manifest / 界面主题 / 出厂 AX 全未动。 | r29.65ai 细节全修：① NTP 客户端脚本本就注入（busybox ntpd=y / tick 300s 循环），但三台服务器全是内网 .254、普通局域网无时间源 → 永不校时；追加 3 个公网 NTP IP 兜底，tick 成功写 /etc/vs010/ntp.last_ok，bridge CGI 的 time_synced 改读真实标记（原只看年份≥2000 恒为真）。② 完整时区名只写 uci zonename，但 zoneinfo 包未编入 → date 仍 UTC；追加 /etc/TZ=CST-8，IANA 名与实机 UTC+8 同时生效。③ 全部时间显式 24 小时制（%H:%M:%S，禁 %I/%r/AM·PM）。④ 出厂 txpower 由 auto（驱动默认 20 dBm）改 28 dBm：S99 / 面板 defaults / tick tx_check 三层，只补空值，用户手改 1–30 保留；实际功率仍受 regdomain + BDF/ART 功率表钳制（如实边界）。⑤ 输入管理 IP 必须自动跳本模式 AP/网桥界面：portal.html 根页 head 内置跳转脚本，按 CGI mode 跳，3s 断网兜底由 variant-tune 按 variant 固化；/portal.html 与 ?portal=1 保留运行概览门户。uhttpd.index_page=index.html 由 S18 保证。⑥ 系统后台强制仿 UBNT 主题：vs010-mode 与 S18 同口径（只有 theme.chosen 才尊重别的选择），每次补 luci.themes.UBNT 注册；/ubnt/ 单排 #nav 左侧菜单、LuCI 高级后台 vs010-ubnt 主题、登录页内嵌主题。238 包 / 63 manifest / 23 step 全未动。"
 }

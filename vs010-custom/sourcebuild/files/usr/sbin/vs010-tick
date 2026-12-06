@@ -16,6 +16,8 @@ log(){ logger -t vs010-tick "$*" 2>/dev/null || true; }
 # NTP 纯内网客户端：三台服务器逐个试，单轮全失败也继续下一轮（绝不退出循环）
 ntp_round=0
 sync_ntp(){
+  # ★ r29.65ai：/etc/TZ 兜底（tick 一定跑，保证开机就有 UTC+8）
+  [ -s /etc/TZ ] || printf 'CST-8\n' > /etc/TZ 2>/dev/null || true
   ntp_round=$((ntp_round+1))
   printf '%s\n' "$ntp_round" > "$D/ntp.round" 2>/dev/null || true
   # ★ r29.64v：NTP 日志降频（原每 5 分钟成败都写一条 → 约 576 条/天刷屏）。
@@ -23,8 +25,8 @@ sync_ntp(){
   #   （≈1 小时）记一次。ntp.round 状态文件照旧每轮写，界面/自检不受影响。
   for s in $(uci -q get system.ntp.server 2>/dev/null | tr ' ' '\n'); do
     [ -n "$s" ] || continue
-    ntpd -n -q -p "$s" >/dev/null 2>&1 && { [ "$ntp_round" = 1 ] && log "NTP OK $s（仅首轮留痕）"; return 0; }
-    busybox ntpd -n -q -p "$s" >/dev/null 2>&1 && { [ "$ntp_round" = 1 ] && log "NTP OK $s（仅首轮留痕）"; return 0; }
+    ntpd -n -q -p "$s" >/dev/null 2>&1 && { date +%s > "$D/ntp.last_ok" 2>/dev/null || true; [ "$ntp_round" = 1 ] && log "NTP OK $s（仅首轮留痕）"; return 0; }
+    busybox ntpd -n -q -p "$s" >/dev/null 2>&1 && { date +%s > "$D/ntp.last_ok" 2>/dev/null || true; [ "$ntp_round" = 1 ] && log "NTP OK $s（仅首轮留痕）"; return 0; }
   done
   if [ "$ntp_round" -le 2 ] || [ $((ntp_round % 12)) = 0 ]; then
     log "NTP 本轮三台均不可达（第 $ntp_round 轮，下一轮继续）"
@@ -139,6 +141,23 @@ ax_check(){
   log "[ax] 检测到出厂 N 模式，已写回 AX（uci 持久；本轮不 reload，下次开机即 AX）"
 }
 
+# ★ r29.65ai · 出厂发射功率 28 dBm 三层兜底（只补空 / auto / 0，用户手改数值保留）
+#   三层：S99 vs010-mode 写 28 → 面板 defaults 28 → 这里 5 分钟补洞。
+#   QSDK 闭源 wifi-detect 不写 txpower 时 uci 为空 → 驱动走默认 20 dBm（信号弱）。
+#   零 reload、零新增进程；已是数值 → 零写零日志（长时间不累积）。
+tx_check(){
+  [ -f /etc/config/wireless ] || return 0
+  FIX=0
+  for x in $(uci -q show wireless 2>/dev/null \
+            | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+    tp=$(uci -q get "wireless.$x.txpower" 2>/dev/null)
+    case "$tp" in ''|auto|0) FIX=1; uci -q set "wireless.$x.txpower=28" ;; *) : ;; esac
+  done
+  [ "$FIX" = 1 ] || return 0
+  uci -q commit wireless 2>/dev/null || true
+  log "[tx] 出厂功率空值已补 28 dBm（uci 持久；本轮不 reload）"
+}
+
 wlan_bridge_heal(){
   NS=${VS010_NETNS:-/sys/class/net}       # 自检注入点；实机恒为 /sys/class/net
   [ -d "$NS/br-lan" ] || return 0
@@ -220,5 +239,5 @@ while :; do
   wlan_bridge_heal           # ★ r29.64r：每 60s 幂等巡检，VAP 掉了就挂回桥
   lan4_check                 # ★ r29.65g：每 60s 幂等巡检 eth0 在桥（已入桥零动作）
   [ $((T % 2))  = 0 ] && { wds_once; snoop_once; }   # 120s（低内存档）
-  [ $((T % 5))  = 0 ] && { sync_ntp || true; ax_check; }   # 300s = 5 分钟（+ AX 兜底）
+  [ $((T % 5))  = 0 ] && { sync_ntp || true; tx_check; ax_check; }   # 300s（+ 功率 / AX 兜底）
 done

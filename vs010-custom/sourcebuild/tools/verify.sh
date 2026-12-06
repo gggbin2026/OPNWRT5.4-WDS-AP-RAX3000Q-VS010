@@ -10682,7 +10682,7 @@ assert len(rows)==30 and len(list((R/'ATR文件').iterdir()))==6
 assert not (R/'_交付').exists() and not (R/'vs010-custom/_交付').exists()
 assert hashlib.sha256((R/'vs010-custom/.github/workflows/build-source.yml').read_bytes()).hexdigest().startswith('781df06c8855')
 rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
-assert len(rl)==1 and '第 29.65ag 次' in rl[0] and len(rl[0])<1600
+assert len(rl)==1 and '第 29.65ai 次' in rl[0] and len(rl[0])<1600
 print('  r29.65af ⑤ 契约 211 / 3×238 / manifest 63 / 板级 30 / ATR 6 / 留档 sha / 零 _交付 / RESULT 精简 全绿 ✅')
 shutil.rmtree(T,ignore_errors=True)
 PY65AF
@@ -10784,13 +10784,263 @@ assert 'vs010-ubnt' in WF and 'ported-3000d-5.4' in WF and '11axa' in WF
 assert WF[WF.index('  build:'):WF.index('  publish:')].count('- name:')==23
 assert WF.count('body: |')==1 and WF.count('body_path:')==0
 rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
-assert len(rl)==1 and '第 29.65ag 次' in rl[0] and len(rl[0])<1600
+assert len(rl)==1 and '第 29.65ai 次' in rl[0] and len(rl[0])<1600
 print('  r29.65ag ⑦ 契约 211 / 3×238 包 / 关键服务 11 项 / manifest 63 / 界面主题 / 出厂 AX / 23 step 全齐 ✅')
 shutil.rmtree(T,ignore_errors=True)
 PY65AG
 [ $? = 0 ] && ok 'r29.65ag curl 条件依赖根治 · 功能配置齐备' || bad 'r29.65ag 缺项'
 
+# ══════════ r29.65ah · run #8 publish 无 checkout 根治 + 全链路真跑 ══════════
+python3 -u - <<'PY65AH'
+import pathlib,re,json,hashlib,subprocess,sys,tempfile,shutil,os,yaml
+R=pathlib.Path('../..'); S=pathlib.Path('.')
+WF=(R/'.github/workflows/vs010-build.yml').read_text()
+V=(S/'tools/verify.sh').read_text()
+w=yaml.safe_load(WF)
+meta=w['jobs']['meta']['steps']; pub=w['jobs']['publish']['steps']; build=w['jobs']['build']['steps']
+# ① 结构：meta/publish 首个 step 都是 checkout，build 23 step / body:| 不变
+assert meta[0].get('uses')=='actions/checkout@v4' and meta[0].get('name')=='Checkout repository for meta helpers'
+assert pub[0].get('uses')=='actions/checkout@v4' and pub[0].get('name')=='Checkout repository for release helpers'
+assert pub[1].get('name')=='Download all device artifacts'
+assert build[1].get('uses')=='actions/checkout@v4','build 原有 checkout 被动了'
+assert WF[WF.index('  build:'):WF.index('  publish:')].count('- name:')==23
+assert WF.count('body: |')==1 and 'body_path:' not in WF
+# meta 上游比对：mkdir 必须在 python3 之前；报告 artifact 名能进 publish download pattern
+m3=[s for s in meta if s.get('name')=='Compare with upstream before build'][0]['run']
+assert m3.index('mkdir -p release-assets') < m3.index('check-upstream-before-build.py')
+up=[s for s in meta if s.get('name')=='Upload upstream comparison report']
+assert len(up)==1 and 'fw-5.4-meta-${{ github.run_id }}' in str(up[0])
+dl=[s for s in pub if s.get('name')=='Download all device artifacts'][0]
+assert 'fw-5.4-*-${{ github.run_id }}' in str(dl['with']['pattern'])
+assert 'fw-5.4-meta-${{ github.run_id }}'.startswith('fw-5.4-')
+# publish notes 预检
+p2=[s for s in pub if s.get('name')=='Generate board-aware release table'][0]['run']
+assert '::error::[notes] 缺' in p2
+print('  r29.65ah ① meta/publish checkout / build 23 step / body:| / mkdir 顺序 / 报告入集 / notes 预检 ✅')
+# ② 造 12 份产物，复现「无 checkout」的 exit 2
+T=pathlib.Path(tempfile.mkdtemp(prefix='vs65ah_'))
+A=T/'release-assets'; A.mkdir()
+stamp='20261206-060000'
+for d in ['VS010','RAX3000Q','3000D-CI']:
+  for v in ['AP','WDS']:
+    for suf in ['nand-factory.ubi','nand-sysupgrade.ubi']:
+      (A/('Nwrt-QSDK12.2-%s-5.4NSS-%s-UBNT-%s-squashfs-%s'%(d,v,stamp,suf))).write_bytes(b'FW')
+r=subprocess.run(['python3','vs010-custom/sourcebuild/tools/gen-release-notes.py',
+  '--boards','vs010-custom/sourcebuild/release/boards.json',
+  '--assets','release-assets','--out',str(T/'x.md')],cwd=T,capture_output=True,text=True)
+assert r.returncode==2 and "can't open file" in r.stderr,(r.returncode,r.stderr[-200:])
+print('  r29.65ah ② 无 checkout 精确复现 run #8 的 exit code 2 ✅')
+# ③ 模拟 checkout 后真跑 publish step2 原 run 块
+(T/'vs010-custom/sourcebuild/tools').mkdir(parents=True)
+(T/'vs010-custom/sourcebuild/release').mkdir(parents=True)
+shutil.copy(S/'tools/gen-release-notes.py',T/'vs010-custom/sourcebuild/tools/gen-release-notes.py')
+shutil.copy(S/'release/boards.json',T/'vs010-custom/sourcebuild/release/boards.json')
+env=dict(os.environ,BDF_MODE='ported-3000d-5.4',GITHUB_OUTPUT=str(T/'gh_output'))
+r2=p2.replace('/tmp/vs010-release-table.md',str(T/'table.md'))
+r=subprocess.run(['bash','-e','-o','pipefail','-c',r2],cwd=T,env=env,capture_output=True,text=True)
+assert r.returncode==0,(r.stdout[-500:],r.stderr[-500:])
+out=(T/'gh_output').read_text()
+assert out.count('Nwrt-QSDK12.2-')==12,('下载页行数',out.count('Nwrt-QSDK12.2-'))
+assert 'table<<VS010_TABLE_EOF' in out and out.rstrip().endswith('VS010_TABLE_EOF')
+print('  r29.65ah ③ 真跑 publish step2：12 行三列表 + GITHUB_OUTPUT 完整 ✅')
+# ④ 真跑 publish step3（Merge checksums + 12 份期望校验）
+p3=[s for s in pub if s.get('name')=='Merge checksums and verify six variant builds'][0]['run']
+r3=re.sub(r'\$\{\{ github\.event\.inputs\.device \}\}','all',p3)
+r3=re.sub(r'\$\{\{ github\.event\.inputs\.variant \}\}','both',r3)
+r3=re.sub(r'\$\{\{ github\.event\.inputs\.vs010_experimental \}\}','true',r3)
+r=subprocess.run(['bash','-e','-o','pipefail','-c',r3],cwd=T,env=env,capture_output=True,text=True)
+assert r.returncode==0,(r.stdout[-600:],r.stderr[-400:])
+assert '本次期望' in r.stdout and '齐备' in r.stdout
+assert len((A/'sha256sums.txt').read_text().splitlines())==12
+print('  r29.65ah ④ 真跑 publish step3：12 份齐备 / sha256sums 12 行 / rc=0 ✅')
+# ⑤ 负例：缺一份 factory → step3 精确判红
+(A/('Nwrt-QSDK12.2-VS010-5.4NSS-AP-UBNT-'+stamp+'-squashfs-nand-factory.ubi')).unlink()
+r=subprocess.run(['bash','-e','-o','pipefail','-c',r3],cwd=T,env=env,capture_output=True,text=True)
+assert r.returncode==1 and '::error::下载页缺 VS010-AP' in r.stdout,(r.returncode,r.stdout[-400:])
+print('  r29.65ah ⑤ 负例：缺 VS010-AP factory 仍精确判红（护栏零放宽）✅')
+# ⑥ 上游比对报告真落盘（meta mkdir 顺序修复生效）+ 负例
+cu=S/'tools/check-upstream-before-build.py'
+r=subprocess.run([sys.executable,str(cu),'--upstream','file:///nonexistent-vs65ah.git',
+  '--locked','ec46e0e179bc1f8577c77cf311365f46aabe810f',
+  '--out',str(T/'sum.txt'),'--report',str(A/'VS010-5.4-上游比对报告.md')],
+  capture_output=True,text=True,timeout=120)
+assert r.returncode==0,(r.stdout[-300:],r.stderr[-300:])
+assert (A/'VS010-5.4-上游比对报告.md').is_file()
+r=subprocess.run([sys.executable,str(cu),'--upstream','file:///nonexistent-vs65ah.git',
+  '--locked','ec46e0e179bc1f8577c77cf311365f46aabe810f',
+  '--out',str(T/'sum2.txt'),'--report',str(T/'no-such-dir'/'x.md')],
+  capture_output=True,text=True,timeout=120)
+assert r.returncode==1,'父目录不存在时脚本应报错（证明 mkdir 顺序是必要的）'
+print('  r29.65ah ⑥ 上游比对报告真落盘 / 缺父目录负例精确失败 ✅')
+# ⑦ 防漂移：功能配置齐备
+C=json.loads((S/'MIGRATION-CONTRACT.json').read_text()); assert len(C['items'])==211
+r=subprocess.run([sys.executable,str(S/'tools/verify-migration.py'),'--check'],capture_output=True,text=True)
+assert r.returncode==0,(r.stdout[-300:],r.stderr[-300:])
+for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
+    assert len(re.findall(r'^CONFIG_PACKAGE_[\w.\-]+=y$',(S/n).read_text(),re.M))==238,n
+assert len([x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')])==63
+assert not (R/'_交付').exists() and not (R/'vs010-custom/_交付').exists()
+assert hashlib.sha256((R/'vs010-custom/.github/workflows/build-source.yml').read_bytes()).hexdigest().startswith('781df06c8855')
+assert 'ported-3000d-5.4' in WF and '11axa' in WF
+rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
+assert len(rl)==1 and '第 29.65ai 次' in rl[0] and len(rl[0])<1600
+print('  r29.65ah ⑦ 契约 211 / 3×238 / manifest 63 / 零 _交付 / 留档 sha / 23 step 全齐 ✅')
+shutil.rmtree(T,ignore_errors=True)
+PY65AH
+[ $? = 0 ] && ok 'r29.65ah publish checkout 根治 · 全链路真跑' || bad 'r29.65ah 缺项'
 
-[ "$F" = 0 ] && echo "RESULT: PASS —— 第 29.65ag 次（配置注入链路核查 / 出厂 AX 归一 / 四口三层保证 / 固件标识 / 界面单排 / 配置前移 / 实机四问 / #34 散件自愈 / Actions 只留 5 次 · 相对线上 1f355b1 累积含 r29.64q/r/s）：① 核查旧口径是半关：r25 只把非 5G radio 写 disabled=1，vs010-wds-pair converge 对 2.4G iface 仍「保留普通 AP 本地覆盖」→ uci 里 2.4G iface 仍 enabled；② converge 补齐：遍历所有 wifi-device 非 5G 一律 disabled=1 + 2.4G 分支清残留 wds 标记后 iface 一并 disabled=1，5G 仍只留一个 WDS 回程 VAP（HT160/11axa/4addr），其余同 radio iface 关掉；③ vs010-mode apply() WDS 分支补一段把所有非 5G iface 也 disabled=1，与 converge 双保险，AP 模式双频一字不动；④ 首启 scrub（STAMP_OK=0 收敛一次）+ 面板保存 apply-config→converge 两路径共用，wifi-bringup 跳过 disabled radio、safe-reload 仍零 reload，不删段避免闭源 qca-wifi VAP 索引错乱；⑤ WDS 文案统一「2.4G 已关闭（仅 5G 桥接）」：设置台 / 装配模板 WDS·AP 两套替换 / 4 个演示页 / wds-pair status / 自检断言全同步；⑥ 前情全保留：首启清 192.168.1.1 统一 .241/22、10/20/30s 无线自愈快速复查、6 红项修完、完整时区名 ✅ Asia/Shanghai（IANA）打勾、AP 出厂 dhcp / 服务端全关 / 双界面大写 MB/s 流量、r29.64n 发布页动态期望 / r29.64m 环境分流 / r29.64l 日志收敛；🟢 编译链零改动：workflow sha 781df06c8855 / 238 包 / BDF / DTS / 1:wan / manifest 63 项 / 内核 config / rc.d 全未动" \
+# ══════════ r29.65ai · 细节全修 + 输入 IP 跳本模式界面 + UBNT 主题（真跑） ══════════
+python3 -u - <<'PY65AI'
+import pathlib,re,json,hashlib,subprocess,sys,tempfile,shutil,os,time,yaml
+R=pathlib.Path('../..'); S=pathlib.Path('.')
+WF=(R/'.github/workflows/vs010-build.yml').read_text()
+PORTAL=(S/'variant/portal.html').read_text()
+TUNE=(S/'variant/variant-tune.py').read_text()
+MO=(S/'files/etc/init.d/vs010-mode').read_text()
+TICK=(S/'files/usr/sbin/vs010-tick').read_text()
+AC=(S/'files/usr/sbin/vs010-apply-config').read_text()
+SETUP=(S/'files/www/vs010-setup.js').read_text()
+BR=(S/'files/www/cgi-bin/bridge').read_text()
+APCGI=(S/'files/www/cgi-bin/apstatus').read_text()
+LF=(S/'files/etc/init.d/vs010-luci-fix').read_text()
+UB=(S/'files/www/ubnt/index.html').read_text()
+V=(S/'tools/verify.sh').read_text()
+w=yaml.safe_load(WF)
+assert WF[WF.index('  build:'):WF.index('  publish:')].count('- name:')==23
+assert WF.count('body: |')==1
+
+# ① 输入 IP 自动跳（静态）
+for k in ["location.replace(m==='ap'?'/ap/':'/bridge/')","window!==TOP","VARIANT_FALLBACK",
+          "/[?&]portal=1/","p!=='/'","clearTimeout(timer)"]:
+    assert k in PORTAL,'根页跳转脚本缺 '+k
+assert 'location.href=' not in PORTAL
+assert 'uhttpd.main.index_page=index.html' in LF
+assert 'cp sourcebuild/variant/portal.html openwrt/files/www/index.html' in WF
+assert 'cp sourcebuild/variant/portal.html openwrt/files/www/portal.html' in WF
+assert "if 'VARIANT_FALLBACK' in t:" in TUNE
+print('  ① 输入 IP 自动跳：跳转脚本 / 门户副本 / 装配期固化 / index_page 全在位 ✅')
+
+# ② 装配真跑 AP / WDS：占位符按 variant 固化
+seg=WF[WF.index('        # ── ★ r29.64 variant 装配'):WF.index('        # 开机自启链接')]
+MAN=[x.strip() for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
+T=pathlib.Path(tempfile.mkdtemp(prefix='vs65ai_'))
+def assemble(v):
+    t=T/v; VD=t/'sourcebuild/variant'; VD.mkdir(parents=True)
+    for f in ['portal.html','vs010-upgrade','variant-tune.py','ap.exclude','wds.exclude']:
+        shutil.copyfile(S/'variant'/f,VD/f)
+    F=t/'openwrt/files'
+    for p in MAN:
+        fp=F/p; fp.parent.mkdir(parents=True,exist_ok=True); fp.write_bytes((S/'files'/p).read_bytes())
+    r=subprocess.run(['bash','-c','set -eu\nV='+v+'\nD=cucc_vs010\ncd "$1"\n'+seg,'x',str(t)],
+                     capture_output=True,text=True)
+    return r,F
+for v,keep,drop in [('ap','www/ap/index.html','www/bridge/index.html'),
+                    ('wds','www/bridge/index.html','www/ap/index.html')]:
+    r,F=assemble(v)
+    assert r.returncode==0,(v,r.stdout[-500:],r.stderr[-600:])
+    idx=(F/'www/index.html').read_text()
+    assert 'VARIANT_FALLBACK' not in idx,v+' 兜底模式没固化'
+    assert "go('"+v+"')" in idx,v+' 兜底模式错'
+    assert 'location.replace' in idx
+    assert (F/'www/portal.html').is_file(),v+' 门户副本缺'
+    assert (F/keep).is_file() and not (F/drop).exists(),v+' 另一模式界面没裁'
+    assert (F/'www/ubnt/index.html').is_file(),v+' 系统界面缺'
+print('  ② 装配真跑 AP/WDS：占位符按 variant 固化 / 根页跳 / 门户副本 / 界面裁剪全绿 ✅')
+
+# ③ Node vm 真跑跳转脚本（8 场景）
+JS=re.search(r'<script>\n(.*?)\n</script>',PORTAL,re.S).group(1)
+HARNESS=r"""
+const vm=require('vm'),fs=require('fs');
+const JS=fs.readFileSync(process.argv[2],'utf8');
+const mode=process.argv[3],pn=process.argv[4],qs=process.argv[5],fail=process.argv[6]==='1',ifr=process.argv[7]==='1';
+const calls=[];
+const ctx={window:{},location:{pathname:pn,search:qs,replace:function(u){calls.push(u);}},
+  Date:Date,setTimeout:function(fn,ms){ctx.__t=fn;return 1;},clearTimeout:function(){},
+  fetch:function(){return fail?Promise.reject(new Error('offline'))
+    :Promise.resolve({json:function(){return Promise.resolve({mode:mode});}});}};
+ctx.TOP=ifr?{}:ctx.window;
+vm.runInNewContext(JS,ctx);
+setTimeout(function(){ if(calls.length===0 && ctx.__t) ctx.__t(); console.log(JSON.stringify(calls)); },60);
+"""
+hp=T/'harness.js'; hp.write_text(HARNESS)
+def jump(v,mode,pn='/',qs='',fail=False,ifr=False):
+    jp=T/('j_%s_%s.js'%(v,mode)); jp.write_text(JS.replace('VARIANT_FALLBACK',v))
+    r=subprocess.run(['node',str(hp),str(jp),mode,pn,qs,'1' if fail else '0','1' if ifr else '0'],
+                     capture_output=True,text=True,timeout=30)
+    assert r.returncode==0,(r.stdout,r.stderr)
+    return json.loads(r.stdout.strip().splitlines()[-1])
+assert jump('ap','ap')==['/ap/'],'AP 没跳 /ap/'
+assert jump('wds','wds')==['/bridge/'],'WDS 没跳 /bridge/'
+assert jump('ap','ap','/index.html')==['/ap/']
+assert jump('ap','ap',fail=True)==['/ap/'],'AP 断网兜底跳错'
+assert jump('wds','wds',fail=True)==['/bridge/'],'WDS 断网兜底跳错'
+assert jump('ap','ap','/portal.html')==[],'门户页不该跳'
+assert jump('ap','ap',qs='?portal=1')==[],'?portal=1 不该跳'
+assert jump('ap','ap',ifr=True)==[],'iframe 内不该跳'
+print('  ③ Node 真跑 8 场景：ap→/ap/ · wds→/bridge/ · 断网兜底按 variant · 门户/iframe 不跳 ✅')
+
+# ④ NTP：公网兜底 + 真实校时标记（shell 片段真跑）
+for ip in ['203.107.6.88','119.28.183.184','120.25.115.20',
+           '172.10.10.254','172.100.10.254','192.168.1.254']:
+    assert ip in MO,'NTP 服务器缺 '+ip
+assert 'ntp.last_ok' in TICK and 'ntp.last_ok' in BR
+assert 'YEAR=$(date' not in BR and '-ge 2000' not in BR,'旧假校时判定还在'
+assert 'SYNCED=0; NOWTS=' in BR and '86400' in BR
+lines=[l for l in BR.splitlines() if re.match(r'^(SYNCED=0;|LAST=|case "\$LAST"|\[ "\$LAST")',l)]
+assert len(lines)==4,('SYNCED 片段行数',len(lines))
+code='\n'.join(lines).replace('/etc/vs010/ntp.last_ok',str(T/'last_ok'))+'\necho "$SYNCED"\n'
+(T/'last_ok').write_text('0\n')
+r=subprocess.run(['sh','-c',code],capture_output=True,text=True); assert r.stdout.strip()=='0',('无标记应未校时',r.stdout,r.stderr)
+(T/'last_ok').write_text(str(int(time.time()))+'\n')
+r=subprocess.run(['sh','-c',code],capture_output=True,text=True); assert r.stdout.strip()=='1',('新鲜标记应已校时',r.stdout,r.stderr)
+(T/'last_ok').write_text('1\n')
+r=subprocess.run(['sh','-c',code],capture_output=True,text=True); assert r.stdout.strip()=='0','过期标记应未校时'
+print('  ④ NTP：公网 IP 兜底 / 真实校时标记 / 旧「年份≥2000」假判定已移除 / shell 三场景 rc 全对 ✅')
+
+# ⑤ 完整时区名生效 + 24 小时制
+assert "printf 'CST-8\\n' > /etc/TZ" in MO and "[ -s /etc/TZ ]" in TICK
+assert "export TZ='CST-8'" in MO and "zonename='Asia/Shanghai'" in MO
+assert '%H:%M:%S' in BR and '%H:%M:%S' in APCGI
+for kw in ['hour12','toLocaleTimeString','getHours','AM/PM','%r ']:
+    assert kw not in BR+APCGI,'12 小时制残留 '+kw
+print('  ⑤ /etc/TZ=CST-8 双写 + IANA 名保留 / CGI 显式 %H 24 小时制 / 零 12h 残留 ✅')
+
+# ⑥ 出厂 28 dBm（三层 + 只补空值）
+assert '|| TX=28' in MO and '"txpower":"28"' in AC and "txpower:'28'" in SETUP
+assert 'tx_check()' in TICK and 'tx_check;' in TICK
+assert 'wireless.$x.txpower=28' in TICK and "case \"$tp\" in ''|auto|0)" in TICK
+assert "'*') : ;; esac" in TICK or '*) : ;; esac' in TICK,'用户自设数值应保留'
+assert MO.replace('|| TX=28','|| TX=auto')!=MO
+print('  ⑥ 28 dBm：S99 / 面板 defaults / tick tx_check 三层 · 只补空值不改用户数值 ✅')
+
+# ⑦ 系统主题强制仿 UBNT（左手边菜单）
+assert 'theme.chosen' in MO and 'luci.themes.UBNT=/luci-static/vs010-ubnt' in MO
+assert 'luci.themes.UBNT=/luci-static/vs010-ubnt' in LF and 'mediaurlbase' in LF
+assert 'id="nav"' in UB and 'navExt' in TUNE and 'jumpbar' in TUNE
+assert 'width:190px' in PORTAL and 'id="nav"' in PORTAL
+assert 'theme_login_embed' in TUNE and 'sysauth.htm' in TUNE
+print('  ⑦ 主题：S18+S99 双强制 vs010-ubnt / #nav 单排左手边 / 登录页内嵌主题 ✅')
+
+# ⑧ 防漂移
+C=json.loads((S/'MIGRATION-CONTRACT.json').read_text()); assert len(C['items'])==211
+r=subprocess.run([sys.executable,str(S/'tools/verify-migration.py'),'--check'],capture_output=True,text=True)
+assert r.returncode==0,(r.stdout[-400:],r.stderr[-400:])
+for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
+    assert len(re.findall(r'^CONFIG_PACKAGE_[\w.\-]+=y$',(S/n).read_text(),re.M))==238,n
+assert len(MAN)==63
+assert not (R/'_交付').exists() and not (R/'vs010-custom/_交付').exists()
+assert hashlib.sha256((R/'vs010-custom/.github/workflows/build-source.yml').read_bytes()).hexdigest().startswith('781df06c8855')
+assert 'ported-3000d-5.4' in WF and '11axa' in WF
+rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
+assert len(rl)==1 and '第 29.65ai 次' in rl[0] and len(rl[0])<1600
+print('  ⑧ 契约 211 / 3×238 包 / manifest 63 / 23 step / 零 _交付 / 留档 sha / 出厂 AX 全齐 ✅')
+shutil.rmtree(T,ignore_errors=True)
+PY65AI
+[ $? = 0 ] && ok 'r29.65ai 细节全修 · IP 跳界面 + UBNT 主题真跑' || bad 'r29.65ai 缺项'
+
+
+
+
+[ "$F" = 0 ] && echo "RESULT: PASS —— 第 29.65ai 次（配置注入链路核查 / 出厂 AX 归一 / 四口三层保证 / 固件标识 / 界面单排 / 配置前移 / 实机四问 / #34 散件自愈 / Actions 只留 5 次 · 相对线上 1f355b1 累积含 r29.64q/r/s）：① 核查旧口径是半关：r25 只把非 5G radio 写 disabled=1，vs010-wds-pair converge 对 2.4G iface 仍「保留普通 AP 本地覆盖」→ uci 里 2.4G iface 仍 enabled；② converge 补齐：遍历所有 wifi-device 非 5G 一律 disabled=1 + 2.4G 分支清残留 wds 标记后 iface 一并 disabled=1，5G 仍只留一个 WDS 回程 VAP（HT160/11axa/4addr），其余同 radio iface 关掉；③ vs010-mode apply() WDS 分支补一段把所有非 5G iface 也 disabled=1，与 converge 双保险，AP 模式双频一字不动；④ 首启 scrub（STAMP_OK=0 收敛一次）+ 面板保存 apply-config→converge 两路径共用，wifi-bringup 跳过 disabled radio、safe-reload 仍零 reload，不删段避免闭源 qca-wifi VAP 索引错乱；⑤ WDS 文案统一「2.4G 已关闭（仅 5G 桥接）」：设置台 / 装配模板 WDS·AP 两套替换 / 4 个演示页 / wds-pair status / 自检断言全同步；⑥ 前情全保留：首启清 192.168.1.1 统一 .241/22、10/20/30s 无线自愈快速复查、6 红项修完、完整时区名 ✅ Asia/Shanghai（IANA）打勾、AP 出厂 dhcp / 服务端全关 / 双界面大写 MB/s 流量、r29.64n 发布页动态期望 / r29.64m 环境分流 / r29.64l 日志收敛；🟢 编译链零改动：workflow sha 781df06c8855 / 238 包 / BDF / DTS / 1:wan / manifest 63 项 / 内核 config / rc.d 全未动" \
              || echo "RESULT: FAIL"
 exit $F

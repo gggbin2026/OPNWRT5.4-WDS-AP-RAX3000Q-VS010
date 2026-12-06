@@ -10,7 +10,7 @@
          'ch5g','ch24g','htmode','ht24','txpower','wmm','mumimo','weak_rssi','weak_timeout',
          'mgmt_ip','mgmt_mask','mgmt_proto','hostname','ntp_server','ntp_interval','theme'];
   var D={ap_ssid:'AP',ap_key:'AP123456',wds_ssid:'WDS-Z',wds_key:'WDS123456',
-         ch5g:'auto',ch24g:'auto',htmode:'HT160',ht24:'HT40',txpower:'auto',wmm:'1',mumimo:'1',
+         ch5g:'auto',ch24g:'auto',htmode:'HT160',ht24:'HT40',txpower:'28',wmm:'1',mumimo:'1',
          weak_rssi:'-70',weak_timeout:'10',mgmt_mask:'255.255.252.0',
          ntp_server:'172.10.10.254',ntp_interval:'300',theme:'ubnt'};
   var box=document.getElementById('vs010-setup'); if(!box) return;
@@ -311,7 +311,7 @@
           [['HT40','HT40 · 20/40MHz 共存'],['HT20','HT20 · 仅 20MHz']],v('ht24'))
       +'</div><div class="row">'
       +'</div><div class="row">'
-      +f('txpower','发射功率','auto 或 1–30 dBm','','text').replace('value=""','value="'+esc(v('txpower'))+'"')
+      +f('txpower','发射功率','出厂 28 dBm · 可填 1–30 或 auto','','text').replace('value=""','value="'+esc(v('txpower'))+'"')
       +f('weak_rssi','SSID 信号剔除值','低于此值剔除，-100…-30 dBm','','text').replace('value=""','value="'+esc(v('weak_rssi'))+'"')
       +f('weak_timeout','最低连接保持时间','弱信号持续多少秒拒绝连接，1–60','','text').replace('value=""','value="'+esc(v('weak_timeout'))+'"')
       +'</div><div class="row">'
@@ -334,7 +334,7 @@
        +'<i>r29.61 起全入口永久关闭：开启会让有线慢 30 秒、无线桥接 / AP 模式异常，不再提供开启</i></label>'
       +'<label class="f"><span>IGMP Snooping</span><span style="font-weight:800;color:#146c3a">已强制关闭</span>'
        +'<i>r29.64i 起全入口永久关闭：纯二层桥不需要组播监听，关掉少一份常驻 MDB 与定时器，不再提供开启</i></label>'
-      +f('ntp_server','NTP 服务器','内网时间源，只做客户端','','text').replace('value=""','value="'+esc(v('ntp_server'))+'"')
+      +f('ntp_server','NTP 服务器','内网优先 / 公网兜底，只做客户端','','text').replace('value=""','value="'+esc(v('ntp_server'))+'"')
       +f('ntp_interval','同步间隔（秒）','60–3600，默认 300','','text').replace('value=""','value="'+esc(v('ntp_interval'))+'"')
       +'</div><div class="hint">✅ <b>AP 出厂自动获取</b>：刷完零操作，多台 AP 不抢 <code>.241</code>；'
       +'切「手动」可自行改<b>地址和掩码</b>（手动值一直保留）。'

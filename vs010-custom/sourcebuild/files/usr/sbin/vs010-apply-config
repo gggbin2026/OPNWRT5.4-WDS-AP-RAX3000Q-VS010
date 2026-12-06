@@ -76,7 +76,7 @@ get_json(){
     printf '"%s":"%s",' "$k" "$(jesc "$(cfg_get "$k")")"
   done
   APDEF=AP   # r29.62：AP 模式出厂 SSID = AP
-  printf '"defaults":{"ap_ssid":"%s","ap_key":"AP123456","wds_ssid":"WDS-Z","wds_key":"WDS123456","ch5g":"auto","ch24g":"auto","htmode":"HT160","ht24":"HT40","txpower":"auto","wmm":"1","mumimo":"1","weak_rssi":"-70","weak_timeout":"10","mgmt_ip":"%s","mgmt_mask":"255.255.252.0","mgmt_proto":"dhcp","stp":"0","ntp_interval":"300","theme":"ubnt","dhcp_enabled":"0","dhcp_start":"172.10.10.50","dhcp_limit":"200","dhcp_leasetime":"12h"},' "$APDEF" "$(uci -q get network.lan.ipaddr 2>/dev/null || echo 172.10.10.241)"
+  printf '"defaults":{"ap_ssid":"%s","ap_key":"AP123456","wds_ssid":"WDS-Z","wds_key":"WDS123456","ch5g":"auto","ch24g":"auto","htmode":"HT160","ht24":"HT40","txpower":"28","wmm":"1","mumimo":"1","weak_rssi":"-70","weak_timeout":"10","mgmt_ip":"%s","mgmt_mask":"255.255.252.0","mgmt_proto":"dhcp","stp":"0","ntp_interval":"300","theme":"ubnt","dhcp_enabled":"0","dhcp_start":"172.10.10.50","dhcp_limit":"200","dhcp_leasetime":"12h"},' "$APDEF" "$(uci -q get network.lan.ipaddr 2>/dev/null || echo 172.10.10.241)"
   printf '"auth":"luci-admin-sysauth","note":"配置经 LuCI 会话鉴权；WPA 明文存 UCI（驱动需要），重启从 user.cfg 联动重建"}\n'
 }
 
@@ -129,7 +129,7 @@ apply_cfg(){
       # ★ r29.11：ht24 只管 2.4G。HT40 = QSDK 的 20/40MHz 共存（20MHz 客户端照样能关联），
       #   HT20 = 强制仅 20MHz。2.4G 绝不接受 HT160/HT80（写了 radio 起不来）。
       ht24)       case "$v" in ''|HT40|HT20) V_ht24=$v ;; *) printf '{"ok":0,"msg":"2.4G 频宽只支持 HT40（20/40 共存）/HT20（仅 20MHz），不支持 80/160MHz"}\n'; exit 1 ;; esac ;;
-      txpower)    [ -z "$v" ] || [ "$v" = auto ] || num_ok "$v" 1 30 || { printf '{"ok":0,"msg":"发射功率须 auto 或 1–30 dBm"}\n'; exit 1; }; V_txpower=$v ;;
+      txpower)    [ -z "$v" ] || [ "$v" = auto ] || num_ok "$v" 1 30 || { printf '{"ok":0,"msg":"发射功率须 1–30 dBm（出厂默认 28，可填 auto 恢复驱动默认）"}\n'; exit 1; }; V_txpower=$v ;;
       wmm|mumimo|stp|igmp_snooping) case "$v" in ''|0|1) ;; *) printf '{"ok":0,"msg":"%s 只能是 0/1"}\n' "$k"; exit 1 ;; esac
                   # ★ r29.61 STP_PERMANENT_OFF：stp=1 也归一为 0，绝不开生成树
                   # ★ r29.64i IGMP_PERMANENT_OFF：igmp_snooping=1 也归一为 0

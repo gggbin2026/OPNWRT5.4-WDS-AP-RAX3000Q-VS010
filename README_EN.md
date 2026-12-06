@@ -67,3 +67,145 @@ curl 的 HTTP/2 是**保留**（把 libnghttp2 正确编进去），不是关掉
 0 条新提交。沙盒未跑真实 `make`、未实机刷入；编译成功以 Actions run 为准。
 刷机照旧：PC 静态 `172.10.10.10` / `255.255.252.0` / 网关 `172.10.10.241`；
 某口 ping 不通先换口、再 `echo 0 > /etc/vs010/lan4` 回退。
+
+
+## r29.65ah · publish 无 checkout 根治（编译已全绿，只差发版）
+
+Actions run `47615721923`（head `aee439e`，#8）**第一次跑到 publish**：
+`meta` success、**6 个 build 全 success**、6 个 fw artifact 各 31.7 MB 齐备，
+说明 r29.65ag 的 curl 条件依赖修复在真实 CI 里生效，`make` 全链路已通。
+唯一失败是 `publish` → step `Generate board-aware release table` → `exit code 2`。
+
+**根因**：每个 GitHub Actions job 是独立 runner，`build` job 的 `Checkout` 不会传给
+`publish` / `meta`。这两个 job 从建 workflow 起就没有 `actions/checkout@v4`：
+
+| job | 后果 |
+|---|---|
+| `publish` | workspace 里只有 `download-artifact` 的 `release-assets/`，`python3 vs010-custom/sourcebuild/tools/gen-release-notes.py` → `can't open file [Errno 2]`，默认 `bash -e` 立即退出 **exit code 2** |
+| `meta` | `board_count` 在命令替换里静默失败 → Release 标题机型数一直为空；`check-upstream-before-build.py` 找不到 → 一直走 `|| echo` 兜底成「上游比对跳过」 |
+
+之前所有 run 都挂在 build 阶段，`publish` 从未真正执行，所以这层一直没暴露。
+
+**修复（只动根级 workflow + 自检/文档，编译链业务脚本一字未动）**：
+
+1. `meta` / `publish` 首个 step 加 `actions/checkout@v4`；publish 的必须排在
+   `download-artifact` **之前**（checkout 默认 `clean=true` 会清未跟踪文件）。
+2. `meta` 上游比对把 `mkdir -p release-assets` 移到 python3 **之前**：脚本用
+   `Path.write_text` 不会自建父目录，旧顺序报告写不出 → 整条被 `||` 兜底成「跳过」。
+3. 上游比对报告以 `fw-5.4-meta-<run_id>` 上传，publish 的 `pattern: fw-5.4-*-<run_id>`
+   **原样不变**就能 merge 进 `release-assets` → 真正成为 Release 附件。
+4. `Generate board-aware release table` 加文件存在性预检，缺文件给明确 `::error::`，
+   不再只留一个 `exit 2` 让人猜。
+5. `verify.sh` 新增 65ah 段真跑：无 checkout 精确复现 `rc=2`；模拟 checkout 后真跑
+   publish step2（12 行三列表 + GITHUB_OUTPUT）与 step3（12 份齐备 / sha256sums 12 行）
+   全 `rc=0`；缺 VS010-AP factory 仍精确判红；上游比对报告真落盘 + 缺父目录负例。
+
+🔴 **功能配置一个没动**：build **23 step**、238 包 ×3、FROZEN54 12 项、63 项 manifest、
+三套仿 UBNT 界面与主题、出厂 AX、默认 `ported-3000d-5.4`、`body: |` 结构全未动。
+
+编译前上游比对：`R1/main = ec46e0e179bc… = REPO_REF`，0 条新提交。
+沙盒未跑真实 `make`、未实机刷入；整轮成功以 Actions run 为准。
+刷机照旧：PC 静态 `172.10.10.10` / `255.255.252.0` / 网关 `172.10.10.241`；
+某口 ping 不通先换口、再 `echo 0 > /etc/vs010/lan4` 回退。
+
+
+## r29.65ai · 细节逐项核查与全量修复（NTP / 时区 / 24h / 28 dBm / 输入 IP 跳界面 / UBNT 主题）
+
+用户问「这些细节是不是没修改、没注入」+ 两条硬要求：**只输设备 IP 必须自动进本模式
+AP / 网桥界面**、**系统主题必须是仿 UBNT 左手边菜单**。以线上 `aee439e`（r29.65ag）
+为准逐文件核查，结论是**三项真没生效、两项是口径被覆盖、一项被 assembly 盖掉**，全部处理。
+
+### ① 输入 IP 自动跳 AP / 网桥界面 —— 这条以前真的被改坏了 🔴
+
+`files/www/index.html` 本来就是跳转页（按 `/cgi-bin/vs010` 的 mode
+`location.replace('/ap/' 或 '/bridge/')`，3 秒兜底），`verify.sh` 里也一直锁着
+`location.replace(t)`。**但 r29.64 起 workflow 用 `variant/portal.html` 覆盖了它**
+（`cp portal.html → openwrt/files/www/index.html`），根路径变成「运行概览门户」，
+不再跳模式界面 —— 这正是你感觉「进不去 AP/网桥界面」的根因。
+
+修复（**不动编译链、不改 step 数**）：
+- `portal.html` 的 `<head>` 最前面内置跳转脚本：根路径 `/` 或 `/index.html` →
+  按 CGI mode 跳 `/ap/` / `/bridge/`；CGI 不通 3 秒兜底按装配期固化的
+  `VARIANT_FALLBACK` 跳（`variant-tune.py` 的 `structural()` 把它替换成 `ap`/`wds`，
+  **AP 版不会错跳 bridge**）。
+- 想看门户：访问 **`/portal.html`** 或 **`/?portal=1`**（workflow 新增一行 cp 出
+  `www/portal.html`，跳转脚本按 `location.pathname` 判断，门户页不跳）。
+- `location.replace` 不写浏览器历史，后退不会回跳板；`window!==TOP` 保证 iframe 内不重复跳。
+- `vs010-luci-fix` 的 `uhttpd.main.index_page=index.html` 保证根路径一定回静态根页，
+  不会被 LuCI postinst 的 `cgi-bin/luci` 抢走。
+
+🔴 真跑验证：AP / WDS 两套装配各跑一遍，检查装配树 `www/index.html` 里占位符已固化、
+`go('ap')` / `go('wds')` 正确；再用 Node `vm` 真跑跳转脚本 6 个场景
+（mode=ap / mode=wds / CGI 失败兜底 / `/portal.html` / `?portal=1` / iframe 内）。
+
+### ② 系统主题必须是仿 UBNT 左侧菜单 —— 加固
+
+现状本来就在：`vs010-luci-fix` 注册 `luci.themes.UBNT=/luci-static/vs010-ubnt`、
+强制 `mediaurlbase`、登录页内嵌进主题 `themes/vs010-ubnt/sysauth.htm`；
+`/ubnt/` 系统界面有单排 `<nav class="nav" id="nav">` 左手边竖排
+（`variant-tune.py` 装配期删 `navExt` / `jumpbar` 两排）；LuCI 高级后台同款主题。
+
+**但有个漏洞**：`vs010-mode`（S99）里的主题白名单会把 Argon uci-defaults 写回的
+`/luci-static/argon` 当成「用户选择」尊重 → 刷完后台可能变回 Argon。
+修复：改成与 S18 完全同口径 —— **只有 `/etc/vs010/theme.chosen` 存在（面板显式选过）
+才尊重别的选择，否则无条件强制 `/luci-static/vs010-ubnt`**，并每次开机补一遍
+`luci.themes.UBNT` 注册项。双保险，登录页 / 高级后台都是仿 UBNT 左手边菜单。
+
+### ③ NTP 客户端 —— 脚本在，但永远校不到时
+
+`CONFIG_BUSYBOX_DEFAULT_NTPD=y`、`vs010-tick` 每 300s 跑 `sync_ntp()`、
+`vs010-mode` 写 `system.ntp.enabled=1` + `ntp-sync.main`、开机首轮立即同步，
+这些**全注入了**。但 `system.ntp.server` 三台全是内网地址
+（`172.10.10.254` / `172.100.10.254` / `192.168.1.254`），普通局域网没有时间服务器
+→ `ntpd -n -q -p` 每轮全失败。更隐蔽的是 `bridge` CGI 的 `time_synced` 只看
+`date +%Y ≥ 2000`：固件 `SOURCE_DATE_EPOCH` 固定为编译当天，年份恒为 2026，
+**NTP 一次没成功也不显示「未校时」**。
+
+修复：三台内网保持最优先，追加 `203.107.6.88` / `119.28.183.184` /
+`120.25.115.20` 三个公网 NTP 的 **IP 直连**兜底（免 DNS、零新增包）；
+`vs010-tick` 同步成功写 `/etc/vs010/ntp.last_ok`；`bridge` CGI 的 `time_synced`
+改读该真实标记（24 小时内算已校时）。纯内网且无外网时仍如实显示「（未校时）」。
+
+### ④ 完整时区名 —— 只停在 uci 字符串层
+
+`vs010-mode` 确实写了 `zonename='Asia/Shanghai'` / `timezone='<+08>-8'`，banner 也
+追加了 `Asia/Shanghai (UTC+08:00) · IANA 完整名 ✓`。但三份 `.config.*` 里
+**`zoneinfo-*` 一个包都没编**（238 包基线零新增），`/usr/share/zoneinfo/Asia/Shanghai`
+不存在 → `date` 仍是 UTC、`%Z=UTC`。
+修复：追加 `printf 'CST-8' > /etc/TZ`（mode + tick 双写兜底），`date` 立即 UTC+8、
+`%Z=CST`；`zonename` 完整 IANA 名保留，LuCI 显示与实机时间两边同时生效。
+**不装 zoneinfo 包、不动 238 包基线。**
+
+### ⑤ 24 小时制 —— 本来就是，本轮加护栏
+
+`apstatus` / `bridge` CGI 本来就是 `date '+%Y-%m-%d %H:%M:%S %Z'`
+（`%H` = 24 小时制），全仓没有 `%I` / `%r` / `hour12` / AM·PM。
+本轮把口径写成显式注释 + 自检断言锁死防回潮；`%Z` 在 `/etc/TZ` 修好后由
+`UTC` 变 `CST`。LuCI / 仿 UBNT 主题的时间同样走这一份。
+
+### ⑥ 无线功率 20 dBm → 出厂 28 dBm
+
+不是「写了 20」，是三处默认值都是 `txpower=auto`（`vs010-mode` 的 `TX`、
+`vs010-apply-config` 的 `defaults`、`vs010-setup.js` 的前端 defaults）。
+`auto` 不写 uci → QSDK 闭源 wifi-detect / 驱动走默认 **20 dBm**。
+修复：三处默认统一 **28 dBm**，新增 `vs010-tick` 的 `tx_check()` 三层兜底
+（只对空 / auto / 0 补 28；用户手动设的 1–30 数值保留，零 reload、
+已是数值则零写零日志）。面板仍可填 `auto` 恢复驱动默认。
+
+🔴 **如实边界**：28 dBm 是 uci 层请求值。QSDK 闭源 ath11k 的实际发射功率还受
+**regdomain 法规上限 + BDF/ART 功率表 + 硬件 PA** 钳制，`iwinfo` / `vs010-wifi-check`
+里看到的 txpower 可能低于 28；`uci option txpower` 不能突破板级校准与法规。
+刷后若信号无改善，先看实际值再定，别反复加大。
+
+### 改动范围
+
+只动 9 个业务文件（含 workflow 一行 cp）+ 契约 sha 同步 + `verify.sh` 新增 65ai 段
++ 5 份主文档。🔴 **238 包 ×3 / FROZEN54 12 项 / 63 项 manifest / build 23 step /
+三套界面 / 出厂 AX / 默认 `ported-3000d-5.4` / 上游锁 `ec46e0e` 全一字未动**；
+不新增包、不新增常驻进程、不自动预载 iframe。
+
+编译前上游比对：`FlyFish-go/H3C-RT3000-Product-R1/main = ec46e0e179bc… = REPO_REF`，
+0 条新提交。沙盒未跑真实 `make`、未实机刷入；28 dBm 是否真能落地需刷机后
+`iwinfo` / `vs010-wifi-check` 确认。刷机照旧：PC 静态 `172.10.10.10` /
+`255.255.252.0` / 网关 `172.10.10.241`；某口 ping 不通先换口、再
+`echo 0 > /etc/vs010/lan4` 回退。

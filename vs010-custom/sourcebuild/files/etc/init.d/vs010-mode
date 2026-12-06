@@ -66,7 +66,7 @@ apply_radio(){
   HT=$(cfg_get htmode);     [ -n "$HT" ]  || HT=HT160
   # 2.4G 默认 HT40（20/40 共存）；HT20 = 强制仅 20MHz
   HT2=$(cfg_get ht24);      [ -n "$HT2" ] || HT2=HT40
-  TX=$(cfg_get txpower);    [ -n "$TX" ]  || TX=auto
+  TX=$(cfg_get txpower);    [ -n "$TX" ]  || TX=28   # ★ r29.65ai：原 auto → QSDK 驱动默认 20 dBm 信号弱，出厂改 28 dBm（面板仍可改 1–30 / auto）
   WEAK=$(cat /etc/vs010/weak.rssi 2>/dev/null || echo -70)
   TOUT=$(cat /etc/vs010/weak.timeout 2>/dev/null || echo 10)
   WMM=$(cfg_get wmm);       [ -n "$WMM" ] || WMM=1
@@ -714,7 +714,10 @@ apply(){
     log '已补串口 getty ttyMSM0'
   fi
 
-  # ── NTP：纯内网客户端，5 分钟循环 + 三台内网时间服务器 ──
+  # ── NTP：纯客户端，5 分钟循环；内网时间源优先 + 公网 IP 兜底 ──
+  # ★ r29.65ai：旧版三台全是内网 .254，普通局域网根本没有时间服务器 →
+  #   busybox ntpd 每轮全失败、时间永远不校，界面还误显示「已校时」。
+  #   追加三个公网 NTP 的 IP 形式兜底（免 DNS、零新增包）；内网三台仍最优先。
   ensure timeserver system.ntp
   setv system.ntp enabled 1
   setv system.ntp enable_server 0            # 只做客户端，不对外提供 NTP
@@ -722,6 +725,10 @@ apply(){
   uci -q add_list system.ntp.server=172.10.10.254
   uci -q add_list system.ntp.server=172.100.10.254
   uci -q add_list system.ntp.server=192.168.1.254
+  # ★ r29.65ai 公网兜底（IP 直连，不依赖 DNS / 不新增任何包）
+  uci -q add_list system.ntp.server=203.107.6.88
+  uci -q add_list system.ntp.server=119.28.183.184
+  uci -q add_list system.ntp.server=120.25.115.20
   ensure ntp-sync ntp-sync.main
   setv ntp-sync.main enabled 1
   setv ntp-sync.main interval 300
@@ -750,11 +757,24 @@ apply(){
   # ★ r27：尊重用户选的主题（S18 vs010-luci-fix 早已这么修，这里漏了）。
   #   旧写法无条件打回 /luci-static/argon → 面板切到 Argon 2.4.3 后一开机就被覆盖。
   # ★ r29.13：与 S18 同一套白名单，绝不把用户选的 UBNT 皮打回 Argon
+  # ★ r29.65ai · 系统后台必须是仿 UBNT 主题（左手边菜单），与 S18 vs010-luci-fix 同口径。
+  #   旧白名单会把 Argon uci-defaults 的 /luci-static/argon 当「用户选择」尊重 →
+  #   刷完高级后台可能变回 Argon。改为：只有面板显式保存过 theme.chosen 才尊重。
   cur_theme=$(uci -q get luci.main.mediaurlbase 2>/dev/null)
-  case "$cur_theme" in
-    /luci-static/vs010-ubnt|/luci-static/argon|/luci-static/argon2|/luci-static/bootstrap) : ;;
-    *) uci -q set luci.main.mediaurlbase=/luci-static/vs010-ubnt ;;
-  esac
+  if [ -f /etc/vs010/theme.chosen ]; then
+    case "$cur_theme" in
+      /luci-static/vs010-ubnt|/luci-static/argon|/luci-static/argon2|/luci-static/bootstrap) : ;;
+      *) uci -q set luci.main.mediaurlbase=/luci-static/vs010-ubnt ;;
+    esac
+  else
+    [ "$cur_theme" = /luci-static/vs010-ubnt ] || {
+      uci -q set luci.main.mediaurlbase=/luci-static/vs010-ubnt
+      log '系统后台强制仿 UBNT 主题（vs010-ubnt · 左手边菜单）'
+    }
+  fi
+  # 主题注册项每次开机都补一遍，防上游 uci-defaults 覆盖后下拉里没 UBNT 项
+  uci -q set luci.themes=internal
+  uci -q set luci.themes.UBNT=/luci-static/vs010-ubnt
   [ -f /usr/lib/lua/luci/view/themes/vs010-ubnt/header.htm ] || log '警告：UBNT 主题模板缺失，高级后台可能异常'
   rm -rf /tmp/luci-indexcache /tmp/luci-modulecache \
          /var/luci-indexcache /var/luci-modulecache 2>/dev/null || true
@@ -810,6 +830,14 @@ apply(){
   uci -q set system.@system[0].zonename='Asia/Shanghai' 2>/dev/null || true
   uci -q set system.@system[0].timezone='<+08>-8' 2>/dev/null || true
   uci -q commit system 2>/dev/null || true
+  # ★ r29.65ai · 完整时区名【真正生效】的关键一步：
+  #   三份 .config 里 zoneinfo-* 一个都没编（238 包基线零新增），
+  #   /usr/share/zoneinfo/Asia/Shanghai 不存在 → 只写 uci zonename 时
+  #   date 仍是 UTC、%Z=UTC，「Asia/Shanghai」只停在字符串层。
+  #   直接落 POSIX TZ：date 立即 UTC+8、%Z=CST；zonename 完整 IANA 名保留，
+  #   LuCI 显示与实机时间两边同时生效。所有界面时间统一 24 小时制（%H）。
+  printf 'CST-8\n' > /etc/TZ 2>/dev/null || true
+  export TZ='CST-8'
   if [ -w /etc/banner ] && ! grep -q 'Asia/Shanghai' /etc/banner 2>/dev/null; then
     printf '\n  时区 Asia/Shanghai (UTC+08:00) · IANA 完整名 ✓\n' >> /etc/banner 2>/dev/null || true
   fi

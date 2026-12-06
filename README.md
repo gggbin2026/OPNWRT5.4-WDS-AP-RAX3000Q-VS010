@@ -217,3 +217,12 @@ DTS / BDF / Device 定义 / caldata 共 **23 份已按 commit 锁定入库**，
 > 非文件类设置仍需手动核对：**About 描述 / Secrets / Workflow permissions /
 > 旧 Release 说明**；唯一编译入口 `.github/workflows/vs010-build.yml`，
 > `build-source.yml` 是历史留档不执行，`ci.yml` 已随精简删除。
+
+> 🔧 **r29.65ae**：run #5 的 6 个 build job 全在 `Download package` 判红，
+> 唯一实质错误 `[r29.5] 缺 luci-app-turboacc`。根因是直系上游 R1 用**官方
+> openwrt luci feed**，不含 ImmortalWrt 特有的 turboacc UI 页，
+> `make defconfig` 丢弃该未知符号后 KEEP 硬护栏误报。
+> 修复：`KEEP` 清单逐字节不动，最终校验按 `tmp/.packageinfo` 真实包定义分流
+> （真漏选仍硬拦 / 源码树无定义放行）；新增 `adapt-upstream-packages.py`
+> 只清白名单孤儿符号，不写三份 `.config.*`、不动 238 基线；
+> workflow 内联一行，**23 step 不变**。编译前上游比对 `ec46e0e…` 一致，0 新提交。

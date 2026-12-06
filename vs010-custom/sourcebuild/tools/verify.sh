@@ -10493,6 +10493,121 @@ print('  r29.65ad ⑤ 23 step / 契约 211 / 3×238 包 / manifest 63 / 板级 3
 PY65AD
 [ $? = 0 ] && ok 'r29.65ad 交付目录移除 · gate 自检解耦' || bad 'r29.65ad 缺项'
 
-[ "$F" = 0 ] && echo "RESULT: PASS —— 第 29.65ad 次（配置注入链路核查 / 出厂 AX 归一 / 四口三层保证 / 固件标识 / 界面单排 / 配置前移 / 实机四问 / #34 散件自愈 / Actions 只留 5 次 · 相对线上 1f355b1 累积含 r29.64q/r/s）：① 核查旧口径是半关：r25 只把非 5G radio 写 disabled=1，vs010-wds-pair converge 对 2.4G iface 仍「保留普通 AP 本地覆盖」→ uci 里 2.4G iface 仍 enabled；② converge 补齐：遍历所有 wifi-device 非 5G 一律 disabled=1 + 2.4G 分支清残留 wds 标记后 iface 一并 disabled=1，5G 仍只留一个 WDS 回程 VAP（HT160/11axa/4addr），其余同 radio iface 关掉；③ vs010-mode apply() WDS 分支补一段把所有非 5G iface 也 disabled=1，与 converge 双保险，AP 模式双频一字不动；④ 首启 scrub（STAMP_OK=0 收敛一次）+ 面板保存 apply-config→converge 两路径共用，wifi-bringup 跳过 disabled radio、safe-reload 仍零 reload，不删段避免闭源 qca-wifi VAP 索引错乱；⑤ WDS 文案统一「2.4G 已关闭（仅 5G 桥接）」：设置台 / 装配模板 WDS·AP 两套替换 / 4 个演示页 / wds-pair status / 自检断言全同步；⑥ 前情全保留：首启清 192.168.1.1 统一 .241/22、10/20/30s 无线自愈快速复查、6 红项修完、完整时区名 ✅ Asia/Shanghai（IANA）打勾、AP 出厂 dhcp / 服务端全关 / 双界面大写 MB/s 流量、r29.64n 发布页动态期望 / r29.64m 环境分流 / r29.64l 日志收敛；🟢 编译链零改动：workflow sha 781df06c8855 / 238 包 / BDF / DTS / 1:wan / manifest 63 项 / 内核 config / rc.d 全未动" \
+
+# ══════════ r29.65ae · Actions #5 step 19 缺 luci-app-turboacc 修复 ══════════
+python3 - <<'PY65AE'
+import pathlib,re,hashlib,subprocess,sys,tempfile,shutil,json,os
+R=pathlib.Path('../..'); S=pathlib.Path('.')
+WF=(R/'.github/workflows/vs010-build.yml').read_text()
+CK=(S/'tools/check-no-protocols.py').read_text()
+AD=(S/'tools/adapt-upstream-packages.py').read_text()
+V=(S/'tools/verify.sh').read_text()
+# ① 静态：KEEP 清单逐字节未动（历史硬断言全兼容）+ 自适应逻辑在位 + 23 step 不变
+KEEP=re.search(r'^KEEP="""(.*?)"""',CK,re.M|re.S).group(1).split()
+for k in ['kmod-ath11k','luci-base','luci-app-turboacc','dnsmasq-full','kmod-pptp',
+          'uhttpd','dropbear','ttyd','luci-app-ttyd','qca-nss-fw-ipq50xx-retail']:
+    assert k in KEEP,'KEEP 清单被改：'+k
+assert 'luci-theme-argon' not in CK[CK.index('KEEP="'):CK.index('KSLIM=')]
+assert 'PKGINFO=pathlib.Path' in CK and 'HAVE=set(' in CK and 'r29.65ae' in CK
+assert "UPSTREAM_OPTIONAL={'luci-app-turboacc'}" in CK,'自适应白名单缺失'
+assert "print(f'::error::[r29.5] 缺 {n}" in CK,'真漏选仍必须硬拦'
+assert 'MUST_KEEP' in CK and '--no-keep' in CK and '::error::' in CK
+assert 'NSS_DEP' not in CK and '追加恢复' not in CK,'repair 旧语义被破坏'
+assert 'adapt-upstream-packages.py' in WF and 'tmp/.packageinfo' in WF
+assert WF.count('body: |')==1 and WF[WF.index('  build:'):WF.index('  publish:')].count('- name:')==23
+assert WF.index('adapt-upstream-packages.py')<WF.index('check-no-protocols.py" .config',WF.index('--repair .config'))
+assert WF.index('check-no-protocols.py" .config',WF.index('--repair .config'))<WF.index('make download -j8')
+assert "default: 'ported-3000d-5.4'" in WF and '_交付' not in WF
+assert 'ORPHAN_OK' in AD and 'exit(main())' in AD
+print('  r29.65ae ① KEEP 清单逐字节未动 / 自适应在位 / 真漏选仍硬拦 / 23 step 不变 ✅')
+# ② 真跑：造官方 luci feed 风格的 packageinfo（含全部 KEEP、唯独不含 turboacc）
+T=pathlib.Path(tempfile.mkdtemp(prefix='vs65ae_'))
+CFG=T/'.config'; PI=T/'tmp/.packageinfo'; PI.parent.mkdir()
+# 真实基线 .config（含两个 turboacc =y），模拟 defconfig 丢弃未知符号
+src=(S/'.config.rax3000q').read_text()
+src=src.replace('CONFIG_PACKAGE_luci-app-turboacc=y','# CONFIG_PACKAGE_luci-app-turboacc is not set')
+src=src.replace('CONFIG_PACKAGE_luci-i18n-turboacc-zh-cn=y','# CONFIG_PACKAGE_luci-i18n-turboacc-zh-cn is not set')
+CFG.write_text(src)
+pi='\n'.join('Package: '+k for k in KEEP if k!='luci-app-turboacc')+'\n'
+PI.write_text(pi)
+r=subprocess.run([sys.executable,str((S/'tools/check-no-protocols.py').resolve()),str(CFG)],cwd=T,capture_output=True,text=True)
+assert r.returncode==0,('官方 feed 场景未放行',r.returncode,(r.stdout+r.stderr)[-600:])
+assert 'r29.65ae' in r.stdout and 'luci-app-turboacc' in r.stdout,'缺放行 notice'
+assert '::error::' not in r.stdout,'仍报硬错误'
+print('  r29.65ae ② 真跑：官方 luci feed 无 turboacc → 复核 rc=0 且只给 notice ✅')
+# ③ 负例 A：源码树【有】该包却没选 → 必须仍精确判红
+PI.write_text(pi+'Package: luci-app-turboacc\n')
+r=subprocess.run([sys.executable,str((S/'tools/check-no-protocols.py').resolve()),str(CFG)],cwd=T,capture_output=True,text=True)
+assert r.returncode==1 and '::error::[r29.5] 缺 luci-app-turboacc' in r.stdout,'真漏选被误放行'
+print('  r29.65ae ③ 负例 A：源码树有包却漏选 → rc=1 精确判红（原语义不变）✅')
+# ④ 负例 B：无 packageinfo（离线单元测试）→ 仍硬拦，历史单测行为不变
+PI.unlink()
+r=subprocess.run([sys.executable,str((S/'tools/check-no-protocols.py').resolve()),str(CFG)],cwd=T,capture_output=True,text=True)
+assert r.returncode==1 and '::error::[r29.5] 缺 luci-app-turboacc' in r.stdout,'离线语义被放宽'
+print('  r29.65ae ④ 负例 B：无 packageinfo → 仍硬拦，历史单测零回归 ✅')
+# ④b 负例 C：白名单【外】的 KEEP 包漏选，且 packageinfo 也不含它 → 仍必须硬拦
+CFG.write_text((S/'.config.rax3000q').read_text().replace('CONFIG_PACKAGE_luci-base=y','# CONFIG_PACKAGE_luci-base is not set'))
+PI.write_text('\n'.join('Package: '+k for k in KEEP if k not in ('luci-app-turboacc','luci-base'))+'\n')
+r=subprocess.run([sys.executable,str((S/'tools/check-no-protocols.py').resolve()),str(CFG)],cwd=T,capture_output=True,text=True)
+assert r.returncode==1 and '::error::[r29.5] 缺 luci-base' in r.stdout,'白名单外 KEEP 被误放行'
+print('  r29.65ae ④b 负例 C：白名单外 luci-base 漏选 → rc=1 精确判红 ✅')
+# ⑤ adapt 真跑：孤儿符号精确降级 / 白名单外不动 / 上游有包则保留 / 幂等
+CFG.write_text((S/'.config.rax3000q').read_text())   # 恢复两个 =y
+PI.write_text('\n'.join('Package: '+k for k in KEEP if k!='luci-app-turboacc')+'\n')
+before=CFG.read_text()
+r=subprocess.run([sys.executable,str((S/'tools/adapt-upstream-packages.py').resolve()),str(CFG),str(PI)],cwd=T,capture_output=True,text=True)
+assert r.returncode==0,(r.stdout,r.stderr)
+a=CFG.read_text()
+assert '# CONFIG_PACKAGE_luci-app-turboacc is not set' in a
+assert '# CONFIG_PACKAGE_luci-i18n-turboacc-zh-cn is not set' in a
+# 白名单外逐字节不动
+b=[l for l in before.splitlines() if not re.match(r'^CONFIG_PACKAGE_(luci-app-turboacc|luci-i18n-turboacc-zh-cn)=y$',l)]
+c2=[l for l in a.splitlines() if not re.match(r'^# CONFIG_PACKAGE_(luci-app-turboacc|luci-i18n-turboacc-zh-cn) is not set$',l)]
+assert b==c2,'adapt 误动白名单外符号'
+r2=subprocess.run([sys.executable,str((S/'tools/adapt-upstream-packages.py').resolve()),str(CFG),str(PI)],cwd=T,capture_output=True,text=True)
+assert r2.returncode==0 and CFG.read_text()==a,'adapt 不幂等'
+# 上游若真有该包 → 保留 =y
+CFG.write_text((S/'.config.rax3000q').read_text())
+PI.write_text(pi+'Package: luci-app-turboacc\nPackage: luci-i18n-turboacc-zh-cn\n')
+r3=subprocess.run([sys.executable,str((S/'tools/adapt-upstream-packages.py').resolve()),str(CFG),str(PI)],cwd=T,capture_output=True,text=True)
+assert r3.returncode==0 and CFG.read_text()==(S/'.config.rax3000q').read_text(),'上游有包时误降级'
+# 无 packageinfo → 跳过不改
+CFG.write_text((S/'.config.rax3000q').read_text()); PI.unlink()
+r4=subprocess.run([sys.executable,str((S/'tools/adapt-upstream-packages.py').resolve()),str(CFG),str(PI)],cwd=T,capture_output=True,text=True)
+assert r4.returncode==0 and CFG.read_text()==(S/'.config.rax3000q').read_text(),'无 packageinfo 时误改'
+print('  r29.65ae ⑤ adapt 四场景真跑：精确降级 / 白名单外零动 / 幂等 / 上游有包保留 / 无 packageinfo 跳过 ✅')
+shutil.rmtree(T,ignore_errors=True)
+# ⑥ 端到端：adapt → check 复核 → 依赖预检 全 rc=0
+T=pathlib.Path(tempfile.mkdtemp(prefix='vs65ae_e2e_'))
+CFG=T/'.config'; CFG.write_text((S/'.config.rax3000q').read_text())
+PI=T/'tmp/.packageinfo'; PI.parent.mkdir()
+PI.write_text('\n'.join('Package: '+k for k in KEEP if k!='luci-app-turboacc')+'\n')
+for tool,args in [('adapt-upstream-packages.py',[str(CFG),str(PI)]),
+                  ('check-no-protocols.py',[str(CFG)])]:
+    r=subprocess.run([sys.executable,str((S/'tools'/tool).resolve())]+args,cwd=T,capture_output=True,text=True)
+    assert r.returncode==0,(tool,r.returncode,(r.stdout+r.stderr)[-500:])
+assert 'CONFIG_PACKAGE_luci-base=y' in CFG.read_text()
+print('  r29.65ae ⑥ 端到端：defconfig 后 adapt → 复核 rc=0 / luci-base 仍在 ✅')
+shutil.rmtree(T,ignore_errors=True)
+# ⑦ 防漂移：编译链 / 业务资产一字未动
+r=subprocess.run([sys.executable,str(S/'tools/verify-migration.py'),'--check'],capture_output=True,text=True)
+assert r.returncode==0,(r.stdout,r.stderr)
+C=json.loads((S/'MIGRATION-CONTRACT.json').read_text())
+assert len(C['items'])==211 and C.get('build_fix_note')
+man=[x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
+assert len(man)==63
+for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
+    assert len(re.findall(r'^CONFIG_PACKAGE_[\w.\-]+=y$',(S/n).read_text(),re.M))==238,n
+rows=[l for l in (R/'vs010-custom/reference/boards/MANIFEST.sha256').read_text().splitlines() if l and not l.startswith('#') and '  ' in l]
+assert len(rows)==30
+assert len(list((R/'ATR文件').iterdir()))==6
+assert len([p for p in (R/'vs010-custom/reference').rglob('*')])>=130
+assert not (R/'_交付').exists() and not (R/'vs010-custom/_交付').exists()
+assert hashlib.sha256((R/'vs010-custom/.github/workflows/build-source.yml').read_bytes()).hexdigest().startswith('781df06c8855')
+print('  r29.65ae ⑦ 契约 211 / 3×238 包 / manifest 63 / 板级 30 / ATR 6 / reference 130 / 留档 sha / 零 _交付 全未动 ✅')
+PY65AE
+[ $? = 0 ] && ok 'r29.65ae 官方 luci feed 缺 turboacc · 源码树自适应修复' || bad 'r29.65ae 缺项'
+
+[ "$F" = 0 ] && echo "RESULT: PASS —— 第 29.65ae 次（配置注入链路核查 / 出厂 AX 归一 / 四口三层保证 / 固件标识 / 界面单排 / 配置前移 / 实机四问 / #34 散件自愈 / Actions 只留 5 次 · 相对线上 1f355b1 累积含 r29.64q/r/s）：① 核查旧口径是半关：r25 只把非 5G radio 写 disabled=1，vs010-wds-pair converge 对 2.4G iface 仍「保留普通 AP 本地覆盖」→ uci 里 2.4G iface 仍 enabled；② converge 补齐：遍历所有 wifi-device 非 5G 一律 disabled=1 + 2.4G 分支清残留 wds 标记后 iface 一并 disabled=1，5G 仍只留一个 WDS 回程 VAP（HT160/11axa/4addr），其余同 radio iface 关掉；③ vs010-mode apply() WDS 分支补一段把所有非 5G iface 也 disabled=1，与 converge 双保险，AP 模式双频一字不动；④ 首启 scrub（STAMP_OK=0 收敛一次）+ 面板保存 apply-config→converge 两路径共用，wifi-bringup 跳过 disabled radio、safe-reload 仍零 reload，不删段避免闭源 qca-wifi VAP 索引错乱；⑤ WDS 文案统一「2.4G 已关闭（仅 5G 桥接）」：设置台 / 装配模板 WDS·AP 两套替换 / 4 个演示页 / wds-pair status / 自检断言全同步；⑥ 前情全保留：首启清 192.168.1.1 统一 .241/22、10/20/30s 无线自愈快速复查、6 红项修完、完整时区名 ✅ Asia/Shanghai（IANA）打勾、AP 出厂 dhcp / 服务端全关 / 双界面大写 MB/s 流量、r29.64n 发布页动态期望 / r29.64m 环境分流 / r29.64l 日志收敛；🟢 编译链零改动：workflow sha 781df06c8855 / 238 包 / BDF / DTS / 1:wan / manifest 63 项 / 内核 config / rc.d 全未动" \
              || echo "RESULT: FAIL"
 exit $F

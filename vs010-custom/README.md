@@ -121,3 +121,12 @@ Actions 权限 / 旧 Release 说明）不在 git 里，清空仓库后须按
 `verify.sh` 已解耦交付目录硬断言，r29.31 散件自愈改到 `/tmp/vs010-scatter`。
 `reference/` 130 项、`ATR文件/` 6 项、`sourcebuild/` 定制层全部原样保留。
 `sh sourcebuild/tools/check-all.sh` 仍是完整核验入口。
+
+
+## r29.65ae · 官方 luci feed 缺 turboacc 修复
+
+直系上游 R1 的 `feeds.conf.default` 指向官方 `git.openwrt.org/project/luci.git`，
+不含 `luci-app-turboacc`。`check-no-protocols.py` 的最终校验改为按
+`tmp/.packageinfo` 真实包定义分流；`adapt-upstream-packages.py` 只把白名单
+孤儿符号在编译期 `.config` 降级。三份 `.config.*` 的 238 包基线一个字节未动，
+`sh sourcebuild/tools/check-all.sh` 仍是完整核验入口。

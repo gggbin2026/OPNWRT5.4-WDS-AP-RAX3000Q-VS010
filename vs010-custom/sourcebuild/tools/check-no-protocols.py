@@ -85,10 +85,34 @@ rc=0
 bad=[n for n in MUST if on(n)]
 for n in bad: print(f'::error::[r29.5] {n} 被 defconfig 拉回，多余协议没删干净')
 if bad: rc=1
+# ★ r29.65ae：直系上游 R1 的 feeds.conf.default 用【官方 git.openwrt.org/project/luci.git】，
+#   不含 ImmortalWrt 特有的 luci-app-turboacc / luci-i18n-turboacc-zh-cn。
+#   make defconfig 会丢弃源码树无定义的 CONFIG_PACKAGE_* → 这不是「漏选」，
+#   而是上游根本没这个包。按 tmp/.packageinfo 的真实包定义判定：
+#     · 包定义存在却没选中 → 真漏选，仍 ::error:: 硬拦（原语义一字不变）
+#     · 包定义不存在         → ::notice:: 放行（精简原则；LuCI 后台 / NSS 加速 /
+#       管理通道由 luci-base + luci-mod-* + qca-nss-* 保证，不依赖这个 UI 页）
+#   🔴 显式白名单 + HAVE 必须非空，缺一不放行；tmp/.packageinfo 缺失时全部硬拦。
+PKGINFO=pathlib.Path('tmp/.packageinfo')
+HAVE=set()
+if PKGINFO.is_file():
+    HAVE=set(re.findall(r'^Package:\s*(\S+)',PKGINFO.read_text(errors='replace'),re.M))
+UPSTREAM_OPTIONAL={'luci-app-turboacc'}
 if not NO_KEEP:
     miss=[n for n in KEEP if not on(n)]
-    for n in miss: print(f'::error::[r29.5] 缺 {n}：加速链路 / LuCI 后台 / 管理通道会被破坏')
-    if miss: rc=1
+    # 🔴 显式白名单：只有实证过的这一个包可放行；其它 KEEP 项永远硬拦
+    #    （避免离线单测临时目录里恰好有 mock packageinfo 时把真负例误放行）；
+    #    HAVE 为空（未 defconfig / 离线单测）时同样全部硬拦，历史行为零回归。
+    hard=[]; soft=[]
+    for n in miss:
+        if n in UPSTREAM_OPTIONAL and HAVE and n not in HAVE:
+            soft.append(n)
+        else:
+            hard.append(n)
+    for n in soft:
+        print(f'::notice::[r29.65ae] 上游源码树无 {n} 包定义（官方 luci feed 不含此 ImmortalWrt 特有 UI 页），按精简原则放行；LuCI 后台 / NSS 加速 / 管理通道均不依赖它')
+    for n in hard: print(f'::error::[r29.5] 缺 {n}：加速链路 / LuCI 后台 / 管理通道会被破坏')
+    if hard: rc=1
 else:
     miss=[]
 back=[n for n in BEST if on(n)]

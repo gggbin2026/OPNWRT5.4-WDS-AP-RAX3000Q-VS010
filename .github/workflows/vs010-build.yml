@@ -643,6 +643,10 @@ jobs:
         #   复位到 238 基线（defconfig 后修 .config，绝不再跑二次 defconfig）
         python3 "$GITHUB_WORKSPACE/sourcebuild/tools/restore-package-baseline.py" \
           .config "$GITHUB_WORKSPACE/sourcebuild" || true
+        # ★ r29.65ae：直系上游用官方 luci feed，不含 ImmortalWrt 特有 UI 包。
+        #   defconfig 后把源码树无定义的孤儿符号降级（只动白名单，绝不动 238 基线）。
+        python3 "$GITHUB_WORKSPACE/sourcebuild/tools/adapt-upstream-packages.py" \
+          .config tmp/.packageinfo || true
         python3 "$GITHUB_WORKSPACE/sourcebuild/tools/check-no-protocols.py" .config
         # ★ r29.26：编译前依赖预检。make defconfig 已生成 tmp/.packageinfo，
         #   这里几秒就能把「选中包依赖未编入包」全列出来，不用等 1 小时

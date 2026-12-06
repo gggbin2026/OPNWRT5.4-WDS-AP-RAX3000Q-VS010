@@ -642,10 +642,15 @@ jobs:
         # ★ r29.65q：把上游 DEFAULT_PACKAGES / H3C_QSDK_PACKAGES 新拉回的包
         #   复位到 238 基线（defconfig 后修 .config，绝不再跑二次 defconfig）
         python3 "$GITHUB_WORKSPACE/sourcebuild/tools/restore-package-baseline.py" \
-          .config "$GITHUB_WORKSPACE/sourcebuild" || true
+          .config "$GITHUB_WORKSPACE/sourcebuild" tmp/.packageinfo || true
         # ★ r29.65ae：直系上游用官方 luci feed，不含 ImmortalWrt 特有 UI 包。
         #   defconfig 后把源码树无定义的孤儿符号降级（只动白名单，绝不动 238 基线）。
         python3 "$GITHUB_WORKSPACE/sourcebuild/tools/adapt-upstream-packages.py" \
+          .config tmp/.packageinfo || true
+        # ★ r29.65af：defconfig 依赖闭包兜底（run 47589677325 / 6 个 job 全在预检红 3 条）。
+        #   restore-package-baseline.py 已改为保留依赖闭包；这里再按 packageinfo 只补不删，
+        #   防上游 feed 差异导致 defconfig 没拉全。协议包绝不补回，永远 exit 0。
+        python3 "$GITHUB_WORKSPACE/sourcebuild/tools/close-deps.py" \
           .config tmp/.packageinfo || true
         python3 "$GITHUB_WORKSPACE/sourcebuild/tools/check-no-protocols.py" .config
         # ★ r29.26：编译前依赖预检。make defconfig 已生成 tmp/.packageinfo，

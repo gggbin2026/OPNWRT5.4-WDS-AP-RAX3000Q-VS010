@@ -23,3 +23,16 @@ and driver sources**; it builds AP and WDS-bridge firmware for three boards:
 Full Chinese documentation: [README.md](README.md) · [VS010-定制总日志.md](VS010-定制总日志.md)
 Build: Actions → `VS010-5.4 · Build 5.4 firmware` → `device=all` / `variant=both`.
 Upstream fixes: only from `FlyFish-go/H3C-RT3000-Product-R1`, compare before every build.
+
+---
+
+## r29.65af · Build failure root-fix and full-repo preflight (Actions run `47589677325` / `f723b8415d`)
+
+Run #6 spent 68 minutes; `meta` succeeded but **all six build jobs stopped at `Download package`** with three broken dependencies (`wget-ssl`→`libpcre`, `curl`→`libcurl`, `kmod-qca-nss-ecm-standard`→`kmod-br-netfilter`). Root cause: after switching to the direct upstream `FlyFish-go/H3C-RT3000-Product-R1 @ ec46e0e`, `make defconfig` selects dependencies automatically, but `restore-package-baseline.py` (added in 65q) reset every `CONFIG_PACKAGE_*=y` outside the 238-package baseline, deleting those dependencies too.
+
+Fix: `restore-package-baseline.py` now preserves the unconditional `+name` dependency closure from `tmp/.packageinfo` plus `ensure-deps.sh` pins; a new `close-deps.py` only adds missing dependencies (idempotent, never exits non-zero); the root workflow calls it inline (still 23 steps); `MIGRATION-CONTRACT.json` hash synced (still 211 items); `verify.sh` gained an r29.65af section with an offline step-18 replay (rc=0), an old-logic negative case (rc=1) and anti-drift checks.
+
+Full-repo audit against the upstream baseline: 477 blobs byte-identical, 57 sh / 38 py / 3 yml files syntax-clean, all 40 workflow `sourcebuild/...` references resolvable, manifest 63/63, 3×238 packages, contract 211, board backups 30, ART 6, zero `_交付`. Upstream confirmed `KERNEL_PATCHVER:=5.4`, `LINUX_VERSION-5.4:=-qsdk-11.5.0.5`, official luci feed.
+
+Honest limit: file-level audit only; no real `make`, no device flash. Compile success is judged by the Actions run; long-term stability / no OOM / throughput require a 7-day soak test on hardware.
+

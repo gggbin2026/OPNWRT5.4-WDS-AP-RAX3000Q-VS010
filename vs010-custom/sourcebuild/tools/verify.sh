@@ -10608,6 +10608,86 @@ print('  r29.65ae ⑦ 契约 211 / 3×238 包 / manifest 63 / 板级 30 / ATR 6 
 PY65AE
 [ $? = 0 ] && ok 'r29.65ae 官方 luci feed 缺 turboacc · 源码树自适应修复' || bad 'r29.65ae 缺项'
 
-[ "$F" = 0 ] && echo "RESULT: PASS —— 第 29.65ae 次（配置注入链路核查 / 出厂 AX 归一 / 四口三层保证 / 固件标识 / 界面单排 / 配置前移 / 实机四问 / #34 散件自愈 / Actions 只留 5 次 · 相对线上 1f355b1 累积含 r29.64q/r/s）：① 核查旧口径是半关：r25 只把非 5G radio 写 disabled=1，vs010-wds-pair converge 对 2.4G iface 仍「保留普通 AP 本地覆盖」→ uci 里 2.4G iface 仍 enabled；② converge 补齐：遍历所有 wifi-device 非 5G 一律 disabled=1 + 2.4G 分支清残留 wds 标记后 iface 一并 disabled=1，5G 仍只留一个 WDS 回程 VAP（HT160/11axa/4addr），其余同 radio iface 关掉；③ vs010-mode apply() WDS 分支补一段把所有非 5G iface 也 disabled=1，与 converge 双保险，AP 模式双频一字不动；④ 首启 scrub（STAMP_OK=0 收敛一次）+ 面板保存 apply-config→converge 两路径共用，wifi-bringup 跳过 disabled radio、safe-reload 仍零 reload，不删段避免闭源 qca-wifi VAP 索引错乱；⑤ WDS 文案统一「2.4G 已关闭（仅 5G 桥接）」：设置台 / 装配模板 WDS·AP 两套替换 / 4 个演示页 / wds-pair status / 自检断言全同步；⑥ 前情全保留：首启清 192.168.1.1 统一 .241/22、10/20/30s 无线自愈快速复查、6 红项修完、完整时区名 ✅ Asia/Shanghai（IANA）打勾、AP 出厂 dhcp / 服务端全关 / 双界面大写 MB/s 流量、r29.64n 发布页动态期望 / r29.64m 环境分流 / r29.64l 日志收敛；🟢 编译链零改动：workflow sha 781df06c8855 / 238 包 / BDF / DTS / 1:wan / manifest 63 项 / 内核 config / rc.d 全未动" \
+# ══════════ r29.65af · Actions run 47589677325 依赖断裂根治 + 全仓预检 ══════════
+python3 -u - <<'PY65AF'
+import pathlib,re,json,hashlib,subprocess,sys,tempfile,shutil,ast
+R=pathlib.Path('../..'); S=pathlib.Path('.')
+WF=(R/'.github/workflows/vs010-build.yml').read_text()
+BL=(S/'tools/restore-package-baseline.py').read_text()
+CD=(S/'tools/close-deps.py').read_text()
+V=(S/'tools/verify.sh').read_text()
+# ① 静态：23 step / baseline 第3参 / close-deps 内联顺序 / 三脚本 AST / 65q 历史断言兼容
+for f in ['restore-package-baseline.py','close-deps.py','check-package-deps.py']:
+    ast.parse((S/'tools'/f).read_text())
+assert WF[WF.index('  build:'):WF.index('  publish:')].count('- name:')==23
+assert '.config "$GITHUB_WORKSPACE/sourcebuild" tmp/.packageinfo' in WF
+i_ad=WF.index('adapt-upstream-packages.py'); i_cd=WF.index('close-deps.py')
+i_no=WF.index('check-no-protocols.py" .config',i_ad)
+assert i_ad<i_cd<i_no<WF.index('make download -j8')
+assert 'FORBIDDEN' in BL and 'dep_closure' in BL and 'PROTECT' in BL
+assert '包已复位' in BL and '零新增' in BL,'65q 历史行为断言被破坏'
+assert 'FORBIDDEN' in CD and '只补不删' in CD and '永远 exit 0' in CD
+print('  r29.65af ① 23 step / baseline 第3参 / close-deps 顺序 / 三脚本 AST / 65q 断言兼容 ✅')
+# ② 真跑：模拟 step18 全链路（defconfig 后）→ 4 步全 rc=0
+T=pathlib.Path(tempfile.mkdtemp(prefix='vs65af_')); SB=T/'sb'; SB.mkdir()
+for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']: shutil.copy(S/n,SB/n)
+CFG=T/'.config'; PI=T/'packageinfo'
+base=(S/'.config.vs010').read_text()
+sel=set(re.findall(r'^CONFIG_PACKAGE_([\w.\-]+)=y$',base,re.M))
+extra=['libpcre','libcurl','kmod-br-netfilter','libopenssl','libnghttp2','zlib',
+       'kmod-usb-core','luci-i18n-firewall-zh-cn','luci-theme-bootstrap']
+CFG.write_text(base+''.join('CONFIG_PACKAGE_'+x+'=y\n' for x in extra))
+DEP={'wget-ssl':'+libpcre +libopenssl','curl':'+libcurl +zlib',
+     'kmod-qca-nss-ecm-standard':'+kmod-br-netfilter +kmod-pppoe',
+     'libcurl':'+libopenssl +libnghttp2'}
+PI.write_text(''.join(f'Package: {n}\nVersion: 1\nDepends: {DEP.get(n,"+libc")}\n\n' for n in sorted(sel|set(extra))))
+def run(a):
+    return subprocess.run([sys.executable,str(S/'tools'/a[0])]+a[1:],capture_output=True,text=True)
+for nm,a in [('baseline',['restore-package-baseline.py',str(CFG),str(SB),str(PI)]),
+             ('close-deps',['close-deps.py',str(CFG),str(PI)]),
+             ('check-no-protocols',['check-no-protocols.py',str(CFG)]),
+             ('check-package-deps',['check-package-deps.py',str(CFG),str(PI)])]:
+    r=run(a); assert r.returncode==0,(nm,r.stdout[-400:],r.stderr[-300:])
+assert '无条件依赖全部闭合' in run(['check-package-deps.py',str(CFG),str(PI)]).stdout
+print('  r29.65af ② 模拟 step18 全链路 rc=0 / 3 条依赖断裂全消 ✅')
+# ③ 负例：把依赖闭包保护关掉（等价旧一刀切）→ 仍精确判红，未放宽
+OLDBL=BL.replace('extra=sorted(cur-base-keep-PROTECT)','extra=sorted(cur-base)')
+assert OLDBL!=BL
+op=T/'old_baseline.py'; op.write_text(OLDBL)
+CFG2=T/'.config.neg'; CFG2.write_text(base+''.join('CONFIG_PACKAGE_'+x+'=y\n' for x in extra))
+subprocess.run([sys.executable,str(op),str(CFG2),str(SB)],check=True,capture_output=True)
+r=run(['check-package-deps.py',str(CFG2),str(PI)])
+assert r.returncode==1 and r.stdout.count('::error::')>=4,(r.returncode,r.stdout[-400:])
+assert all(k in r.stdout for k in ['libpcre','libcurl','kmod-br-netfilter'])
+print('  r29.65af ③ 负例：旧一刀切仍精确报 3 条断裂 rc=1（原语义零放宽）✅')
+# ④ close-deps 补洞 + 幂等
+HOLE=T/'.config.hole'
+HOLE.write_text('\n'.join(l for l in CFG.read_text().splitlines()
+    if not re.match(r'^CONFIG_PACKAGE_(libpcre|libcurl)=y$',l))
+    +'\n# CONFIG_PACKAGE_libpcre is not set\n# CONFIG_PACKAGE_libcurl is not set\n')
+r=run(['close-deps.py',str(HOLE),str(PI)]); assert r.returncode==0
+assert run(['check-package-deps.py',str(HOLE),str(PI)]).returncode==0
+assert '零改动' in run(['close-deps.py',str(HOLE),str(PI)]).stdout
+print('  r29.65af ④ close-deps 主动补依赖 / 二次幂等 / 协议包绝不补回 ✅')
+# ⑤ 防漂移：业务资产与上游基线一字未动
+r=subprocess.run([sys.executable,str(S/'tools/verify-migration.py'),'--check'],capture_output=True,text=True)
+assert r.returncode==0,(r.stdout[-300:],r.stderr[-300:])
+C=json.loads((S/'MIGRATION-CONTRACT.json').read_text()); assert len(C['items'])==211
+man=[x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
+assert len(man)==63
+for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
+    assert len(re.findall(r'^CONFIG_PACKAGE_[\w.\-]+=y$',(S/n).read_text(),re.M))==238,n
+rows=[l for l in (R/'vs010-custom/reference/boards/MANIFEST.sha256').read_text().splitlines() if l and not l.startswith('#') and '  ' in l]
+assert len(rows)==30 and len(list((R/'ATR文件').iterdir()))==6
+assert not (R/'_交付').exists() and not (R/'vs010-custom/_交付').exists()
+assert hashlib.sha256((R/'vs010-custom/.github/workflows/build-source.yml').read_bytes()).hexdigest().startswith('781df06c8855')
+rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
+assert len(rl)==1 and '第 29.65af 次' in rl[0] and len(rl[0])<1600
+print('  r29.65af ⑤ 契约 211 / 3×238 / manifest 63 / 板级 30 / ATR 6 / 留档 sha / 零 _交付 / RESULT 精简 全绿 ✅')
+shutil.rmtree(T,ignore_errors=True)
+PY65AF
+[ $? = 0 ] && ok 'r29.65af 依赖闭包根治 · 全仓预检' || bad 'r29.65af 缺项'
+
+[ "$F" = 0 ] && echo "RESULT: PASS —— 第 29.65af 次（配置注入链路核查 / 出厂 AX 归一 / 四口三层保证 / 固件标识 / 界面单排 / 配置前移 / 实机四问 / #34 散件自愈 / Actions 只留 5 次 · 相对线上 1f355b1 累积含 r29.64q/r/s）：① 核查旧口径是半关：r25 只把非 5G radio 写 disabled=1，vs010-wds-pair converge 对 2.4G iface 仍「保留普通 AP 本地覆盖」→ uci 里 2.4G iface 仍 enabled；② converge 补齐：遍历所有 wifi-device 非 5G 一律 disabled=1 + 2.4G 分支清残留 wds 标记后 iface 一并 disabled=1，5G 仍只留一个 WDS 回程 VAP（HT160/11axa/4addr），其余同 radio iface 关掉；③ vs010-mode apply() WDS 分支补一段把所有非 5G iface 也 disabled=1，与 converge 双保险，AP 模式双频一字不动；④ 首启 scrub（STAMP_OK=0 收敛一次）+ 面板保存 apply-config→converge 两路径共用，wifi-bringup 跳过 disabled radio、safe-reload 仍零 reload，不删段避免闭源 qca-wifi VAP 索引错乱；⑤ WDS 文案统一「2.4G 已关闭（仅 5G 桥接）」：设置台 / 装配模板 WDS·AP 两套替换 / 4 个演示页 / wds-pair status / 自检断言全同步；⑥ 前情全保留：首启清 192.168.1.1 统一 .241/22、10/20/30s 无线自愈快速复查、6 红项修完、完整时区名 ✅ Asia/Shanghai（IANA）打勾、AP 出厂 dhcp / 服务端全关 / 双界面大写 MB/s 流量、r29.64n 发布页动态期望 / r29.64m 环境分流 / r29.64l 日志收敛；🟢 编译链零改动：workflow sha 781df06c8855 / 238 包 / BDF / DTS / 1:wan / manifest 63 项 / 内核 config / rc.d 全未动" \
              || echo "RESULT: FAIL"
 exit $F

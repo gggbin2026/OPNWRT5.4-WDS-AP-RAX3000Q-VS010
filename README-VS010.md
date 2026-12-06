@@ -822,3 +822,29 @@ DHCP 服务端全关 → PC **静态** `172.10.10.10` / `255.255.252.0` / 网关
 的精确 failure 文本，修复是针对性且离线真跑验证过的）。`ported-3000d-5.4`
 的 6.x payload 与 5.4 闭源栈兼容性仍未实机验证；BDF 补不了 ART；
 3000D-CI 试刷 TTL `115200n8 · 3.3V` 在手边。
+
+---
+
+## r29.65af · 编译失败根治与全仓预检（对应 Actions run `47589677325` / `f723b8415d`）
+
+**失败事实**：run #6 耗时 68 分钟，`meta` 成功、**6 个 build job 全部在 `Download package` 提前停编**；`publish` / `cleanup` 因前置失败被跳过。Annotations 精确给出 3 条依赖断裂：
+
+- `wget-ssl` → `libpcre` 未编入
+- `curl` → `libcurl` 未编入
+- `kmod-qca-nss-ecm-standard` → `kmod-br-netfilter` 未编入
+
+**根因**：切直系上游 `FlyFish-go/H3C-RT3000-Product-R1 @ ec46e0e` 后，`make defconfig` 会按 `tmp/.packageinfo` 的真实 Depends 自动把依赖拉成 `=y`；而 65q 新增的 `restore-package-baseline.py` 把「不在 238 基线里的 `=y`」一刀切复位，把依赖也误删，紧随其后的 `check-package-deps.py` 必然判红。65ae 修的是第一层（官方 luci feed 无 `luci-app-turboacc`，本次已正常 notice 放行），这是第二层。
+
+**修复**（只动 4 个文件 + 新增 1 个工具，编译链业务脚本与固件行为零改动）：
+1. `restore-package-baseline.py`：复位前读 `tmp/.packageinfo` 计算「无条件 `+name` 依赖闭包」（BFS 递归），并保留 `ensure-deps.sh` 在 defconfig 前钉死的编译期依赖；`MUST_OFF` / `INTENTIONAL_OFF` 协议包绝不因依赖闭包留回。只复位真正的上游 DEFAULT_PACKAGES 冗余；保留「零新增 / N 包已复位」历史文案以兼容 65q 自检断言。
+2. `close-deps.py`（新增）：按 packageinfo **只补不删**兜底补全依赖，防上游 feed 差异导致 defconfig 没拉全；幂等、永远 `exit 0`、协议包绝不补回。
+3. 根级 `vs010-build.yml`：baseline 调用补第 3 参数；adapt 之后内联一行 close-deps，**不新增 step，仍 23 step**。
+4. `MIGRATION-CONTRACT.json`：同步 baseline 条目 sha256/bytes；`items` 仍严格 211 项。
+5. `verify.sh`：新增 65af 段（静态结构 / 模拟 step18 全链路 rc=0 / 旧一刀切负例 rc=1 / close-deps 补洞幂等 / 防漂移），次数推进 `第 29.65af 次`。
+
+**以直系上游为基线的全仓核对**：线上 HEAD `f723b8415d` 与 65ae 全包 **477 个 blob 逐字节 0 差异**；477 文件中 57 个 sh / 38 个 py / 3 个 yml 语法全 0 错误；workflow 40 条 `sourcebuild/...` 引用全部有实体（`sourcebuild/reference/demo` 是日志文案非路径）；`files.manifest` 63 项 ↔ `files/` 63 实体 0 缺；三份 `.config.*` 各 238 包；契约 211 项、板级备份 30、ART 6、reference ≥130、零 `_交付`。上游 `feeds.conf.default` 为官方 luci feed、`target/linux/ipq50xx/Makefile` 为 `KERNEL_PATCHVER:=5.4` / `LINUX_VERSION-5.4:=-qsdk-11.5.0.5`，`image/Makefile` 的 `H3C_QSDK_PACKAGES` / `DEVICE_PACKAGES` 即 14 个 extra 的来源；build job 的 `BUILD_STAMP` / `BUILD_HUMAN` 均由 meta outputs 传入，step 19 / 22 / 23 / publish / cleanup 无未定义变量。
+
+🔴 **如实边界**：本轮是文件层排查 + 离线真跑自检，**沙盒没跑真实 `make`、没实机刷入**；「一次性编译成功」以 Actions run 为准，不能打包票。配置 / 界面 / 主题 / 设置由 211 项契约 + 63 项 manifest + 首启 `99-vs010-zfinalize` 保证注入，但「长期不死机、快、稳、内存 CPU 不暴增」只能靠刷机后 7 天浸泡验证，文件层无法保证。
+
+🔴 刷机大原则照旧：DHCP 服务端全关 → PC 静态 `172.10.10.10` / `255.255.252.0` / 网关 `172.10.10.241`；某口 ping 不通先换口、再 `echo 0 > /etc/vs010/lan4` 回退。`ported-3000d-5.4` 的 6.x payload 与 5.4 闭源栈兼容性仍未实机验证，无线起不来重编 `board_bdf=stable`；BDF 补不了 ART；3000D-CI 试刷 TTL `115200n8 · 3.3V` 在手边。
+

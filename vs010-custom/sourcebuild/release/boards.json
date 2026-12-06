@@ -1,0 +1,59 @@
+{
+  "_readme": "VS010-5.4 唯一机型数据源。后续加机型：在这里加一项 + workflow matrix/CFG 映射即可；下载页/简介/核验全部自动跟着扩，不用手改表格。",
+  "kernel": "5.4.164",
+  "qsdk": "11.5",
+  "prefix": "Nwrt-QSDK12.2",
+  "boards": [
+    {
+      "id": "VS010",
+      "vendor": "联通 CUCC",
+      "label": "联通 **CUCC VS010**",
+      "memory": "256 MiB",
+      "experimental": false,
+      "status": "实机 FDT 定制层"
+    },
+    {
+      "id": "RAX3000Q",
+      "vendor": "移动 CMCC",
+      "label": "移动 **CMCC RAX3000Q / QY**",
+      "memory": "256 MiB",
+      "experimental": false,
+      "status": "上游 5.4 原档逐字节一致"
+    },
+    {
+      "id": "3000D-CI",
+      "vendor": "移动 CMCC",
+      "label": "移动 **CMCC MR3000D-CI**（512 MiB）",
+      "memory": "512 MiB",
+      "experimental": true,
+      "status": "实验板级 · 刷前 TTL 在手边"
+    }
+  ],
+  "variants": [
+    {
+      "id": "WDS",
+      "label": "WDS 网桥",
+      "radio": "只开 5.8G 160MHz、2.4G 彻底关闭",
+      "ssid": "WDS-Z"
+    },
+    {
+      "id": "AP",
+      "label": "AP",
+      "radio": "2.4G + 5.8G 双频",
+      "ssid": "AP"
+    }
+  ],
+  "purposes": [
+    {
+      "id": "factory",
+      "label": "UBOOT / TTL 首次刷机",
+      "suffix": "nand-factory.ubi"
+    },
+    {
+      "id": "sysupgrade",
+      "label": "系统内升级",
+      "suffix": "nand-sysupgrade.ubi"
+    }
+  ],
+  "shared": "238 个系统包、63 项注入配置且首次启动即生效、三套仿 UBNT 界面、出厂即 Wi-Fi 6 AX、纯二层 br-lan、四个 RJ45 全通、NSS/ECM 硬件加速、zram 压缩交换、常驻仅 vs010-tick、本机 DHCP 服务端全关、Asia/Shanghai 完整时区"
+}

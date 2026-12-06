@@ -93,11 +93,18 @@ jobs:
       id: st
       run: |
         set -eu
-        echo "stamp=$(TZ=Asia/Shanghai date +%Y%m%d-%H%M%S)" >> "$GITHUB_OUTPUT"
-        echo "short_sha=$(printf '%s' "$GITHUB_SHA" | cut -c1-7)" >> "$GITHUB_OUTPUT"
-        echo "human=$(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M:%S %Z')" >> "$GITHUB_OUTPUT"
-        echo "board_count=$(python3 -c "import json;print(len(json.load(open('vs010-custom/sourcebuild/release/boards.json'))['boards']))")" >> "$GITHUB_OUTPUT"
-        echo "[meta] 批次 $(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M:%S %Z') / stamp=$(TZ=Asia/Shanghai date +%Y%m%d-%H%M%S)"
+        # ★ r29.65aj：GITHUB_OUTPUT 一律 printf '%s=%s\n' 单行写。
+        #   旧 board_count 行用了嵌套双引号 + 命令替换，值异常时会写出畸形行；
+        #   全部先算成变量再写，保证每行都是干净 key=value、值里没有裸换行。
+        STAMP=$(TZ=Asia/Shanghai date +%Y%m%d-%H%M%S)
+        SHORT_SHA=$(printf '%s' "$GITHUB_SHA" | cut -c1-7)
+        HUMAN=$(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M:%S %Z')
+        BOARD_COUNT=$(python3 -c 'import json;print(len(json.load(open("vs010-custom/sourcebuild/release/boards.json"))["boards"]))' 2>/dev/null || echo 0)
+        printf 'stamp=%s\n' "$STAMP" >> "$GITHUB_OUTPUT"
+        printf 'short_sha=%s\n' "$SHORT_SHA" >> "$GITHUB_OUTPUT"
+        printf 'human=%s\n' "$HUMAN" >> "$GITHUB_OUTPUT"
+        printf 'board_count=%s\n' "$BOARD_COUNT" >> "$GITHUB_OUTPUT"
+        echo "[meta] 批次 $HUMAN / stamp=$STAMP / board_count=$BOARD_COUNT"
     # ★ r29.65a：每次编译自动只留最近 5 条 run 记录（页面不再堆几十条失败/成功）。
     #   放 meta 而不是 cleanup：publish 失败时 cleanup 会被 skipped，不可靠；meta 总在第一个跑。
     #   continue-on-error + 全流程容错：清理本身出问题也绝不影响编译。
@@ -146,11 +153,15 @@ jobs:
           --out /tmp/upstream-summary.txt \
           --report release-assets/VS010-5.4-上游比对报告.md \
           || echo '⚠️ 上游比对跳过，本次按锁定 commit 编译' > /tmp/upstream-summary.txt
-        {
-          echo 'summary<<VS010_UP_EOF'
-          cat /tmp/upstream-summary.txt
-          echo 'VS010_UP_EOF'
-        } >> "$GITHUB_OUTPUT"
+        # ★ r29.65aj · run #9 根治：上面脚本的 --out 原本是【无末尾换行】的单行摘要，
+        #   cat 之后直接 echo 结束分隔符会粘成 "...摘要VS010_UP_EOF" 同一行，
+        #   runner 找不到独立成行的 delimiter → meta outputs 全失效、build 0/6。
+        #   改成【单行 key=value】，从此不再使用任何 GITHUB_OUTPUT heredoc；
+        #   报告 Markdown 仍照常上传，Release 附件一行不差。
+        SUMMARY=$(tr '\n' ' ' < /tmp/upstream-summary.txt | sed 's/[[:space:]]\+/ /g; s/^ //; s/ $//')
+        [ -n "$SUMMARY" ] || SUMMARY='⚠️ 上游比对跳过，本次按锁定 commit 编译'
+        printf 'summary=%s\n' "$SUMMARY" >> "$GITHUB_OUTPUT"
+        echo "[meta] 上游比对：$SUMMARY"
     # ★ r29.65ah：命名进 fw-5.4-*-<run_id> 集合，publish 的 download pattern
     #   原样不变就能把它 merge 进 release-assets → 真正成为 Release 附件。
     - name: Upload upstream comparison report
@@ -880,6 +891,9 @@ jobs:
         {
           echo 'table<<VS010_TABLE_EOF'
           cat /tmp/vs010-release-table.md
+          # ★ r29.65aj：强制补换行，结束分隔符一定【独立成行】；
+          #   table 是多行 Markdown 必须保留 heredoc，但不能重蹈 run #9 的覆辙。
+          printf '\n'
           echo 'VS010_TABLE_EOF'
         } >> "$GITHUB_OUTPUT"
     - name: Merge checksums and verify six variant builds

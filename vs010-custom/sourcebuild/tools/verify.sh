@@ -10682,7 +10682,7 @@ assert len(rows)==30 and len(list((R/'ATR文件').iterdir()))==6
 assert not (R/'_交付').exists() and not (R/'vs010-custom/_交付').exists()
 assert hashlib.sha256((R/'vs010-custom/.github/workflows/build-source.yml').read_bytes()).hexdigest().startswith('781df06c8855')
 rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
-assert len(rl)==1 and '第 29.65ai 次' in rl[0] and len(rl[0])<1600
+assert len(rl)==1 and '第 29.65aj 次' in rl[0] and len(rl[0])<1600
 print('  r29.65af ⑤ 契约 211 / 3×238 / manifest 63 / 板级 30 / ATR 6 / 留档 sha / 零 _交付 / RESULT 精简 全绿 ✅')
 shutil.rmtree(T,ignore_errors=True)
 PY65AF
@@ -10784,7 +10784,7 @@ assert 'vs010-ubnt' in WF and 'ported-3000d-5.4' in WF and '11axa' in WF
 assert WF[WF.index('  build:'):WF.index('  publish:')].count('- name:')==23
 assert WF.count('body: |')==1 and WF.count('body_path:')==0
 rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
-assert len(rl)==1 and '第 29.65ai 次' in rl[0] and len(rl[0])<1600
+assert len(rl)==1 and '第 29.65aj 次' in rl[0] and len(rl[0])<1600
 print('  r29.65ag ⑦ 契约 211 / 3×238 包 / 关键服务 11 项 / manifest 63 / 界面主题 / 出厂 AX / 23 step 全齐 ✅')
 shutil.rmtree(T,ignore_errors=True)
 PY65AG
@@ -10883,7 +10883,7 @@ assert not (R/'_交付').exists() and not (R/'vs010-custom/_交付').exists()
 assert hashlib.sha256((R/'vs010-custom/.github/workflows/build-source.yml').read_bytes()).hexdigest().startswith('781df06c8855')
 assert 'ported-3000d-5.4' in WF and '11axa' in WF
 rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
-assert len(rl)==1 and '第 29.65ai 次' in rl[0] and len(rl[0])<1600
+assert len(rl)==1 and '第 29.65aj 次' in rl[0] and len(rl[0])<1600
 print('  r29.65ah ⑦ 契约 211 / 3×238 / manifest 63 / 零 _交付 / 留档 sha / 23 step 全齐 ✅')
 shutil.rmtree(T,ignore_errors=True)
 PY65AH
@@ -11032,15 +11032,129 @@ assert not (R/'_交付').exists() and not (R/'vs010-custom/_交付').exists()
 assert hashlib.sha256((R/'vs010-custom/.github/workflows/build-source.yml').read_bytes()).hexdigest().startswith('781df06c8855')
 assert 'ported-3000d-5.4' in WF and '11axa' in WF
 rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
-assert len(rl)==1 and '第 29.65ai 次' in rl[0] and len(rl[0])<1600
+assert len(rl)==1 and '第 29.65aj 次' in rl[0] and len(rl[0])<1600
 print('  ⑧ 契约 211 / 3×238 包 / manifest 63 / 23 step / 零 _交付 / 留档 sha / 出厂 AX 全齐 ✅')
 shutil.rmtree(T,ignore_errors=True)
 PY65AI
 [ $? = 0 ] && ok 'r29.65ai 细节全修 · IP 跳界面 + UBNT 主题真跑' || bad 'r29.65ai 缺项'
 
+# ══════════ r29.65aj · run #9 meta GITHUB_OUTPUT 根治（精确复现 + 真跑） ══════════
+python3 -u - <<'PY65AJ'
+import pathlib,re,json,hashlib,subprocess,sys,tempfile,shutil,os,yaml
+R=pathlib.Path('../..'); S=pathlib.Path('.')
+WF=(R/'.github/workflows/vs010-build.yml').read_text()
+V=(S/'tools/verify.sh').read_text()
+w=yaml.safe_load(WF)
+meta=w['jobs']['meta']['steps']; pub=w['jobs']['publish']['steps']
+assert WF[WF.index('  build:'):WF.index('  publish:')].count('- name:')==23
+assert WF.count('body: |')==1
+m1=[s for s in meta if s.get('name')=='Build batch stamp (single source, second precision)'][0]['run']
+m3=[s for s in meta if s.get('name')=='Compare with upstream before build'][0]['run']
+p2=[s for s in pub if s.get('name')=='Generate board-aware release table'][0]['run']
+CU=(S/'tools/check-upstream-before-build.py').read_text()
+
+# ① 静态：meta 不再有 GITHUB_OUTPUT heredoc / 四处修复全在位
+assert "echo 'summary<<VS010_UP_EOF'" not in WF and "echo 'VS010_UP_EOF'" not in WF,'meta GITHUB_OUTPUT heredoc 执行语句仍有残留'
+assert "printf 'summary=%s\\n'" in m3 and 'SUMMARY=$(tr' in m3
+assert "printf 'board_count=%s\\n'" in m1 and 'BOARD_COUNT=' in m1
+assert "summary.rstrip('\\n') + '\\n'" in CU
+assert "printf '\\n'" in p2 and "echo 'VS010_TABLE_EOF'" in p2
+assert m3.index('mkdir -p release-assets') < m3.index('check-upstream-before-build.py')
+print('  ① 静态：heredoc 已移除 / 单行 summary / st 四个 printf / --out 补换行 / table 强制换行 ✅')
+
+# ② 模拟 @actions/runner 解析 GITHUB_OUTPUT（key<<DELIM 收集到独立 DELIM 行）
+def parse(txt):
+    lines=txt.splitlines(); out={}; i=0
+    while i<len(lines):
+        l=lines[i]
+        m=re.match(r'^([A-Za-z_][A-Za-z0-9_-]*)<<(.+)$',l)
+        if m:
+            key,delim=m.group(1),m.group(2); j=i+1
+            while j<len(lines) and lines[j]!=delim: j+=1
+            if j>=len(lines): raise ValueError("Matching delimiter not found '%s'"%delim)
+            out[key]='\n'.join(lines[i+1:j]); i=j+1
+        else:
+            if '=' not in l: raise ValueError('Invalid value: '+l[:60])
+            k,v=l.split('=',1); out[k]=v; i+=1
+    return out
+
+# ③ 精确复现 run #9 的两个 error
+old='summary<<VS010_UP_EOF\n✅ 上游 HEAD 与锁定 commit 一致，**0 条新提交**；本次无需接入新修复VS010_UP_EOF\n'
+try:
+    parse(old); raise AssertionError('旧写法没判红，根因判定错')
+except ValueError as e:
+    assert "Matching delimiter not found 'VS010_UP_EOF'" in str(e),str(e)
+print('  ③ 精确复现 run #9：无末尾换行 → delimiter 粘接 → 报错文本逐字一致 ✅')
+
+# ④ 真跑 meta 两个 step
+T=pathlib.Path(tempfile.mkdtemp(prefix='vs65aj_'))
+(T/'vs010-custom/sourcebuild/tools').mkdir(parents=True)
+(T/'vs010-custom/sourcebuild/release').mkdir(parents=True)
+shutil.copy(S/'tools/check-upstream-before-build.py',T/'vs010-custom/sourcebuild/tools/check-upstream-before-build.py')
+shutil.copy(S/'tools/gen-release-notes.py',T/'vs010-custom/sourcebuild/tools/gen-release-notes.py')
+shutil.copy(S/'release/boards.json',T/'vs010-custom/sourcebuild/release/boards.json')
+out1=T/'out_st'
+env1=dict(os.environ,GITHUB_OUTPUT=str(out1),GITHUB_SHA='5092fa8abcdef1234567890')
+r=subprocess.run(['bash','-e','-o','pipefail','-c',m1],cwd=T,env=env1,capture_output=True,text=True)
+assert r.returncode==0,(r.stdout[-400:],r.stderr[-400:])
+d1=parse(out1.read_text())
+assert set(d1)=={'stamp','short_sha','human','board_count'} and d1['board_count']=='3',d1
+print('  ④ meta st 真跑：4 个单行 key=value / board_count=3 ✅')
+out3=T/'out_up'
+m3run=m3.replace('https://github.com/FlyFish-go/H3C-RT3000-Product-R1.git','file:///nonexistent-vs65aj.git')
+env3=dict(os.environ,GITHUB_OUTPUT=str(out3),GH_TOKEN='')
+r=subprocess.run(['bash','-e','-o','pipefail','-c',m3run],cwd=T,env=env3,
+                 capture_output=True,text=True,timeout=120)
+assert r.returncode==0,(r.stdout[-500:],r.stderr[-500:])
+d3=parse(out3.read_text())
+assert set(d3)=={'summary'} and d3['summary'] and '\n' not in d3['summary'] and '<<' not in d3['summary'],d3
+print('  ④ meta 上游比对真跑：单行 summary / 无 heredoc / runner 解析通过 ✅')
+
+# ⑤ 真跑 publish table（多行 Markdown，delimiter 必须独立成行）
+A=T/'release-assets'; A.mkdir(exist_ok=True)
+stamp='20261206-060000'
+for dd in ['VS010','RAX3000Q','3000D-CI']:
+  for vv in ['AP','WDS']:
+    for suf in ['nand-factory.ubi','nand-sysupgrade.ubi']:
+      (A/('Nwrt-QSDK12.2-%s-5.4NSS-%s-UBNT-%s-squashfs-%s'%(dd,vv,stamp,suf))).write_bytes(b'FW')
+outp=T/'out_pub'
+p2run=p2.replace('/tmp/vs010-release-table.md',str(T/'table.md'))
+envp=dict(os.environ,BDF_MODE='ported-3000d-5.4',GITHUB_OUTPUT=str(outp))
+r=subprocess.run(['bash','-e','-o','pipefail','-c',p2run],cwd=T,env=envp,capture_output=True,text=True)
+assert r.returncode==0,(r.stdout[-500:],r.stderr[-500:])
+dp=parse(outp.read_text())
+assert set(dp)=={'table'} and dp['table'].count('Nwrt-QSDK12.2-')==12,(list(dp),dp.get('table','')[:200])
+print('  ⑤ publish table 真跑：12 行 / delimiter 独立成行 / runner 解析通过 ✅')
+
+# ⑥ --out 末尾换行双保险
+r=subprocess.run([sys.executable,str(T/'vs010-custom/sourcebuild/tools/check-upstream-before-build.py'),
+  '--upstream','file:///nonexistent-vs65aj.git','--locked','ec46e0e179bc1f8577c77cf311365f46aabe810f',
+  '--out',str(T/'sum.txt'),'--report',str(A/'VS010-5.4-上游比对报告.md')],
+  capture_output=True,text=True,timeout=120)
+assert r.returncode==0,(r.stdout[-300:],r.stderr[-300:])
+assert (T/'sum.txt').read_bytes().endswith(b'\n')
+print('  ⑥ --out 末尾换行双保险 ✅')
+
+# ⑦ 防漂移
+C=json.loads((S/'MIGRATION-CONTRACT.json').read_text()); assert len(C['items'])==211
+r=subprocess.run([sys.executable,str(S/'tools/verify-migration.py'),'--check'],capture_output=True,text=True)
+assert r.returncode==0,(r.stdout[-400:],r.stderr[-400:])
+for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
+    assert len(re.findall(r'^CONFIG_PACKAGE_[\w.\-]+=y$',(S/n).read_text(),re.M))==238,n
+assert len([x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')])==63
+assert 'ported-3000d-5.4' in WF and '11axa' in WF
+assert not (R/'_交付').exists() and not (R/'vs010-custom/_交付').exists()
+rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
+assert len(rl)==1 and '第 29.65aj 次' in rl[0]
+print('  ⑦ 契约 211 / 3×238 包 / manifest 63 / 23 step / 零 _交付 / 出厂 AX 全齐 ✅')
+shutil.rmtree(T,ignore_errors=True)
+PY65AJ
+[ $? = 0 ] && ok 'r29.65aj run #9 meta 输出根治 · 复现与真跑' || bad 'r29.65aj 缺项'
 
 
 
-[ "$F" = 0 ] && echo "RESULT: PASS —— 第 29.65ai 次（配置注入链路核查 / 出厂 AX 归一 / 四口三层保证 / 固件标识 / 界面单排 / 配置前移 / 实机四问 / #34 散件自愈 / Actions 只留 5 次 · 相对线上 1f355b1 累积含 r29.64q/r/s）：① 核查旧口径是半关：r25 只把非 5G radio 写 disabled=1，vs010-wds-pair converge 对 2.4G iface 仍「保留普通 AP 本地覆盖」→ uci 里 2.4G iface 仍 enabled；② converge 补齐：遍历所有 wifi-device 非 5G 一律 disabled=1 + 2.4G 分支清残留 wds 标记后 iface 一并 disabled=1，5G 仍只留一个 WDS 回程 VAP（HT160/11axa/4addr），其余同 radio iface 关掉；③ vs010-mode apply() WDS 分支补一段把所有非 5G iface 也 disabled=1，与 converge 双保险，AP 模式双频一字不动；④ 首启 scrub（STAMP_OK=0 收敛一次）+ 面板保存 apply-config→converge 两路径共用，wifi-bringup 跳过 disabled radio、safe-reload 仍零 reload，不删段避免闭源 qca-wifi VAP 索引错乱；⑤ WDS 文案统一「2.4G 已关闭（仅 5G 桥接）」：设置台 / 装配模板 WDS·AP 两套替换 / 4 个演示页 / wds-pair status / 自检断言全同步；⑥ 前情全保留：首启清 192.168.1.1 统一 .241/22、10/20/30s 无线自愈快速复查、6 红项修完、完整时区名 ✅ Asia/Shanghai（IANA）打勾、AP 出厂 dhcp / 服务端全关 / 双界面大写 MB/s 流量、r29.64n 发布页动态期望 / r29.64m 环境分流 / r29.64l 日志收敛；🟢 编译链零改动：workflow sha 781df06c8855 / 238 包 / BDF / DTS / 1:wan / manifest 63 项 / 内核 config / rc.d 全未动" \
+
+
+[ "$F" = 0 ] && echo "RESULT: PASS —— 第 29.65aj 次（配置注入链路核查 / 出厂 AX 归一 / 四口三层保证 / 固件标识 / 界面单排 / 配置前移 / 实机四问 / #34 散件自愈 / Actions 只留 5 次 · 相对线上 1f355b1 累积含 r29.64q/r/s）：① 核查旧口径是半关：r25 只把非 5G radio 写 disabled=1，vs010-wds-pair converge 对 2.4G iface 仍「保留普通 AP 本地覆盖」→ uci 里 2.4G iface 仍 enabled；② converge 补齐：遍历所有 wifi-device 非 5G 一律 disabled=1 + 2.4G 分支清残留 wds 标记后 iface 一并 disabled=1，5G 仍只留一个 WDS 回程 VAP（HT160/11axa/4addr），其余同 radio iface 关掉；③ vs010-mode apply() WDS 分支补一段把所有非 5G iface 也 disabled=1，与 converge 双保险，AP 模式双频一字不动；④ 首启 scrub（STAMP_OK=0 收敛一次）+ 面板保存 apply-config→converge 两路径共用，wifi-bringup 跳过 disabled radio、safe-reload 仍零 reload，不删段避免闭源 qca-wifi VAP 索引错乱；⑤ WDS 文案统一「2.4G 已关闭（仅 5G 桥接）」：设置台 / 装配模板 WDS·AP 两套替换 / 4 个演示页 / wds-pair status / 自检断言全同步；⑥ 前情全保留：首启清 192.168.1.1 统一 .241/22、10/20/30s 无线自愈快速复查、6 红项修完、完整时区名 ✅ Asia/Shanghai（IANA）打勾、AP 出厂 dhcp / 服务端全关 / 双界面大写 MB/s 流量、r29.64n 发布页动态期望 / r29.64m 环境分流 / r29.64l 日志收敛；🟢 编译链零改动：workflow sha 781df06c8855 / 238 包 / BDF / DTS / 1:wan / manifest 63 项 / 内核 config / rc.d 全未动" \
              || echo "RESULT: FAIL"
 exit $F

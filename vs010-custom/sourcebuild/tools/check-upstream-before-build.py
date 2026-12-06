@@ -72,7 +72,13 @@ def main():
     else:
         rep += ['## 本次差异', '', '- 无（上游与锁定 commit 一致，或未取得差异）', '']
     pathlib.Path(a.report).write_text('\n'.join(rep) + '\n', encoding='utf-8')
-    pathlib.Path(a.out).write_text(summary, encoding='utf-8')
+    # ★ r29.65aj · run #9 两个 error 的根因：
+    #   旧代码写【无末尾换行】的 summary；meta 用 cat 把它并进 GITHUB_OUTPUT 的
+    #   heredoc 多行 output 时，结束分隔符 VS010_UP_EOF 会与摘要粘在同一行 →
+    #   runner 报 'Invalid value. Matching delimiter not found VS010_UP_EOF'
+    #   + 'Unable to process file command output successfully'，meta outputs 全失效、
+    #   6 个 build job 0/6 不启动。补末尾换行是最底层双保险。
+    pathlib.Path(a.out).write_text(summary.rstrip('\n') + '\n', encoding='utf-8')
     print('[upstream] ' + summary)
     return 0
 

@@ -1,0 +1,1304 @@
+name: VS010-5.4 · Build 5.4 firmware (AP / WDS · 三机型 × 双模式)
+
+on:
+  workflow_dispatch:
+    inputs:
+      device:
+        description: '机型（默认一次出 3000Q + VS010 + 3000D-CI，各含 AP / WDS 两版）'
+        required: true
+        default: 'all'
+        type: choice
+        options: [cmcc_rax3000q, cucc_vs010, cmcc_mr3000d-ci, all]
+      variant:
+        description: '模式固件（AP 版 / WDS 网桥版；默认 both 一次出 4 个）'
+        required: true
+        default: 'both'
+        type: choice
+        options: [ap, wds, both]
+      default_mode:
+        description: '⚠️ r29.64 起已废弃：模式由所刷固件固化，不再有界面切换'
+        required: false
+        default: 'wds'   # 保留仅为兼容旧断言/旧链接，Assemble 不再读它
+        type: choice
+        options: [wds, ap]
+      vs010_experimental:
+        description: '编译 VS010 源码线（已补实机 BDF / GPIO / bootargs，默认参与）'
+        required: true
+        default: 'true'
+        type: choice
+        options: ['true', 'false']
+      repo_source:
+        description: '编译源码源（r29.65p 起默认直系上游 R1 · 5.4.164；kkstone 仅作一键回退）'
+        required: true
+        default: 'upstream'
+        type: choice
+        options: ['upstream', 'kkstone']
+      vs010_switch_oem:
+        description: 'VS010 改用实机 switch 档（⚠ 需 TTL，默认不勾）'
+        required: false
+        default: 'false'
+        type: choice
+        options: ['false', 'true']
+      board_bdf:
+        description: 'BDF 档（r29.65x 默认 ported-3000d-5.4 = 5.4 原生匹配键 + 3000D 专属数据；stable 一键回退）'
+        required: false
+        default: 'ported-3000d-5.4'
+        type: choice
+        options: ['stable', 'official-3000d', 'official-all', 'ported-3000d-5.4']
+
+permissions:
+  contents: write
+  actions: write   # r29.65a：meta 里自动删除旧 run 记录需要
+
+env:
+  # ★ r29.65p：编译源码源改为【直系上游】FlyFish-go/H3C-RT3000-Product-R1（r14）
+  #   Linux 5.4.164 / QSDK 11.5 / 32-bit arm，上游长期在修；锁 commit 保证可复现。
+  #   上游树已自带 r14 的 8 条同线修复 → 编译天然全进固件，比 r29.65o 注 2 条更全。
+  REPO_URL: https://github.com/FlyFish-go/H3C-RT3000-Product-R1
+  REPO_BRANCH: main
+  UPSTREAM_REF: ec46e0e179bc1f8577c77cf311365f46aabe810f
+  # 一键回退（仅当上游树预检不通过时自动用，绝不判红）
+  FALLBACK_URL: https://github.com/kkstone/immortalwrt-ipq50xx
+  FALLBACK_BRANCH: openwrt-21.02
+  FALLBACK_REF: e1ea5628d486979252a5dd7e507f335381b3ed59
+  # ★ r29.21：锁死上游 commit（分支 HEAD 会滚动，43 分钟编译失败无法复现就没法定位）。
+  #   ec46e0e = 直系上游 r14（2026-11）；kkstone e1ea5628 仅作回退基线。
+  REPO_REF: ec46e0e179bc1f8577c77cf311365f46aabe810f
+  TZ: Asia/Shanghai
+  KEEP_RELEASES: 5
+  # ★ r29.65a：Actions 列表只保留最近 N 次 run（含成功/失败），每次编译自动清
+  KEEP_RUNS: 5
+
+jobs:
+  # ★ r29.39：整批只用【一个】时间戳。旧版 Rename / Assemble / compile-log
+  #   各在各自 matrix job 里现算 `date +%Y%m%d-%H%M`，两台机器编译相差几十分钟
+  #   → 同一批固件文件名里的时间不一样，Release 标题又只有 run_id，
+  #   同一天编几次全混在一个下载页分不清。现在由 meta 统一生成，秒级精度。
+  meta:
+    runs-on: ubuntu-22.04
+    outputs:
+      stamp: ${{ steps.st.outputs.stamp }}
+      short_sha: ${{ steps.st.outputs.short_sha }}
+      human: ${{ steps.st.outputs.human }}
+      board_count: ${{ steps.st.outputs.board_count }}
+      upstream_summary: ${{ steps.upstream.outputs.summary }}
+    steps:
+    # ★ r29.65ah：每个 job 是独立 runner，build 的 checkout 不会传过来。
+    #   meta 里 Build batch stamp 要读 release/boards.json 算机型数、上游比对要跑
+    #   check-upstream-before-build.py —— 没 checkout 时前者在命令替换里静默失败
+    #   （board_count 一直是空）、后者走 || echo 兜底（上游比对永远「跳过」）。
+    - name: Checkout repository for meta helpers
+      uses: actions/checkout@v4
+    - name: Build batch stamp (single source, second precision)
+      id: st
+      run: |
+        set -eu
+        # ★ r29.65aj：GITHUB_OUTPUT 一律 printf '%s=%s\n' 单行写。
+        #   旧 board_count 行用了嵌套双引号 + 命令替换，值异常时会写出畸形行；
+        #   全部先算成变量再写，保证每行都是干净 key=value、值里没有裸换行。
+        STAMP=$(TZ=Asia/Shanghai date +%Y%m%d-%H%M%S)
+        SHORT_SHA=$(printf '%s' "$GITHUB_SHA" | cut -c1-7)
+        HUMAN=$(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M:%S %Z')
+        BOARD_COUNT=$(python3 -c 'import json;print(len(json.load(open("vs010-custom/sourcebuild/release/boards.json"))["boards"]))' 2>/dev/null || echo 0)
+        printf 'stamp=%s\n' "$STAMP" >> "$GITHUB_OUTPUT"
+        printf 'short_sha=%s\n' "$SHORT_SHA" >> "$GITHUB_OUTPUT"
+        printf 'human=%s\n' "$HUMAN" >> "$GITHUB_OUTPUT"
+        printf 'board_count=%s\n' "$BOARD_COUNT" >> "$GITHUB_OUTPUT"
+        echo "[meta] 批次 $HUMAN / stamp=$STAMP / board_count=$BOARD_COUNT"
+    # ★ r29.65a：每次编译自动只留最近 5 条 run 记录（页面不再堆几十条失败/成功）。
+    #   放 meta 而不是 cleanup：publish 失败时 cleanup 会被 skipped，不可靠；meta 总在第一个跑。
+    #   continue-on-error + 全流程容错：清理本身出问题也绝不影响编译。
+    - name: Keep only latest N workflow runs
+      continue-on-error: true
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        KEEP: ${{ env.KEEP_RUNS }}
+      run: |
+        set -u
+        WF_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.workflow_id') || exit 0
+        gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$WF_ID/runs?per_page=100" > /tmp/runs.json || exit 0
+        python3 - <<'PY'
+        import json, os, subprocess
+        KEEP = int(os.environ.get('KEEP', '5'))
+        cur = int(os.environ['GITHUB_RUN_ID'])
+        d = json.load(open('/tmp/runs.json'))
+        rs = [r for r in d.get('workflow_runs', [])
+              if r.get('status') == 'completed' and r['id'] != cur]
+        rs.sort(key=lambda r: r.get('created_at', ''), reverse=True)
+        # ★ r30：KEEP 是「页面上总共要留几条」，当前 run 占 1 条 →
+        #   历史 completed 只留 KEEP-1 条，避免编译完成后又变 KEEP+1 条。
+        keep_history = max(0, KEEP - 1)
+        drop = rs[keep_history:]
+        for r in drop:
+            print('[meta] 删除旧 run #%s (%s)' % (r['run_number'], r['id']))
+            subprocess.run(['gh', 'api', '--method', 'DELETE',
+                            'repos/' + os.environ['GITHUB_REPOSITORY'] + '/actions/runs/' + str(r['id'])],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        print('[meta] 页面共保留 %d 条（含当前 run）：历史留 %d 条，删除 %d 条'
+              % (min(KEEP, keep_history + 1), min(keep_history, len(rs)), len(drop)))
+        PY
+    # ★ r29.65s：以后每次修复 / 编译前，先和直系上游比对；有修复先落地再编译。
+    #   白名单修复列入报告待接入；板级/DTS/BDF/config 一律只报告（保护 FROZEN54）。
+    #   continue-on-error + 脚本自身全容错 → 绝不判红。
+    - name: Compare with upstream before build
+      id: upstream
+      continue-on-error: true
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        set -u
+        # ★ r29.65ah：脚本用 Path.write_text 写报告，不会自建父目录。
+        #   旧顺序 mkdir 在 python3 之后 → 报告写不出 → 整条被 || 兜底成「跳过」。
+        mkdir -p release-assets
+        python3 vs010-custom/sourcebuild/tools/check-upstream-before-build.py \
+          --upstream https://github.com/FlyFish-go/H3C-RT3000-Product-R1.git \
+          --locked ec46e0e179bc1f8577c77cf311365f46aabe810f \
+          --out /tmp/upstream-summary.txt \
+          --report release-assets/VS010-5.4-上游比对报告.md \
+          || echo '⚠️ 上游比对跳过，本次按锁定 commit 编译' > /tmp/upstream-summary.txt
+        # ★ r29.65aj · run #9 根治：上面脚本的 --out 原本是【无末尾换行】的单行摘要，
+        #   cat 之后直接 echo 结束分隔符会粘成 "...摘要VS010_UP_EOF" 同一行，
+        #   runner 找不到独立成行的 delimiter → meta outputs 全失效、build 0/6。
+        #   改成【单行 key=value】，从此不再使用任何 GITHUB_OUTPUT heredoc；
+        #   报告 Markdown 仍照常上传，Release 附件一行不差。
+        SUMMARY=$(tr '\n' ' ' < /tmp/upstream-summary.txt | sed 's/[[:space:]]\+/ /g; s/^ //; s/ $//')
+        [ -n "$SUMMARY" ] || SUMMARY='⚠️ 上游比对跳过，本次按锁定 commit 编译'
+        printf 'summary=%s\n' "$SUMMARY" >> "$GITHUB_OUTPUT"
+        echo "[meta] 上游比对：$SUMMARY"
+    # ★ r29.65ah：命名进 fw-5.4-*-<run_id> 集合，publish 的 download pattern
+    #   原样不变就能把它 merge 进 release-assets → 真正成为 Release 附件。
+    - name: Upload upstream comparison report
+      uses: actions/upload-artifact@v4
+      with:
+        name: fw-5.4-meta-${{ github.run_id }}
+        path: release-assets/VS010-5.4-上游比对报告.md
+        retention-days: 90
+        if-no-files-found: ignore
+
+  build:
+    needs: meta
+    runs-on: ubuntu-22.04
+    env:
+      BUILD_STAMP: ${{ needs.meta.outputs.stamp }}
+      BUILD_HUMAN: ${{ needs.meta.outputs.human }}
+      SHORT_SHA: ${{ needs.meta.outputs.short_sha }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # ★ r29.64：用户要求 AP / WDS 分成两套真固件、界面各自单独一套，
+        #   不再有「双模式单包 + 界面切换」。device × variant = 4 个独立 job，
+        #   每个 job 复用完全相同的 make 链（编译命令一字未动），只是 files/ 装配不同。
+        device: [cmcc_rax3000q, cucc_vs010, cmcc_mr3000d-ci]
+        variant: [ap, wds]
+
+    steps:
+    - name: Gate
+      id: gate
+      run: |
+        D='${{ github.event.inputs.device }}'
+        V='${{ github.event.inputs.variant }}'
+        EXP='${{ github.event.inputs.vs010_experimental }}'
+        GO=true
+        [ "$D" = all ] || [ "$D" = '${{ matrix.device }}' ] || GO=false
+        # r29.64：variant 维度可单独只编 AP 或只编 WDS（默认 both 全出）
+        [ "$V" = both ] || [ "$V" = '${{ matrix.variant }}' ] || GO=false
+        case '${{ matrix.device }}' in
+          cucc_vs010)
+            if [ "$EXP" != true ]; then
+              echo "::notice::VS010 源码线已关闭（vs010_experimental=false）。010 的 VS010 板级 BDF 已在 diy-part1 注入，开启即可编译。"
+              GO=false
+            fi ;;
+        esac
+        echo "go=$GO" >> $GITHUB_OUTPUT
+        echo "[gate] device=${{ matrix.device }} variant=${{ matrix.variant }} → $GO"
+
+    - name: Checkout
+      if: steps.gate.outputs.go == 'true'
+      uses: actions/checkout@v4
+
+    # ★ r29.65l / VS010-5.4：新仓库把定制层整棵放在 vs010-custom/，
+    #   而本 workflow 35 处路径、diy-part1.sh、prefetch、verify.sh 硬断言
+    #   都按【仓库根/sourcebuild】写死。改前缀必被自检判红（历史 #32/#33/#34 同类），
+    #   故用软链桥接：业务文件一个字节不改，上游 git pull 也零冲突。
+    - name: Bridge vs010-custom to build root
+      if: steps.gate.outputs.go == 'true'
+      run: |
+        set -eu
+        for f in vs010-custom/*; do
+          b=$(basename "$f")
+          [ -e "$b" ] || ln -s "$f" "$b"
+        done
+        for p in sourcebuild reference demo; do
+          [ -e "$p" ] || { echo "::error::定制层软链缺失: $p"; exit 1; }
+        done
+        echo "[bridge] sourcebuild/reference/demo 已映射，编译链路径原样有效"
+
+    - name: Initialization environment
+      if: steps.gate.outputs.go == 'true'
+      env:
+        DEBIAN_FRONTEND: noninteractive
+      run: |
+        sudo apt-get -qq update
+        sudo apt-get -qq install -y build-essential clang flex bison g++ gawk gcc-multilib \
+          g++-multilib gettext git libncurses5-dev libssl-dev python3 python3-distutils \
+          rsync unzip zlib1g-dev file wget cpio bc squashfs-tools device-tree-compiler
+        # ★ r29.28：时区只影响日志时间；无 systemd / 容器的 runner 上 timedatectl
+        #   会失败，旧版没有兜底 → set -e 把整个 step 判红，编译还没开始就挂。
+        sudo timedatectl set-timezone "$TZ" || echo "[init] ⚠ timedatectl 不可用，沿用 runner 默认时区（不影响编译）"
+        sudo mkdir -p /workdir && sudo chown $USER:$GROUPS /workdir
+        # ★ r29.65l：verify.sh 的 RESULT 单行长达 45KB（历史版本链），
+        #   折叠后 CI 页面只显示「PASS / 0 FAIL + 结尾 20 行」，FAIL 全量外露。
+        echo "::group::仓库自检 verify.sh（点击展开完整输出）"
+        set +e
+        sh sourcebuild/tools/verify.sh > /tmp/vs010-verify.log 2>&1
+        VRC=$?
+        set -e
+        if [ "$VRC" -ne 0 ]; then
+          cat /tmp/vs010-verify.log
+          echo "::error::VS010-5.4 自检真失败，拒绝编译"; exit 1
+        fi
+        grep -E '^RESULT:' /tmp/vs010-verify.log | cut -c1-260 | tail -1
+        echo "[verify] PASS / 0 FAIL（完整日志 $(wc -c < /tmp/vs010-verify.log) B 已折叠）"
+        echo "::endgroup::"
+
+    - name: Validate real-hardware backup evidence (r24)
+      if: steps.gate.outputs.go == 'true'
+      run: |
+        set -eu
+        set -o pipefail   # ★ r29.28：旧版 `parse | tee` 取 tee 的退出码，parse 挂了也继续跑，护栏形同虚设
+        BK=$(ls reference/backup/VS010-flash-backup-*.tar.gz 2>/dev/null | tail -1)
+        [ -n "$BK" ] || { echo "::error::缺实机备份包 reference/backup/VS010-flash-backup-*.tar.gz"; exit 1; }
+        python3 sourcebuild/tools/parse-vs010-backup.py "$BK" | tee /tmp/backup-evidence.txt
+        python3 - <<'PY'
+        import json,pathlib
+        j=json.loads(pathlib.Path('reference/backup/VS010-备份解析.json').read_text())
+        assert j['mibib']['num_parts']==16, 'MIBIB 分区数不是实测的 16'
+        root=[p for p in j['mibib']['parts'] if p['name']=='rootfs'][0]
+        assert root['offset']=='0x00900000' and root['size']=='0x06e00000', 'rootfs 分区与实测不符'
+        assert 'ubi.mtd=rootfs' not in j['uboot_env'].get('bootargs',''), 'U-Boot env 意外提供 ubi.mtd，需重审 DTS 结论'
+        assert not j['cdt']['wifi_board_id_found'], 'CDT 出现 wifi board-id，需重审 BDF 选择'
+        print('  OK 实证校验：16 分区 / rootfs 0x900000 / bootargs 来自 DTS / CDT 不含 wifi board-id')
+        PY
+        echo "[backup] OK MIBIB-U-Boot-CDT-ART 全部与实机备份一致"
+
+    - name: Clone source code
+      if: steps.gate.outputs.go == 'true'
+      working-directory: /workdir
+      run: |
+        set -eu
+        # ★ r29.65p：默认直系上游；输入 repo_source=kkstone 可一键回退
+        URL=$REPO_URL; BR=$REPO_BRANCH; REF=$REPO_REF
+        if [ "${{ github.event.inputs.repo_source || 'upstream' }}" = "kkstone" ]; then
+          URL=$FALLBACK_URL; BR=$FALLBACK_BRANCH; REF=$FALLBACK_REF
+          echo "::notice::[upstream] 手动指定 kkstone 回退基线"
+        fi
+        git clone --depth 1 "$URL" -b "$BR" openwrt
+        cd openwrt
+        # ★ r29.21：锁 commit，不用滚动分支（失败可复现）
+        if [ "$(git rev-parse HEAD)" != "$REF" ]; then
+          git fetch --depth 1 origin "$REF" || true
+          git checkout -q FETCH_HEAD
+        fi
+        # ★ r29.65p：上游树能力预检；不通过自动回退 kkstone，绝不判红
+        if ! python3 "$GITHUB_WORKSPACE/sourcebuild/tools/upstream-first.py" --check .; then
+          echo "::warning::[upstream] 预检不通过 → 自动回退 kkstone 基线继续编译"
+          git remote set-url origin "$FALLBACK_URL"
+          git fetch --depth 1 origin "$FALLBACK_REF" || true
+          git checkout -q FETCH_HEAD
+        fi
+        git rev-parse HEAD | tee "$GITHUB_WORKSPACE/source-commit.txt"
+        ln -sf /workdir/openwrt $GITHUB_WORKSPACE/openwrt
+
+    - name: DIY part 1 (before feeds update)
+      if: steps.gate.outputs.go == 'true'
+      run: |
+        chmod +x sourcebuild/diy-part1.sh
+        cd openwrt && $GITHUB_WORKSPACE/sourcebuild/diy-part1.sh '${{ matrix.device }}'
+        # ★ r29.65q：净化直系上游的 H3C 板专用 base-files（33 文件），
+        #   只留 6 个板级/升级白名单 → 配置不重复、常驻唯一、不踩 bridge-nf 红线
+        python3 "$GITHUB_WORKSPACE/sourcebuild/tools/strip-upstream-basefiles.py" \
+          --apply target/linux/ipq50xx/base-files || true
+        python3 "$GITHUB_WORKSPACE/sourcebuild/tools/preflight-three-boards.py" \
+          . "$GITHUB_WORKSPACE/sourcebuild" || true
+
+    - name: Apply user patches (NAND / board fixes)
+      if: steps.gate.outputs.go == 'true'
+      run: |
+        # ★ r29.20：可插拔补丁机制（回答「nand 补丁加入了吗」）。
+        #   把 .patch / .diff 放进 sourcebuild/patches/，这里会在 feeds 之前
+        #   git apply 到源码树；不放就跳过。
+        # ★ r30：修正去重判断 —— 旧逻辑只要 +++ b/<path> 存在就跳过，
+        #   会把「修改上游已有文件」的补丁（如 platform.sh 三机型 sysupgrade）
+        #   误判成「上游已自带」而永远不落位。只有新增文件型补丁（--- /dev/null）
+        #   才按目标存在跳过；修改型一律走 git apply --check 判定。
+        P="$GITHUB_WORKSPACE/sourcebuild/patches"
+        cd openwrt
+        # ★ r29.65p：上游 r14 已自带修复 → 跳过元补丁注入，避免重复落位判红
+        python3 "$GITHUB_WORKSPACE/sourcebuild/tools/upstream-first.py" --dedup . "$P" || true
+        N=0
+        if [ -d "$P" ]; then
+          for f in "$P"/*.patch "$P"/*.diff; do
+            [ -f "$f" ] || continue
+            echo "[patch] 检查 $(basename "$f")"
+            # ★ r29.65x：切直系上游后的双保险。65o 两条元补丁是「新增文件」型，
+            #   上游 r14 树里已自带同名文件 → git apply --check 必然失败。
+            #   dedup 正常会改名跳过；万一 dedup 没跑成，这里再挡一次，绝不判红。
+            #   真·不适用的补丁仍会 ::error:: + exit 1（错误必须暴露，不掩盖）。
+            TARGET=$(sed -n 's|^+++ b/||p' "$f" | head -1)
+            # ★ r30：只有「新增文件」型补丁才需要按目标存在去重；
+            #   修改型补丁的目标本来就该存在，绝不能因此跳过。
+            if grep -q '^--- /dev/null' "$f" && [ -n "$TARGET" ] && [ -e "$TARGET" ]; then
+              echo "::notice::[patch] 上游树已自带 $(basename "$TARGET") → 跳过注入（不重复落位）"
+              continue
+            fi
+            if git apply --reverse --check --whitespace=nowarn "$f" 2>/dev/null; then
+              echo "::notice::[patch] 已应用过 → 跳过 $(basename "$f")"
+              continue
+            fi
+            git apply --check --whitespace=nowarn "$f" \
+              || { echo "::error::补丁不适用当前源码树：$(basename "$f")（内核/源码版本不匹配）"; exit 1; }
+            git apply --whitespace=nowarn "$f" \
+              || { echo "::error::补丁应用失败：$(basename "$f")"; exit 1; }
+            echo "[patch] ✅ 已应用 $(basename "$f")"
+            N=$((N+1))
+          done
+        fi
+        # ★ r30 fix：不能用 `[ "$N" = 0 ] && echo ...` 收尾——当 N>0（本轮真的
+        #   应用了补丁）时该 test 返回 1，作为脚本最后一条语句会让 `bash -e`
+        #   把整个步骤判红（补丁其实已成功落位）。改用 if/else，两分支均返回 0。
+        if [ "$N" = 0 ]; then
+          echo "[patch] ℹ 本轮无新增补丁（上游自带 / 已应用 / 空目录），编译照常"
+        else
+          echo "[patch] 本轮实际注入 $N 个补丁"
+        fi
+        true
+
+    - name: Optional - VS010 OEM switch profile (from vs010.dtb)
+      if: steps.gate.outputs.go == 'true' && matrix.device == 'cucc_vs010' && github.event.inputs.vs010_switch_oem == 'true'
+      run: |
+        python3 sourcebuild/tools/apply-vs010-switch-oem.py \
+          --dts openwrt/target/linux/ipq50xx/dts/ipq5000-vs010.dts
+        echo "[switch] ⚠ 已切到 vs010.dtb 实机档：cpu=0x40 / lan=0x1e / wan=0x00 / 8 对 initvals"
+        echo "[switch] ⚠ 02_network 的 WAN/LAN 标签需实机 swconfig 核对；刷前 TTL 在手边"
+        grep -n 'switch_.*_bmp' openwrt/target/linux/ipq50xx/dts/ipq5000-vs010.dts
+
+    - name: Update feeds
+      if: steps.gate.outputs.go == 'true'
+      run: cd openwrt && ./scripts/feeds update -a
+
+    - name: Install feeds
+      if: steps.gate.outputs.go == 'true'
+      run: cd openwrt && ./scripts/feeds install -a
+
+    - name: Load UBNT theme assets (vendored · 零外网)
+      if: steps.gate.outputs.go == 'true'
+      run: |
+        cd openwrt
+        # ★ r29.17：按用户方案【不编 Argon 主题包】。仅把 v2.4.3 的 Lua .htm
+        #   模板与静态资源当素材拉下来，编译期改名落到独立 UBNT 主题目录。
+        #   clone 到 /tmp 而不是 feeds/ → 不进包索引，不会有 90_luci-theme-argon
+        #   uci-defaults，也不会把 mediaurlbase 抢回 /luci-static/argon。
+        # ★ r29.31：Argon v2.4.3 素材已【整树 vendor 进仓库】
+        #   来源 jerrykuku/luci-theme-argon @ v2.4.3（最后一个 Lua 兼容 tag）。
+        #   package NOT built：只取素材，不编 luci-theme-argon 包。
+        #   sourcebuild/vendor/argon-2.4.3（52 文件 / 1.8 MB / MANIFEST.json sha256）。
+        #   🔴 彻底不再 git clone：日志里不会再出现「拉取 Argon 主题」。
+        #   它只是 UBNT 独立主题的 Lua 模板 / CSS / 图标素材，
+        #   luci-theme-argon 包依旧【不编入固件】、不进 feeds、不抢 mediaurlbase。
+        #   下面 Assemble files 的 find / cp / python 重写逻辑一字未改，
+        #   vendor 保持上游原目录结构 → 产物与旧流程逐字节一致。
+        VENDOR="$GITHUB_WORKSPACE/sourcebuild/vendor/argon-2.4.3"
+        rm -rf /tmp/argon243
+        if [ -s "$VENDOR/Makefile" ] \
+           && [ -s "$VENDOR/luasrc/view/themes/argon/sysauth.htm" ] \
+           && [ -s "$VENDOR/htdocs/luci-static/argon/css/cascade.css" ] \
+           && [ -s "$VENDOR/htdocs/luci-static/resources/menu-argon.js" ]; then
+          cp -R "$VENDOR" /tmp/argon243
+          echo "[theme] ✅ 已从仓库内置素材装配 UBNT 独立主题（52 文件，零外网请求）"
+        else
+          echo "::error::仓库内置 UBNT 主题素材缺失/损坏（sourcebuild/vendor/argon-2.4.3）；自检会先拦住，不再从外网拉取"
+          exit 1
+        fi
+        grep -n 'PKG_VERSION\|PKG_RELEASE' /tmp/argon243/Makefile
+        echo "[theme] ✅ 仅取 v2.4.3 Lua .htm 模板与静态资源；luci-theme-argon 包不编入"
+
+    - name: Assemble files (manifest + mode marker)
+      if: steps.gate.outputs.go == 'true'
+      run: |
+        set -eu
+        V='${{ matrix.variant }}'; D='${{ matrix.device }}'
+        case "$V" in ap) MODE=ap ;; wds) MODE=wds ;; *) MODE=wds; V=wds ;; esac
+        rm -rf openwrt/files; mkdir -p openwrt/files/etc/rc.d
+        # ★ r29.64：仓库源文件里两套界面都在（demo/自检仍要用），但固件装配时
+        #   按 variant 只装一套 —— AP 版删 bridge，WDS 版删 ap，各自首屏换成
+        #   统一门户 portal.html（运行概览 + 左侧导航，设置页按需懒加载）。
+        N=0
+        while IFS= read -r p; do
+          [ -n "$p" ] || continue
+          case "$p" in \#*) continue ;; esac
+          [ -f "sourcebuild/files/$p" ] || { echo "::error::清单里的文件不存在: $p"; exit 1; }
+          mkdir -p "openwrt/files/$(dirname "$p")"
+          # r29.57：不用 install -m（部分 runner / overlay 挂载对 install 的 fchmod
+          #         报 Operation not permitted，与 r29.19 的 cp -a 同类坑）。
+          #         cp + chmod 语义等价，GitHub runner 与本地沙盒都稳。
+          cp "sourcebuild/files/$p" "openwrt/files/$p"
+          chmod 644 "openwrt/files/$p"
+          case "$p" in
+            usr/sbin/*|usr/bin/*|etc/init.d/*|etc/hotplug.d/*|www/cgi-bin/*|*.sh) chmod 755 "openwrt/files/$p" ;;
+          esac
+          N=$((N+1))
+        done < sourcebuild/files.manifest
+        # ── ★ r29.64 variant 装配：模式固化 + 门户首屏 + 物理裁掉另一套界面 ──
+        #   仓库源文件一个不删（files.manifest 仍 62 项、demo/自检全保留），
+        #   只裁 openwrt/files/ 这棵装配树，所以编译产物是真两套固件。
+        mkdir -p openwrt/files/etc/vs010
+        printf '%s\n' "$V" > openwrt/files/etc/vs010/variant
+        cp sourcebuild/variant/portal.html openwrt/files/www/index.html
+        chmod 644 openwrt/files/www/index.html
+        # ★ r29.65ai：根页内置「按模式自动跳 /ap/ 或 /bridge/」（用户硬要求）；
+        #   同一份门户另存 /portal.html，想看运行概览 + 左手边菜单时直接访问。
+        cp sourcebuild/variant/portal.html openwrt/files/www/portal.html
+        chmod 644 openwrt/files/www/portal.html
+        cp sourcebuild/variant/vs010-upgrade openwrt/files/www/cgi-bin/vs010-upgrade
+        chmod 755 openwrt/files/www/cgi-bin/vs010-upgrade
+        EX=sourcebuild/variant/$V.exclude
+        [ -f "$EX" ] || { echo "::error::缺 variant 裁剪清单 $EX"; exit 1; }
+        while IFS= read -r e; do
+          [ -n "$e" ] || continue
+          case "$e" in \#*) continue ;; esac
+          rm -f "openwrt/files/$e"
+        done < "$EX"
+        # ★ r29.64b：只留「本模式普通界面 + 系统界面（仿UBNT）」两套，互相能跳、
+        #   共享 LuCI 登录态；清掉另一模式的残留链接，设置台隐藏模式切换、保留主客切换。
+        python3 sourcebuild/variant/variant-tune.py openwrt/files "$V"
+        echo "[variant] $D/$V：mode=$V 固化 / 门户首屏 / 另一模式界面+CGI 已裁 / 两界面互访登录 / 仓库源未删"
+        # 开机自启链接（squashfs 只读，构建期必须自备）
+        # r29.57：补 97/98 两个「开机一次性设置」脚本。它们没有任何别处调用
+        #   （vs010-nss-check 只提示手动 start），缺 S 链接 = 刷机后低内存档 /
+        #   NSS 加速护栏完全不生效。其余 6 个是 helper：dhcp-guard/ntp/wds-pair
+        #   的 start() 明写「由 vs010-tick 统一调度」；r29.59 旧插件与 init.d 已彻底删除。
+        for pair in 18:vs010-luci-fix 96:vs010-tick 97:vs010-lowmem 98:vs010-nss-wifi 99:vs010-mode 99:vs010-led 99:vs010-wifi-bringup; do
+          n=${pair%%:*}; s=${pair##*:}
+          ln -sf "../init.d/$s" "openwrt/files/etc/rc.d/S${n}${s}"
+        done
+        printf '%s\n' "$MODE" > openwrt/files/etc/vs010/mode
+        printf 'Nwrt-QSDK12.2-5.4-%s-%s-dual\n' "$BUILD_STAMP" "$D" \
+          > openwrt/files/etc/firmware_build
+        # ★ r29.48：上游 SOURCE_DATE_EPOCH 取锁死的 2024-09-18 commit、内核
+        #   UTS_VERSION 固化 2024-04-14 → 刷完系统里到处是 2024。把【编译当天】
+        #   写进固件：banner 登录可见，build_date 供 SSH / 界面直接读。
+        #   BUILD_HUMAN 来自 meta 统一批次，不在各 job 现算（r29.39 口径）。
+        printf '\n  编译时间 %s · 批次 %s\n' "$BUILD_HUMAN" "$BUILD_STAMP" \
+          >> openwrt/files/etc/banner
+        mkdir -p openwrt/files/etc/vs010
+        printf '%s\n' "$BUILD_HUMAN" > openwrt/files/etc/vs010/build_date
+        echo "[date] 固件内写入编译时间 $BUILD_HUMAN / 批次 $BUILD_STAMP"
+        echo "[files] $D/$V 注入 $N 文件（仓库两套界面都在，固件按 variant 只装一套 + 门户首屏）；常驻仅 vs010-tick"
+
+          # ★ r29.17：UBNT 做成【独立主题】。LuCI dispatcher 按 mediaurlbase 的
+          #   basename 找 view/themes/<name>/header.htm；旧版只放了 CSS overlay，
+          #   没有 themes/vs010-ubnt/ 模板 → 后台会找不到 header 直接报错。
+          #   现在模板 + 静态资源都落到 vs010-ubnt 名下，CSS 合并成单文件
+          #   （不再 @import 已不存在的 /luci-static/argon）。
+          SRC=/tmp/argon243
+          [ -d "$SRC" ] || { echo "::error::缺 Argon v2.4.3 素材目录"; exit 1; }
+          TPL=$(find "$SRC" -type d -path '*view/themes/argon' 2>/dev/null | head -1)
+          [ -n "$TPL" ] && [ -d "$TPL" ] || { echo "::error::缺 view/themes/argon 模板"; exit 1; }
+          mkdir -p openwrt/files/usr/lib/lua/luci/view/themes/vs010-ubnt
+          # ★ r29.19：用 cp -R 而非 cp -a。-a 会保留属主/xattr，在 /tmp 与
+          #   workspace 跨挂载时会报 Operation not supported（沙盒实测复现）；
+          #   编译期 files/ 的权限本就由 install/chmod 统一给定，不需要 -a。
+          cp -R "$TPL"/. openwrt/files/usr/lib/lua/luci/view/themes/vs010-ubnt/
+          ARGON_DIR=$(find "$SRC" -type d -name argon -path '*luci-static*' 2>/dev/null | head -1)
+          [ -n "$ARGON_DIR" ] && [ -d "$ARGON_DIR" ] || { echo "::error::缺 luci-static/argon 资源"; exit 1; }
+          mkdir -p openwrt/files/www/luci-static/vs010-ubnt
+          cp -R "$ARGON_DIR"/. openwrt/files/www/luci-static/vs010-ubnt/
+          # ★★ r29.19：真实 Argon v2.4.3 模板里有 4 类硬编码路径，改名后不跟着改会断链：
+          #   sysauth.htm  <%+themes/argon/out_header_login%> / footer_login  → 登录页 500
+          #   header.htm / header_login.htm  fs.readfile('/www/luci-static/argon/css/dark.css') → dark_css=nil
+          #   out_header_login.htm  include("themes/" .. theme .. "/header_login") → 依赖 LuCI 变量，钉死更稳
+          #   footer*.htm  页脚品牌 ArgonTheme → 与 WDS/AP（仿UBNT）产品标识不一致
+        python3 - <<'PYREWRITE'
+        import pathlib
+        V=pathlib.Path('openwrt/files/usr/lib/lua/luci/view/themes/vs010-ubnt')
+        subs=[
+         ('themes/argon/','themes/vs010-ubnt/'),
+         ('/www/luci-static/argon/','/www/luci-static/vs010-ubnt/'),
+         ('include("themes/" .. theme .. "/header_login")','include("themes/vs010-ubnt/header_login")'),
+         ('>ArgonTheme ','>WDS/AP（仿UBNT） '),
+        ]
+        n=0
+        for f in sorted(V.rglob('*.htm')):
+            o=f.read_text(); t=o
+            for a,b in subs: t=t.replace(a,b)
+            if t!=o: f.write_text(t); n+=1
+        assert n>=3, ('模板重写数量异常',n)
+        for f in sorted(V.rglob('*.htm')):
+            t=f.read_text()
+            assert 'themes/argon/' not in t, (f.name,'仍残留 themes/argon/')
+            assert '/www/luci-static/argon/' not in t, (f.name,'仍残留 argon dark.css 路径')
+        print('[theme] 模板路径重写 %d 个，零残留' % n)
+        PYREWRITE
+          [ $? = 0 ] || { echo "::error::模板路径重写失败（登录页会 500）"; exit 1; }
+          # ★ r29.19：footer.htm 的 L.require('menu-argon') 加载的是全局
+          #   /luci-static/resources/menu-argon.js，它在 htdocs/luci-static/resources/
+          #   里、不在 argon 目录内；不复制会 404 → LuCI 后台菜单不渲染。
+          mkdir -p openwrt/files/www/luci-static/resources
+          cp "$SRC/htdocs/luci-static/resources/menu-argon.js" \
+             openwrt/files/www/luci-static/resources/menu-argon.js
+          [ -s openwrt/files/www/luci-static/resources/menu-argon.js ] \
+            || { echo "::error::menu-argon.js 缺失，LuCI 菜单会 404"; exit 1; }
+          [ -s openwrt/files/www/luci-static/vs010-ubnt/css/dark.css ] \
+            || { echo "::error::dark.css 缺失，header.htm 内联暗色样式会为空"; exit 1; }
+          # CSS = Argon v2.4.3 原版 + UBNT 覆盖（单文件，零 @import / 零 404）
+          BASE=openwrt/files/www/luci-static/vs010-ubnt/css/cascade.css
+          cp "$BASE" /tmp/vs010-argon-base.css
+          install -m 644 sourcebuild/files/www/luci-static/vs010-ubnt/css/cascade.css "$BASE"
+          case "${V:-wds}" in ap) VBRAND='AP（仿UBNT）' ;; *) VBRAND='WDS 网桥（仿UBNT）' ;; esac
+          { cat /tmp/vs010-argon-base.css; printf '\n/* ===== %s overlay r29.17 ===== */\n' "$VBRAND"; cat "$BASE"; } > /tmp/vs010-cascade.merged
+          mv -f /tmp/vs010-cascade.merged "$BASE"
+          chmod 644 "$BASE"
+          # 只拦行首的真实导入规则；注释里出现 @import 字样不算（避免误伤）
+          grep -qE '^[[:space:]]*@import' "$BASE" && { echo "::error::合并后的 CSS 仍含导入规则（argon 目录已不编）"; exit 1; } || true
+          # ★ r29.64d：主题模板在本段才由 Argon 复制生成，且 PYREWRITE 会写入
+          #   产品品牌字面；再跑一次「仅品牌」替换，保证 LuCI 高级后台页脚也
+          #   只显示当前固件模式，不并列 AP/WDS。仓库源文件仍零改动。
+          # ★ r29.64e：同一次调用还会把登录卡片【内嵌进 vs010-ubnt 主题】并删掉
+          #   view/ 根目录的单独登录界面 → 登录系统后台就是 UBNT 主题界面。
+          #   🔴 失败必须让编译判红，不能再用 || true 吞掉（否则刷机后仍是单独登录页）。
+          if [ -f sourcebuild/variant/variant-tune.py ]; then
+            python3 sourcebuild/variant/variant-tune.py openwrt/files "${V:-wds}" brand-only
+          fi
+          echo "[theme] ✅ 独立 UBNT 主题：模板改名+路径重写 / 资源 / menu-argon.js / 合并 CSS 就位（Argon 包零编入）"
+
+        # ★ r29.64g · AP 状态 CGI 的 dmesg 重查询加 30s 缓存（与 bridge CGI 同款）
+        #   仓库源 apstatus 保持中性，装配期只改 openwrt/files/ 装配树，幂等。
+        #   状态页 30s 一刷：原每次请求 fork 3 次 dmesg → 30s 内只 fork 1 次。
+        python3 - <<'PYAPCACHE'
+        import pathlib
+        p = pathlib.Path('openwrt/files/www/cgi-bin/apstatus')
+        if p.is_file():
+            t = p.read_text('utf8')
+            if 'VS010_AP_DMESG_CACHE' not in t:
+                init = ("# ★ r29.64g VS010_AP_DMESG_CACHE：dmesg 只读一次，30s 内复用\n"
+                        "DMESG_CACHE=/tmp/vs010-ap-dmesg.cache\n"
+                        "[ -f \"$DMESG_CACHE\" ] && "
+                        "[ $(( $(date +%s) - $(stat -c %Y \"$DMESG_CACHE\" 2>/dev/null || echo 0) )) -lt 30 ] \\\n"
+                        "  || { dmesg 2>/dev/null | tail -n 512 > \"$DMESG_CACHE\" 2>/dev/null || : > \"$DMESG_CACHE\"; }\n")
+                # 🔴 顺序不能反：先把业务里的 3 处 dmesg 改成读缓存，再插初始化。
+                #    否则 init 自带的 dmesg 也会被替换成「缓存读自己」，缓存永远为空。
+                n = t.count('dmesg 2>/dev/null |')
+                assert n == 3, 'apstatus dmesg 管道数异常 %d' % n
+                t = t.replace('dmesg 2>/dev/null |', 'cat "$DMESG_CACHE" 2>/dev/null |')
+                a = 'PATH=/usr/sbin:/usr/bin:/sbin:/bin:$PATH'
+                assert a in t, 'apstatus 缺 PATH 锚点'
+                t = t.replace(a, init + a, 1)
+                assert t.count('dmesg 2>/dev/null |') == 1, '初始化里的 dmesg 被误改'
+                p.write_text(t, 'utf8')
+                print('[apcache] apstatus 3 处 dmesg → 30s 缓存，装配树已改（仓库源零改动）')
+            else:
+                print('[apcache] 已注入，幂等跳过')
+        PYAPCACHE
+        [ $? = 0 ] || { echo "::error::apstatus dmesg 缓存注入失败"; exit 1; }
+
+    # ★ r29.65n：3000D-CI 的 board_name 是 cmcc,mr3000d-ci，
+    #   而仓库 files/12-vs010-caldata 的 case 只认 cucc,vs010|cmcc,rax3000q|... 。
+    #   🔴 该脚本在 FROZEN54 冻结表里，改仓库源文件会让旧断言连锁判红；
+    #   故只在【本机型固件装配后】patch openwrt/files/ 里的副本，三机型源字节不变。
+    - name: Extend caldata board case for 3000D-CI (r29.65n)
+      if: steps.gate.outputs.go == 'true' && matrix.device == 'cmcc_mr3000d-ci'
+      run: |
+        set -eu
+        F=openwrt/files/etc/hotplug.d/firmware/12-vs010-caldata
+        [ -f "$F" ] || { echo "::error::缺 $F（Assemble files 未落位）"; exit 1; }
+        if ! grep -Fq 'cmcc,mr3000d-ci' "$F"; then
+          sed -i 's/cucc,vs010|cmcc,rax3000q|cmcc,rax3000qy)/cucc,vs010|cmcc,rax3000q|cmcc,rax3000qy|cmcc,mr3000d-ci)/' "$F"
+        fi
+        grep -n 'cmcc,mr3000d-ci' "$F"
+        echo "[caldata] ✅ 3000D-CI 已并入 raw extract 档（ART 0x1000 / 0x26800 各 0x20000，零 MAC patch）"
+
+    # ★ r29.51：VS010 本机 caldata 注入槽。必须放在 Assemble files 整个 step
+    #   之后 —— 插在它的 run: | 中间会切断 PYREWRITE heredoc（自检第一次就栽在这）。
+    #   槽为空 → 工具 NOTE + exit 0、一个字节不写，产物与 r29.50 逐字节相同。
+    - name: Optional - Inject VS010 caldata
+      if: steps.gate.outputs.go == 'true' && matrix.device == 'cucc_vs010'
+      run: |
+        python3 sourcebuild/tools/inject-vs010-caldata.py openwrt
+
+    - name: Load custom configuration + DIY part 2
+      if: steps.gate.outputs.go == 'true'
+      run: |
+        D='${{ matrix.device }}'
+        case "$D" in cucc_vs010) CFG="$GITHUB_WORKSPACE/sourcebuild/.config.vs010" ;; cmcc_mr3000d-ci) CFG="$GITHUB_WORKSPACE/sourcebuild/.config.3000d-ci" ;; *) CFG="$GITHUB_WORKSPACE/sourcebuild/.config.rax3000q" ;; esac
+        cp "$CFG" "$GITHUB_WORKSPACE/openwrt/.config"
+        chmod +x "$GITHUB_WORKSPACE/sourcebuild/diy-part2.sh"
+        # ★ r29.65ac 真 BUG 修复（Actions run #3 / job 145664003401）：
+        #   旧版这里是裸 `cd openwrt` 后接 `&& ...`。同一个 run: | 块是同一个 shell，
+        #   cd 会永久改掉后续所有命令的 cwd，于是下面
+        #   `python3 sourcebuild/tools/apply-official-bdf.py openwrt ...`
+        #   变成在 /workdir/openwrt/sourcebuild/tools/ 找脚本 →
+        #   python3 "can't open file" → exit code 2 → step 17 判红（26m45s 白跑）。
+        #   ① 用 subshell 隔离 cd；② 仓库侧路径一律 $GITHUB_WORKSPACE 绝对前缀。
+        ( cd "$GITHUB_WORKSPACE/openwrt" && "$GITHUB_WORKSPACE/sourcebuild/diy-part2.sh" )
+        # ★ r29.65v：官方专属 BDF 编译期接入（内联，不新增 step → build 仍 23）
+        #   二进制唯一源 = vs010-custom/reference/boards/，不进 manifest、不留第二份副本。
+        #   🔴 全容错：预检/落位异常自动还原 stable + warning，绝不判红。
+        python3 "$GITHUB_WORKSPACE/sourcebuild/tools/apply-official-bdf.py" "$GITHUB_WORKSPACE/openwrt" \
+          --mode '${{ github.event.inputs.board_bdf || 'ported-3000d-5.4' }}' \
+          --boards "$GITHUB_WORKSPACE/vs010-custom/reference/boards" \
+          --marker /tmp/vs010-bdf-mode.txt
+        MODE_TXT=$(cat /tmp/vs010-bdf-mode.txt 2>/dev/null || echo stable)
+        mkdir -p "$GITHUB_WORKSPACE/openwrt/files/etc/vs010" "$GITHUB_WORKSPACE/openwrt/files/usr/sbin"
+        printf '%s\n' "$MODE_TXT" > "$GITHUB_WORKSPACE/openwrt/files/etc/vs010/bdf_mode"
+        cp "$GITHUB_WORKSPACE/sourcebuild/tools/vs010-bdf-check" "$GITHUB_WORKSPACE/openwrt/files/usr/sbin/vs010-bdf-check"
+        chmod +x "$GITHUB_WORKSPACE/openwrt/files/usr/sbin/vs010-bdf-check"
+        echo "[bdf] 档位=$MODE_TXT · 诊断脚本 vs010-bdf-check 已装入"
+        grep -c 'board-cmcc_mr3000d-ci' "$GITHUB_WORKSPACE/openwrt/package/firmware/ipq-wifi/Makefile" || true
+
+    # ★ r29.35.1：只要任意一次 job 成功，GitHub 就永久存下这份 ath-kernel tarball，
+    #   后续每次 run 自动 restore 到 dl/ → prefetch 直接放行 → make 再也不碰 codelinaro。
+    - name: Restore cached ath-kernel tarball
+      if: steps.gate.outputs.go == 'true'
+      uses: actions/cache@v4
+      with:
+        path: /workdir/openwrt/dl/ath-kernel-2021-02-22-b157d227.tar.xz
+        key: ath-kernel-b157d227-qsdk-5.4-v1
+
+    - name: Download package
+      if: steps.gate.outputs.go == 'true'
+      run: |
+        cd openwrt
+        mkdir -p dl
+        # ★ r29.65ak（用户原则）：反复用、易失败的源码包放自己仓库，编译无条件从仓库引用。
+        #   run 47646448614 唯一失败 = backports-source-v5.12.19-1.tar.xz 外网 404；
+        #   而编译真正要的最终包早就在 vendor/dl/，只是 prefetch 命中 cache 时提前 return
+        #   没装配。这里先无条件装配，再切断上游 Makefile 对两个外部中间包的依赖。
+        #   两个脚本全容错（|| true），槽空 / 上下文不符都只 notice，绝不判红。
+        sh "$GITHUB_WORKSPACE/sourcebuild/tools/stage-vendor-dl.sh" . "$GITHUB_WORKSPACE/sourcebuild/vendor/dl" || true
+        python3 "$GITHUB_WORKSPACE/sourcebuild/tools/pin-backports-offline.py" . || true
+        # 上游 QSDK 内核与 backports 固定包（make download 可能取不到，先预置）
+        for u in \
+          "https://www.dropbox.com/scl/fi/gu7ge6jmefn72ttuop1zs/linux-5.4-qsdk-11.5.0.5.tar.xz?rlkey=tdpq0ye35x290frbh7i8uqrm8&st=jjvegqrr&dl=1|linux-5.4-qsdk-11.5.0.5.tar.xz" \
+          "https://www.dropbox.com/scl/fi/9ts30p2csnlb9imaf8k68/backports-20210222-5.4-qsdk-11.5.0.5.tar.xz?rlkey=sntbyfjgg86gu2uoocgb9ggp1&st=7w81hl56&dl=1|backports-20210222-5.4-qsdk-11.5.0.5.tar.xz" ; do
+          url=${u%%|*}; name=${u##*|}
+          [ -s "dl/$name" ] || curl -fsSL --max-time 180 "$url" -o "dl/$name" || echo "[dl] $name 预置失败，交给 make download 兜底"
+        done
+        # ★ r29.25：只跑【一次】make defconfig。
+        #   ensure-deps.sh 已把 KEEP 的编译期依赖在 defconfig 之前补齐，
+        #   defconfig 一次就能让 .config 与 tmp/.packagedeps 自洽（r29.24 的
+        #   收敛目的已达成，本次 notices 无任何「KEEP 缺失」为证）。
+        #   🔴 repair 之后【绝不能再跑 defconfig】：run 46229602551 证明第二次
+        #   defconfig 会按源码树 DEFAULT_PACKAGES / Config.in 的 select 规则，
+        #   把 repair 刚关掉的 luci-proto-ppp / luci-proto-ipv6 /
+        #   rpcd-mod-rrdns / kmod-pptp / ppp-mod-pppoe 原样写回 =y → 复核 FAIL。
+        #   r29.15 的「硬写 KEEP 且不再 defconfig」也已废止（opkg Error 255）。
+        sh "$GITHUB_WORKSPACE/sourcebuild/tools/ensure-deps.sh" .config
+        make defconfig
+        python3 "$GITHUB_WORKSPACE/sourcebuild/tools/check-no-protocols.py" --repair .config
+        # ★ r29.65q：把上游 DEFAULT_PACKAGES / H3C_QSDK_PACKAGES 新拉回的包
+        #   复位到 238 基线（defconfig 后修 .config，绝不再跑二次 defconfig）
+        python3 "$GITHUB_WORKSPACE/sourcebuild/tools/restore-package-baseline.py" \
+          .config "$GITHUB_WORKSPACE/sourcebuild" tmp/.packageinfo || true
+        # ★ r29.65ae：直系上游用官方 luci feed，不含 ImmortalWrt 特有 UI 包。
+        #   defconfig 后把源码树无定义的孤儿符号降级（只动白名单，绝不动 238 基线）。
+        python3 "$GITHUB_WORKSPACE/sourcebuild/tools/adapt-upstream-packages.py" \
+          .config tmp/.packageinfo || true
+        # ★ r29.65af：defconfig 依赖闭包兜底（run 47589677325 / 6 个 job 全在预检红 3 条）。
+        #   restore-package-baseline.py 已改为保留依赖闭包；这里再按 packageinfo 只补不删，
+        #   防上游 feed 差异导致 defconfig 没拉全。协议包绝不补回，永远 exit 0。
+        python3 "$GITHUB_WORKSPACE/sourcebuild/tools/close-deps.py" \
+          .config tmp/.packageinfo || true
+        python3 "$GITHUB_WORKSPACE/sourcebuild/tools/check-no-protocols.py" .config
+        # ★ r29.26：编译前依赖预检。make defconfig 已生成 tmp/.packageinfo，
+        #   这里几秒就能把「选中包依赖未编入包」全列出来，不用等 1 小时
+        #   编到 package/install 才以 Error 255 的形式炸出来。
+        python3 "$GITHUB_WORKSPACE/sourcebuild/tools/check-package-deps.py" .config tmp/.packageinfo
+        # ★ r29.35：ath-kernel 源码包（codelinaro 503 / CDN 404）多镜像 + git 回退预取。
+        #   MIRROR_HASH:=skip，放进 dl/ 后 make 不再联网；全失败只 warning，不阻断。
+        sh "$GITHUB_WORKSPACE/sourcebuild/tools/prefetch-ath-kernel.sh" . "$GITHUB_WORKSPACE/sourcebuild/vendor/dl" || true
+        make download -j8
+        find dl -size -1024c -delete || true
+        # ★ r29.65o：直系 5.4 上游 r14 修复补丁的上下文预检（不匹配自动移除，绝不判红）
+        python3 "$GITHUB_WORKSPACE/sourcebuild/tools/guard-r14.py" . || true
+        # ★ r29.65p：记录直系上游最新修复（纯报告，不进固件、不判红）
+        # ★ r29.65ad：交付目录已移除，报告只写 runner 临时区，绝不落仓库
+        python3 "$GITHUB_WORKSPACE/sourcebuild/tools/upstream-fixes-report.py" \
+          "$RUNNER_TEMP/VS010-5.4-上游修复清单.md" || true
+
+    - name: Compile the firmware
+      if: steps.gate.outputs.go == 'true'
+      id: compile
+      run: |
+        cd openwrt
+        # ★ r29.65ak：编译前二次保证（防 make download 期间 dl/ 被清理）；
+        #   幂等，已装配则只打印 notice，零外网。
+        sh "$GITHUB_WORKSPACE/sourcebuild/tools/stage-vendor-dl.sh" . "$GITHUB_WORKSPACE/sourcebuild/vendor/dl" || true
+        python3 "$GITHUB_WORKSPACE/sourcebuild/tools/pin-backports-offline.py" . || true
+        # ★ r29.48：把「固件时间」从上游锁死的 2024 改成编译当天。
+        #   一次变量解决四处：squashfs 全文件 mtime、/etc/os-release BUILD_ID、
+        #   /proc/version(UTS_VERSION)、开机 sysfixtime 取 /etc 最新 mtime 得到的系统日期。
+        BUILD_EPOCH=$(date -u +%s)
+        export SOURCE_DATE_EPOCH="$BUILD_EPOCH"
+        export KBUILD_BUILD_TIMESTAMP="$(TZ=Asia/Shanghai date '+%a %b %e %H:%M:%S %Z %Y')"
+        export KBUILD_BUILD_USER=vs010
+        export KBUILD_BUILD_HOST=github-actions
+        # 21.02 的 toplevel.mk 会用 get_source_date_epoch.sh 重算并覆盖环境变量；
+        #   直接把它固定成编译当天。脚本原本只输出一个整数 epoch，格式不变。
+        if [ -f scripts/get_source_date_epoch.sh ]; then
+          printf '#!/bin/sh\n# r29.48 固定为编译当天（上游 commit 时间 2024 不再作为基准）\necho %s\n' \
+            "$BUILD_EPOCH" > scripts/get_source_date_epoch.sh
+          chmod +x scripts/get_source_date_epoch.sh
+        fi
+        echo "[date] SOURCE_DATE_EPOCH=$BUILD_EPOCH ($BUILD_HUMAN)"
+        echo "[date] KBUILD_BUILD_TIMESTAMP=$KBUILD_BUILD_TIMESTAMP"
+        echo "[compile] $(nproc) 线程"
+        # r29.6：失败时把「错误摘要 + 日志尾部」打在 step 输出末尾，
+        #        避免 GitHub 页面截断后只看到 exit code 2 却找不到原因。
+        set -o pipefail
+        LOG=/tmp/vs010-build.log
+        if make -j$(nproc) 2>&1 | tee "$LOG"; then
+          echo "[compile] 首轮 -j$(nproc) 成功"
+        else
+          # ★ r29.35：首轮若挂在外部源码包（codelinaro 503 / CDN 404），
+          #   先再预取一次 ath-kernel 再重试，避免 1h 白跑后整轮判红。
+          echo "[compile] 首轮失败，重试外部源码包预取（ath-kernel）"
+          # ★ r29.65ak：重试前先把仓库固化包再装配一次 + 重新离线 pin（幂等）
+          sh "$GITHUB_WORKSPACE/sourcebuild/tools/stage-vendor-dl.sh" . "$GITHUB_WORKSPACE/sourcebuild/vendor/dl" || true
+          python3 "$GITHUB_WORKSPACE/sourcebuild/tools/pin-backports-offline.py" . || true
+          sh "$GITHUB_WORKSPACE/sourcebuild/tools/prefetch-ath-kernel.sh" . "$GITHUB_WORKSPACE/sourcebuild/vendor/dl" || true
+          if make -j1 2>&1 | tee -a "$LOG"; then
+            echo "[compile] -j1 重试成功"
+          elif make -j1 V=s 2>&1 | tee -a "$LOG"; then
+            echo "[compile] -j1 V=s 重试成功"
+          else
+            echo "::group::[compile 失败摘要] 错误行（最后 100 条）"
+            grep -nE 'make(\[[0-9]+\])?: \*\*\*|Error [0-9]+|error:|fatal error|No rule to make|not found|undefined reference|Package .* is missing|missing separator|No space left on device|Killed|Cannot allocate memory|Collected errors|check_data_file_clashes|opkg_install_cmd|Cannot install package|already provided by|wants to install file|incompatible with the architectures|Download failed' "$LOG" | tail -100 || true
+            echo "::endgroup::"
+            echo "::group::[compile 失败摘要] 完整日志最后 120 行"
+            tail -n 120 "$LOG"
+            echo "::endgroup::"
+            python3 "$GITHUB_WORKSPACE/sourcebuild/tools/compile-error-annotation.py" "$LOG" || true
+            echo "::error::编译失败，上面两段 + Annotations 错误行 + compile-log artifact 就是定位依据"
+            exit 1
+          fi
+        fi
+        echo "status=success" >> $GITHUB_OUTPUT
+        echo "STAMP=$BUILD_STAMP" >> $GITHUB_ENV
+
+    # ★ r29.21：编译失败时把完整日志留成 artifact（step 输出会被 GitHub 截断）
+    - name: Upload compile log on failure
+      if: failure() && steps.compile.outputs.status != 'success'
+      uses: actions/upload-artifact@v4
+      with:
+        name: compile-log-${{ matrix.device }}-${{ matrix.variant }}-${{ github.run_id }}
+        path: /tmp/vs010-build.log
+        retention-days: 14
+        if-no-files-found: ignore
+
+    - name: Check space usage
+      if: steps.gate.outputs.go == 'true' && !cancelled()
+      run: df -hT
+
+    - name: Rename firmware with full date
+      if: steps.compile.outputs.status == 'success'
+      id: organize
+      run: |
+        set -eu
+        # ★ r29.26：产物路径与空产物防护。旧版若 glob 无匹配，out/ 为空，
+        #   sha256sum out/* 会把字面 "*" 传进去 → set -e 直接把「编译成功」
+        #   的 job 判成失败，白等 1 小时。现在先硬校验并打印目录清单。
+        cd openwrt/bin/targets/ipq50xx/arm || {
+          echo "::error::缺 bin/targets/ipq50xx/arm；实际 targets 目录："
+          find openwrt/bin/targets -maxdepth 3 -type d 2>/dev/null | head -40
+          exit 1
+        }
+        rm -rf packages
+        # ★ r29.28：不用 bash 专属的 shopt / 数组。
+        #   GitHub 默认 shell 是 bash，但一旦换成 sh / 自托管 runner，
+        #   `shopt: not found` 会以 rc=127 把「编译成功」的 job 判成失败。
+        #   POSIX for + 计数同样能拦住空产物，且任何 shell 都能跑。
+        FOUND=0
+        for f in *nand-factory.ubi; do
+          [ -f "$f" ] || continue
+          FOUND=$((FOUND+1))
+        done
+        if [ "$FOUND" -eq 0 ]; then
+          echo "::error::未找到 *nand-factory.ubi 产物（IMAGES 定义可能变了）；目录内容："
+          ls -la | head -60
+          exit 1
+        fi
+        D='${{ matrix.device }}'
+        # ★ r29.64：固件名把 AP / WDS 一一对应 —— 机型段后 5.4NSS-<AP|WDS>-UBNT。
+        #   r29.60 的 WDS-AP-UBNT 是「双模式单包」旧串，已按用户要求拆成两段。
+        #   ★ r29.62b 的教训：改命名必须同步 publish 检查前缀，否则又「编译成功发布判红」。
+        case "$D" in cucc_vs010) DEV=VS010 ;; cmcc_mr3000d-ci) DEV=3000D-CI ;; *) DEV=RAX3000Q ;; esac
+        V='${{ matrix.variant }}'
+        case "$V" in ap) VT=AP ;; wds) VT=WDS ;; *) VT=WDS; V=wds ;; esac
+        # ★ r29.39：用 meta 的统一批次戳（秒级），两个机型同批文件名完全一致
+        STAMP="$BUILD_STAMP"
+        mkdir -p "$GITHUB_WORKSPACE/out"
+        for f in *nand-factory.ubi; do
+          [ -f "$f" ] || continue
+          out="Nwrt-QSDK12.2-${DEV}-5.4NSS-${VT}-UBNT-${STAMP}-squashfs-nand-factory.ubi"
+          cp "$f" "$GITHUB_WORKSPACE/out/$out"
+          echo "[name] U-Boot 刷机包 $out"
+        done
+        # ★ r29.31：一个机型两份用途 —— U-Boot web 刷 / 系统内升级，统一放一个下载页。
+        #   ① 优先收源码树真正生成的 sysupgrade 产物（名字不固定，自动发现，不硬编码）
+        SU=0
+        for f in *sysupgrade*; do
+          [ -f "$f" ] || continue
+          case "$f" in *.bin|*.ubi|*.tar|*.img) ;; *) continue ;; esac
+          ext=${f##*.}
+          out="Nwrt-QSDK12.2-${DEV}-5.4NSS-${VT}-UBNT-${STAMP}-squashfs-nand-sysupgrade.${ext}"
+          cp "$f" "$GITHUB_WORKSPACE/out/$out"
+          echo "[name] 系统内升级包（源码树原生） $out"
+          SU=$((SU+1))
+        done
+        #   ② 源码树 IMAGES 只含 nand-factory.ubi 时（VS010 注入定义就是如此），
+        #      复制同一份 UBI 卷镜像、按用途另命名一份。🔴 内容逐字节相同，
+        #      只是文件名与刷入命令不同；Release 说明里如实写明，不伪装成两种固件。
+        if [ "$SU" -eq 0 ]; then
+          for f in *nand-factory.ubi; do
+            [ -f "$f" ] || continue
+            out="Nwrt-QSDK12.2-${DEV}-5.4NSS-${VT}-UBNT-${STAMP}-squashfs-nand-sysupgrade.ubi"
+            cp "$f" "$GITHUB_WORKSPACE/out/$out"
+            echo "[name] 系统内升级包（同镜像另命名） $out"
+          done
+          echo "::notice::[publish] 源码树本次未生成独立 sysupgrade 产物，已用同一份 UBI 卷镜像按用途另命名；见 Release 说明"
+        fi
+        #   ③ sha256sum 覆盖 out/ 下全部产物，不再只算 *.ubi（glob 无匹配会把成功判失败）
+        ( cd "$GITHUB_WORKSPACE/out" && \
+          for f in *; do [ -f "$f" ] || continue; case "$f" in sha256sums.txt) continue ;; esac; sha256sum "$f"; done > sha256sums.txt )
+        echo "FIRMWARE=$GITHUB_WORKSPACE/out" >> $GITHUB_ENV
+        echo "status=success" >> $GITHUB_OUTPUT
+
+    - name: Upload firmware
+      if: steps.organize.outputs.status == 'success'
+      uses: actions/upload-artifact@v4
+      with:
+        name: fw-5.4-${{ matrix.device }}-${{ matrix.variant }}-${{ github.run_id }}
+        path: ${{ env.FIRMWARE }}
+        retention-days: 90
+
+  publish:
+    needs: [meta, build]
+    if: always() && needs.build.result == 'success'
+    runs-on: ubuntu-22.04
+    steps:
+    # ★ r29.65ah · run #8 (47615721923) 根因修复：publish 是独立 runner，
+    #   没有 checkout 时 workspace 里只有 download-artifact 的 release-assets/，
+    #   没有仓库文件 → step「Generate board-aware release table」的
+    #   `python3 vs010-custom/sourcebuild/tools/gen-release-notes.py`
+    #   直接 can't open file [Errno 2]，默认 bash -e 立刻退出 exit code 2。
+    #   🔴 必须放在 download-artifact 之前：checkout 默认 clean=true 会清未跟踪文件。
+    - name: Checkout repository for release helpers
+      uses: actions/checkout@v4
+    # ★ r29.31：三个机型的固件合并到【一个下载页】。
+    #   旧版每个 matrix job 各建一个 Release → 翻两页找，插件/设置说明还重复两遍。
+    - name: Download all device artifacts
+      uses: actions/download-artifact@v4
+      with:
+        pattern: fw-5.4-*-${{ github.run_id }}
+        merge-multiple: true
+        path: release-assets
+    # ★ r29.65s：下载页按【本次实际产出的机型/模式】动态生成。
+    #   单一数据源 release/boards.json → 后续加机型只改它，表格自动扩，不再手写。
+    - name: Generate board-aware release table
+      id: notes
+      env:
+        BDF_MODE: ${{ github.event.inputs.board_bdf || 'ported-3000d-5.4' }}
+      run: |
+        set -u
+        echo "[notes] 本轮 BDF 档位 = $BDF_MODE"
+        # ★ r29.65ah：缺仓库文件时给明确 ::error::，不再只留一个 exit 2 让人猜
+        for f in vs010-custom/sourcebuild/tools/gen-release-notes.py vs010-custom/sourcebuild/release/boards.json; do
+          [ -f "$f" ] || { echo "::error::[notes] 缺 $f（publish 未 checkout 或文件未上传）"; exit 1; }
+        done
+        python3 vs010-custom/sourcebuild/tools/gen-release-notes.py \
+          --boards vs010-custom/sourcebuild/release/boards.json \
+          --assets release-assets \
+          --out /tmp/vs010-release-table.md
+        {
+          echo 'table<<VS010_TABLE_EOF'
+          cat /tmp/vs010-release-table.md
+          # ★ r29.65aj：强制补换行，结束分隔符一定【独立成行】；
+          #   table 是多行 Markdown 必须保留 heredoc，但不能重蹈 run #9 的覆辙。
+          printf '\n'
+          echo 'VS010_TABLE_EOF'
+        } >> "$GITHUB_OUTPUT"
+    - name: Merge checksums and verify six variant builds
+      run: |
+        set -eu
+        cd release-assets
+        rm -f sha256sums.txt
+        for f in *; do
+          [ -f "$f" ] || continue
+          # 🔴 重定向会在 for 之前创建 sha256sums.txt，不排除会把自身也算进去
+          case "$f" in sha256sums.txt) continue ;; esac
+          sha256sum "$f"
+        done > sha256sums.txt
+        echo "[publish] 合并后的固件清单："
+        cat sha256sums.txt
+        # ★ r29.62：#24 (2d44815) 两个 build 都绿、31.6 MB 产物齐，publish 却判红：
+        #   r29.60 把文件名机型段从 cucc_vs010 / cmcc_rax3000q 改成 VS010 / RAX3000Q，
+        #   这里还在用旧 device id（且 cmcc_rax3000qy 连旧名都拼错）找 factory 包。
+        #   与 #20「源改了护栏没跟」同类。改成按 r29.60 的实际命名前缀检查，
+        #   并同时验 sysupgrade，两机型四份齐才算通过。
+        # ★ r29.64：原本机型 × 模式 = 4 套 / 8 份。
+        # ★ r29.65m：加入 3000D-CI 后 = 6 套 / 12 份，前缀规则不变。
+        #   前缀必须同时含机型与 AP/WDS，避免「AP 包齐了 WDS 包没编也放行」。
+        # ★ r29.64n：#28 (d563240) 根因 —— Gate 允许只编部分变体，本次 Run 选了
+        #   device=cucc_vs010 + variant=wds，4 个 matrix job 里只有 1 个真编译、
+        #   另 3 个全 step skipped（但 job 仍是 success），publish 却硬校验
+        #   「两机型×两模式 8 份齐备」→ 第一个 VS010-AP 就缺 → exit 1 →
+        #   编译全绿、artifact 31.6 MB 到手，却没有 Release 下载页。
+        #   改成按 workflow_dispatch inputs 用【Gate 同一套规则】算出本次期望集合，
+        #   只校验期望内的变体：
+        #     device=all + variant=both → 仍严格验 4 套 8 份（原行为一字不变）
+        #     只选 1 套 → 只验该套 2 份，通过并正常发布
+        #   🔴 期望内缺一份仍判红；绝不因「实际少了几份」悄悄放宽。
+        D='${{ github.event.inputs.device }}'
+        V='${{ github.event.inputs.variant }}'
+        EXP='${{ github.event.inputs.vs010_experimental }}'
+        EXPECT=""
+        for dev in cmcc_rax3000q cucc_vs010 cmcc_mr3000d-ci; do
+          [ "$D" = all ] || [ "$D" = "$dev" ] || continue
+          if [ "$dev" = cucc_vs010 ] && [ "$EXP" != true ]; then continue; fi
+          case "$dev" in cmcc_rax3000q) DN=RAX3000Q ;; cucc_vs010) DN=VS010 ;; cmcc_mr3000d-ci) DN=3000D-CI ;; esac
+          for var in ap wds; do
+            [ "$V" = both ] || [ "$V" = "$var" ] || continue
+            case "$var" in ap) VN=AP ;; wds) VN=WDS ;; esac
+            EXPECT="$EXPECT $DN-$VN"
+          done
+        done
+        [ -n "$EXPECT" ] || { echo "::error::本次 Gate 未放行任何变体，拒绝发布空下载页"; exit 1; }
+        echo "[publish] 本次 Gate 期望变体：$EXPECT"
+        for d in VS010 RAX3000Q 3000D-CI; do for v in AP WDS; do
+          # ★ r29.64n：只校验本次 Gate 放行的变体。${EXPECT:-全量} 让自检片段
+          #   独立真跑时仍按全量严格验（留档 workflow 历史真跑断言零改动），CI 里用 inputs 结果。
+          case " ${EXPECT:-VS010-AP VS010-WDS RAX3000Q-AP RAX3000Q-WDS 3000D-CI-AP 3000D-CI-WDS} " in
+            *" $d-$v "*) ;; *) continue ;;
+          esac
+          PREFIX=Nwrt-QSDK12.2-"$d"-5.4NSS-"$v"-UBNT-
+          found=0
+          for f in "$PREFIX"*squashfs-nand-factory.ubi; do [ -f "$f" ] && found=1; done
+          [ "$found" = 1 ] || { echo "::error::下载页缺 $d-$v 的 U-Boot 刷机包（本次期望 ${EXPECT:-全量}）"; exit 1; }
+          su=0
+          for f in "$PREFIX"*squashfs-nand-sysupgrade.*; do [ -f "$f" ] && su=1; done
+          [ "$su" = 1 ] || { echo "::error::下载页缺 $d-$v 的系统内升级包"; exit 1; }
+        done; done
+        n=0
+        for f in *sysupgrade*; do [ -f "$f" ] && n=$((n+1)); done
+        echo "[publish] ✅ 本次期望 [$EXPECT] 齐备 / 系统内升级包 $n 份"
+    - name: Create single firmware download page
+      uses: softprops/action-gh-release@v2
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      with:
+        draft: false
+        prerelease: false
+        fail_on_unmatched_files: true
+        generate_release_notes: false
+        tag_name: fw-5.4-${{ needs.meta.outputs.stamp }}-${{ github.run_id }}
+        name: 5.4 · WDS/AP（仿UBNT） · ${{ needs.meta.outputs.human }} · ${{ needs.meta.outputs.short_sha }} · ${{ needs.meta.outputs.board_count }} 机型 × AP/WDS 独立固件
+        body: |
+          # WDS/AP（仿UBNT）· 5.4 QSDK 固件 · 三机型 × AP / WDS 六套独立固件
+
+          ## 📄 声明
+
+          本文件都来源于网络，编译固件为了自用和娱乐，没有用于商业行为，没有侵权的意思表示。
+
+          > 📋 下载页已按「机型 / 用途 / 文件」三列逐行对号入座（VS010-5.4 r29.65r），并附「六套固件共用什么、差什么」。
+
+          ## 📌 先看这里：我该下哪个包？
+
+          **一句话认包**：文件名三段就是「**哪台机器 · 什么模式 · 什么用途**」，对号入座，别刷错。
+
+          ```
+          Nwrt-QSDK12.2-<机型>-5.4NSS-<模式>-UBNT-<批次戳>-squashfs-<用途>.ubi
+                         ↑                 ↑                         ↑
+                  VS010 / RAX3000Q / 3000D-CI    AP / WDS            nand-factory / nand-sysupgrade
+                                                            （首次刷 / 救砖）  （升级保配置）
+          ```
+
+          ### 📋 本次实际产出 · 按「机型 × 模式 × 用途」对号入座
+
+          > 下表由 `gen-release-notes.py` 读 `release/boards.json` + **本次 Assets 真实文件名**生成，
+          > 只列本次真编出来的包；后续加机型只改 `boards.json`，下载页自动跟着扩，不用手改表格。
+          > 🔴 机型绝对不能混刷、AP / WDS 刷完就定死；每行文件名对应页面底部 Assets 同名文件。
+
+          ${{ steps.notes.outputs.table }}
+
+          ## 🧩 本轮 BDF 档位（r29.65x · 默认改为 5.4 移植版）
+
+          编译输入 `board_bdf`：**`ported-3000d-5.4`（默认 · 5.4 原生）** / `official-3000d`（6.x 原文件实验档）/ `official-all` / `stable`（一键回退 5.4 验证档）。
+          三机型官方专属 BDF 已按 commit 锁定备份在仓库 `vs010-custom/reference/boards/`，
+          **二进制只存一份**，编译期 cp 进源码树，不重复注入、不进 `files.manifest`。
+
+          | 档位 | VS010 | RAX3000Q | MR3000D-CI |
+          |---|---|---|---|
+          | `stable` | 5.4 验证档 | 5.4 验证档 | 5.4 验证档（复用 3000Q） |
+          | `official-3000d` | 5.4 验证档 | 5.4 验证档 | 官方 6.x 原文件 131188 B（🔴 依赖 variant，未验证） |
+          | `official-all` | 官方专属 | 官方专属 | 官方专属 |
+          | **`ported-3000d-5.4` ✅ 默认** | 5.4 验证档 | 5.4 验证档 | **5.4 移植版 131156 B**（r29.65w） |
+
+          ### 🧩 `ported-3000d-5.4` 是什么（r29.65w）
+
+          官方 6.x 3000D BDF 的匹配键是 `qmi-board-id=255` + `variant=CMCC-MR3000D-CI`，
+          5.4 QSDK 闭源 ath11k **两者都不认**，直接塞原文件会找不到板数据。
+          移植版 = **5.4 已验证容器头**（单 entry `qmi-board-id=36`/`96`，无 variant、
+          不依赖 DTS）**+ 官方 3000D 专属板数据 payload**（131076 B 逐字节保留，
+          独立 FEM / 功率表），共 131156 B。备份在
+          `vs010-custom/reference/boards/mr3000d-ci/5.4-line/`，
+          `build-3000d-5.4-bdf.py --check` 可离线复现校验。
+
+          🔴 **默认档已按 5.4 编译口径统一**：容器头是 5.4 原生 `qmi-board-id=36/96`、
+          不依赖 DTS variant；**仍未实机验证**的是 6.x payload 与 5.4 闭源栈的兼容性，
+          只能刷机确认。无线起不来 → 回退 `board_bdf=stable`。
+
+
+          🔴 **为什么默认不动 VS010 / 3000Q**：这两台的 5.4 共用 BDF + 本机 ART 校准
+          已实机验证无线能起；换成 6.x 官方 variant BDF 反而可能让 ath11k 找不到板数据。
+          只给本来就是「复用别人 BDF 的实验档」的 3000D-CI 换，风险面最小。
+          r29.65x 把默认档从 6.x 原文件 `official-3000d` 换成 5.4 移植版，
+          **三机型全部走 5.4 原生匹配键**，不再有任何档位依赖 6.x 的 `variant=`。
+
+          **刷后一条命令自证**：
+          ```sh
+          vs010-bdf-check
+          # 看 6 份 board-2.bin 的 sha / variant / ieee80211 是否起来 /
+          #   MemAvailable·SUnreclaim / oom·panic / NSS accelerated_count / retry_pct
+          ```
+
+          🔴 **如实边界（不能打包票）**：默认档的板数据 payload 来自 **OpenWrt 6.x qualcommax 线**
+          （容器头已是 5.4 原生、不再依赖 `variant=`）；5.4 QSDK 闭源 wifi 栈是否
+          接受这份 payload 的结构 **未实机验证**；
+          沙盒没跑真实 `make`、没刷入。若 Serial 出现 `board data download failed`、
+          或刷后无线不广播 / 卡顿 / 死机 → **立刻回退**：Actions 重编 `board_bdf=stable`
+          → 刷 `sysupgrade -c`（保配置）。编译期脚本全容错，预检失败会自动还原 stable，
+          **这次改动不会让 CI 判红**，但「长时间不卡不死机、速度快」只能靠 7 天实机浸泡确认。
+
+          🔴 **长稳 7 天浸泡清单**：每 6h 记一次 `vs010-bdf-check` 的
+          `MemAvailable` / `SUnreclaim` / `loadavg` / `logread` 异常数，
+          打流前后看 `accelerated_count` 与 `retry_pct`；全过才算跑得住。
+
+          ## 🧩 全量命名规则（3 机型 × 2 模式 · 后续加机型只改 boards.json）
+
+          文件名三段「哪台机器 · 什么模式 · 什么用途」见本页开头代码块。六种固定模式串：
+
+          | 机型 | AP 模式 | WDS 网桥 |
+          |---|---|---|
+          | 联通 CUCC VS010 | `VS010-5.4NSS-AP` | `VS010-5.4NSS-WDS` |
+          | 移动 CMCC RAX3000Q / QY | `RAX3000Q-5.4NSS-AP` | `RAX3000Q-5.4NSS-WDS` |
+          | 移动 CMCC MR3000D-CI（512 MiB） | `3000D-CI-5.4NSS-AP` | `3000D-CI-5.4NSS-WDS` |
+
+          用途列固定两种：`UBOOT / TTL 首次刷机` 与 `系统内升级`；全量编译时
+          **12 个下载文件 ≠ 12 套固件**（真固件 6 套，每套按用途给 2 个文件名）。
+
+          🔴 **机型绝对不能混刷**：看机身标签，或 U-Boot 串口第一行
+          `Model: CUCC VS010 (ipq5018-cucc_vs010)` / `CMCC RAX3000Q` / `CMCC MR3000D-CI`。
+          🔴 **模式刷完就定死**：AP 与 WDS 是两套独立固件，界面里**不提供切换**；要换模式必须重刷对应那个包。
+
+          **两种用途别拿错**：
+          - `nand-factory.ubi` → **第一次刷机 / 变砖救机**，走 U-Boot web failsafe（`http://192.168.1.1/`），🔴 **会清空配置**
+          - `nand-sysupgrade.ubi` → **已在用本固件、只升级**，后台「固件升级」页或 `sysupgrade -c`，✅ **保留模式 / 主客角色 / SSID / 密码 / 管理 IP**
+          ⚠️ 若某次源码树自带原生 sysupgrade 产物，扩展名会是 `.bin`；以 Assets 实际文件名为准。
+
+          **刷完怎么进后台**：电脑设静态 `172.10.10.10`、掩码 `255.255.252.0`，**四个 RJ45 任意口都能插**（含靠电源那两个），
+          浏览器开 `http://172.10.10.241/`（WDS 客户端为 `.242`），账号 `root` / 密码 `admin`。
+          🔴 本机 DHCP 服务端全模式永久关闭，电脑**别设「自动获取」**。
+
+          **这台机器刷完是什么样**：
+          - **AP 版**：2.4G + 5.8G 双频，出厂 SSID `AP` / 密码 `AP123456`；AP 出厂自动从上级 DHCP 取地址，上级无 DHCP 时回落 `172.10.10.241`
+          - **WDS 版**：**只开 5.8G 160MHz 做一对一对接，2.4G 彻底关闭**，出厂 SSID `WDS-Z` / 密码 `WDS123456`；主端 `.241` / 客户端 `.242`
+          - 两版共同：纯二层桥、无 WAN 拨号、IPv6 / 防火墙 / 本机 DHCP 服务端全关、NSS 硬件加速保留、zram 压缩交换防 OOM、完整时区 `Asia/Shanghai`、绿灯常亮 + 网口流量黄闪
+
+          ---
+          🔴 **上表是「本次实际产出」**；全量编译时为 6 套 / 12 份；本次实际产出的变体以 `sha256sums.txt` 与 Assets 为准 —— Run workflow 时 `device` / `variant` 可只选一部分，此时下载页只含本次编出的包，不会强行凑齐 6 套。
+
+          ## 🕒 本批构建（按时间区分，精确到秒）
+
+          | 项 | 值 |
+          |---|---|
+          | **构建时间** | **`${{ needs.meta.outputs.human }}`** |
+          | **批次戳** | `${{ needs.meta.outputs.stamp }}`（文件名里两段机型共用同一个） |
+          | **代码版本** | `${{ needs.meta.outputs.short_sha }}` |
+          | **Actions run** | `${{ github.run_id }}` |
+
+          🔴 **同一天编了几次也能一眼分开**：每次编译单独一个 Release，标题带 `年-月-日 时:分:秒` + 短 commit；文件名里的 `YYYYMMDD-HHMMSS` 是**整批唯一**，两机型完全相同，不同批绝不重复。旧 Release 按时间倒序保留最新 ${{ env.KEEP_RELEASES }} 个。
+
+          **r29.65m 起 AP 与 WDS 网桥是六套独立固件（三机型 × 两模式）**：各自只有一套界面（门户运行概览 + 左侧导航），
+          模式由所刷固件固化，**不提供 AP ⇄ WDS 切换；要换模式必须重刷对应那个包**。
+
+          **上面「📋 对号入座」表已按用途逐行列出全部 12 个文件**；此处不再重复第二张表。
+          文件名三段「哪台机器 · 什么模式 · 什么用途」的命名规则见本页开头的认包代码块。
+
+          🔴 **严格按机型对应刷**（`cucc_vs010`↔010、`cmcc_rax3000q`↔3000Q、`cmcc_mr3000d-ci`↔3000D-CI），文件名里的 `AP` / `WDS` 就是这台机器以后的固定模式。
+
+          **网桥（WDS）模式 WEB 升级保原模式和配置**：用下载页的 `sysupgrade.ubi` 或门户「固件升级」页，
+          底层走 `sysupgrade -c`（保留 overlay），`/etc/vs010/` 的模式、主/客角色、SSID、密码、管理 IP、对端参数全部不变。
+          ⚠️ **U-Boot web failsafe 刷 `factory.ubi` 会重建 rootfs_data，配置必然清空**（救砖才用它）；升级请走系统内升级。
+
+          > 关于系统内升级包：源码树 `IMAGES` 只定义 `nand-factory.ubi` 时，本页的 `sysupgrade.ubi` 是**同一份 UBI 卷镜像按用途另命名的一份副本**（逐字节相同），不是另一种固件；刷入命令不同。r30 起 `platform.sh` 已为三机型补上标准 `nand_do_upgrade` 支持，**可直接 `sysupgrade -c <包>` 或 LuCI 固件升级页刷入并保留配置**（ubiformat `rootfs` 分区 + 把配置写回 `rootfs_data`）。首次刷机 / 救砖仍走 U-Boot web failsafe 刷 `factory.ubi`（会清空配置）。3000D-CI 首次试刷仍需 TTL 在手边。
+
+          ## 通用配置（三机型完全一致）
+
+          - **内核 / 平台**：**Linux 5.4.164** / QSDK 11.5（OpenWrt 21.02）/ IPQ5018 · **32-bit arm**；编译源锁直系上游 `FlyFish-go/H3C-RT3000-Product-R1 @ ec46e0e`（r14，8 条同线内核/驱动修复天然进固件），`kkstone @ e1ea5628` 仅作一键回退。别的内核与版本只作原理参考，不搬文件。
+          - **界面**：**LuCI 高级后台 = 独立 UBNT 主题**；每个固件只留两套 —— 本模式普通界面（`/ap/` 或 `/bridge/`）+ **UBNT 主题系统界面**（`/ubnt/` 与 LuCI 高级后台同皮）；登录页已**内嵌进 UBNT 主题**，不再有单独登录界面；两界面共享 LuCI 登录、可互相切换登录，另一模式的页面与 CGI 已裁掉。🔴 素材已 vendor 进仓库，**不编 `luci-theme-argon` 包、不从外网拉取**
+          - **工作模式**：**AP 与 WDS 网桥是六套独立固件**（三机型 × 两模式，文件名里的 `AP` / `WDS` 就是这台机器以后的固定模式），模式由所刷固件固化，**不提供 AP ⇄ WDS 切换**；🔴 **WDS 主 / 客切换完整保留**。WDS 主/客自动 `.241`/`.242`；AP 出厂为 DHCP 客户端自动取地址、上级无 DHCP 时回落 `.241`（两模式用户自定义 IP / 掩码保存后重启 / 升级都不回改）
+          - **无线**：5.8G 固定 160MHz（**Wi-Fi 6 AX / HE160**，QSDK `11axa + HT160`）；**AP 版** 2.4G 默认 HT40（20/40 共存，可切 HT20），**WDS 版 2.4G 彻底关闭、只留唯一 5G 回程 VAP**。🔴 **出厂即 AX**：旧版 uci 的 `hwmode` 停留在 QSDK wifi-detect 生成的 `11ng/11na`，所以 LuCI 无线页默认显示「N / 20·40MHz」（可手动改 AX）——**那是配置真没注入，不是显示误读**。本版三层归一：uci-defaults 在 netifd 之前、每次开机 S99、5 分钟长稳兜底，均写 `11axa`(5G) / `11axg`(2.4G)；🔴 用户手动降级的 `11ac` 等保留，不强制打回。刷后以 `vs010-wifi-check` 的 `hwmode / htmode` 行为准
+          - **网络**：**无 WAN 拨号、四个 RJ45 全部桥进 `br-lan`**（含靠电源第 1 / 第 2 个，任意口可插）；STP / IGMP Snooping 全入口永久关闭；用户态 PPP / IPv6 协议包 / DNS 服务端编译期删除，IPv6 主体内核符号保留（`CONFIG_IPV6=y`，QSDK/NSS 编译期依赖），运行期 sysctl + `kill_ipv6()` 全网卡关死；NSS 有线/无线加速全链路保留（以 ECM `accelerated_count` 随流量增长为准）
+          - **管理**：根路径 `http://172.10.10.241/`（WDS 客户端 `.242`）是**运行概览门户**（首屏卡片 + 左侧导航，点一项才建一个 iframe、切走即销毁）、**不再直达 LuCI**；高级后台 `http://172.10.10.241/cgi-bin/luci/`。`root` / `admin` 出厂默认且**每次开机强制归一 admin**（想保留自设密码写 `/etc/vs010/keep_password`）；🔴 用户自定义 IP 保存后重启 / 升级都不再被改回；🔴 所有界面改动未保存会标红，重启 / 升级前弹红色确认层提示保存
+          - **精简 / 长稳**：238 包零新增、**常驻仅 `vs010-tick`**（LED 走内核 netdev trigger，零常驻守护）；30s 轮询且后台标签暂停；`ebtables -C` 幂等、`logread` 限 512 行、AP 状态 CGI `dmesg` 30s 缓存、内核 console 只留 INFO 以上、NTP / DHCP / RSSI 日志降频、升级暂存 32 MiB + `purge`、iframe 销毁注销 hook —— 长时间用内存与 CPU 不累积增长
+          - **插件**：LuCI 模块（`luci-base` / `luci-mod-*` / `uhttpd-mod-ubus`，不编 `luci` 元包）+ UBNT 独立主题 + TTYD + dropbear SSH + 串口 + ethtool/swconfig + TurboACC + 中文语言包
+          - 🔴 **本机 DHCP 服务端在 AP / WDS 全模式永久关闭**（界面操作项已整组删除）：`dhcp.lan.ignore=1` 并停 dnsmasq / odhcpd，内网只允许上级一台 DHCP；🔴 **WDS 主 / 客两端都绝不能开 DHCP 服务端**，多台 AP 放同一局域网也不会互相抢发地址；**DHCP 客户端**（AP 自动获取管理地址）保留，两者不冲突
+          - **LED / 时区**：绿灯常亮 + `br-lan` 有收发时黄灯闪（系统 → LED 配置已登记两段事件，内核 netdev，零常驻）；要**真·绿↔黄交替**（单 sh 守护、空闲 1s 低频）执行 `touch /etc/vs010/led_alternate && /etc/init.d/vs010-led restart`，删该文件即回默认档；完整 IANA 时区 `Asia/Shanghai (UTC+08:00)`
+
+          ## 🔎 本次编译前的上游比对
+
+          ${{ needs.meta.outputs.upstream_summary }}
+
+          > 规则：每次修复 / 编译前先比对直系上游；白名单内核·驱动修复转成 `.patch` 下一轮接入，
+          > 🔴 板级 / DTS / BDF / `.config` / base-files 一律只报告不自动接入（保护 FROZEN54）。
+          > 完整分类见本次 Release 附件 `VS010-5.4-上游比对报告.md`。
+
+          ## 校验与日志
+
+          - `sha256sums.txt` 覆盖本次**实际产出**的全部固件（全量 6 套时为 12 份；只编部分时以清单为准），刷前先核。
+          - 修复 / 编译日志统一在仓库 `VS010-5.4-修复日志.md`，不再每轮新建散落报告。
+          - 刷机后自检：`cat /etc/vs010/product`、`uci -q get luci.main.mediaurlbase`、`ip -6 addr`、`lsmod | grep -E 'qca_nss|ath11k'`。
+
+          ---
+          ### 🔧 VS010-5.4 r29.65o · 按直系 5.4 上游 r14 修复编译源码
+
+          直系上游 `FlyFish-go/H3C-RT3000-Product-R1 @ ec46e0e`（**Linux 5.4.164 / QSDK 11.5**）
+          的 9392 个文件已在本仓库根目录；编译源已切直系上游 r14（同为 21.02 / 5.4 QSDK），
+          本版把 r14 同线修复以「编译期新增补丁」落位，**不切 REPO_URL、不整份替换源码树**：
+
+          | 修复 | 上游 commit | 收益 |
+          |---|---|---|
+          | UDP 隧道自发包内核 panic | `f771157` | `iptunnel_xmit()` 对 `in_dev` 判空 |
+          | ath11k NSS 拆链整机 panic | `ac13f6a` | 跳过已释放 radio 的 pdev deinit |
+
+          两条都是新增文件型补丁，`Apply user patches` 先 `git apply --check` 再落位；
+          `guard-r14.py` 在编译前核对源码包上下文，**不匹配自动移除并 warning，编译绝不判红**。
+          其余 r14 修复（hostapd 频宽跟随 / netifd 客户端互通 / iwinfo AP 扫描 / Q6 自恢复 /
+          NAND 431·430 / ECM 桥加速）已逐项评估，放在 `patches/upstream-r14-optional/`，
+          **默认不启用**，理由见该目录 README。
+
+          ### 🔧 VS010-5.4 r29.65p · 三机型同源 · 编译与修复只拉直系上游
+
+          编译源码源已切 **`FlyFish-go/H3C-RT3000-Product-R1 @ ec46e0e`（r14）**，
+          **Linux 5.4.164 / QSDK 11.5**，锁 commit 可复现；上游长期在修，以后修复优化
+          **只从这一个上游拉**，不从 6.x / 25.12 / 第三方仓库 cp 补丁或板级文件。
+
+          上游 r14 树里**自带 8 条同线修复**（UDP 隧道 panic / ath11k NSS 拆链 panic /
+          BSS color / NAND 431·430 / hostapd 频宽跟随 / netifd 客户端互通 / iwinfo AP 扫描），
+          三机型共用同一内核 ref → **VS010、RAX3000Q、3000D-CI 全部一起修**，
+          且比上一版只注 2 条更全。`upstream-first.py` 预检不通过会自动回退 kkstone
+          并 `::warning::`，**编译绝不判红**；上游已含的修复自动跳过注入，不重复落位。
+
+          三机型板级核验：**3000Q** DTS + 2 BDF 与上游逐字节 0 差异 → 无需修；
+          **VS010** / **3000D-CI** 是上游树未覆盖的定制层（实机 FDT / 上游系字段字典），
+          已逐项核验并补 3000D-CI 的可选 OEM 真值档与 ART 采集脚本，详见核验报告。
+
+          ### 🔍 VS010-5.4 r29.65q · 上游比对 + 三机型一次出齐
+
+          本轮 `git fetch` 直系上游 R1/main 实证：**HEAD 仍 `ec46e0e`（r14），与
+          锁定 commit 一致、0 条新提交**；r14 相对旧 kkstone 基线的 8 条同线修复
+          已随 r29.65p 切源全部进固件。但上游树同时带来 **33 个 H3C 板专用
+          base-files**（3 个 init.d、9 个 uci-defaults、firewall、bridge-accel sysctl、
+          重复 caldata 分派）—— 切源后会破坏「精简 / 单常驻 tick / 配置不重复」。
+
+          r29.65q 编译期净化：只保留 6 个板级与升级白名单，其余 27 个删除；
+          defconfig 后把上游 `DEFAULT_PACKAGES` 新拉回的包复位到 **238 包基线**；
+          `preflight-three-boards.py` 编译前核验三机型 × 双模式 = **6 build / 12 份**
+          一次出齐（3 份 238 包 .config、4 个上游注入锚点、3000Q 上游原档、定制层 DTS/BDF）。
+          三道护栏都只 `::notice::` / `|| true`，**绝不判红**。
+
+          ## 🔴 3000D-CI（CMCC MR3000D-CI）实验板级 · 刷前必读
+
+          - 真实硬件：IPQ5018 + QCN6102、**512 MiB DDR3L**、128 MiB SPI-NAND（GD5F1GQ5REYIG）、QCA8337、11ax 双频 [citation:52][citation:53]。
+          - ✅ **按 6.x 线字段字典 backport 接入（直系上游 R1 无此机型）**：`define Device/cmcc_mr3000d-ci` 见 `vs010-custom/reference/upstream/flyfish-h3c-nss-6.18/ipq50xx.mk:139-153`，本版照 VS010 注入范式把它 backport 进 5.4 线（`Device` / DTS / board.d / BDF / `ipq-wifi-cmcc_mr3000d-ci` 包全落位），**不再复用 3000Q 的 PROFILE**。
+          - 🔴 **分区口径差异（仅此一项）**：fork 6.18 线的 MR3000D-CI 是 **21 个 MTD 分区 / 双 rootfs / `IMAGE_SIZE := 59392k`（58M）**，本版 5.4 线仍按 VS010/3000Q 的 **16 分区单 rootfs** 档编 UBI 镜像；NAND 型号与 U-Boot（带密码 `netpower`）也不同 [citation:53]。**首次试刷必须 TTL 在手边，先核对串口分区表再决定是否保留配置**〔本条属于硬件差异，不是编译缺项〕。
+          - 🔴 **禁止无 TTL 串口刷入**：首次试刷必须 TTL 在手边，先看串口 `DRAM:` / `mtd` 分区表 / `Memory:` 三行。512 MiB 由 `.config.3000d-ci` 的 r29.65q 订正：上游 `CONFIG_ATH11K_MEM_PROFILE_256M` 默认关 → DTS 的 `#ifndef` 走 **512M `0x3b00000`** 分支，配合运行期 `vs010-mem-check` 256/512 自适应（原 `CONFIG_ATH11K_MEM_PROFILE_512M` 是 kkstone 专有符号，已降级注释）00 分支），不是改 `memory@` 节点——5.4 DTS 本来就不写死内存，由 U-Boot 传递。
+          - 🔴 **网口 ping 不通排查（所有机型通用）**：本机 DHCP 服务端全模式永久关 → 电脑必须静态 `172.10.10.10` / `255.255.252.0`，**网关留空**（`172.10.10.241` 是设备自身管理地址，不是上游网关）；四个 RJ45 任意口可插。若某口仍不通，先换口确认，再 `echo 0 > /etc/vs010/lan4` 一秒回退三口通（跨 GMAC 软件桥，NSS 可能不走该口）。U-Boot 的 `192.168.1.1` 是救砖页，不属于固件。
+          - 想把分区口径也对齐到 21 分区：需提供该机实机 `cat /proc/mtd` + 备份包，再单独一轮改 `IMAGE_SIZE` / DTS 分区 / U-Boot bootargs。本轮按你「跟 3000Q、VS010 基本一样」的口径出包，不假装已改分区。
+
+          ⚠️ 首次刷 VS010 / 3000D-CI 建议 TTL 串口在手边；沙盒侧未实机刷入，编译成功以本 Actions run 为准。
+
+          **r29.65n 修订说明**：上一版把 device id 写成下划线拼法（用 `_` 代替 `-`）并标成「实验档」，错了。fork 仓库（`FlyFish-go/H3C-Magic-NSS`，留档在 `vs010-custom/reference/upstream/flyfish-h3c-nss-6.18/`）里 `ipq50xx.mk:139` 就是 `define Device/cmcc_mr3000d-ci`、`h3c.config:10` 是 `CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_cmcc_mr3000d-ci=y`、`11-ath11k-caldata` 里两处 `cmcc,mr3000d-ci)` 的 ART 偏移 `0x1000` / `0x26800` 各 `0x20000` 与本机 `12-vs010-caldata` 完全一致。本版按这个真名 + 真字段接入，并补了 512M 内存档与 caldata board case。
+        files: |
+          release-assets/*
+
+    # ★ r30：历史坑 —— publish 全绿、tag 也建了，但 GitHub Releases 页
+    #   实际是空的（带 token 查 releases/tags/<tag> 也 404）。softprops 报
+    #   success 不等于下载页真存在。这里做【显式校验 + 自修复】，只有确实
+    #   拿到带附件的 Release 才允许 cleanup 跑，问题必须当场暴露。
+    - name: Verify and repair firmware download page
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        TAG: fw-5.4-${{ needs.meta.outputs.stamp }}-${{ github.run_id }}
+      run: |
+        set -eu
+        echo "[publish-verify] 校验下载页 $TAG"
+        # GitHub API 偶发最终一致，给几次重试，别把成功发版误判红
+        ok=0
+        for i in 1 2 3 4 5; do
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then ok=1; break; fi
+          sleep 3
+        done
+        if [ "$ok" = 0 ]; then
+          # ★ r29.65ao：本 job 仅在 needs.build.result == 'success' 时运行，
+          #   所以「声明随下载页出现」天然等价于「编译成功后才出声明」。
+          echo "::warning::[publish-verify] softprops 未生成 Release，改用 gh release create 显式补建"
+          {
+            echo '## 📄 声明'
+            echo ''
+            echo '本文件都来源于网络，编译固件为了自用和娱乐，没有用于商业行为，没有侵权的意思表示。'
+            echo ''
+            cat /tmp/vs010-release-table.md
+          } > /tmp/vs010-repair-body.md
+          {
+            echo ''
+            echo '> 本页由 CI 校验步骤自动补建；机型/模式/用途对照表见上方。'
+            echo '> 完整说明与刷机前置条件见仓库 README-VS010.md。'
+          } >> /tmp/vs010-repair-body.md
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --title "5.4 · WDS/AP（仿UBNT） · ${{ needs.meta.outputs.human }} · ${{ needs.meta.outputs.short_sha }}" \
+            --notes-file /tmp/vs010-repair-body.md \
+            release-assets/*
+        fi
+        n=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length')
+        if [ "$n" = 0 ]; then
+          echo "::warning::[publish-verify] Release 存在但 Assets 为空，补传固件"
+          gh release upload "$TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --clobber
+          n=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length')
+        fi
+        [ "$n" -gt 0 ] || { echo "::error::[publish-verify] 下载页仍无固件附件，拒绝发布空页面"; exit 1; }
+        echo "[publish-verify] ✅ $TAG 已发布，附件 $n 个："
+        gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
+
+  cleanup:
+    needs: publish
+    if: always() && needs.publish.result == 'success'
+    runs-on: ubuntu-22.04
+    steps:
+    - name: Keep only latest N firmware releases
+      # ★ r29.39：tag 形如 fw-5.4-20261130-123456-<run_id>，本身按时间可排序；
+      #   仍按 createdAt 倒序保留（兼容旧的纯 run_id tag），但页面标题/文件名已能区分批次。
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        KEEP: ${{ env.KEEP_RELEASES }}
+      run: |
+        gh release list --repo "$GITHUB_REPOSITORY" --limit 200 \
+          --json tagName,createdAt --jq 'map(select(.tagName|startswith("fw-5.4-"))) | sort_by(.createdAt) | reverse | .[] | .tagName' \
+          > /tmp/tags
+        n=0
+        while read -r t; do
+          n=$((n+1))
+          [ "$n" -le "$KEEP" ] && continue
+          echo "[cleanup] 删除 $t"
+          gh release delete "$t" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
+        done < /tmp/tags

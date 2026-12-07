@@ -1,0 +1,40 @@
+#!/bin/sh
+# DIY part 2：.config 与 files/ 已就位之后执行（在 openwrt/ 下）。
+set -eu
+echo "[diy-p2] 源码编译线配置核对"
+
+# 🔴 安全网：files 大法里绝不放官方无线/驱动/配置目录（由编译期包提供）
+for k in lib/firmware lib/modules etc/uci-defaults etc/board.d etc/config/network etc/config/wireless; do
+  [ ! -e "files/$k" ] || { echo "::error::files/ 含禁止路径 $k"; exit 1; }
+done
+
+# 记录当前配置要点（日志简洁）
+grep -E '^CONFIG_TARGET_PROFILE|^CONFIG_LINUX_5_4|^CONFIG_PACKAGE_(kmod-ath11k|luci-theme-argon|luci-app-ttyd|ttyd|ethtool|swconfig)=' .config \
+  | sed 's/^/[cfg] /' || true
+echo "[cfg] Argon v2.4.3 素材由 Load UBNT theme assets step 拉取（只取模板/资源，不编包）"
+echo "[cfg] 常驻守护：仅 vs010-tick（NTP/Snooping/WDS 分频）"
+echo "[cfg] 内存：关 autoreboot / firewall 菜单 / bootstrap / odhcpd-ipv6only / dnsmasq 冗余特性"
+
+# ── r25 验收标准（以后每版都按此自检，见 STANDARDS.md）────────────────
+for k in CONFIG_PACKAGE_dropbear=y CONFIG_PACKAGE_ttyd=y CONFIG_PACKAGE_luci-app-ttyd=y \
+         CONFIG_PACKAGE_ethtool=y CONFIG_PACKAGE_swconfig=y \
+         CONFIG_PACKAGE_kmod-ath11k=y CONFIG_PACKAGE_kmod-qca-nss-dp=y; do
+  grep -Fxq "$k" .config || { echo "::error::[STANDARDS] 缺必备项 $k（SSH/串口/TTYD/速率/无线）"; exit 1; }
+done
+grep -Fxq '# CONFIG_PACKAGE_autocore-arm is not set' .config \
+  || { echo "::error::[STANDARDS] autocore-arm 未关，内存不达标"; exit 1; }
+echo "[STANDARDS] OK  SSH(dropbear) + 串口(ttyMSM0) + TTYD + 速率 + 无线 + 低内存"
+
+# ── r29.4：编译期物理删除 PPP / IPv6 协议包（在 make defconfig 之前）──
+W="${GITHUB_WORKSPACE:-$(cd .. && pwd)}/sourcebuild"
+[ -f "$W/tools/strip-protocols.sh" ] || { echo "::error::缺 strip-protocols.sh"; exit 1; }
+sh "$W/tools/strip-protocols.sh"
+# ── r29.5：保守裁内核 L3 协议（必须在 make defconfig 之前改 target/linux/config-5.4*）──
+[ -f "$W/tools/slim-kernel.sh" ] || { echo "::error::缺 slim-kernel.sh"; exit 1; }
+sh "$W/tools/slim-kernel.sh"
+# ── r29.65an：开机硬前提（5.4.164 主线 UBI 不自动建 ubiblock）──────────
+# 仓库 DTS 是 FROZEN54 冻结基线，只在已注入的源码树副本上追加 ubi.block=0,1。
+[ -f "$W/tools/ensure-ubi-boot.py" ] || { echo "::error::缺 ensure-ubi-boot.py"; exit 1; }
+python3 "$W/tools/ensure-ubi-boot.py" --root .
+
+echo "[diy-p2] ✅ 完成"

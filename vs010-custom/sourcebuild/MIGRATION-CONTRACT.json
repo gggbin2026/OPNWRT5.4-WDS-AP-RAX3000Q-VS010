@@ -1,0 +1,1413 @@
+{
+  "name": "VS010-5.4 · 6.18→5.4 迁移完整性契约",
+  "version": "r29.65aa",
+  "purpose": "清空仓库重传 / 跨仓库迁移后，一键点名「配置 / 界面 / 主题 / 设置」全部业务资产；缺一项即判红",
+  "baseline": "以 r29.65z 全包终态为准；6.18 老仓库（WDS-AP-5.4-VS010-RAX3000Q / gggbin2026-vs010-rax3000q-25.12）已不可访问（git 要求认证 / codeload 404），无法逐字节对比，故以本仓库历史出包清单 + verify.sh 硬断言 + 本契约三方交叉验证",
+  "items": [
+    {
+      "path": "vs010-custom/demo/WDS扫描-全景.png",
+      "sha256": "78aa3cbf40695b3c1339a2ded0d9b67ba5323d9eca89146f5f399bc7be9d64f9",
+      "bytes": 246388,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/demo/WDS扫描-竖屏.png",
+      "sha256": "ae32a83db8c4d2e2cee0ceba929fdd44036c8ffa7f00c3db358441edcfa098d6",
+      "bytes": 93372,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/demo/WDS扫描-面板.png",
+      "sha256": "e4a029ae3e4a940135c89be74d2a69f6b3958e6ed38c38fcdd199ea0a42389f1",
+      "bytes": 168057,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/demo/ap-top.png",
+      "sha256": "b5fe439cc5853b9dd89490c035add2e19ce663f99f0542fe4ca9b19e9dd941f9",
+      "bytes": 468539,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/demo/ap.html",
+      "sha256": "ad64b58590732405e6bde26228b2410864e176f13a01275ede44d31c258d726c",
+      "bytes": 92084,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/demo/ap.png",
+      "sha256": "fa0880b64ae3dd113214300a72133ee3d5ddbe1f18f71d6674f7519aae5c0e25",
+      "bytes": 1126733,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/demo/bridge-top.png",
+      "sha256": "2854810c019caf719e87a7c055bf17f30545b0c5f17f8db50f6d6070b92edec6",
+      "bytes": 363485,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/demo/bridge.html",
+      "sha256": "fe30a970734e88736683a2f4e66effa448bdaf5e6435e9ea966a8f4ec27b1f20",
+      "bytes": 93947,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/demo/bridge.png",
+      "sha256": "19f759f8fea3d7a0834ccc207d9f2ea9b9499dcf318c1e9b5001ce2c32226603",
+      "bytes": 1003140,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/demo/make_demo.py",
+      "sha256": "ab154a78b1273ed817148576c637bdd688c316e8d8dec61fe4d95fafda1a14e2",
+      "bytes": 8136,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/demo/r29.12-网桥-宽屏.png",
+      "sha256": "ceaedf93f5b242d8d95c7a6fae0c001111f2af0eb6204416febdae670eece7ce",
+      "bytes": 239885,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/demo/r29.12-网桥-竖屏.png",
+      "sha256": "9fbbc9945145da791a8247187c39c7f19df9e56c671f7caeb1f92dee449ddb11",
+      "bytes": 118639,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/demo/site/ap/index.html",
+      "sha256": "ad64b58590732405e6bde26228b2410864e176f13a01275ede44d31c258d726c",
+      "bytes": 92084,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/demo/site/bridge/index.html",
+      "sha256": "fe30a970734e88736683a2f4e66effa448bdaf5e6435e9ea966a8f4ec27b1f20",
+      "bytes": 93947,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/demo/site/cgi-bin/vs010",
+      "sha256": "8e864b5a41fa9f7016f558facf66007ac09aad4b6a2c5ee380a39040c63417d7",
+      "bytes": 21,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/demo/site/index.html",
+      "sha256": "efd271c399af4ff8fbbdd612059429812ed78ec79bd884b91d22de2ae7a4c0af",
+      "bytes": 4041,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/demo/ubnt-ap-宽屏.png",
+      "sha256": "9073a1a43ff8b9f130a4a08fca861b19eac93c15f2ec894d1c30cbd52b570f48",
+      "bytes": 235887,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/demo/ubnt-ap-竖屏.png",
+      "sha256": "f2881d1e584257e17e2a97b4de89e752d499a51a4bc3ae927975968819a1dfa1",
+      "bytes": 118012,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/demo/ubnt-bridge-宽屏.png",
+      "sha256": "c4c19dd55046fadc20c9115d19eff1f702f36b450c639d257e67ee34d6c4fb7a",
+      "bytes": 247308,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/demo/ubnt-bridge-竖屏.png",
+      "sha256": "267c61ab50173b2ea62d4a84b9fcac11a15fbbbd612d367c36c91a870672c348",
+      "bytes": 117718,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/demo/ubnt-ubnt-宽屏.png",
+      "sha256": "9b8d92cf282881cd90d3cb5e4067dd562e7e1085da5f3c9f9f058d6e582a1335",
+      "bytes": 127222,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/demo/ubnt-ubnt-竖屏.png",
+      "sha256": "5d6e13de36a79aa869959c1a5acae2813b34dc3da58ff3e117e15c22c069e532",
+      "bytes": 72624,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/demo/ubnt-宽屏.png",
+      "sha256": "de54a61dfbb42c5ea41af4df663617efa21e98b52a18b0394954b5fb2dcca069",
+      "bytes": 206703,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/demo/ubnt-竖屏.png",
+      "sha256": "5d6e13de36a79aa869959c1a5acae2813b34dc3da58ff3e117e15c22c069e532",
+      "bytes": 72624,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/demo/ubnt-预览.html",
+      "sha256": "c4e9727901697d39ec8967ad796292efb9d2185d6ce3c34a553dd52f6f5ffb17",
+      "bytes": 22704,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/.config.3000d-ci",
+      "sha256": "fea2909ff28697209cc806bfc7f4f8da72c2be7c36f634bffbbb0450df1be607",
+      "bytes": 283541,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/.config.rax3000q",
+      "sha256": "47d1d97a27bdd156d51067d2170873ab14da4473f4820c45481c7602de0b955e",
+      "bytes": 282170,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/.config.vs010",
+      "sha256": "e1efe8700d1cbc0f19f5e1f0853b0785b78f688fa39f9a11af13bbb9ddc5c063",
+      "bytes": 282224,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/CHANGELOG.md",
+      "sha256": "8e1bcaa5e80410ba1571b271875c93600d296d3a7dff97fcbb1f2f3c5ee844fd",
+      "bytes": 7999,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/README.md",
+      "sha256": "dd37e883766d251436abaf8bc73149a7d833813118190e683d5e11cc00490ae9",
+      "bytes": 763,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/boards/cmcc_mr3000d-ci/BOARD.md",
+      "sha256": "90730b67ebed3f69a1e9afe2c1339d14c9f5694e0f3d342d02f6bacc3d6e3644",
+      "bytes": 3968,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/boards/cmcc_mr3000d-ci/PARTITIONS.md",
+      "sha256": "5cf18fbff1cec859e3c07b83cfaed546958774fdf5f12ba06b23a5f2cb3fee03",
+      "bytes": 1442,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/boards/cmcc_mr3000d-ci/collect.sh",
+      "sha256": "2aff332713d46491d7a1404067db63ed3c357b4cde29e6671a5e1ccfda4e8aab",
+      "bytes": 805,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/diy-part1.sh",
+      "sha256": "482ff1ea0e90281f70182413defca9e77b4f9ef3b85d69e458fb4c4d33d77794",
+      "bytes": 1335,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/diy-part2.sh",
+      "sha256": "61742edc02629c50f881f21d49ad75067a9f8a526e0950edc882cddfe5e1175f",
+      "bytes": 2548,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files.manifest",
+      "sha256": "17b222e1d4fc2bc0eae60662fda295db2d7224ace1369cd9bc3379f913834ba7",
+      "bytes": 1629,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/etc/banner",
+      "sha256": "e3cd6c3aaba57360ac3af3898b8d33430cbf1c6ce2fb1e44b89e6491ab989828",
+      "bytes": 484,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/etc/bridge.conf",
+      "sha256": "0bcc90adc38540399b720fcc922924ca966885cf586a40c10febedc1782b22dd",
+      "bytes": 341,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/etc/hotplug.d/firmware/12-vs010-caldata",
+      "sha256": "b6719a2bec7e1bf60a0a10f9c1d600940fa0c4870ba31e7e588151d0a522ed61",
+      "bytes": 7517,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/etc/init.d/vs010-dhcp-guard",
+      "sha256": "5f098b002f0d3b37995e9367721905df95f30ca3eb94d5f9474f2d705b02eb3d",
+      "bytes": 474,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/etc/init.d/vs010-led",
+      "sha256": "13a8fd28284fcdba1d10946169228986f043b98f56c1c9242f8b95dcba05147e",
+      "bytes": 1899,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/etc/init.d/vs010-lowmem",
+      "sha256": "ef3f87491de99a2440a60f4818ff6858de99851573563246cf7940b43717523d",
+      "bytes": 1167,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/etc/init.d/vs010-luci-fix",
+      "sha256": "e976a37abd2bda0ff0d73032422c43563c756813532aad166d6884250dee5bdd",
+      "bytes": 7274,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/etc/init.d/vs010-mode",
+      "sha256": "7c0a09d2156a9694cd568d2aa5bccb35031930743cd1d803b957a180c11ae61a",
+      "bytes": 53025,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/etc/init.d/vs010-nss-wifi",
+      "sha256": "89dc746f4cafc4822f92473ff8c9de18f202677b0574ef95ba213d2cf486c26e",
+      "bytes": 3228,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/etc/init.d/vs010-ntp",
+      "sha256": "e373ea8b5c19030eb7ae613fd0700073a801f2a96c3421df97d1c8a6c95a4b2d",
+      "bytes": 460,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/etc/init.d/vs010-tick",
+      "sha256": "70fed94cb9205ae52b05a81391ff0b0bb05e5a1893898a2cff0c3904dc91e6bb",
+      "bytes": 342,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/etc/init.d/vs010-wds-pair",
+      "sha256": "d44b705d03c515c66ed72e2750996357a3e69994922fd39c53c7c978b7f55bea",
+      "bytes": 470,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/etc/init.d/vs010-wifi-bringup",
+      "sha256": "d5bd20b9bd4327100ae094183ca2c26099980e73ecea8cd819b281c9c09e2f23",
+      "bytes": 3911,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/etc/sysctl.d/99-vs010-bridge.conf",
+      "sha256": "e620befc870ca25fa50f12a57fa399de9f3dd2448c0661607f5c745e5319f37f",
+      "bytes": 2032,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/etc/sysctl.d/99-vs010-lowmem.conf",
+      "sha256": "45107176a8e6ab5140d9dbe80275c92782dd78a3ca07cca801f41f5c0937c2e2",
+      "bytes": 177,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/etc/sysctl.d/99-vs010-no-ipv6.conf",
+      "sha256": "c871dea4a84405aedc8a3d593f555405f75e2c4e160c1e5d7893d8e723d72d9c",
+      "bytes": 1266,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/etc/vs010/ipaddr",
+      "sha256": "fa7ba9faf616c93c5085db58fadf9f822e7b702b0dcd9ebd46626cdb144adb00",
+      "bytes": 14,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/etc/vs010/mode",
+      "sha256": "5d976ff8879e9a8637bbe9acc73d4af2939a664f7a309ffcadfd5e967cc09752",
+      "bytes": 4,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/etc/vs010/netmask",
+      "sha256": "6c52bae8388bc0c99537f2036b67cadac82dadef88d98bafa19b941f9d888f69",
+      "bytes": 14,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/etc/vs010/ntp.interval",
+      "sha256": "f807fe6dc767be2e7021d41540114b33b30fa7784f6de5521251f23a3eb66468",
+      "bytes": 4,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/etc/vs010/product",
+      "sha256": "0460214e20b391cc01452140e8fb5b35a19e86e3c70f85d6aaf5f8b057e9d25e",
+      "bytes": 20,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/lib/lua/luci/controller/admin/vs010.lua",
+      "sha256": "f11ffcdfe3e5b64dc5bf2e7eaec7b5dd53baa057b33bb015420e029a4fee1a49",
+      "bytes": 4336,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/lib/lua/luci/controller/admin/vs010_ports.lua",
+      "sha256": "daed7154e1b25412c2527c2c13b00dd36e2db1f6f0f7a209485c75cc04b3215e",
+      "bytes": 1207,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/lib/lua/luci/controller/admin/vs010_setup.lua",
+      "sha256": "ca794d7b50b769d048e776114954f731d8af720831ebafbafc6f418dc2c1cfa8",
+      "bytes": 7231,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/sysauth.htm",
+      "sha256": "7305dea9ed68113e27afc2fac77276ecc72316e8d4fa3406d50330d69eb7bb48",
+      "bytes": 5310,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_ap.htm",
+      "sha256": "0c2c5549ce55d03eb030101eca946449407ebb3b84654d0f3af72fa69d3a0919",
+      "bytes": 1777,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_bridge.htm",
+      "sha256": "97f5dbadfe55310d3affbfda0cab830f397cdc55ffd658082e02eacadedb43d3",
+      "bytes": 1798,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_console.htm",
+      "sha256": "58b4c02d74319957708901ff59ec1393fcc85c43dcafde04ac7e436c3933d53e",
+      "bytes": 2182,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_ports.htm",
+      "sha256": "fe1e07c4616e53d05c39956f2a6e1b05725d576e3271c7d751b1cd32f014d7a1",
+      "bytes": 2903,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_role.htm",
+      "sha256": "2c56500d6e1b3a1992a2caf823b50aadc308ace5e02d0aa5fbe3c858c57580db",
+      "bytes": 3886,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_setup.htm",
+      "sha256": "5510de6055c3cacbd18d40d81806d57cd5505d3f1c6a8ba053cf75dbeceef67a",
+      "bytes": 2122,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/sbin/ap-rssi-guard",
+      "sha256": "5a98146facfee5f183d23a40f37343de5c52316266d8e4d5b0b17b8f33302ad2",
+      "bytes": 5416,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/sbin/dhcp-guard",
+      "sha256": "8e790dca66c43c3fa3c267d54c89c5ef2b2305954088b8796fd0203e952c6cf1",
+      "bytes": 1985,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/sbin/luci-check",
+      "sha256": "b3d00efe36d8ef647656847f2bf49a1e7a8fd80ac3db60614e276aaf30020c2f",
+      "bytes": 2429,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/sbin/ntp-sync",
+      "sha256": "928c73e4d18c7c032d970d007443fa1e090328d2e1eb25ba97f712d5a57708eb",
+      "bytes": 1553,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/sbin/portstat",
+      "sha256": "0d6cf72ec621b6100b2f8fb69684700206e1b986e1bcda3d48e0b4fb48c4f2d0",
+      "bytes": 4630,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/sbin/vs010-apply-config",
+      "sha256": "888727a71d725b6ceb8510fb1740da4263828bac3b9103b8f4854d4e7513459f",
+      "bytes": 27308,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/sbin/vs010-host",
+      "sha256": "c068df479ce77bc422e6ea50c2c3c178074a120a434ff1a067358aa1af4dddc2",
+      "bytes": 1508,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/sbin/vs010-led-apply",
+      "sha256": "4e6fcf5316df692b82c9cf318a737a80b7e3c3e28a85f290eabf3c237543d650",
+      "bytes": 7682,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/sbin/vs010-led-traffic",
+      "sha256": "694f53a568f99b7db283cb4d84213f4919cb50b4e56f41b24d0584f0caf4a743",
+      "bytes": 3876,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/sbin/vs010-mem-check",
+      "sha256": "90a2c87005774cf7c8ad6f4ca111ae2ff305cf189b5696025ae37726541dc5b9",
+      "bytes": 6008,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/sbin/vs010-mode",
+      "sha256": "1aa2c812a0636309b2475cf463a5182a28a25ac6bc5f2f17fd1968f6099ebf96",
+      "bytes": 2359,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/sbin/vs010-nss-check",
+      "sha256": "bb18fc5e9ec57cf88cfd06e819af0cc96a387278a19aabcec8a29a2dcfc8a3ce",
+      "bytes": 9528,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/sbin/vs010-role",
+      "sha256": "ffc0edb046d9f3ebae533302fd249eec6d17debcea36676df1662b196089b2a3",
+      "bytes": 5297,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/sbin/vs010-scan",
+      "sha256": "b4e4bd640b204459ea4e56d611ccbae8f527268c62463e108d42908ceec7a228",
+      "bytes": 4701,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/sbin/vs010-tick",
+      "sha256": "9c4ef01f2ee793dff6e17e66ca209b28168f9113635204b5a5a2281e4910a03b",
+      "bytes": 14627,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/sbin/vs010-wds-pair",
+      "sha256": "d9fb75f80744daf6f813b530a97d88eb2835a7c2835f39173387389598636961",
+      "bytes": 13082,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/sbin/vs010-wifi-check",
+      "sha256": "0516e82e0159a4bfd90672e9f3f4a9796442eec3c0a1837c0fbf3a59a73472e5",
+      "bytes": 10884,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/sbin/vs010-wifi-safe-reload.sh",
+      "sha256": "e41a8abdb6ba3dd99ba96988298209d021505df9f76a9c99bb6c2156bf62e257",
+      "bytes": 3457,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/sbin/wifi-check",
+      "sha256": "af0c783d22e7f5efa5ff8d6f061b2e0488520cdb314772688de54b1472a96aca",
+      "bytes": 759,
+      "group": "settings"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/www/ap/index.html",
+      "sha256": "3cb855714c78dbd633618cdbc6d55e557f24b20d572bafb40b306671bd642b71",
+      "bytes": 45001,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/www/bridge/index.html",
+      "sha256": "f92b9d7407f83af834b5382d25d385bcb0f427a6953d1f1e4d0b4c1f29fb774d",
+      "bytes": 46852,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/www/cgi-bin/apstatus",
+      "sha256": "c20b6f7ff19b0301f2338863428417feb45bc226c46192b46d3bfc1134b4dc13",
+      "bytes": 20821,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/www/cgi-bin/bridge",
+      "sha256": "4c8e337ca5aca929f84e877467de433330acf45e8e56af3d7f08a42d4ebc98a3",
+      "bytes": 39047,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/www/cgi-bin/vs010",
+      "sha256": "f9574410d76739c00cb10a4586f19dcda6df1b339b7e0313038b11e655006421",
+      "bytes": 3675,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/www/cgi-bin/vs010-links",
+      "sha256": "bb95deb3d0042e628e3c70a762a6a68ad2c0889cc4763ede66e6e73ee9a07835",
+      "bytes": 7189,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/www/index.html",
+      "sha256": "efd271c399af4ff8fbbdd612059429812ed78ec79bd884b91d22de2ae7a4c0af",
+      "bytes": 4041,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/www/luci-static/vs010-ubnt/css/cascade.css",
+      "sha256": "f2c8f60468af39c1e29b7c0c0dffddb36e4728367ba3fe847e8bd908bc3239e6",
+      "bytes": 11171,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/www/ubnt/index.html",
+      "sha256": "733f21e4bad44a045f2b82737a1c1ce72d4a5e7ae587c5368eb6371585cdc504",
+      "bytes": 23932,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/www/vs010-linkcard.js",
+      "sha256": "d90002e3863143c125b23818173091a74046deffa8e7106aee4dce1dc4688838",
+      "bytes": 7084,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/www/vs010-setup.js",
+      "sha256": "dbc113a130f3162905c94ca3fce672aa947e77cf20589c4ed9a0c14decb70883",
+      "bytes": 40868,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/www/vs010-ubnt-skin.js",
+      "sha256": "3fd1d0cd56fb65f02052e142897c43b6afa1cbabbb8dec39c9cf6058381d1e71",
+      "bytes": 7710,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/www/vs010-ubnt.css",
+      "sha256": "e1470a33a1fd6f58dba460e59ec143d01c320dcdd3efccda23632b0d5e5084fb",
+      "bytes": 5666,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/mode-exclude.ap.txt",
+      "sha256": "acd6ab19b178171fa88486f8847f408a61bff10ee33e8fbbd4c971cd98b05f4a",
+      "bytes": 399,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/mode-exclude.wds.txt",
+      "sha256": "5623738091163662bfa028a54d9d922818f42f8449136ef238bc58b72bb3e772",
+      "bytes": 398,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/package/ipq-wifi/board-cucc_vs010.ipq5018",
+      "sha256": "d5e813cd0e523fffbe69246f8f8a4db6a7af8b379ad60d49de762fdb4ebba68b",
+      "bytes": 131156,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/package/ipq-wifi/board-cucc_vs010.qcn6122",
+      "sha256": "b6cbcddc3395d0f5f199da3919e50d2d5a932d0f8c3baf9a588ea68b1eecb090",
+      "bytes": 131156,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/patches/README.md",
+      "sha256": "a90332d94be0f89834bdbf77be42b04728293ba8580835d59a80eda49bd439d2",
+      "bytes": 7654,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/patches/VS010-5.4-r14-01-ip-tunnel-vxlan-NULL.patch",
+      "sha256": "ec11e1e7a67301d7f0c7a45a3289383217de34c999d9be64b267dee1c0190cf6",
+      "bytes": 1854,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/patches/VS010-5.4-r14-02-ath11k-nss-teardown-NULL.patch",
+      "sha256": "dbcdff8da2d26aaafe5597aef7027bf05c115814930dfe2b4941b96becd2b811",
+      "bytes": 1924,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/patches/upstream-r14-optional/100-nl80211-scan-on-ap-interface.patch",
+      "sha256": "9f6258153e23211a47b1a1349f6ee74f93e5a320df8e2bfb3b0a3492f54c35c7",
+      "bytes": 1049,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/patches/upstream-r14-optional/100-wireless-do-not-force-ap-isolation.patch",
+      "sha256": "9b4e22b6f9d5bd997e8c9d4d7533b6432c3a2867ac3263b2e4b741913b7e25fe",
+      "bytes": 592,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/patches/upstream-r14-optional/371-ap_sta_update_follow_uplink_width.patch",
+      "sha256": "cf9424d878cd8a43ef822d6a3b92e51528a3f68d749536bcf2b6f170dd905159",
+      "bytes": 2915,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/patches/upstream-r14-optional/430-mtd-hwd-accept-ecc4-spare64-nands.patch",
+      "sha256": "d4c120d3e3947060ec7d9028158a4c8ff4b0a4d16585be82a0c7e7420e5c4f50",
+      "bytes": 2572,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/patches/upstream-r14-optional/431-mtd-h3c-honor-uboot-nand-handoff.patch",
+      "sha256": "787348a9a69afa139063b024dde145a227e9d596a0b02bae63028dabaaa19e52",
+      "bytes": 7687,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/patches/upstream-r14-optional/README.md",
+      "sha256": "7a5350cb1e142191a6c46401a7f882ca8c4116881211242a29b6279f4a16879b",
+      "bytes": 3314,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/patches/upstream-r14-optional/ath11k-recovery",
+      "sha256": "b5cb7308f21a197a09768504ccfb2417d304978fd39d0093be01ca58ccabc269",
+      "bytes": 1075,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/release/boards.json",
+      "sha256": "f496d992bc01d809ed88e2b2d13455efabd7ddfb1eee572b4f39437f65c1fd8e",
+      "bytes": 1745,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/target/inject-3000d-ci.py",
+      "sha256": "1d4055d150f53d912a908f730bdaf757535114820542b5fadb41803a31d8f936",
+      "bytes": 3292,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/target/inject-vs010.py",
+      "sha256": "2f7eb4e5f05e3743c22ab978bc8fdd7cc1d168f590576008c08ca713c477c50e",
+      "bytes": 3043,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/target/ipq50xx/board-3000d-ci.inc",
+      "sha256": "0c6f8749b376b27cab7fc23803a7f219b80230b3223e71ea1b6c9a2bd8fc1671",
+      "bytes": 126,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/target/ipq50xx/board-vs010.inc",
+      "sha256": "9adac57ebf1c17b74012b90236118323c0d801a1981ff3543b55200a7eae7990",
+      "bytes": 127,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/target/ipq50xx/device-3000d-ci.inc",
+      "sha256": "53a9a1779f64c13a0b55e7452fff2dfd9e165d6237ec2ce4b4d836b96d8dcb94",
+      "bytes": 1240,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/target/ipq50xx/device-vs010.inc",
+      "sha256": "727d3d407b7aeb6f1543b105ce8741d76387d0cc00bea1e586365e6b0a2822e7",
+      "bytes": 703,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/target/ipq50xx/ipq5000-mr3000d-ci-oem.dts",
+      "sha256": "1243cbcf31ba672d186c729def066ba9893e53e1ba64bdd76350825bdbd2f2e7",
+      "bytes": 14221,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/target/ipq50xx/ipq5000-mr3000d-ci.dts",
+      "sha256": "88e32abd8bf2b522db6e21e055cc49f006444b565e7f9e5d4a0143901b7e633e",
+      "bytes": 13728,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/target/ipq50xx/ipq5000-vs010.dts",
+      "sha256": "608eef6e17188a8a0f74f61a3b2bd7d63d1035e8a5e4dd18a81a0039b85265ee",
+      "bytes": 13279,
+      "group": "config"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/tools/apply-3000d-ci-oem.py",
+      "sha256": "8f9053faee1355a2d468735507f667f00fe0ffde9420aa3ce1167e6ed1a0e1fe",
+      "bytes": 1105,
+      "group": "tools"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/tools/apply-official-bdf.py",
+      "sha256": "0ad0a07f5e34ce110810bd36fb15a725609d9ab3b11730c06f22917cae24d378",
+      "bytes": 7583,
+      "group": "tools"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/tools/apply-vs010-switch-oem.py",
+      "sha256": "e6d4afbe8e824972fb3b13f5ceed6487f11e89e06f99308694d88c077c90627c",
+      "bytes": 4413,
+      "group": "tools"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/tools/check-linkcard.js",
+      "sha256": "b8408e2cc3d158ab0ec24d1d524b8cc5053f5543b03346b2a10909790a39ca6d",
+      "bytes": 8619,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/tools/check-no-protocols.py",
+      "sha256": "57ec60c4f8d7be466a7b493fb836c3def209e4dc255ba70175b16add98a1a90d",
+      "bytes": 8243,
+      "group": "tools"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/tools/check-package-deps.py",
+      "sha256": "6ab751a725f79d56633506e4e806515f663094a635e4df835406edf59f62dd97",
+      "bytes": 6379,
+      "group": "tools"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/tools/check-upstream-before-build.py",
+      "sha256": "d331cbb63003cb5b85ba674217baf598d022917577d0ecf3627a46dd66015053",
+      "bytes": 5149,
+      "group": "tools"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/tools/cleanup-art-root.py",
+      "sha256": "cdd40a753d879a2e4dfdadbffc7e8f66ab3d5e774d9b1dd32d9e7b673d28234a",
+      "bytes": 1960,
+      "group": "tools"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/tools/cleanup-repo.py",
+      "sha256": "eb4f13b01fb3148e6af18a21bf39ea8e6939d79e8170e7ff5a134689e4d83cba",
+      "bytes": 3876,
+      "group": "tools"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/tools/compile-error-annotation.py",
+      "sha256": "71138ae15ed45523833a615e8feae723da069253bd92e5dfaeb6d0d18bdb232c",
+      "bytes": 4793,
+      "group": "tools"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/tools/ensure-deps.sh",
+      "sha256": "dac3011688c02a2aaaa00935fadb7a2c7e17649bc04532944851e138f92e6c97",
+      "bytes": 4513,
+      "group": "tools"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/tools/full-audit-r29.59.py",
+      "sha256": "045e81aece7bac450fa8808b1d7f3ba4a70dbce57c12f64dd37ee9f4a4fb0769",
+      "bytes": 34148,
+      "group": "tools"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/tools/gen-release-notes.py",
+      "sha256": "1958987d4b8a26aa8a350f491fd959e5a72766cc47488c813a8b8af1736ca1e0",
+      "bytes": 3739,
+      "group": "tools"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/tools/guard-r14.py",
+      "sha256": "f9f26d0b5055821593c096bc60c976a0d2441d93700ce03c14381345b2dd2be1",
+      "bytes": 2280,
+      "group": "tools"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/tools/inject-3000d-ddr512.sh",
+      "sha256": "e8e2df0bfddbe7494f13b82c457e0e7ee42a6be51e1e7528ba69c21d818c6893",
+      "bytes": 297,
+      "group": "tools"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/tools/inject-vs010-caldata.py",
+      "sha256": "dede8a929cb507ac696a1b2f8eac805de734c700968f4e9ac154712a73b19bea",
+      "bytes": 4692,
+      "group": "tools"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/tools/luacheck.py",
+      "sha256": "657df6f43ab956507b968e35fb985e6d6d0e2448821be82dd106efb43fb7308b",
+      "bytes": 3678,
+      "group": "tools"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/tools/make-vs010-bdf.py",
+      "sha256": "12a243a75f473fafd2b1680108f90ead791efe97694672c3bcdf34d8fbdfb78f",
+      "bytes": 4984,
+      "group": "tools"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/tools/parse-vs010-backup.py",
+      "sha256": "4c01322bd9878631879b05308387fa3ff55385e9704e5b82730d8ffd77900013",
+      "bytes": 8256,
+      "group": "tools"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/tools/prefetch-ath-kernel.sh",
+      "sha256": "4984cc404933a8e4bc2cdbe1b98f452db620ed6042435f08997960e3f961975b",
+      "bytes": 6623,
+      "group": "tools"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/tools/preflight-three-boards.py",
+      "sha256": "967780ecc2af6b1d39da71f1c950c1df7890d45686bfeff0d1cc4308a97ebaa4",
+      "bytes": 3056,
+      "group": "tools"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/tools/preflight-vs010.sh",
+      "sha256": "129ed4087442c282383b4eb08e597fec485ef6b3934f8f54ebf509d76937d46e",
+      "bytes": 6754,
+      "group": "tools"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/tools/restore-package-baseline.py",
+      "sha256": "579e8a1d32b11c03de1bfe19926251f6980be361b0a1edd751a0e13b6017ece2",
+      "bytes": 6974,
+      "group": "tools"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/tools/slim-kernel.sh",
+      "sha256": "41e3c0d05aa2ec0ac89ca3b942c2a3b19be2e83638ab788585db587578760547",
+      "bytes": 3675,
+      "group": "tools"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/tools/strip-protocols.sh",
+      "sha256": "f19415bc26ac37f47831378a8cca886c79ef7aa78dc1c5ae5252b12724230008",
+      "bytes": 14149,
+      "group": "tools"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/tools/strip-upstream-basefiles.py",
+      "sha256": "72aa60187da99738435b4d415af6cadd4013db9882c533670d9b6fc415de8731",
+      "bytes": 3740,
+      "group": "tools"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/tools/upstream-first.py",
+      "sha256": "92704df63fb44e58a06f58dde86e8c6605d8c656bc5a31c7a25ff90c5a9f6506",
+      "bytes": 4110,
+      "group": "tools"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/tools/upstream-fixes-report.py",
+      "sha256": "c89b52c7d2609a4acc7004c1342115ef33df8a10d576504993bab094daef185f",
+      "bytes": 3087,
+      "group": "tools"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/tools/vs010-bdf-check",
+      "sha256": "d64aea71a3780219e63fcd591a72a197ab2dd029cec5e1ff26a7463d1bf67a92",
+      "bytes": 3399,
+      "group": "tools"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/variant/ap.exclude",
+      "sha256": "eb271f93060ecd3df2eac2be5c4705089cf4833a64ff304729626497fac913d4",
+      "bytes": 250,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/variant/portal.html",
+      "sha256": "9c2d1ffea4bb194b71b9a9e5f5a899f53f5f311c2154ec320b6de09a2247d796",
+      "bytes": 12593,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/variant/variant-tune.py",
+      "sha256": "489a9671f31890ae1da1118a5cab74432e8a24e1c95825687e1a9d7ec1cdd63a",
+      "bytes": 31532,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/variant/vs010-upgrade",
+      "sha256": "04b96f35e63c45aa406300a4501868c4d6348ea126d74e097294edd397c12d82",
+      "bytes": 8314,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/variant/wds.exclude",
+      "sha256": "435646e9afda09a770f2c30ca628c71d82ca3b44c409732c9be34b7eb141c302",
+      "bytes": 259,
+      "group": "ui"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/.github/ISSUE_TEMPLATE/bug_report.md",
+      "sha256": "3e1db3e2792af0064e79436f89a45299f3c0c19dcf003fc76e9c01fc6d7a70c8",
+      "bytes": 968,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/.github/workflows/manual_release.yml",
+      "sha256": "a00320f47e30e0464f865507dba5060716972ed6ec102d018381f9626fedf311",
+      "bytes": 5318,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/.gitignore",
+      "sha256": "de5890e98134f53291aedc8dcc70602aa4f88f1ce065830ef10ccf2785c6effc",
+      "bytes": 21,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/LICENSE",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "bytes": 11357,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/MANIFEST.json",
+      "sha256": "9aad67cb221a0b64b279cde70a5545d3f64159f68e60bf6cc8dc70f79b742a47",
+      "bytes": 8488,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/Makefile",
+      "sha256": "0e11776342c92c70801eeffc41dcc5c0f3b7fbec56d32037accffe7a741092ae",
+      "bytes": 354,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/README.md",
+      "sha256": "df782de094a3f7904b37697c0b2f053dbec3082298a86d99e44297580ae064e0",
+      "bytes": 6753,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/README_ZH.md",
+      "sha256": "b6d25cf62bfe5c63e4a06d7793a45d41d6d2e8a85912474745837311cc53e7a4",
+      "bytes": 5770,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/RELEASE.md",
+      "sha256": "2bb18513d1e1976cbfe12644e12bfc1616da5af8825010f52dde2482b769b287",
+      "bytes": 4026,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/RELEASE_ZH.md",
+      "sha256": "f2f59e7923d265a57112e32940f7f630178529500aab6cd955718f3c0197e2c7",
+      "bytes": 3869,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/htdocs/luci-static/argon/background/README.md",
+      "sha256": "bda8c280f3c3f0493b69f4c826924d5048f1fce715d366aa026c023ff8a9042e",
+      "bytes": 50,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/htdocs/luci-static/argon/css/cascade.css",
+      "sha256": "cf1af3ea29e8e5436823fa392d812952a613cdfedc6638187610d477aee22861",
+      "bytes": 95661,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/htdocs/luci-static/argon/css/dark.css",
+      "sha256": "4c170857ec49462b3b0406dc29aae934bb3c456ed91ca3944fdf75c068de6073",
+      "bytes": 22927,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/htdocs/luci-static/argon/favicon.ico",
+      "sha256": "aa15510748b3f83e3cb7a6678d118ba4cedd30e8b7aa037e58565e4ce3355137",
+      "bytes": 9662,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/htdocs/luci-static/argon/fonts/GoogleSans-Regular.woff",
+      "sha256": "a0ad0a9b11bc858548d9613286c10c412d07e7add3dad64986d2b9fb9f1658c2",
+      "bytes": 82968,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/htdocs/luci-static/argon/fonts/GoogleSans-Regular.woff2",
+      "sha256": "171d999a81e304b204cd367059635077080acd53b59d73496c95ba13d265bd5b",
+      "bytes": 56744,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/htdocs/luci-static/argon/fonts/TypoGraphica.woff",
+      "sha256": "2dd88f826404ca0e1b422b8d3a7fbefdf8da1ab90bc70157e47134efbb5f6131",
+      "bytes": 17816,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/htdocs/luci-static/argon/fonts/TypoGraphica.woff2",
+      "sha256": "86cb0139cba88e6ca4852883ffeb530b221156c4d4ca14417a36a7c09443d24e",
+      "bytes": 14616,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/htdocs/luci-static/argon/fonts/argon.woff",
+      "sha256": "1f2d0d2837b0c22b440c6537a67f98f697d12c3ff490e99d64be26b3324fe1a3",
+      "bytes": 8808,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/htdocs/luci-static/argon/fonts/argon.woff2",
+      "sha256": "a2b317e0113b0e5eb3ffe4ec7559d784564f02e8624ba29bbc44d7afd74585a4",
+      "bytes": 4804,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/htdocs/luci-static/argon/icon/android-icon-192x192.png",
+      "sha256": "328cc43d53214dfd84fe4c67d28a5bc07a55aadc0c4d62c4435f220c7d05f9e0",
+      "bytes": 8300,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/htdocs/luci-static/argon/icon/apple-icon-144x144.png",
+      "sha256": "f09c59876638667748beb65e552e10cc3cad4e41a79672f7bcb82c35c4ab0944",
+      "bytes": 6568,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/htdocs/luci-static/argon/icon/apple-icon-60x60.png",
+      "sha256": "5a55d443e09661e93967ae958b5412c66a3039e6becc56e23ec2d1d1bdb55763",
+      "bytes": 3590,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/htdocs/luci-static/argon/icon/apple-icon-72x72.png",
+      "sha256": "188d33ab6dc44c49f39a074e4f898a4e646298152c693dcdc3d070f922ff3967",
+      "bytes": 4003,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/htdocs/luci-static/argon/icon/arrow.svg",
+      "sha256": "3ecf3ea991a673d490eadc3e33f035703ef45834a84d9081423c3181bbaa60ea",
+      "bytes": 225,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/htdocs/luci-static/argon/icon/browserconfig.xml",
+      "sha256": "13bc647273455808acd0f6605124ab3a78bbae67b532f8b993dc0f8ce2a03d0d",
+      "bytes": 281,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/htdocs/luci-static/argon/icon/favicon-16x16.png",
+      "sha256": "7530ff1002d81b606484acb22cc63d718dc41225af4375768c99fa20c9a22cb9",
+      "bytes": 2069,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/htdocs/luci-static/argon/icon/favicon-32x32.png",
+      "sha256": "1825239b54c8fc9c6986fbdc4cd689b8259d147be0a61d4e9b7421ad0a4fae02",
+      "bytes": 2604,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/htdocs/luci-static/argon/icon/favicon-96x96.png",
+      "sha256": "13b06e8b9f6a95353d2d9345de47cce9f9a79ed2542013f514ac007df01fe234",
+      "bytes": 4805,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/htdocs/luci-static/argon/icon/manifest.json",
+      "sha256": "7dc7e81908c58275d551cd88ced3b4f7b3304c0493b5751d5a8cee3754831798",
+      "bytes": 724,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/htdocs/luci-static/argon/icon/ms-icon-144x144.png",
+      "sha256": "f09c59876638667748beb65e552e10cc3cad4e41a79672f7bcb82c35c4ab0944",
+      "bytes": 6568,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/htdocs/luci-static/argon/icon/spinner.svg",
+      "sha256": "e5739a5981aff7b79398d02b5ea4101ca81f081f20eec0bddf6c872df865127a",
+      "bytes": 417,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/htdocs/luci-static/argon/img/argon.svg",
+      "sha256": "e7d90e75fe4cc2a033a115f718cc81ed8e18175d04fd822c97e03c5623f2a614",
+      "bytes": 2276,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/htdocs/luci-static/argon/img/bg1.jpg",
+      "sha256": "a0d936d8b026bda5578967905c8a1ddc4591d3072826484736acbf8d29f4f128",
+      "bytes": 159265,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/htdocs/luci-static/argon/img/blank.png",
+      "sha256": "530d6aeb77c6434e6986e79ed8211f78f69ba3e993a750d7f260d8fcf233ce71",
+      "bytes": 938,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/htdocs/luci-static/argon/img/volume_high.svg",
+      "sha256": "422c9cf97a3c1d921e0340319ab9f925ce406066a645924279891fe954711d35",
+      "bytes": 1394,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/htdocs/luci-static/argon/img/volume_off.svg",
+      "sha256": "6c12e2584aa4b53d0b4a19d5089daab11977ac19500aefb7a8b387106a3166df",
+      "bytes": 1079,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/htdocs/luci-static/resources/menu-argon.js",
+      "sha256": "2d137f12a38e21e3cc0ce743e575ed21d08f9bfff2e9715ad294100b6fec5d77",
+      "bytes": 13477,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/less/cascade.less",
+      "sha256": "de74c616bca9c9dce74dc8eee0461fb26158b26db0d920dbf9b268a81d81106f",
+      "bytes": 89691,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/less/dark.less",
+      "sha256": "b719ddcd6e8e399a60e2ce092e02ffa49f6ae1782a5245e13ef3e0aebfeb6ded",
+      "bytes": 26102,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/less/fonts.less",
+      "sha256": "63075b0d323816f923c2d20c42826d8718e0a380c8f6a4f9851b6255d2a44a1a",
+      "bytes": 4559,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/less/pure-min.less",
+      "sha256": "a6f9b7bdff2500cb7c5dd517867a03f4547238f3023fd6f328badde5d5b8e1e5",
+      "bytes": 26043,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/luasrc/view/themes/argon/footer.htm",
+      "sha256": "6d80577eb25dd9a35efbfcbabdb0b76fa0cec4d75feb20edd0d7c4fac8a034ac",
+      "bytes": 1782,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/luasrc/view/themes/argon/footer_login.htm",
+      "sha256": "e9cd1f069058b219a3ca017d94524b13ef4913376f8a9a975fe5704123e7542b",
+      "bytes": 1543,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/luasrc/view/themes/argon/header.htm",
+      "sha256": "b9ecd84a239d208becedf73ecbd8862f62b8755bdbef8599871da8e1f6c33d0e",
+      "bytes": 7319,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/luasrc/view/themes/argon/header_login.htm",
+      "sha256": "41fd4e074f9739c42a1835540474e9c98394e7ab054ab2cf598fa6bc7998ed15",
+      "bytes": 4825,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/luasrc/view/themes/argon/out_header_login.htm",
+      "sha256": "921c6c1fd3ae8d84095b9f6091793faeb2879c004b5d8493dc613704a77c6343",
+      "bytes": 372,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/luasrc/view/themes/argon/sysauth.htm",
+      "sha256": "1af71afad92bb1670348d16eef00e42413d9ef347a99c8700f68079b356872e5",
+      "bytes": 5136,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/root/etc/uci-defaults/30_luci-theme-argon",
+      "sha256": "6f4acab86d7d63e850869bc1c9523dda909472905265478813f6b1cc38c9e42b",
+      "bytes": 231,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/root/usr/libexec/argon/online_wallpaper",
+      "sha256": "b0ca2e54938a1782d1398bd200ff870783d24740c618a03355acb2b6aaada952",
+      "bytes": 3731,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/argon-2.4.3/root/usr/share/rpcd/acl.d/luci-theme-argon.json",
+      "sha256": "58049c53a171b5051edfce066b27df59a47a073779ce59d9fb7bc4b6e7bbe205",
+      "bytes": 159,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/dl/MANIFEST.sha256",
+      "sha256": "302c5c6ee5ec466b6d0bd94b70a533e4322eb83c07d6e10974bdab5fa8302e06",
+      "bytes": 445,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/dl/README.md",
+      "sha256": "9a18b1e2ef534cfdd7665e80e57e80204ce91a12ca90602b3d9c74167a5e2099",
+      "bytes": 11369,
+      "group": "theme"
+    },
+    {
+      "path": "vs010-custom/sourcebuild/vendor/dl/backports-20210222-5.4-qsdk-11.5.0.5.tar.xz",
+      "sha256": "a21d845ee16922e768bea041dd6264b95ee35c92f7a1bf5b0e3e8f44f362fbd9",
+      "bytes": 6859276,
+      "group": "theme"
+    }
+  ],
+  "asserts": [
+    {
+      "path": ".github/workflows/vs010-build.yml",
+      "contains": [
+        "Bridge vs010-custom to build root",
+        "Load UBNT theme assets",
+        "Assemble files",
+        "PYREWRITE",
+        "variant-tune.py",
+        "portal.html",
+        "vs010-upgrade",
+        "Extend caldata board case for 3000D-CI",
+        "Compare with upstream before build",
+        "check-upstream-before-build.py",
+        "default: 'ported-3000d-5.4'",
+        "${{ steps.notes.outputs.table }}",
+        "REPO_REF: ec46e0e179bc1f8577c77cf311365f46aabe810f",
+        "menu-argon.js",
+        "( cd \"$GITHUB_WORKSPACE/openwrt\" && \"$GITHUB_WORKSPACE/sourcebuild/diy-part2.sh\" )",
+        "python3 \"$GITHUB_WORKSPACE/sourcebuild/tools/apply-official-bdf.py\" \"$GITHUB_WORKSPACE/openwrt\"",
+        "r29.65ah",
+        "r29.65ai",
+        "r29.65aj",
+        "stage-vendor-dl.sh",
+        "pin-backports-offline.py",
+        "r29.65ak"
+      ]
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/etc/init.d/vs010-luci-fix",
+      "contains": [
+        "luci.themes.UBNT=/luci-static/vs010-ubnt",
+        "luci.main.mediaurlbase=/luci-static/vs010-ubnt",
+        "theme.chosen",
+        "index_page=index.html",
+        "redirect_https=0"
+      ]
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/etc/init.d/vs010-mode",
+      "contains": [
+        "/luci-static/vs010-ubnt",
+        "themes/vs010-ubnt/header.htm",
+        "STP_PERMANENT_OFF",
+        "IGMP_PERMANENT_OFF"
+      ]
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/sbin/vs010-apply-config",
+      "contains": [
+        "theme.chosen",
+        "/luci-static/vs010-ubnt",
+        "luci-admin-sysauth"
+      ]
+    },
+    {
+      "path": "vs010-custom/sourcebuild/variant/variant-tune.py",
+      "contains": [
+        "themes/vs010-ubnt/sysauth.htm",
+        "brand-only",
+        "www/ubnt/index.html",
+        "vsMark"
+      ]
+    },
+    {
+      "path": "vs010-custom/sourcebuild/diy-part2.sh",
+      "contains": [
+        "CONFIG_PACKAGE_dropbear=y",
+        "CONFIG_PACKAGE_ttyd=y",
+        "CONFIG_PACKAGE_luci-app-ttyd=y",
+        "CONFIG_PACKAGE_ethtool=y",
+        "CONFIG_PACKAGE_swconfig=y",
+        "CONFIG_PACKAGE_kmod-ath11k=y",
+        "CONFIG_PACKAGE_kmod-qca-nss-dp=y",
+        "autocore-arm"
+      ]
+    },
+    {
+      "path": "vs010-custom/sourcebuild/variant/ap.exclude",
+      "contains": [
+        "www/bridge/index.html",
+        "www/cgi-bin/bridge"
+      ]
+    },
+    {
+      "path": "vs010-custom/sourcebuild/variant/wds.exclude",
+      "contains": [
+        "www/ap/index.html",
+        "www/cgi-bin/apstatus"
+      ]
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/usr/sbin/vs010-tick",
+      "contains": [
+        "ebtables -C FORWARD",
+        "sleep 60 || sleep 60",
+        "wlan_bridge_heal"
+      ]
+    },
+    {
+      "path": "vs010-custom/sourcebuild/files/etc/hotplug.d/firmware/12-vs010-caldata",
+      "contains": [
+        "0x1000",
+        "0x26800",
+        "0x20000",
+        "0:ART"
+      ]
+    },
+    {
+      "path": "README.md",
+      "contains": [
+        "172.10.10.10",
+        "255.255.252.0",
+        "/etc/vs010/lan4",
+        "Linux 5.4.164"
+      ]
+    }
+  ],
+  "excluded_from_hash": [
+    "tools/verify.sh（每轮推进 RESULT 次数）",
+    "tools/verify-migration.py / check-all.sh / MIGRATION-CONTRACT.json（自引用）",
+    "sourcebuild/reference/（boards / art 备份库各有独立 MANIFEST 与校验器）",
+    "_交付/（每轮出包清单/报告）",
+    "README / 三份主日志（每轮追加章节）",
+    "根级 workflow（用 asserts 锁结构，不锁 sha）",
+    "根级 target/package/tools/... 上游源码树（r29.65ab 已删，编译期 clone；_交付 已移除（65ad）；ART/reference 仍保留）"
+  ],
+  "not_recoverable_by_files": [
+    "GitHub Settings → General → About / Description / Topics",
+    "Settings → Secrets and variables → Actions（Secrets / Variables）",
+    "Settings → Actions → General → Workflow permissions / 允许创建 PR",
+    "Environments / Branch protection rules / Pages",
+    "已发布 Release 的说明与历史 Artifacts（旧 Release 不会自动改）",
+    "Actions run 历史与缓存（清空仓库不会自动迁移）"
+  ],
+  "slim_note": "r29.65ab：仓库根级 OpenWrt 上游源码树（9364 项）已删，编译期由 workflow git clone 直系上游获得；r29.65ad 起 _交付/ 按用户要求移除；ATR文件/ 6 项、vs010-custom/reference/ 130 项仍全部原样保留；本契约 211 项业务资产全在 vs010-custom/ 定制层，未受精简影响。",
+  "ci_fix_note": "r29.65ac：Actions run #3 step 17「Load custom configuration + DIY part 2」裸 cd openwrt 污染 cwd，导致 python3 找不到 apply-official-bdf.py → exit code 2。已改 subshell + $GITHUB_WORKSPACE 绝对前缀。",
+  "delivery_note": "r29.65ad：按用户要求，仓库根 _交付/ 与 vs010-custom/_交付/ 全部移除且后续不再生成；verify.sh 的 65x/65z/65aa/65ab 段已解耦交付目录硬断言，PYR31 散件归位改到 /tmp/vs010-scatter；workflow 上游修复报告改 $RUNNER_TEMP；编译链与 211 项业务资产一字未动。",
+  "build_fix_note": "r29.65ae：直系上游 R1 的 feeds.conf.default 用官方 git.openwrt.org/project/luci.git，不含 ImmortalWrt 特有的 luci-app-turboacc / luci-i18n-turboacc-zh-cn；make defconfig 丢弃这两个未知符号，check-no-protocols.py 的 KEEP 硬护栏在 run #5 的 6 个 build job 全报「缺 luci-app-turboacc」→ step 19 exit 1。修复：KEEP 清单逐字节不动，最终校验按 tmp/.packageinfo 真实包定义分流（源码树有定义却漏选仍硬拦；源码树无定义则 notice 放行）；新增 adapt-upstream-packages.py 只把白名单孤儿符号在编译期 .config 降级，不写仓库三份 .config.*、不动 238 基线。workflow 内联一行、23 step 不变。 | r29.65af：restore-package-baseline.py 改为保留 defconfig 依赖闭包 + ensure-deps 钉死项；新增 close-deps.py 兜底；修 Actions run 47589677325 的 3 条依赖断裂 | r29.65ag：Actions run 47600117510 step20 编到 package/install 报 \"Package libcurl is missing dependencies\"；逐行比对上游 packages@48242ee 的 net/curl/Makefile(+LIBCURL_NGHTTP2:libnghttp2) 与 Config.in(default y)，确认三个依赖工具 统一跳过带冒号条件依赖，导致 defconfig 拉回的 libnghttp2 被误复位。修复为按 .config 的 CONFIG_<COND> 实际值展开条件依赖(restore/close-deps/check-package-deps 同口径)，compile-error-annotation 补抓缺失库名上下文；238 包基线/三份 .config.*/63 项 manifest/界面主题/出厂 AX 一字未动，curl 的 HTTP/2 功能保留而非关闭。 | r29.65ah：run #8 (47615721923) 六个 build 全绿、6 个 fw artifact 齐，publish step「Generate board-aware release table」却 exit code 2 —— publish 是独立 runner 且没有 checkout，workspace 里没有仓库文件，python3 找不到 gen-release-notes.py。修复：meta / publish 两个 job 首个 step 加 actions/checkout@v4（publish 的必须在 download-artifact 之前，避免 clean 清掉 release-assets）；meta 上游比对的 mkdir 移到 python3 之前让报告真能写出，并把报告以 fw-5.4-meta-<run_id> 上传、由原 download pattern merge 进 Release 附件；publish notes 加文件预检 ::error::。build 23 step / 238 包 / 63 项 manifest / 界面主题 / 出厂 AX 全未动。 | r29.65ai 细节全修：① NTP 客户端脚本本就注入（busybox ntpd=y / tick 300s 循环），但三台服务器全是内网 .254、普通局域网无时间源 → 永不校时；追加 3 个公网 NTP IP 兜底，tick 成功写 /etc/vs010/ntp.last_ok，bridge CGI 的 time_synced 改读真实标记（原只看年份≥2000 恒为真）。② 完整时区名只写 uci zonename，但 zoneinfo 包未编入 → date 仍 UTC；追加 /etc/TZ=CST-8，IANA 名与实机 UTC+8 同时生效。③ 全部时间显式 24 小时制（%H:%M:%S，禁 %I/%r/AM·PM）。④ 出厂 txpower 由 auto（驱动默认 20 dBm）改 28 dBm：S99 / 面板 defaults / tick tx_check 三层，只补空值，用户手改 1–30 保留；实际功率仍受 regdomain + BDF/ART 功率表钳制（如实边界）。⑤ 输入管理 IP 必须自动跳本模式 AP/网桥界面：portal.html 根页 head 内置跳转脚本，按 CGI mode 跳，3s 断网兜底由 variant-tune 按 variant 固化；/portal.html 与 ?portal=1 保留运行概览门户。uhttpd.index_page=index.html 由 S18 保证。⑥ 系统后台强制仿 UBNT 主题：vs010-mode 与 S18 同口径（只有 theme.chosen 才尊重别的选择），每次补 luci.themes.UBNT 注册；/ubnt/ 单排 #nav 左侧菜单、LuCI 高级后台 vs010-ubnt 主题、登录页内嵌主题。238 包 / 63 manifest / 23 step 全未动。 | r29.65aj meta GITHUB_OUTPUT 根治：run #9 报 \"Matching delimiter not found VS010_UP_EOF\" + \"Unable to process file command output successfully\"，根因是 check-upstream-before-build.py 的 --out 写无末尾换行摘要，cat 后 echo 结束分隔符粘成同一行 → meta outputs 全失效、6 个 build job 0/6 不启动。修复：① --out 补末尾换行；② meta 上游比对改单行 printf summary，彻底移除 GITHUB_OUTPUT heredoc；③ meta st step 四个输出统一 printf 单行、board_count 先算变量；④ publish table heredoc 在 cat 后强制 printf 换行保证 delimiter 独立成行。23 step / body:| / 238 包 / 63 manifest 全未动。 | r29.65ak 按用户原则把反复用/易失败源码包改为「仓库固化 + 编译无条件引用」：run 47646448614 六个 build 中 cucc_vs010/wds 唯一失败，错误行 curl 404 → dl/backports-source-v5.12.19-1.tar.xz Error 128 → mac80211/compile Error 1。根因是仓库 vendor/dl/ 里早已固化最终产物 backports-20210222-5.4-qsdk-11.5.0.5.tar.xz，但 prefetch-ath-kernel.sh 命中 actions/cache 时提前 exit 0 没装配；上游 mac80211 Makefile 两行依赖声明又强制 make 去外网取两个 MIRROR_HASH:=skip 的中间包。修复：① 新增 stage-vendor-dl.sh 无条件幂等装配（零外网）；② 新增 pin-backports-offline.py 编译期注释 2 个 Download eval + 2 行依赖声明（仅当最终包已就位、4 锚点全命中，否则 notice 跳过原文不动）；③ 上游 Makefile 原文取证留档 reference/upstream/mac80211/；④ workflow 三处内联（Download package / Compile 开头 / 首轮失败重试），prefetch 与 actions/cache 全部保留兜底。编译链业务脚本零改动，23 step 不变。 | r29.65al 界面细节：真实页早有 2.4G 频宽 ht24 与出厂 28 dBm，但 demo/make_demo.py 指向不存在的 _r28 目录、ap.png 是更早的旧截图，用户看图误以为「只有 5G 频宽」。本轮统一 cgi-bin/bridge 的 RF_TXPOWER 20→28、UBNT 后台兜底功率 auto/20→28，重建 demo 生成器读当前真实树并按页分开 mode，vis() 改为整张卡片显隐（消除空标题卡片），真渲染并重出三界面图 + 设置面板放大图。编译链业务脚本、63 manifest、238 包×3、23 step 全未动。 | r29.65al 界面细节：真实页早有 2.4G 频宽 ht24 与出厂 28 dBm，但 demo/make_demo.py 指向不存在的 _r28 目录、ap.png 是更早的旧截图，用户看图误以为「只有 5G 频宽」。本轮统一 cgi-bin/bridge 的 RF_TXPOWER 20→28、UBNT 后台兜底功率 auto/20→28，重建 demo 生成器读当前真实树并按页分开 mode，vis() 改为整张卡片显隐（消除空标题卡片），真渲染并重出三界面图 + 设置面板放大图。编译链业务脚本、63 manifest、238 包×3、23 step 全未动。 | r29.65al 界面细节：真实页早有 2.4G 频宽 ht24 与出厂 28 dBm，但 demo/make_demo.py 指向不存在的 _r28 目录、ap.png 是更早的旧截图，用户看图误以为「只有 5G 频宽」。本轮统一 cgi-bin/bridge 的 RF_TXPOWER 20→28、UBNT 后台兜底功率 auto/20→28，重建 demo 生成器读当前真实树并按页分开 mode，vis() 改为整张卡片显隐（消除空标题卡片），真渲染并重出三界面图 + 设置面板放大图。编译链业务脚本、63 manifest、238 包×3、23 step 全未动。 | r29.65am 一次到位：编译前上游比对 0 新提交；25 个 run 块 bash -n 零异常、meta outputs 全定义、63 项 manifest 逐个 cp + chmod、rc.d 7 软链、首启 99-vs010-zfinalize、portal 跳转、3×238 包全在。修 3 个真问题：① AP 的 172.10.10.241/22 管理别名常驻（主地址仍 DHCP 客户端 = 没固定 IP；tick 不再有租约就删；init.d 开机层 + tick 首轮 + 60s 三层兜底；WDS 静态不参与）② variant-tune 的 BR[ap] 与 ap 装配替换表旧文案「可开启 DHCP 服务端」统一成「全模式永久关闭」③ cgi-bin/vs010-links 增 mgmt_entry、setup.js ⑤ 明写管理入口常驻。补充用户需求「WIFI 有数据 LED 就闪」：led-apply 的 netdev 档优先绑无线 VAP（无 VAP 回退 br-lan）、led-traffic 守护档无线 VAP 计数优先、vs010-tick 新增 wifi_led_rebind 首轮+每 60s 幂等重绑（零新增常驻 / 零 reload / 零驱动触碰）；DTS / .config / uci LED 事件登记 / S99 软链全不动。编译链业务脚本一字未动。"
+}

@@ -384,7 +384,35 @@ jobs:
 
     - name: Update feeds
       if: steps.gate.outputs.go == 'true'
-      run: cd openwrt && ./scripts/feeds update -a
+      run: |
+        cd openwrt
+        # ★ r32：上游 feeds.conf.default 额外挂了 passwall / passwall_packages /
+        #   openclash 三个 GitHub feed，但本仓库三份 .config 的 238 包基线
+        #   一个都没选（全是 is not set）。run 47852337223 里 openclash
+        #   clone 卡 33 分钟后 fatal: early EOF，两个 job 在 Update feeds 判红。
+        #   按 A2「编译不靠外网脸色」：生成只含 4 个官方 feed 的 feeds.conf
+        #   覆盖默认值，零业务包变化；feeds.conf 优先级高于 feeds.conf.default。
+        python3 - <<'PYFEEDS'
+        from pathlib import Path
+        src = Path('feeds.conf.default').read_text().splitlines()
+        keep = [l for l in src if l.strip() and not l.lstrip().startswith('#')
+                and not any(k in l for k in ('passwall', 'openclash'))]
+        # 只在识别出「4 个官方 feed + 3 个未选用 GitHub feed」这一种已知结构时覆盖；
+        # 上游预检失败自动回退 kkstone 时结构不同，沿用默认清单，绝不硬判红。
+        if len(keep) == 4 and len(src) >= 7:
+            Path('feeds.conf').write_text('\n'.join(keep) + '\n')
+            print('[feeds] 仅保留 4 个官方 feed，跳过 3 个未选用的 GitHub feed')
+        else:
+            print('::warning::[feeds] 上游 feeds.conf.default 结构非预期，本轮沿用默认 feed 清单')
+        PYFEEDS
+        # 外网仍可能瞬时抖动：每次最多 15 分钟，最多 3 次，真失败才判红
+        ok=0
+        for i in 1 2 3; do
+          if timeout 900 ./scripts/feeds update -a; then ok=1; break; fi
+          echo "::warning::[feeds] 第 $i 次更新失败（外网抖动），10s 后重试"
+          sleep 10
+        done
+        [ "$ok" = 1 ] || { echo "::error::feeds update 三次均失败"; exit 1; }
 
     - name: Install feeds
       if: steps.gate.outputs.go == 'true'

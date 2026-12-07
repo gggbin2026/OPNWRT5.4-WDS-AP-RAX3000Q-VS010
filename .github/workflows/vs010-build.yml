@@ -360,7 +360,15 @@ jobs:
             N=$((N+1))
           done
         fi
-        [ "$N" = 0 ] && echo "[patch] ℹ 本轮无新增补丁（上游自带 / 已应用 / 空目录），编译照常"
+        # ★ r30 fix：不能用 `[ "$N" = 0 ] && echo ...` 收尾——当 N>0（本轮真的
+        #   应用了补丁）时该 test 返回 1，作为脚本最后一条语句会让 `bash -e`
+        #   把整个步骤判红（补丁其实已成功落位）。改用 if/else，两分支均返回 0。
+        if [ "$N" = 0 ]; then
+          echo "[patch] ℹ 本轮无新增补丁（上游自带 / 已应用 / 空目录），编译照常"
+        else
+          echo "[patch] 本轮实际注入 $N 个补丁"
+        fi
+        true
 
     - name: Optional - VS010 OEM switch profile (from vs010.dtb)
       if: steps.gate.outputs.go == 'true' && matrix.device == 'cucc_vs010' && github.event.inputs.vs010_switch_oem == 'true'

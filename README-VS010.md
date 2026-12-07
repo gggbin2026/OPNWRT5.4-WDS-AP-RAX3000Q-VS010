@@ -1,8 +1,30 @@
-# VS010 / RAX3000Q 定制层入口（VS010-5.4 · r29.65l）
+# VS010 / RAX3000Q 定制层入口（VS010-5.4 · r30）
 
 本仓库是 **FlyFish-go/H3C-RT3000-Product-R1** 的 fork（QSDK 11.5 / **Linux 5.4.164** / ipq50xx / 32-bit arm / 开源 ath11k），
 上游整树保持原样，便于 `git pull upstream main` 拉取内核、ath11k、NSS、qpic 驱动修复。
 全部定制在 **[`vs010-custom/`](vs010-custom/)**，与上游零路径冲突。
+
+## 🆕 r30 修订（编译/刷机相关，优先于下文历史描述）
+
+1. **三机型系统内升级已打通**：新增补丁
+   `vs010-custom/sourcebuild/patches/VS010-5.4-r30-sysupgrade-three-boards.patch`，
+   给 `cucc,vs010` / `cmcc,rax3000q` / `cmcc,mr3000d-ci` 补上 `platform_check_image()` /
+   `platform_do_upgrade()`。Release 里的 `nand-sysupgrade.ubi` 现在可直接用
+   `sysupgrade -c <包>` 或 LuCI 固件升级页刷入并**保留配置**（走标准 `nand_do_upgrade`，
+   ubiformat `rootfs` 分区后把 `/tmp/sysupgrade.tgz` 写回 `rootfs_data`）。
+   H3C 双 slot 的 `h3c_qsdk_*` 那套不适用这三机型，切勿混用。
+2. **补丁注入逻辑修正**：旧 workflow 只要 `+++ b/<path>` 目标文件存在就跳过，
+   会把"修改上游已有文件"的补丁误判为"上游已自带"。现在只有新增文件型补丁
+   才按目标存在去重，修改型一律走 `git apply --check`。
+3. **Release 下载页增加显式校验/自修复**：发版步骤后新增一步，确认 tag 对应的
+   Release 真实存在且 Assets 非空；若 softprops 静默失败会用 `gh release create`
+   补建、`gh release upload` 补传，仍失败则判红。
+4. **PC 静态 IP 的"网关"字段指正**：下文历史描述里反复出现的
+   "网关 `172.10.10.241`" 其实是**设备自身的管理地址**，不是上游路由器。
+   PC 设 `172.10.10.10` / `255.255.252.0`（/22）即可与设备同网段直连，
+   **网关留空**（或填设备地址也无妨，但不要指望它能上网）。
+5. **刷机前自检脚本**：`sh vs010-custom/sourcebuild/tools/preflash-check.sh`，
+   在设备上运行，核对 16 分区布局、`rootfs` MTD、ubi 挂载、ART/MAC 备份是否存在。
 
 - 📖 唯一权威日志：[`VS010-定制总日志.md`](VS010-定制总日志.md)
 - 🧭 迁移说明：[`VS010-迁移说明.md`](VS010-迁移说明.md)

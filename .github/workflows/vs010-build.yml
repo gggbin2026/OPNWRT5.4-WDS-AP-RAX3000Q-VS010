@@ -323,7 +323,11 @@ jobs:
       run: |
         # ★ r29.20：可插拔补丁机制（回答「nand 补丁加入了吗」）。
         #   把 .patch / .diff 放进 sourcebuild/patches/，这里会在 feeds 之前
-        #   git apply 到源码树；不放就跳过。🔴 当前目录只有 README，没有任何补丁。
+        #   git apply 到源码树；不放就跳过。
+        # ★ r30：修正去重判断 —— 旧逻辑只要 +++ b/<path> 存在就跳过，
+        #   会把「修改上游已有文件」的补丁（如 platform.sh 三机型 sysupgrade）
+        #   误判成「上游已自带」而永远不落位。只有新增文件型补丁（--- /dev/null）
+        #   才按目标存在跳过；修改型一律走 git apply --check 判定。
         P="$GITHUB_WORKSPACE/sourcebuild/patches"
         cd openwrt
         # ★ r29.65p：上游 r14 已自带修复 → 跳过元补丁注入，避免重复落位判红
@@ -338,7 +342,9 @@ jobs:
             #   dedup 正常会改名跳过；万一 dedup 没跑成，这里再挡一次，绝不判红。
             #   真·不适用的补丁仍会 ::error:: + exit 1（错误必须暴露，不掩盖）。
             TARGET=$(sed -n 's|^+++ b/||p' "$f" | head -1)
-            if [ -n "$TARGET" ] && [ -e "$TARGET" ]; then
+            # ★ r30：只有「新增文件」型补丁才需要按目标存在去重；
+            #   修改型补丁的目标本来就该存在，绝不能因此跳过。
+            if grep -q '^--- /dev/null' "$f" && [ -n "$TARGET" ] && [ -e "$TARGET" ]; then
               echo "::notice::[patch] 上游树已自带 $(basename "$TARGET") → 跳过注入（不重复落位）"
               continue
             fi
@@ -976,7 +982,13 @@ jobs:
         echo "[publish] ✅ 本次期望 [$EXPECT] 齐备 / 系统内升级包 $n 份"
     - name: Create single firmware download page
       uses: softprops/action-gh-release@v2
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       with:
+        draft: false
+        prerelease: false
+        fail_on_unmatched_files: true
+        generate_release_notes: false
         tag_name: fw-5.4-${{ needs.meta.outputs.stamp }}-${{ github.run_id }}
         name: 5.4 · WDS/AP（仿UBNT） · ${{ needs.meta.outputs.human }} · ${{ needs.meta.outputs.short_sha }} · ${{ needs.meta.outputs.board_count }} 机型 × AP/WDS 独立固件
         body: |
@@ -1113,7 +1125,7 @@ jobs:
           底层走 `sysupgrade -c`（保留 overlay），`/etc/vs010/` 的模式、主/客角色、SSID、密码、管理 IP、对端参数全部不变。
           ⚠️ **U-Boot web failsafe 刷 `factory.ubi` 会重建 rootfs_data，配置必然清空**（救砖才用它）；升级请走系统内升级。
 
-          > 关于系统内升级包：源码树 `IMAGES` 只定义 `nand-factory.ubi` 时，本页的 `sysupgrade.ubi` 是**同一份 UBI 卷镜像按用途另命名的一份副本**（逐字节相同），不是另一种固件；刷入命令不同。若某次构建源码树自带原生 sysupgrade 产物，会自动改成收原生包并在本页注明。系统内升级前请先确认 `sysupgrade` 平台脚本接受 `.ubi`；最稳的仍是 U-Boot web failsafe 重刷。
+          > 关于系统内升级包：源码树 `IMAGES` 只定义 `nand-factory.ubi` 时，本页的 `sysupgrade.ubi` 是**同一份 UBI 卷镜像按用途另命名的一份副本**（逐字节相同），不是另一种固件；刷入命令不同。r30 起 `platform.sh` 已为三机型补上标准 `nand_do_upgrade` 支持，**可直接 `sysupgrade -c <包>` 或 LuCI 固件升级页刷入并保留配置**（ubiformat `rootfs` 分区 + 把配置写回 `rootfs_data`）。首次刷机 / 救砖仍走 U-Boot web failsafe 刷 `factory.ubi`（会清空配置）。3000D-CI 首次试刷仍需 TTL 在手边。
 
           ## 通用配置（三机型完全一致）
 
@@ -1196,7 +1208,7 @@ jobs:
           - ✅ **按 6.x 线字段字典 backport 接入（直系上游 R1 无此机型）**：`define Device/cmcc_mr3000d-ci` 见 `vs010-custom/reference/upstream/flyfish-h3c-nss-6.18/ipq50xx.mk:139-153`，本版照 VS010 注入范式把它 backport 进 5.4 线（`Device` / DTS / board.d / BDF / `ipq-wifi-cmcc_mr3000d-ci` 包全落位），**不再复用 3000Q 的 PROFILE**。
           - 🔴 **分区口径差异（仅此一项）**：fork 6.18 线的 MR3000D-CI 是 **21 个 MTD 分区 / 双 rootfs / `IMAGE_SIZE := 59392k`（58M）**，本版 5.4 线仍按 VS010/3000Q 的 **16 分区单 rootfs** 档编 UBI 镜像；NAND 型号与 U-Boot（带密码 `netpower`）也不同 [citation:53]。**首次试刷必须 TTL 在手边，先核对串口分区表再决定是否保留配置**〔本条属于硬件差异，不是编译缺项〕。
           - 🔴 **禁止无 TTL 串口刷入**：首次试刷必须 TTL 在手边，先看串口 `DRAM:` / `mtd` 分区表 / `Memory:` 三行。512 MiB 由 `.config.3000d-ci` 的 r29.65q 订正：上游 `CONFIG_ATH11K_MEM_PROFILE_256M` 默认关 → DTS 的 `#ifndef` 走 **512M `0x3b00000`** 分支，配合运行期 `vs010-mem-check` 256/512 自适应（原 `CONFIG_ATH11K_MEM_PROFILE_512M` 是 kkstone 专有符号，已降级注释）00 分支），不是改 `memory@` 节点——5.4 DTS 本来就不写死内存，由 U-Boot 传递。
-          - 🔴 **网口 ping 不通排查（所有机型通用）**：本机 DHCP 服务端全模式永久关 → 电脑必须静态 `172.10.10.10` / `255.255.252.0` / 网关 `172.10.10.241`；四个 RJ45 任意口可插。若某口仍不通，先换口确认，再 `echo 0 > /etc/vs010/lan4` 一秒回退三口通（跨 GMAC 软件桥，NSS 可能不走该口）。U-Boot 的 `192.168.1.1` 是救砖页，不属于固件。
+          - 🔴 **网口 ping 不通排查（所有机型通用）**：本机 DHCP 服务端全模式永久关 → 电脑必须静态 `172.10.10.10` / `255.255.252.0`，**网关留空**（`172.10.10.241` 是设备自身管理地址，不是上游网关）；四个 RJ45 任意口可插。若某口仍不通，先换口确认，再 `echo 0 > /etc/vs010/lan4` 一秒回退三口通（跨 GMAC 软件桥，NSS 可能不走该口）。U-Boot 的 `192.168.1.1` 是救砖页，不属于固件。
           - 想把分区口径也对齐到 21 分区：需提供该机实机 `cat /proc/mtd` + 备份包，再单独一轮改 `IMAGE_SIZE` / DTS 分区 / U-Boot bootargs。本轮按你「跟 3000Q、VS010 基本一样」的口径出包，不假装已改分区。
 
           ⚠️ 首次刷 VS010 / 3000D-CI 建议 TTL 串口在手边；沙盒侧未实机刷入，编译成功以本 Actions run 为准。
@@ -1204,6 +1216,46 @@ jobs:
           **r29.65n 修订说明**：上一版把 device id 写成下划线拼法（用 `_` 代替 `-`）并标成「实验档」，错了。fork 仓库（`FlyFish-go/H3C-Magic-NSS`，留档在 `vs010-custom/reference/upstream/flyfish-h3c-nss-6.18/`）里 `ipq50xx.mk:139` 就是 `define Device/cmcc_mr3000d-ci`、`h3c.config:10` 是 `CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_cmcc_mr3000d-ci=y`、`11-ath11k-caldata` 里两处 `cmcc,mr3000d-ci)` 的 ART 偏移 `0x1000` / `0x26800` 各 `0x20000` 与本机 `12-vs010-caldata` 完全一致。本版按这个真名 + 真字段接入，并补了 512M 内存档与 caldata board case。
         files: |
           release-assets/*
+
+    # ★ r30：历史坑 —— publish 全绿、tag 也建了，但 GitHub Releases 页
+    #   实际是空的（带 token 查 releases/tags/<tag> 也 404）。softprops 报
+    #   success 不等于下载页真存在。这里做【显式校验 + 自修复】，只有确实
+    #   拿到带附件的 Release 才允许 cleanup 跑，问题必须当场暴露。
+    - name: Verify and repair firmware download page
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        TAG: fw-5.4-${{ needs.meta.outputs.stamp }}-${{ github.run_id }}
+      run: |
+        set -eu
+        echo "[publish-verify] 校验下载页 $TAG"
+        # GitHub API 偶发最终一致，给几次重试，别把成功发版误判红
+        ok=0
+        for i in 1 2 3 4 5; do
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then ok=1; break; fi
+          sleep 3
+        done
+        if [ "$ok" = 0 ]; then
+          echo "::warning::[publish-verify] softprops 未生成 Release，改用 gh release create 显式补建"
+          cp /tmp/vs010-release-table.md /tmp/vs010-repair-body.md
+          {
+            echo ''
+            echo '> 本页由 CI 校验步骤自动补建；机型/模式/用途对照表见上方。'
+            echo '> 完整说明与刷机前置条件见仓库 README-VS010.md。'
+          } >> /tmp/vs010-repair-body.md
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --title "5.4 · WDS/AP（仿UBNT） · ${{ needs.meta.outputs.human }} · ${{ needs.meta.outputs.short_sha }}" \
+            --notes-file /tmp/vs010-repair-body.md \
+            release-assets/*
+        fi
+        n=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length')
+        if [ "$n" = 0 ]; then
+          echo "::warning::[publish-verify] Release 存在但 Assets 为空，补传固件"
+          gh release upload "$TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --clobber
+          n=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length')
+        fi
+        [ "$n" -gt 0 ] || { echo "::error::[publish-verify] 下载页仍无固件附件，拒绝发布空页面"; exit 1; }
+        echo "[publish-verify] ✅ $TAG 已发布，附件 $n 个："
+        gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
 
   cleanup:
     needs: publish

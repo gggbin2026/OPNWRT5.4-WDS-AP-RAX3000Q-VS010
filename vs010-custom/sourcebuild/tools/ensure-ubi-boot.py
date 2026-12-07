@@ -3,6 +3,9 @@
 # 上游 target/linux/ipq50xx/config-5.4 实证：L727 CONFIG_MTD_UBI=y / L729 CONFIG_MTD_UBI_BLOCK=y。
 # 但主线 drivers/mtd/ubi/block.c L577-580 明确「卷添加时不自动创建」，
 # 必须由 cmdline 的 ubi.block=0,1 显式创建 /dev/ubiblock0_1。
+# r31：上游原生 DTS（3000Q / ax3000）的 bootargs-append 没有 panic=0，
+#      但同样用 root=/dev/ubiblock0_1 起根；旧逻辑只认 panic=0 → 跳过 → 一样卡
+#      「Waiting for root device /dev/ubiblock0_1...」。补第二锚点，按文档验收「3 份」。
 # 🔴 仓库里三份 DTS 是 FROZEN54 冻结基线，本工具【绝不改仓库文件】，
 #    只在编译期给已注入 openwrt 源码树的 DTS 副本追加参数；幂等、永远 exit 0。
 import argparse,pathlib,sys,re
@@ -26,11 +29,22 @@ def patch_dts(d):
     for p in sorted(d.glob('ipq5000-*.dts')):
         t=p.read_text(errors='replace')
         if 'ubi.block=0,1' in t: continue
-        m=re.search(r'(bootargs-append\s*=\s*"[^"]*?panic=0)(";)',t)
+        m=re.search(r'(bootargs-append\s*=\s*")([^"]*)(";)',t)
         if not m:
-            print('::warning::[ubi-boot] %s 的 bootargs-append 找不到 panic=0 锚点，跳过注入'%p.name)
+            print('::warning::[ubi-boot] %s 缺 bootargs-append，跳过注入'%p.name)
             continue
-        p.write_text(t[:m.end(1)]+' ubi.block=0,1'+t[m.end(1):]); n+=1
+        val=m.group(2)
+        # ① FROZEN54 定制 DTS（VS010 / 3000D-CI）：文档口径，panic=0 后追加
+        if 'panic=0' in val:
+            newval=val.replace('panic=0','panic=0 ubi.block=0,1',1)
+        # ② r31：上游原生 DTS（3000Q / ax3000）无 panic=0，但同样以
+        #    root=/dev/ubiblock0_1 起根 → 不显式建块设备必卡。串尾追加同一参数。
+        elif 'root=/dev/ubiblock0_1' in val:
+            newval=val+' ubi.block=0,1'
+        else:
+            print('::warning::[ubi-boot] %s 的 bootargs-append 找不到 panic=0 / root=/dev/ubiblock0_1 锚点，跳过注入'%p.name)
+            continue
+        p.write_text(t[:m.start(2)]+newval+t[m.end(2):]); n+=1
     return n
 def main():
     ap=argparse.ArgumentParser(); ap.add_argument('--root',default='.'); a=ap.parse_args()

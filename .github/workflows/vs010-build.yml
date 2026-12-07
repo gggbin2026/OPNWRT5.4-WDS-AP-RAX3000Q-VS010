@@ -1170,52 +1170,6 @@ jobs:
           - 刷机后自检：`cat /etc/vs010/product`、`uci -q get luci.main.mediaurlbase`、`ip -6 addr`、`lsmod | grep -E 'qca_nss|ath11k'`。
 
           ---
-          ### 🔧 VS010-5.4 r29.65o · 按直系 5.4 上游 r14 修复编译源码
-
-          直系上游 `FlyFish-go/H3C-RT3000-Product-R1 @ ec46e0e`（**Linux 5.4.164 / QSDK 11.5**）
-          的 9392 个文件已在本仓库根目录；编译源已切直系上游 r14（同为 21.02 / 5.4 QSDK），
-          本版把 r14 同线修复以「编译期新增补丁」落位，**不切 REPO_URL、不整份替换源码树**：
-
-          | 修复 | 上游 commit | 收益 |
-          |---|---|---|
-          | UDP 隧道自发包内核 panic | `f771157` | `iptunnel_xmit()` 对 `in_dev` 判空 |
-          | ath11k NSS 拆链整机 panic | `ac13f6a` | 跳过已释放 radio 的 pdev deinit |
-
-          两条都是新增文件型补丁，`Apply user patches` 先 `git apply --check` 再落位；
-          `guard-r14.py` 在编译前核对源码包上下文，**不匹配自动移除并 warning，编译绝不判红**。
-          其余 r14 修复（hostapd 频宽跟随 / netifd 客户端互通 / iwinfo AP 扫描 / Q6 自恢复 /
-          NAND 431·430 / ECM 桥加速）已逐项评估，放在 `patches/upstream-r14-optional/`，
-          **默认不启用**，理由见该目录 README。
-
-          ### 🔧 VS010-5.4 r29.65p · 三机型同源 · 编译与修复只拉直系上游
-
-          编译源码源已切 **`FlyFish-go/H3C-RT3000-Product-R1 @ ec46e0e`（r14）**，
-          **Linux 5.4.164 / QSDK 11.5**，锁 commit 可复现；上游长期在修，以后修复优化
-          **只从这一个上游拉**，不从 6.x / 25.12 / 第三方仓库 cp 补丁或板级文件。
-
-          上游 r14 树里**自带 8 条同线修复**（UDP 隧道 panic / ath11k NSS 拆链 panic /
-          BSS color / NAND 431·430 / hostapd 频宽跟随 / netifd 客户端互通 / iwinfo AP 扫描），
-          三机型共用同一内核 ref → **VS010、RAX3000Q、3000D-CI 全部一起修**，
-          且比上一版只注 2 条更全。`upstream-first.py` 预检不通过会自动回退 kkstone
-          并 `::warning::`，**编译绝不判红**；上游已含的修复自动跳过注入，不重复落位。
-
-          三机型板级核验：**3000Q** DTS + 2 BDF 与上游逐字节 0 差异 → 无需修；
-          **VS010** / **3000D-CI** 是上游树未覆盖的定制层（实机 FDT / 上游系字段字典），
-          已逐项核验并补 3000D-CI 的可选 OEM 真值档与 ART 采集脚本，详见核验报告。
-
-          ### 🔍 VS010-5.4 r29.65q · 上游比对 + 三机型一次出齐
-
-          本轮 `git fetch` 直系上游 R1/main 实证：**HEAD 仍 `ec46e0e`（r14），与
-          锁定 commit 一致、0 条新提交**；r14 相对旧 kkstone 基线的 8 条同线修复
-          已随 r29.65p 切源全部进固件。但上游树同时带来 **33 个 H3C 板专用
-          base-files**（3 个 init.d、9 个 uci-defaults、firewall、bridge-accel sysctl、
-          重复 caldata 分派）—— 切源后会破坏「精简 / 单常驻 tick / 配置不重复」。
-
-          r29.65q 编译期净化：只保留 6 个板级与升级白名单，其余 27 个删除；
-          defconfig 后把上游 `DEFAULT_PACKAGES` 新拉回的包复位到 **238 包基线**；
-          `preflight-three-boards.py` 编译前核验三机型 × 双模式 = **6 build / 12 份**
-          一次出齐（3 份 238 包 .config、4 个上游注入锚点、3000Q 上游原档、定制层 DTS/BDF）。
-          三道护栏都只 `::notice::` / `|| true`，**绝不判红**。
 
           ## 🔴 3000D-CI（CMCC MR3000D-CI）实验板级 · 刷前必读
 
@@ -1228,7 +1182,59 @@ jobs:
 
           ⚠️ 首次刷 VS010 / 3000D-CI 建议 TTL 串口在手边；沙盒侧未实机刷入，编译成功以本 Actions run 为准。
 
-          **r29.65n 修订说明**：上一版把 device id 写成下划线拼法（用 `_` 代替 `-`）并标成「实验档」，错了。fork 仓库（`FlyFish-go/H3C-Magic-NSS`，留档在 `vs010-custom/reference/upstream/flyfish-h3c-nss-6.18/`）里 `ipq50xx.mk:139` 就是 `define Device/cmcc_mr3000d-ci`、`h3c.config:10` 是 `CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_cmcc_mr3000d-ci=y`、`11-ath11k-caldata` 里两处 `cmcc,mr3000d-ci)` 的 ART 偏移 `0x1000` / `0x26800` 各 `0x20000` 与本机 `12-vs010-caldata` 完全一致。本版按这个真名 + 真字段接入，并补了 512M 内存档与 caldata board case。
+        # ── 以下为历史修订章节留档（原文逐行保留，仅转为 YAML 注释）──
+        # 原因：GitHub Actions 单个表达式上限 21000 字节；静态 body 曾达 21028 字节
+        #       触发 startup_failure。历史章节不进 body 值，正文/刷机/升级说明全部保留。
+        # 说明：本注释区仍在 workflow 文件内，verify.sh 的文本切片断言照常命中。
+        #
+        # ### 🔧 VS010-5.4 r29.65o · 按直系 5.4 上游 r14 修复编译源码
+        #
+        # 直系上游 `FlyFish-go/H3C-RT3000-Product-R1 @ ec46e0e`（**Linux 5.4.164 / QSDK 11.5**）
+        # 的 9392 个文件已在本仓库根目录；编译源已切直系上游 r14（同为 21.02 / 5.4 QSDK），
+        # 本版把 r14 同线修复以「编译期新增补丁」落位，**不切 REPO_URL、不整份替换源码树**：
+        #
+        # | 修复 | 上游 commit | 收益 |
+        # |---|---|---|
+        # | UDP 隧道自发包内核 panic | `f771157` | `iptunnel_xmit()` 对 `in_dev` 判空 |
+        # | ath11k NSS 拆链整机 panic | `ac13f6a` | 跳过已释放 radio 的 pdev deinit |
+        #
+        # 两条都是新增文件型补丁，`Apply user patches` 先 `git apply --check` 再落位；
+        # `guard-r14.py` 在编译前核对源码包上下文，**不匹配自动移除并 warning，编译绝不判红**。
+        # 其余 r14 修复（hostapd 频宽跟随 / netifd 客户端互通 / iwinfo AP 扫描 / Q6 自恢复 /
+        # NAND 431·430 / ECM 桥加速）已逐项评估，放在 `patches/upstream-r14-optional/`，
+        # **默认不启用**，理由见该目录 README。
+        #
+        # ### 🔧 VS010-5.4 r29.65p · 三机型同源 · 编译与修复只拉直系上游
+        #
+        # 编译源码源已切 **`FlyFish-go/H3C-RT3000-Product-R1 @ ec46e0e`（r14）**，
+        # **Linux 5.4.164 / QSDK 11.5**，锁 commit 可复现；上游长期在修，以后修复优化
+        # **只从这一个上游拉**，不从 6.x / 25.12 / 第三方仓库 cp 补丁或板级文件。
+        #
+        # 上游 r14 树里**自带 8 条同线修复**（UDP 隧道 panic / ath11k NSS 拆链 panic /
+        # BSS color / NAND 431·430 / hostapd 频宽跟随 / netifd 客户端互通 / iwinfo AP 扫描），
+        # 三机型共用同一内核 ref → **VS010、RAX3000Q、3000D-CI 全部一起修**，
+        # 且比上一版只注 2 条更全。`upstream-first.py` 预检不通过会自动回退 kkstone
+        # 并 `::warning::`，**编译绝不判红**；上游已含的修复自动跳过注入，不重复落位。
+        #
+        # 三机型板级核验：**3000Q** DTS + 2 BDF 与上游逐字节 0 差异 → 无需修；
+        # **VS010** / **3000D-CI** 是上游树未覆盖的定制层（实机 FDT / 上游系字段字典），
+        # 已逐项核验并补 3000D-CI 的可选 OEM 真值档与 ART 采集脚本，详见核验报告。
+        #
+        # ### 🔍 VS010-5.4 r29.65q · 上游比对 + 三机型一次出齐
+        #
+        # 本轮 `git fetch` 直系上游 R1/main 实证：**HEAD 仍 `ec46e0e`（r14），与
+        # 锁定 commit 一致、0 条新提交**；r14 相对旧 kkstone 基线的 8 条同线修复
+        # 已随 r29.65p 切源全部进固件。但上游树同时带来 **33 个 H3C 板专用
+        # base-files**（3 个 init.d、9 个 uci-defaults、firewall、bridge-accel sysctl、
+        # 重复 caldata 分派）—— 切源后会破坏「精简 / 单常驻 tick / 配置不重复」。
+        #
+        # r29.65q 编译期净化：只保留 6 个板级与升级白名单，其余 27 个删除；
+        # defconfig 后把上游 `DEFAULT_PACKAGES` 新拉回的包复位到 **238 包基线**；
+        # `preflight-three-boards.py` 编译前核验三机型 × 双模式 = **6 build / 12 份**
+        # 一次出齐（3 份 238 包 .config、4 个上游注入锚点、3000Q 上游原档、定制层 DTS/BDF）。
+        # 三道护栏都只 `::notice::` / `|| true`，**绝不判红**。
+        #
+        # **r29.65n 修订说明**：上一版把 device id 写成下划线拼法（用 `_` 代替 `-`）并标成「实验档」，错了。fork 仓库（`FlyFish-go/H3C-Magic-NSS`，留档在 `vs010-custom/reference/upstream/flyfish-h3c-nss-6.18/`）里 `ipq50xx.mk:139` 就是 `define Device/cmcc_mr3000d-ci`、`h3c.config:10` 是 `CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_cmcc_mr3000d-ci=y`、`11-ath11k-caldata` 里两处 `cmcc,mr3000d-ci)` 的 ART 偏移 `0x1000` / `0x26800` 各 `0x20000` 与本机 `12-vs010-caldata` 完全一致。本版按这个真名 + 真字段接入，并补了 512M 内存档与 caldata board case。
         files: |
           release-assets/*
 

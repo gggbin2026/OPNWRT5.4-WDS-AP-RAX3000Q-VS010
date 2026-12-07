@@ -7188,7 +7188,7 @@ P=S/'patches'
 root_meta=sorted(P.glob('VS010-5.4-r14-*.patch'))
 assert len(root_meta)==2,'根目录应恰好 2 个 r14 补丁'
 all_meta=list(P.rglob('*.patch'))
-assert len(all_meta)==2+5,'可选集 5 个 .patch + 默认 2 个 = 7（子目录不被根 glob 扫到）'
+assert len(all_meta)==3+5,'可选集 5 个 .patch + 默认 2 个 r14 + r30 三机型 sysupgrade 1 个 = 8（子目录不被根 glob 扫到）'
 # ① 元补丁真跑：临时 git 树 git apply --check / apply / 路径 / 内容
 T=pathlib.Path(tempfile.mkdtemp()); (T/'target/linux/ipq50xx/patches').mkdir(parents=True)
 (T/'package/kernel/mac80211/patches/all-ipq50xx').mkdir(parents=True)

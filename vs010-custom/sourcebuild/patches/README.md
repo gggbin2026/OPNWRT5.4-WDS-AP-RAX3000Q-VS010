@@ -1,9 +1,7 @@
 # 编译期补丁目录（NAND / 板级修复等）
 
-> **r30 现状**：本目录 3 个 `.patch` —— 2 个直系 5.4 上游 r14 的同线修复（非 NAND），
-> 加 1 个 `VS010-5.4-r30-sysupgrade-three-boards.patch`（三机型 `platform.sh` 系统内升级支持，
-> 修改上游已有文件，不会被 `upstream-first.py --dedup` 跳过）。可选评估集在
-> `upstream-r14-optional/`（子目录不自动应用）。**当前固件对 SPI-NAND / QPIC 的支持来自
+> **r29.65o 现状：本目录 2 个 `.patch` 是直系 5.4 上游 r14 的同线修复（非 NAND）；
+> **NAND 补丁尚未加入**。可选评估集在 `upstream-r14-optional/`（子目录不自动应用）。**当前固件对 SPI-NAND / QPIC 的支持来自
 > `kkstone/immortalwrt-ipq50xx @ openwrt-21.02` 源码树自带的
 > `&qpic_nand` DTS 节点、`qcom,smem-part` 分区（由 U-Boot 经 MIBIB 填充），
 > 以及实机备份里的 `0:TRAINING` 数据（只备份、不写入）。

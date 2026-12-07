@@ -125,14 +125,17 @@ jobs:
         rs = [r for r in d.get('workflow_runs', [])
               if r.get('status') == 'completed' and r['id'] != cur]
         rs.sort(key=lambda r: r.get('created_at', ''), reverse=True)
-        drop = rs[KEEP:]
+        # ★ r30：KEEP 是「页面上总共要留几条」，当前 run 占 1 条 →
+        #   历史 completed 只留 KEEP-1 条，避免编译完成后又变 KEEP+1 条。
+        keep_history = max(0, KEEP - 1)
+        drop = rs[keep_history:]
         for r in drop:
             print('[meta] 删除旧 run #%s (%s)' % (r['run_number'], r['id']))
             subprocess.run(['gh', 'api', '--method', 'DELETE',
                             'repos/' + os.environ['GITHUB_REPOSITORY'] + '/actions/runs/' + str(r['id'])],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        print('[meta] 保留最近 %d 条历史 run，删除 %d 条（当前 run 自动保留）'
-              % (min(KEEP, len(rs)), len(drop)))
+        print('[meta] 页面共保留 %d 条（含当前 run）：历史留 %d 条，删除 %d 条'
+              % (min(KEEP, keep_history + 1), min(keep_history, len(rs)), len(drop)))
         PY
     # ★ r29.65s：以后每次修复 / 编译前，先和直系上游比对；有修复先落地再编译。
     #   白名单修复列入报告待接入；板级/DTS/BDF/config 一律只报告（保护 FROZEN54）。

@@ -119,7 +119,7 @@ fi
 WTJSON=$(printf '{"c":%s,"has":%s,"src":"%s","zones":%s}' \
   "$(num "$WIFI_T")" "$WIFI_HAS" "$(jesc "$WIFI_TSRC")" "$(num "$WIFI_TZ")")
 
-printf '{"ok":1,"links":[%s],"wifi_temp":%s,"net":{"admin_ip":"%s","proto":"%s","link_local":"%s","bridge":{"name":"%s","members":"%s","stp":"%s"},"dhcp_server":"%s","gateway":"%s","dns":"%s","host":"%s","board":"%s","mode":"%s","role":"%s","ipv6":"%s","firewall":"%s","snooping":"%s","phy_speed":"%s","phy_dev":"%s","mac":"%s","mac_src":"%s"}}' \
+printf '{"ok":1,"links":[%s],"wifi_temp":%s,"net":{"admin_ip":"%s","proto":"%s","link_local":"%s","bridge":{"name":"%s","members":"%s","stp":"%s"},"dhcp_server":"%s","gateway":"%s","dns":"%s","host":"%s","board":"%s","mode":"%s","role":"%s","ipv6":"%s","firewall":"%s","snooping":"%s","phy_speed":"%s","phy_dev":"%s","mac":"%s","mac_src":"%s","mgmt_entry":"%s"}}' \
   "$LINKS" "$WTJSON" \
   "$(jesc "$ADMIN_IP")" "$(jesc "$PROTO")" "$(jesc "$LINK_LOCAL")" \
   "$BR_NAME" "$(jesc "$BR_MEM")" "$(jesc "$BR_STP")" \
@@ -127,4 +127,5 @@ printf '{"ok":1,"links":[%s],"wifi_temp":%s,"net":{"admin_ip":"%s","proto":"%s",
   "$(jesc "$HOST")" "$(jesc "$BOARD")" "$(jesc "$MODE")" "$(jesc "$ROLE")" \
   "$(jesc "$IPV6")" "$(jesc "$FW")" "$(jesc "$SNOOP")" \
   "$(num "$PHYS")" "$(jesc "$PHYDEV")" "$(jesc "$MAC")" \
-  "ART → sysfs（驱动按本机 ART 生成，零手写）"
+  "ART → sysfs（驱动按本机 ART 生成，零手写）" \
+  "$(jesc "$(uci -q get network.lan.ipaddr 2>/dev/null || echo 172.10.10.241)")"

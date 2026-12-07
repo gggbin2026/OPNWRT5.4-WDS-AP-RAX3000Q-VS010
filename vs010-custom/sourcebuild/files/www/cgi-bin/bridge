@@ -107,7 +107,7 @@ v=$(get_conf ADMIN_IP);       [ -n "$v" ] && ADMIN_IP="$v"
 # 距离估算用的两个可调假设（不填走保守默认值）
 v=$(get_conf RF_TXPOWER);      case "$v" in ''|*[!0-9]*) ;; *) [ "$v" -le 40 ] && RF_TXPOWER="$v" ;; esac
 v=$(get_conf RF_ANT_GAIN);     case "$v" in ''|*[!0-9]*) ;; *) [ "$v" -le 15 ] && RF_ANT_GAIN="$v" ;; esac
-: "${RF_TXPOWER:=20}"; : "${RF_ANT_GAIN:=3}"
+: "${RF_TXPOWER:=28}"  # r29.65al：与 65ai 出厂 28 dBm 一致（旧值 20 会让界面显示假功率）; : "${RF_ANT_GAIN:=3}"
 
 # ── 小工具 ──────────────────────────────────────────────────────
 jesc() {  # JSON 字符串转义
@@ -418,7 +418,7 @@ fi
 RF_CALC=$(awk -v s="$SIG" -v n="$NOISE" -v f="$FREQ" -v tp="$TXPWR" \
               -v g="$ANT" -v has="$HAS_SIG" 'BEGIN{
   if(f<1000||f>10000) f=5180;
-  if(tp<0||tp>40) tp=20;
+  if(tp<0||tp>40) tp=28;
   if(g<0||g>15) g=3;
   snr=s-n; if(snr<0) snr=0;
   q=int(2*(s+100)+0.5); if(q<0) q=0; if(q>100) q=100;

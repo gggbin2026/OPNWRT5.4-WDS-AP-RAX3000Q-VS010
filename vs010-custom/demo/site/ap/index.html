@@ -25,6 +25,12 @@ h2{font-size:15px;margin:22px 0 10px;color:var(--dim);letter-spacing:.5px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(268px,1fr));gap:12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:12px 14px;border-left:3px solid var(--accent)}
 .card.up{border-left-color:var(--ok)}.card.warn{border-left-color:var(--warn)}.card.na{border-left-color:#4a5b73}
+/* ★ r29.64q：实时流量三卡（总 / 下载 / 上传），单位大写 MB/s */
+.rateGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rateGrid>div{background:var(--card2,#16283f);border:1px solid var(--line,#263a55);border-radius:9px;padding:9px 5px;text-align:center;min-width:0}
+.rateGrid i{display:block;font-size:11px;color:var(--dim,#8fa3bd);font-style:normal;margin-bottom:6px;white-space:nowrap}
+.rateGrid b{display:block;font-size:13px;font-weight:800;letter-spacing:.2px;white-space:nowrap;color:var(--ok,#3ddc97)}
+
 .ct{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px}
 .cn{font-weight:700;font-size:14px}
 .dot{font-size:11px;border-radius:999px;padding:2px 9px;background:#243a52;color:#cbd9ea}
@@ -145,8 +151,9 @@ a.btn:active,button.btn:active{transform:translateY(1px)}
   <script src="../vs010-ubnt-skin.js"></script>
 <script src="../vs010-linkcard.js"></script>
 <script>
-/* 演示用：把 CGI 请求映射到内置样例数据，页面本身零改动 */
+/* 演示用：把 CGI 请求映射到内置样例数据，页面本身零改动（r29.65al 同步真实出厂值） */
 (function(){
+  var DATA={"mode": {"ok": 1, "mode": "ap", "radios": 2, "bdf": 2, "model": "cucc_vs010 / VS010", "kernel": "5.4.164", "mem_avail": 236, "mem_total": 512, "ssid": "AP"}, "state": {"ap_ssid": "AP", "ap_key": "AP123456", "wds_ssid": "WDS-Z", "wds_key": "WDS123456", "ch5g": "auto", "ch24g": "auto", "htmode": "HT160", "ht24": "HT40", "txpower": "28", "wmm": "1", "mumimo": "1", "weak_rssi": "-70", "weak_timeout": "10", "mgmt_ip": "172.10.10.241", "mgmt_mask": "255.255.252.0", "stp": "0", "ntp_server": "172.10.10.254", "ntp_interval": "300", "theme": "vs010-ubnt", "ok": 1, "mode": "ap", "role": "ap", "ip": "172.10.10.241", "ap2_ssid": "", "ap2_key": "", "ap5_ssid": "", "ap5_key": "", "peer_ssid": "", "peer_key": "", "peer_bssid": "", "hostname": "AP", "defaults": {"ap_ssid": "AP", "ap_key": "AP123456", "wds_ssid": "WDS-Z", "wds_key": "WDS123456", "ch5g": "auto", "ch24g": "auto", "htmode": "HT160", "ht24": "HT40", "txpower": "28", "wmm": "1", "mumimo": "1", "weak_rssi": "-70", "weak_timeout": "10", "mgmt_ip": "172.10.10.241", "mgmt_mask": "255.255.252.0", "stp": "0", "ntp_server": "172.10.10.254", "ntp_interval": "300", "theme": "vs010-ubnt"}}, "links": {"ok": 1, "links": [{"lan": "内网LAN1", "if": "eth0", "speed": 1000, "duplex": "full", "src": "phy"}, {"lan": "内网LAN2", "if": "eth1", "speed": 1000, "duplex": "full", "src": "phy"}], "wifi_temp": {"c": 46, "has": true, "src": "ath11k phy0 thermal"}, "net": {"admin_ip": "172.10.10.241", "proto": "static", "link_local": "169.254.240.1/16", "bridge": {"name": "br-lan", "members": "eth0 eth1", "stp": "0"}, "dhcp_server": "off", "gateway": "172.10.8.1", "dns": "172.10.8.1", "firewall": "已彻底关闭", "ipv6": "0", "mode": "ap", "host": "WDS-Z", "board": "cucc_vs010", "role": "ap", "mgmt_entry": "172.10.10.241"}}, "bridge": {"ok": 1, "refresh": 10, "host": "WDS-Z", "model": "cucc_vs010 / VS010", "admin_ip": "172.10.10.241", "uptime": "2 天 04:17", "time": "2026-12-06 15:42:08", "time_synced": true, "sys": {"cpu_usage_pct": 18, "mem_used_pct": 42, "temp_has": true, "temp_c": 54, "cpu_has_freq": true, "cpu_mhz": 864, "cpu_mhz_min": 216, "cpu_mhz_max": 864, "cpu_cores": 2, "load1": 0.12, "load5": 0.18, "load15": 0.15, "mem_has": true, "mem_avail": "236 MB", "mem_avail_kb": 241664, "mem_total": "512 MB", "mem_used": "276 MB", "swap_total_kb": 0, "wifi_temp_c": "46 °C"}, "bridge": {"name": "br-lan", "members": "eth0 eth1", "stp": "0"}, "wds": {"role": "ap", "iface": "ath1", "mode": "ap/wds", "ssid": "WDS-Z", "peer_mac": "aa:bb:cc:dd:ee:ff", "peer_ip": "172.10.10.242", "peer_ping_ok": true, "associated": true}, "rf": {"has_signal": true, "signal": -52, "quality_pct": 84, "quality": "优", "signal_avg": -53, "noise": -96, "snr": 43, "link_budget_db": 21, "dist_text": "约 12 m", "dist_note": "信号良好", "tx_mbps": 866, "rx_mbps": 780, "width": "160 MHz", "mcs": "11", "channel": "36", "freq": 5180, "txpower": 28, "tx_packets": 12093, "retry_pct": 1.2, "retries": 145, "failed": 2, "inactive_ms": 120}, "stations": [], "diag": {"phy_count": 2, "phy_list": "phy0 / phy1", "modules": "ath11k / qca-nss-dp", "dt_board_id": "0x24 / 0x60", "dt_bdf_addr": "0x1000 / 0x26800", "role": "ap", "role_note": "WDS 主", "hint": "BDF 来自本机 ART", "dmesg": "ath11k: board-2.bin loaded"}, "accel": {"state": "未启用", "nss_drv": 1, "qca_wifi": 1, "ath11k": 1, "hint": "纯二层桥不做三层转发", "modules": "qca-nss-dp", "rules": "0", "dmesg": "ok"}, "switch": {"dev": "switch0", "type": "QCA8337"}, "build": "5.4-r29.65al-20261206", "gateway": "172.10.8.1", "dns": "172.10.8.1", "board": "cucc_vs010", "notes": ["WDS 主 / 客户端两端都绝不能开 DHCP 服务端", "只读状态无需登录；修改配置需登录"]}, "ap": {"ok": 1, "model": "cucc_vs010 / VS010", "admin_ip": "172.10.10.241", "uptime": "1 天 09:33", "time": "2026-12-06 15:42:08", "sys": {"cpu_usage_pct": 18, "mem_used_pct": 42, "temp_has": true, "temp_c": 54, "cpu_has_freq": true, "cpu_mhz": 864, "cpu_mhz_min": 216, "cpu_mhz_max": 864, "cpu_cores": 2, "load1": 0.12, "load5": 0.18, "load15": 0.15, "mem_has": true, "mem_avail": "236 MB", "mem_avail_kb": 241664, "mem_total": "512 MB", "mem_used": "276 MB", "swap_total_kb": 0, "wifi_temp_c": "46 °C"}, "build": "5.4-r29.65al-20261206", "radios": [{"band": "2.4G", "ssid": "AP-2G", "channel": "auto", "htmode": "HT40", "txpower": 28, "clients": [{"mac": "aa:bb:cc:11:22:33", "signal": -48, "pct": 88}]}, {"band": "5G", "ssid": "AP-5G", "channel": "36", "htmode": "HT160", "txpower": 28, "clients": [{"mac": "aa:bb:cc:44:55:66", "signal": -55, "pct": 76}]}], "guard": {"enabled": true, "mode": "kick", "rssi": -70, "timeout": 10, "log": "弱信号剔除守护运行中"}, "bdf": {"board_id": "0x24 / 0x60", "file": "board-2.bin", "size": "131156 B", "hint": "本机 ART 校准"}, "accel": {"state": "未启用", "hint": "哑 AP 不做三层转发"}, "dhcp_server": "off", "gateway": "172.10.8.1", "dns": "172.10.8.1", "ipv6": "0", "firewall": "已彻底关闭", "host": "AP", "board": "cucc_vs010", "proto": "static", "link_local": "169.254.240.1/16", "bridge": {"name": "br-lan", "members": "eth0 eth1", "stp": "0"}}};
   window.fetch=function(url,opt){
     url=String(url||''); var d;
     if(url.indexOf('/cgi-bin/vs010?')>=0) d=DATA.mode||{ok:1,mode:'wds'};
@@ -163,7 +170,7 @@ a.btn:active,button.btn:active{transform:translateY(1px)}
 })();
 </script></head>
 <body>
-<div style="position:sticky;top:0;z-index:999;background:#7a5cf0;color:#fff;padding:6px 12px;font-size:12px;text-align:center">🎬 r28 界面演示 · 内置样例数据（非真实设备）</div>
+<div style="position:sticky;top:0;z-index:999;background:#7a5cf0;color:#fff;padding:6px 12px;font-size:12px;text-align:center">🎬 r29.65al 界面演示 · 内置样例数据（非真实设备）· 与当前编译树逐字同步</div>
 <div class="wrap">
 
 <header>
@@ -172,7 +179,7 @@ a.btn:active,button.btn:active{transform:translateY(1px)}
   <div class="meta">型号 <b id="model">—</b>　管理 <b id="admin_ip">172.10.10.241</b>　运行 <b id="up">—</b>　<span id="clock">—</span></div>
   <div class="hdrActions">
   <a class="btn" id="refresh">立即刷新</a>
-  <a class="advBtn adv" href="/cgi-bin/luci/" id="luci" title="进 OpenWrt / LuCI 后台（未登录会先跳登录页）"><i></i>高级设置后台</a>
+  <a class="advBtn adv" href="/cgi-bin/luci/" target="_top" id="luci" title="进独立的 OpenWrt / LuCI 后台（未登录会先跳登录页）"><i></i>高级设置后台</a>
   </div>
 </header>
 
@@ -240,11 +247,30 @@ a.btn:active,button.btn:active{transform:translateY(1px)}
 <div id="vs010-linkcard"></div>
 <h2>常用设置控制台 · SETUP（需登录；模式 / WDS / AP 无线 / 射频 / 网络 / 维护 全在这）</h2>
 <div class="card" id="vs010-setup" data-mode="ap" style="padding:14px"><div class="empty">读取中…</div></div>
-<div class="cmd" style="color:#ff7b7b;text-decoration:underline;font-weight:700">🔴 WDS 网桥主 / 客户端两端硬禁止 DHCP 服务端；AP 模式可在「⑥ DHCP 服务」开启，内网始终只允许一台 DHCP</div>
+<div class="cmd" style="color:#ff7b7b;text-decoration:underline;font-weight:700">🔴 本机 DHCP 服务端在 AP、WDS 全模式永久关闭；内网只允许上级一台 DHCP（本机可作为 DHCP 客户端自动获取地址）</div>
 
 <h2>网络与本机 · NETWORK</h2>
+<div class="card" id="rateCard" style="border-left-color:#6ea8fe;margin:0 0 10px">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:9px">
+    <span style="font-size:15px;font-weight:700">📊 实时流量 · TRAFFIC</span>
+    <span id="rateDot" style="font-size:11px;color:var(--dim,#8fa3bd)">读取中…</span>
+  </div>
+  <div class="rateGrid">
+    <div><i>当前总速率</i><b id="rateTotal">— MB/s</b></div>
+    <div><i>下载速率 ↓</i><b id="rateDown">— MB/s</b></div>
+    <div><i>上传速率 ↑</i><b id="rateUp">— MB/s</b></div>
+  </div>
+  <div style="margin-top:9px;font-size:11px;color:var(--dim,#8fa3bd);line-height:1.5">
+    br-lan 累计字节差 / 3 秒采样 · 单位 <b style="color:var(--txt,#e8eef7)">MB/s</b>（大写 MB）· 切到后台自动暂停
+  </div>
+</div>
 <div class="grid" id="netgrid"></div>
 <div class="netSub" id="portStatus">🟢 网口状态 · PORT STATUS · 读取中…</div>
+<div class="hint" style="margin:6px 0;line-height:1.65">
+  <b>网口</b>：四个 RJ45 <b>全部桥进 br-lan</b>，含靠电源第 1 / 第 2 个，任意口都能插（board.d <code>1:wan</code> 冻结基线不动，原 WAN 物理口由开机脚本软件入桥）。若某口异常，写 <code>/etc/vs010/lan4=0</code> 可关闭该入桥。<br>
+  <b>5.8G</b>：Wi-Fi 6 <b>AX · HE160 / 160MHz</b>（QSDK <code>11axa + HT160</code>）；<b>2.4G</b>：<code>11axg + HT40</code>，20/40MHz 共存。<br>🔴 旧固件的 LuCI 默认显示「N / 20·40MHz」是 uci 里 <code>hwmode</code> 真值还是 <code>11ng/11na</code>（配置没注入，不是显示误读）；本版出厂即归一为 AX，想降级可在高级后台无线页手动改。<br>
+  <b>LED 事件</b>：系统 → LED 配置已登记「系统就绪·绿 / WIFI·LAN 活动·黄」。<b>默认档</b>绿灯常亮 + 有流量时黄灯随 <code>br-lan</code> 收发闪（内核 netdev，零常驻）；想要<b>真·绿↔黄交替</b>（≈2.5Hz，单 sh 守护、空闲 1s 低频）：<code>touch /etc/vs010/led_alternate &amp;&amp; /etc/init.d/vs010-led restart</code>，删掉该文件即回默认档。
+</div>
 <div class="card" id="links" style="margin-top:4px"><div class="empty">读取中…</div></div>
 <h2>无线射频 · RADIO（两个都是普通 AP，无 WDS）</h2>
 <div class="grid" id="radios"></div>
@@ -393,13 +419,14 @@ function sigRow(st){var p=Number(st.pct)||0,c=st.color||sigColor(p),lv=st.level|
   return '<div class="sigrow"><span class="mc">'+esc(st.mac||'—')+'</span><span class="sb"><div class="sigbar"><i style="width:'+p+'%;background:'+c+'"></i></div></span><span class="pv">'+p+'%</span><span class="lv" style="background:'+c+'">'+esc(lv)+'</span><span style="font-size:11.5px;color:var(--dim)">'+esc((st.rssi!==undefined&&st.rssi!=='')?st.rssi+' dBm':'')+'</span></div>';}
 function drawRadios(rs){
   $('radios').innerHTML='';
-  (rs&&rs.length?rs:[{dev:'wlan0',ssid:'NwrtAP-2G',channel:'1',htmode:'HE40',present:'0',clients:'0',client_list:[]},
-                     {dev:'wlan1',ssid:'NwrtAP-5G',channel:'36',htmode:'HE160',present:'0',clients:'0',client_list:[]}]).forEach(function(r){
+  // r29.63：出厂 SSID 随模式（AP 模式 AP / WDS 模式 WDS-Z），旧演示 SSID 已废除
+  (rs&&rs.length?rs:[{dev:'wlan0',ssid:'AP',channel:'1',htmode:'HE40',present:'0',clients:'0',client_list:[]},
+                     {dev:'wlan1',ssid:'AP',channel:'36',htmode:'HE160',present:'0',clients:'0',client_list:[]}]).forEach(function(r){
     var present=String(r.present)==='1';
     var d=document.createElement('div');d.className='card '+(present?'up':'na');
     d.innerHTML='<div class="ct"><span class="cn">'+esc(r.dev)+' · '+esc(r.ssid)+'</span><span class="dot '+(present?'up':'na')+'">'+(present?'已起射频':'未注册')+'</span></div>'+
       '<div class="kv"><span>模式</span><span>普通 AP（无 WDS）</span><span>SSID</span><span>'+esc(r.ssid)+'</span>'+
-      '<span>密码</span><span>admin12345</span><span>信道</span><span>ch'+esc(r.channel)+' · '+esc(r.htmode)+' · CN</span>'+
+      '<span>密码</span><span>'+esc(r.key||'见常用设置')+'</span><span>信道</span><span>ch'+esc(r.channel)+' · '+esc(r.htmode)+' · CN</span>'+
       '<span>桥接</span><span>lan → br-lan</span><span>关联终端</span><span><b>'+esc(r.clients)+'</b> 个</span></div>';
     $('radios').appendChild(d);
   });
@@ -418,7 +445,7 @@ function drawClients(rs,j){
     });
   });
   $('clients').innerHTML=n? '<table><tr><th>射频 / SSID</th><th>MAC</th><th>对端信号强度</th><th>TX 速率</th><th>RX 速率</th></tr>'+rows+'</table>'
-    : '<div class="empty">当前没有无线终端关联。用手机搜 <code>NwrtAP-2G</code> / <code>NwrtAP-5G</code>（密码 admin12345）连上后这里会实时列出。</div>';
+    : '<div class="empty">当前没有无线终端关联。用手机搜 <code>AP</code>（WDS 模式为 <code>WDS-Z</code>）连上后这里会实时列出；密码见「常用设置」。</div>';
   $('cliLegend').innerHTML=sigLegend();
   $('pctNote').textContent=j.pct_note||'—';
 }
@@ -613,7 +640,41 @@ function load(){
 }
 $('luci').href='/cgi-bin/luci/';
 $('refresh').onclick=function(e){e.preventDefault();load()};
-load();setInterval(load,20000);
+load();setInterval(function(){if(!document.hidden) load();},30000);
+
+/* ★ r29.64q：实时流量 —— 复用同一 CGI 的 ?net=1 极简分支，前端两次采样做差。
+   零新增常驻 / 零新增包 / 零新增文件；3 秒采样，后台暂停，pagehide 注销。 */
+(function(){
+  var prev=null, timer=null, C='apstatus';
+  function fmt(v){ return (v/1048576).toFixed(2)+' MB/s'; }
+  function set(id,v){ var e=document.getElementById(id); if(e) e.textContent=v; }
+  function once(){
+    var urls=['../cgi-bin/'+C+'?net=1&_='+Date.now(),'/cgi-bin/'+C+'?net=1&_='+Date.now()], i=0;
+    function next(){
+      if(i>=urls.length){ set('rateDot','离线'); return; }
+      fetch(urls[i++],{cache:'no-store',credentials:'same-origin'})
+        .then(function(r){ if(!r.ok) throw 0; return r.json(); })
+        .then(function(j){
+          if(!j||!j.ok) throw 0;
+          if(prev){
+            var dt=j.ts-prev.ts;
+            if(dt>0 && dt<120){
+              var dr=Math.max(0,(j.rx-prev.rx)/dt), du=Math.max(0,(j.tx-prev.tx)/dt);
+              set('rateTotal',fmt(dr+du)); set('rateDown',fmt(dr)); set('rateUp',fmt(du));
+              set('rateDot','● 实时');
+            }
+          }
+          prev={rx:j.rx,tx:j.tx,ts:j.ts};
+        }).catch(next);
+    }
+    next();
+  }
+  function start(){ if(timer||document.hidden) return; once(); timer=setInterval(once,3000); }
+  function stop(){ if(timer){ clearInterval(timer); timer=null; } prev=null; set('rateDot','已暂停'); }
+  document.addEventListener('visibilitychange',function(){ document.hidden?stop():start(); });
+  window.addEventListener('pagehide',stop);
+  start();
+})();
 </script>
 <script>
 /* r27 常用设置控制台：网桥页 / AP 页 / LuCI「常用设置」页共用。
@@ -626,13 +687,11 @@ load();setInterval(load,20000);
   var K=['mode','role','ap_ssid','ap_key','ap2_ssid','ap2_key','ap5_ssid','ap5_key',
          'wds_ssid','wds_key','peer_ssid','peer_key','peer_bssid',
          'ch5g','ch24g','htmode','ht24','txpower','wmm','mumimo','weak_rssi','weak_timeout',
-         'mgmt_ip','mgmt_mask','hostname','ntp_server','ntp_interval','theme',
-           'dhcp_enabled','dhcp_start','dhcp_limit','dhcp_leasetime'];
+         'mgmt_ip','mgmt_mask','mgmt_proto','hostname','ntp_server','ntp_interval','theme'];
   var D={ap_ssid:'AP',ap_key:'AP123456',wds_ssid:'WDS-Z',wds_key:'WDS123456',
-         ch5g:'auto',ch24g:'auto',htmode:'HT160',ht24:'HT40',txpower:'auto',wmm:'1',mumimo:'1',
+         ch5g:'auto',ch24g:'auto',htmode:'HT160',ht24:'HT40',txpower:'28',wmm:'1',mumimo:'1',
          weak_rssi:'-70',weak_timeout:'10',mgmt_mask:'255.255.252.0',
-         ntp_server:'172.10.10.254',ntp_interval:'300',theme:'ubnt',
-           dhcp_enabled:'0',dhcp_start:'172.10.10.50',dhcp_limit:'200',dhcp_leasetime:'12h'};
+         ntp_server:'172.10.10.254',ntp_interval:'300',theme:'ubnt'};
   var box=document.getElementById('vs010-setup'); if(!box) return;
   var PAGE=box.getAttribute('data-mode')||'auto';
   var MODE='wds', ROLE='ap', AUTH=false, ST={}, SCAN=[], SYS={};
@@ -850,7 +909,7 @@ load();setInterval(load,20000);
       ? '⚠ <b>当前是 WDS 网桥模式</b>：5G 只跑 WDS 回程单 VAP、2.4G 已关闭（仅 5G 桥接），手机/电脑搜不到普通 SSID 属设计如此；要普通 WiFi 请把 ① 拨到「AP 模式」并保存。'
       : '✅ 当前是 AP 模式：2.4G / 5G 按 ③ 填的 SSID 广播；搜不到就点下面「📡 无线 / BDF 诊断」。';
     if(typeof rad==='number'&&rad===0){
-      note+=' 🛡 已装 wifi reload 守卫：射频未就绪时点保存只写配置、不触发 Q6 重解析 BDF（不会因此重启）。';
+      note+=' 🛡 已装无线重载守卫：射频未就绪时点保存只写配置、不触发 Q6 重解析 BDF（不会因此重启）。';
       note+=' 🔴 ath11k / cnss2 未注册：点「📡 无线 / BDF 诊断」看 board-2.bin、qmi-board-id 与 Q6 状态；跨机型刷机（如 RAX3000Q 固件刷到 VS010）也会因 BDF / ART 不匹配导致无线起不来。';
     }
     return '<div class="sysBar"><span class="sysChip '+rc+'">'+rt+'</span>'
@@ -912,7 +971,7 @@ load();setInterval(load,20000);
 
     h+=sec('③ AP 无线名称与密码','2.4G / 5G 可各自独立；留空则用统一值',
       '<div id="sec_ap"><div class="row">'
-      +f('ap_ssid','统一 SSID','出厂按模式：AP 模式 AP / WDS 模式 WDS-Z（主客同名）','','text').replace('value=""','value="'+esc(v('ap_ssid'))+'"')
+      +f('ap_ssid','统一 SSID','出厂按模式：AP 模式 AP、WDS 模式 WDS-Z（主客同名）','','text').replace('value=""','value="'+esc(v('ap_ssid'))+'"')
       +f('ap_key','统一密码','8–63 字节 / 默认 AP123456','','text').replace('value=""','value="'+esc(v('ap_key'))+'"')+'</div>'
       +'<div class="row">'
       +f('ap2_ssid','2.4G SSID（独立）','留空 = 用统一 SSID','','text').replace('value=""','value="'+esc(v('ap2_ssid'))+'"')
@@ -931,7 +990,7 @@ load();setInterval(load,20000);
           [['HT40','HT40 · 20/40MHz 共存'],['HT20','HT20 · 仅 20MHz']],v('ht24'))
       +'</div><div class="row">'
       +'</div><div class="row">'
-      +f('txpower','发射功率','auto 或 1–30 dBm','','text').replace('value=""','value="'+esc(v('txpower'))+'"')
+      +f('txpower','发射功率','出厂 28 dBm · 可填 1–30 或 auto','','text').replace('value=""','value="'+esc(v('txpower'))+'"')
       +f('weak_rssi','SSID 信号剔除值','低于此值剔除，-100…-30 dBm','','text').replace('value=""','value="'+esc(v('weak_rssi'))+'"')
       +f('weak_timeout','最低连接保持时间','弱信号持续多少秒拒绝连接，1–60','','text').replace('value=""','value="'+esc(v('weak_timeout'))+'"')
       +'</div><div class="row">'
@@ -941,30 +1000,33 @@ load();setInterval(load,20000);
 
     h+=sec('⑤ 网络与本机','管理地址 / 设备名 / 时间同步',
       '<div class="row">'
+      +(w==='ap' ? sel('mgmt_proto','IP 获取方式','自动获取 / 手动固定（AP 出厂自动）',['dhcp','static'],v('mgmt_proto')||'dhcp') : '')
       +'<label class="f"><span>管理 IP</span><input type="text" id="f_mgmt_ip"'
          +' value="'+esc(autoMgmt(v('mgmt_ip')))+'"'
          +' placeholder="'+esc('自动：'+(ST.ip||'172.10.10.241'))+'"'
          +'><i>留空 = 跟随角色自动（主 .241 / 客 .242）；填了才固定</i></label>'
       +f('mgmt_mask','子网掩码','默认 255.255.252.0 (/22)','','text').replace('value=""','value="'+esc(v('mgmt_mask'))+'"')
       +'<label class="f"><span>设备名</span><span style="font-weight:800;color:#146c3a">'+esc(v('hostname')||'WDS-Z')+'</span>'
-       +'<i>随模式自动：AP 模式 = AP；WDS 主 = WDS-Z；WDS 客户端 = WDS-K（r29.62 起不可手改）</i></label>'
+       +'<i>随模式自动：AP 模式 = AP-&lt;IP末段&gt;（回落 AP-241）；WDS 主 = WDS-Z；WDS 客户端 = WDS-K（不可手改）</i></label>'
       +'</div><div class="row">'
       +'<label class="f"><span>生成树 STP</span><span style="font-weight:800;color:#146c3a">已强制关闭</span>'
        +'<i>r29.61 起全入口永久关闭：开启会让有线慢 30 秒、无线桥接 / AP 模式异常，不再提供开启</i></label>'
-      +f('ntp_server','NTP 服务器','内网时间源，只做客户端','','text').replace('value=""','value="'+esc(v('ntp_server'))+'"')
+      +'<label class="f"><span>IGMP Snooping</span><span style="font-weight:800;color:#146c3a">已强制关闭</span>'
+       +'<i>r29.64i 起全入口永久关闭：纯二层桥不需要组播监听，关掉少一份常驻 MDB 与定时器，不再提供开启</i></label>'
+      +f('ntp_server','NTP 服务器','内网优先 / 公网兜底，只做客户端','','text').replace('value=""','value="'+esc(v('ntp_server'))+'"')
       +f('ntp_interval','同步间隔（秒）','60–3600，默认 300','','text').replace('value=""','value="'+esc(v('ntp_interval'))+'"')
-      +'</div><div class="hint">✅ <b>管理 IP 留空 = 自动</b>：拨「② WDS 主 / 客户端」时主端自动 <code>.241</code>、客户端自动 <code>.242</code>，并自动收敛 5G 单 VAP 关联对端；只有在这里<b>手动填了别的地址</b>才会固定，切角色/重启/切模式都不再改（r29.18 口径）。想恢复自动就把此框清空再保存。<br>🔒 改 root 登录密码、固件升级、VLAN / 静态路由等复杂操作请进 '
+      +'</div><div class="hint">✅ <b>AP 出厂自动获取</b>：刷完零操作，多台 AP 不抢 <code>.241</code>；'
+      +'切「手动」可自行改<b>地址和掩码</b>（手动值一直保留）。'
+      +'✅ <b>管理入口 <code>172.10.10.241</code> 常驻</b>：刷完插网线直接输这个地址就进设置页，不依赖上级 DHCP、不依赖有没有租约；主地址仍自动获取，多台 AP 不抢地址。本机 DHCP 服务端全模式永久关闭。'
+      +'设备名 <code>AP-&lt;IP末段&gt;</code>，回落即 <code>AP-241</code>。'
+      +'<br>🔵 WDS 网桥不参与：主 <code>.241</code> / 客 <code>.242</code> 按角色自动，一对一使用。'
+      +'<br>✅ <b>管理 IP 留空 = 自动</b>：拨「② WDS 主 / 客户端」时主端自动 <code>.241</code>、客户端自动 <code>.242</code>，并自动收敛 5G 单 VAP 关联对端；只有在这里<b>手动填了别的地址</b>才会固定，切角色/重启/切模式都不再改（r29.18 口径）。想恢复自动就把此框清空再保存。<br>🔒 改 root 登录密码、固件升级、VLAN / 静态路由等复杂操作请进 '
       +'<a href="/cgi-bin/luci/">高级设置后台</a>：开机脚本会把密码归一为出厂值，页面改了反而会打架。</div>');
 
-    h+=sec('⑥ DHCP 服务 · ADDRESS POOL','仅 AP 模式可开 · 地址池 / 租期 · 网桥模式硬禁止',
-        '<div class="row" id="dhcp_sw">'
-        +sw('dhcp_enabled','关闭 · 交上级','开启 · 本机发地址',v('dhcp_enabled')==='1')
-        +'</div><div class="row">'
-        +f('dhcp_start','地址池起始 IP','须与管理 IP 同网段，如 172.10.10.50','','text').replace('value=""','value="'+esc(v('dhcp_start'))+'"')
-        +f('dhcp_limit','地址数量','1–253，默认 200','','text').replace('value=""','value="'+esc(v('dhcp_limit'))+'"')
-        +sel('dhcp_leasetime','DHCP 获得时长（租期）','客户端拿到地址后多久续租',['1m','5m','10m','30m','1h','2h','6h','12h','24h'],v('dhcp_leasetime'))
-        +'</div><div class="hint" id="dhcp_note">🔴 WDS 网桥主 / 客户端两端硬禁止 DHCP 服务端；切到 AP 模式后可在此开启，内网始终只允许一台 DHCP。</div>')
-        .replace('<div class="sec">','<div class="sec" id="sec_dhcp">');
+    /* ★ r29.64q：按用户要求把 DHCP 服务端分组整个删除。
+       本机服务端在后端已全模式永久关闭（r29.64p），界面不再保留任何
+       开关 / 地址池 / 租期 / 静态说明；DHCP 客户端（自动获取）在 ⑤ 里，不受影响。
+       分组编号 ⑦ 外观 / ⑧ 维护与自检 沿用历史编号，不重排。 */
 
     /* r29.13：LuCI 后台也纳入同款 UBNT 皮；argon/argon243 在这条源码线都指向
        编译期已替换成 v2.4.3 的 /luci-static/argon，不再指向不存在的 argon2。 */
@@ -973,8 +1035,7 @@ load();setInterval(load,20000);
           [['ubnt','UBNT 风格 · WDS/AP（独立主题）']],v('theme'))+'</div>');
 
     h+=sec('⑧ 维护与自检','DHCP Snooping / 日志 / 一键自检',
-      '<div class="hint" style="margin:2px 0 8px;padding:8px 10px;border-radius:999px;background:#eef6ff">'
-      +'界面不再提供启用 / 演练 / 停用开关。'+'</div>'
+       ''
       +'<div class="row" id="actrow">'
       +'<button class="ghost" data-act="selfcheck">📡 无线 / BDF 诊断</button>'
       +'<button class="ghost" data-act="selfcheck">一键自检</button>'
@@ -990,13 +1051,13 @@ load();setInterval(load,20000);
        +'<br>r28 起根路径 <code>/</code> 是状态页自动跳转，<b>不再直达 LuCI</b>；日志里也会带上这条路径。</div>'
        +'<div class="out" id="f_out"></div>'
       +'<div class="hint">动作走 LuCI 白名单枚举（固定命令、无参数），未登录全部锁定；'
-      +'DHCP 服务端开关在「⑥ DHCP 服务」分组，<b>仅 AP 模式可用</b>；网桥模式后台硬禁止。</div>');
+      +'本机 DHCP 服务端已全模式永久关闭，界面不再保留该分组；AP 的「自动获取」是 DHCP 客户端。</div>');
 
     if(!AUTH){
       h+='<div class="lock">🔒 未登录：可以浏览当前参数，但<b>保存与维护已锁定</b>。'
         +'<a href="/cgi-bin/luci/" style="color:#8a4b00;font-weight:800"> 点此登录高级设置后台 </a>后回到本页即可操作（从主题菜单进入时已自动登录）。</div>';
     }
-    h+='<div class="warn">🔴 WDS 网桥主 / 客户端两端硬禁止 DHCP 服务端；AP 模式可在「⑥ DHCP 服务」开启，内网始终只允许一台 DHCP</div>';
+    h+='<div class="warn">🔴 本机 DHCP 服务端在 AP、WDS 全模式永久关闭，内网始终只允许上级一台 DHCP；AP 自动获取为 DHCP 客户端</div>';
     h+='<div class="row"><button id="f_save"'+(AUTH?'':' disabled')+'>保存并联动应用到后台</button>'
       +'<span style="font-size:12px;opacity:.75">写 user.cfg(600) + wireless/network/system/luci，配置落 UCI 不重载网络（保护 NSS 虚拟接口），开机重读，重启不丢</span></div>';
     h+='<div class="msg" id="f_msg"></div></div>';
@@ -1021,15 +1082,15 @@ load();setInterval(load,20000);
       var wd=document.getElementById('sec_wds'), ap=document.getElementById('sec_ap');
       if(wd) wd.style.display=(m==='wds')?'':'none';
       if(ap) ap.style.display=(m==='ap')?'':'none';
-      var ds=document.getElementById('sec_dhcp');
-      if(ds){
-        var ins=ds.querySelectorAll('input,select');
-        for(var z=0;z<ins.length;z++) ins[z].disabled=(m==='wds');
-        var nt=document.getElementById('dhcp_note');
-        if(nt) nt.innerHTML=(m==='wds')
-          ? '🔒 当前是 <b>WDS 网桥</b> 模式：本机 DHCP 服务端被后台硬禁止，切到 AP 模式后才能开启。'
-          : '✅ 当前是 <b>AP</b> 模式：开启后本机按地址池发地址；同一内网只能有这一台 DHCP。';
+      /* r29.65al：整张卡片跟着模式显隐。旧逻辑只藏 body，另一节会剩一条空标题卡片，
+         用户以为「设置项丢了」。用 DOM 遍历按标题定位，不改 sec() 调用，零语法风险。 */
+      var cards=document.querySelectorAll('#vs010-setup .sec');
+      for(var i=0;i<cards.length;i++){
+        var h3=cards[i].querySelector('h3'), txt=h3?(h3.textContent||''):'';
+        if(txt.indexOf('② WDS')>=0) cards[i].style.display=(m==='wds')?'':'none';
+        if(txt.indexOf('③ AP')>=0) cards[i].style.display=(m==='ap')?'':'none';
       }
+      /* r29.64q：DHCP 服务端分组已整体移除，无需再按模式禁用控件 */
     }
     var mEl=document.getElementById('f_mode'); if(mEl) mEl.onchange=vis; vis();
     var btn=document.getElementById('f_save'); if(btn) btn.onclick=save;
@@ -1138,7 +1199,6 @@ load();setInterval(load,20000);
     for(var i=0;i<K.length;i++){
       var k=K[i];if(k==='mode'||k==='role')continue;
       var e=document.getElementById('f_'+k);
-      if(k==='dhcp_enabled'){fd.append(k,(e&&e.checked)?'1':'0');continue;}
       fd.append(k,e?e.value:'');
     }
     fetch(BASE+'/save',{method:'POST',body:fd,credentials:'same-origin',cache:'no-store'})

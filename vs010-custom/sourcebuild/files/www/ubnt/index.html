@@ -250,8 +250,8 @@ var MOCK = {
   admin_ip:'172.10.10.241', proto:'static', gateway:'172.10.10.1', dns:'172.10.10.1',
   sys:{cpu_usage_pct:12,mem_used_pct:34,mem_used:'87 MB',mem_total:'256 MB',mem_avail:'169 MB',temp_c:46,temp_has:1,cpu_cores:2},
   radios:[
-    {band:'5 GHz',ssid:'AP-5G',channel:'36',htmode:'HT160',txpower:'auto',clients:3,disabled:0},
-    {band:'2.4 GHz',ssid:'AP',channel:'6',htmode:'HT40',txpower:'auto',clients:1,disabled:0}
+    {band:'5 GHz',ssid:'AP-5G',channel:'36',htmode:'HT160',txpower:'28',clients:3,disabled:0},
+    {band:'2.4 GHz',ssid:'AP',channel:'6',htmode:'HT40',txpower:'28',clients:1,disabled:0}
   ],
   stations:[
     {mac:'A4:83:E7:21:0C:9F',host:'客厅电视',band:'5 GHz',signal:-48,rx:'866 Mbps',tx:'866 Mbps',state:'已连接'},
@@ -272,7 +272,7 @@ var MOCK = {
   rf:{has_signal:1,signal:-52,signal_avg:-54,noise:-95,snr:43,quality:'优',quality_pct:96,
       quality_color:'#22c55e',quality_level:'优',peer:'A4:83:E7:21:0C:9F',
       tx_bitrate:'HE-MCS 11 160MHz',rx_bitrate:'HE-MCS 11 160MHz',tx_mbps:2402,rx_mbps:2160,
-      width:'160 MHz',mcs:'HE-MCS 11',channel:36,freq:5180,txpower:20,
+      width:'160 MHz',mcs:'HE-MCS 11',channel:36,freq:5180,txpower:28,
       retry_pct:1,tx_packets:12000,retries:120,failed:0,inactive_ms:20,link_budget_db:77,
       dist_indoor_m:8,dist_free_m:26,dist_text:'≈ 8–26 m（估算）',
       dist_note:'Wi-Fi 无法直接测距。此值按 RSSI + 路径损耗模型估算，室内遮挡/多径下误差可达数倍，仅供相对比较；调试请以 RSSI、SNR、协商速率、重传率为准。'}
@@ -322,8 +322,8 @@ function render(j,L){
   // 无线射频
   var rs=j.radios||[];
   if(!rs.length){
-    rs=[{band:'5 GHz',ssid:j.wds&&j.wds.ssid||'—',channel:'auto',htmode:'HT160',txpower:'auto',clients:0},
-        {band:'2.4 GHz',ssid:'—',channel:'auto',htmode:'HT40',txpower:'auto',clients:0}];
+    rs=[{band:'5 GHz',ssid:j.wds&&j.wds.ssid||'—',channel:'auto',htmode:'HT160',txpower:'28',clients:0},
+        {band:'2.4 GHz',ssid:'—',channel:'auto',htmode:'HT40',txpower:'28',clients:0}];
   }
   $('radioCnt').textContent=rs.length+' 个射频';
   $('radios').innerHTML=rs.map(function(r){

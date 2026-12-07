@@ -338,7 +338,7 @@
       +f('ntp_interval','同步间隔（秒）','60–3600，默认 300','','text').replace('value=""','value="'+esc(v('ntp_interval'))+'"')
       +'</div><div class="hint">✅ <b>AP 出厂自动获取</b>：刷完零操作，多台 AP 不抢 <code>.241</code>；'
       +'切「手动」可自行改<b>地址和掩码</b>（手动值一直保留）。'
-      +'🔴 <b>无 DHCP 服务端时回落固定 <code>172.10.10.241</code></b>（自动模式下地址框不生效，掩码可改回落掩码）。'
+      +'✅ <b>管理入口 <code>172.10.10.241</code> 常驻</b>：刷完插网线直接输这个地址就进设置页，不依赖上级 DHCP、不依赖有没有租约；主地址仍自动获取，多台 AP 不抢地址。本机 DHCP 服务端全模式永久关闭。'
       +'设备名 <code>AP-&lt;IP末段&gt;</code>，回落即 <code>AP-241</code>。'
       +'<br>🔵 WDS 网桥不参与：主 <code>.241</code> / 客 <code>.242</code> 按角色自动，一对一使用。'
       +'<br>✅ <b>管理 IP 留空 = 自动</b>：拨「② WDS 主 / 客户端」时主端自动 <code>.241</code>、客户端自动 <code>.242</code>，并自动收敛 5G 单 VAP 关联对端；只有在这里<b>手动填了别的地址</b>才会固定，切角色/重启/切模式都不再改（r29.18 口径）。想恢复自动就把此框清空再保存。<br>🔒 改 root 登录密码、固件升级、VLAN / 静态路由等复杂操作请进 '
@@ -403,6 +403,14 @@
       var wd=document.getElementById('sec_wds'), ap=document.getElementById('sec_ap');
       if(wd) wd.style.display=(m==='wds')?'':'none';
       if(ap) ap.style.display=(m==='ap')?'':'none';
+      /* r29.65al：整张卡片跟着模式显隐。旧逻辑只藏 body，另一节会剩一条空标题卡片，
+         用户以为「设置项丢了」。用 DOM 遍历按标题定位，不改 sec() 调用，零语法风险。 */
+      var cards=document.querySelectorAll('#vs010-setup .sec');
+      for(var i=0;i<cards.length;i++){
+        var h3=cards[i].querySelector('h3'), txt=h3?(h3.textContent||''):'';
+        if(txt.indexOf('② WDS')>=0) cards[i].style.display=(m==='wds')?'':'none';
+        if(txt.indexOf('③ AP')>=0) cards[i].style.display=(m==='ap')?'':'none';
+      }
       /* r29.64q：DHCP 服务端分组已整体移除，无需再按模式禁用控件 */
     }
     var mEl=document.getElementById('f_mode'); if(mEl) mEl.onchange=vis; vis();

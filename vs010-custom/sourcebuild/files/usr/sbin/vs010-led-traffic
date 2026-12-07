@@ -6,8 +6,11 @@
 #   swap        ：两颗独立单色灯，绿/红灯轮流亮
 # 无流量 → 绿灯常亮、红灯灭（=「刷机后指示灯变绿色」）。
 #
-# 为什么绑 br-lan 就够：wlan0/wlan1 都桥进 br-lan，有线 LAN 与无线 STA 的
-# rx/tx 全部计入 br-lan 统计，一个计数即覆盖「WIFI 和 LAN 有活动」。
+# ★ r29.65am：WIFI 有数据就闪。旧口径只绑 br-lan，无线 VAP 都桥进桥时
+#   统计确实会涨，但 QSDK NSS offload 走捷径的包可能绕过桥计数 → WIFI 在传
+#   数据灯却不闪。本轮改成【无线 VAP 优先】：每轮把现存 wlan*/ath* 的
+#   rx_packets + tx_packets 直接累加；一个 VAP 都没有才回退 $DEV（br-lan，
+#   覆盖有线 LAN）。读 sysfs 用内建 read，不新增进程 / 不碰 NSS VIF。
 #
 # ★ r29.64g 低占用修订（如实口径）：
 #   busybox ash 的 sleep 是外部 applet，每次调用都会 fork；原 200ms 固定档
@@ -52,14 +55,35 @@ phase_yellow() {
 trap 'idle; exit 0' INT TERM EXIT
 
 idle
-# netifd 还没把 br-lan / statistics 建出来：保持绿灯，等它出现再开始交替
-while [ ! -r "$S/rx_packets" ] || [ ! -r "$S/tx_packets" ]; do nap; done
+# netifd 还没把 br-lan / statistics 或无线 VAP 建出来：保持绿灯，等它出现再开始交替
+# ★ r29.65am：任一无线 VAP 已出现就不必死等 br-lan，避免 WIFI 先起来时灯不闪。
+while :; do
+  [ -r "$S/rx_packets" ] && [ -r "$S/tx_packets" ] && break
+  WREADY=0
+  for _d in "$NET"/wlan* "$NET"/ath*; do
+    [ -r "$_d/statistics/rx_packets" ] && { WREADY=1; break; }
+  done
+  [ "$WREADY" = 1 ] && break
+  nap
+done
 
 pr=0; pt=0; on=0
 while :; do
-  r=0; t=0
-  read -r r < "$S/rx_packets" 2>/dev/null || :
-  read -r t < "$S/tx_packets" 2>/dev/null || :
+  r=0; t=0; WIFI=0
+  # ① 无线 VAP 优先：所有 wlan*/ath* 的收发包数累加（NSS 捷径也能看见）
+  for _d in "$NET"/wlan* "$NET"/ath*; do
+    [ -r "$_d/statistics/rx_packets" ] || continue
+    read -r _r < "$_d/statistics/rx_packets" 2>/dev/null || :
+    read -r _t < "$_d/statistics/tx_packets" 2>/dev/null || :
+    case "$_r" in ''|*[!0-9]*) continue ;; esac
+    case "$_t" in ''|*[!0-9]*) continue ;; esac
+    r=$((r + _r)); t=$((t + _t)); WIFI=1
+  done
+  # ② 一个无线 VAP 都没有 → 回退 br-lan（有线 LAN 仍触发，旧行为不丢）
+  if [ "$WIFI" = 0 ]; then
+    read -r r < "$S/rx_packets" 2>/dev/null || :
+    read -r t < "$S/tx_packets" 2>/dev/null || :
+  fi
   if [ "$r" != "$pr" ] || [ "$t" != "$pt" ]; then
     LED_BUSY=1   # 有流量：0.2s 快相位（绿黄交替 ≈2.5Hz）
     on=$((1 - on))

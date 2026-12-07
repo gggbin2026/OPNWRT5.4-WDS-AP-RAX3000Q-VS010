@@ -47,16 +47,37 @@ has_netdev_trigger() {
   grep -qw netdev "$TRAFFIC/trigger" 2>/dev/null
 }
 
+# ★ r29.65am：WIFI 有数据 LED 就闪 —— 选一个现存无线 VAP 给 netdev trigger。
+#   QSDK 11.5 的 ath11k VAP 名是 wlan* / ath*；只认带 statistics 的真 netdev，
+#   排除 br-* / eth* / lo / NSS 虚拟接口。一个都没有（无线未起 / 自检注入）
+#   就返回空，由调用方回退 $DEV（br-lan = 有线+无线桥流量），功能不丢。
+#   🔴 只读目录，绝不创建 / 拉起 / 改无线配置，不碰 NSS VIF 与 BDF。
+wifi_led_dev() {
+  for _d in "$NET"/wlan* "$NET"/ath*; do
+    [ -d "$_d/statistics" ] || continue
+    _n=${_d##*/}
+    case "$_n" in wlan*|ath*) printf '%s' "$_n"; return 0 ;; esac
+  done
+  return 0
+}
+
 native_mode() {
   # r29.46 兼容档（ALT=0）：Linux 5.4 ledtrig-netdev sysfs 属性。
   # device_name / interval / link / tx / rx —— 5.4 没有 mode 文件，逐个写 1。
+  # ★ r29.65am：netdev trigger 只能绑一个 dev，优先绑【无线 VAP】——
+  #   WIFI 一有 rx/tx 黄灯就闪（interval=50ms，rx/tx 已开），与 br-lan 无关，
+  #   NSS offload 绕过桥计数也不会漏。没有无线接口才回退 $DEV（br-lan）。
+  #   VAP 首启晚建 / reload 后重建，由 vs010-tick 的 wifi_led_rebind() 幂等重绑，
+  #   零新增常驻、零 reload、零 fork 新增（tick 本来就在跑）。
+  WDEV=$(wifi_led_dev)
+  BIND=${WDEV:-$DEV}
   led_write "$TRAFFIC" trigger netdev
-  led_write "$TRAFFIC" device_name "$DEV"
+  led_write "$TRAFFIC" device_name "$BIND"
   led_write "$TRAFFIC" interval 50
   led_write "$TRAFFIC" link 1
   led_write "$TRAFFIC" tx 1
   led_write "$TRAFFIC" rx 1
-  logger -t vs010-led "兼容档：netdev 单灯模式（dev=$DEV）" 2>/dev/null || true
+  logger -t vs010-led "WIFI 流量灯：netdev 单灯模式（dev=$BIND，无线优先 / 零常驻）" 2>/dev/null || true
 }
 
 alternate_mode() {
@@ -108,7 +129,7 @@ case "${1:-start}" in
       led_write "$SYS" brightness 1
       led_write "$TRAFFIC" brightness 0
       native_mode
-      logger -t vs010-led 'LED 事件已登记：绿常亮 + br-lan 收发黄闪（内核 netdev / 零常驻）' 2>/dev/null || true
+      logger -t vs010-led 'LED 事件已登记：绿常亮 + WIFI 有数据黄闪（内核 netdev / 无线优先 / 零常驻）' 2>/dev/null || true
       exit 0
     fi
     # 顺序要紧：system_ready 会把两颗灯 trigger 写成 none，先探测 netdev
@@ -133,7 +154,7 @@ case "${1:-start}" in
       exit 0
     fi
     if [ -f /etc/vs010/finalized ] && has_netdev_trigger; then
-      echo "vs010-led: LED 事件页已登记 · 绿常亮 + br-lan 收发黄闪（内核 netdev / 零常驻守护）"
+      echo "vs010-led: LED 事件页已登记 · 绿常亮 + WIFI 有数据黄闪（内核 netdev / 无线 VAP 优先 / 零常驻守护）"
       exit 0
     fi
     if [ "$ALT" = 1 ] && [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF" 2>/dev/null)" 2>/dev/null; then

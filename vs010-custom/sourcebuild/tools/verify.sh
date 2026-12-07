@@ -8408,9 +8408,12 @@ WF=(R/'.github/workflows/build-source.yml').read_text()
 for k in ['mgmt_proto_eff()','缺省：AP 固件 = dhcp','[ "$(mgmt_proto_eff)" = dhcp ] && return 0',
           'setv network.lan proto dhcp','回落 $IP/$NM','本机 DHCP 服务端全模式永久关闭']:
     assert k in MO, 'vs010-mode 缺 '+k
+# ★ r29.65am：旧断言锁的是「有租约就 del 回落别名」的旧行为；按用户新口径
+#   「AP 默认必须有 241」改成「别名常驻」，并新增负例护栏防旧行为回潮（非放宽）。
 for k in ["sed -n 's/^mgmt_proto=//p'",'dhcp_fallback()','[ "$MODE" = ap ] || return 0','回落 172.10.10.241/22',
-          'ip -4 addr replace "$F/$PFX"','ip -4 addr del "$F/$PFX"','dhcp_fallback\n']:
+           'ip -4 addr replace "$F/$PFX"','管理别名常驻','dhcp_fallback\n']:
     assert k in TICK, 'vs010-tick 缺 '+k
+assert 'ip -4 addr del "$F/$PFX"' not in TICK, 'r29.65am 旧「有租约删 241」行为回潮'
 assert TICK.index('dhcp_fallback(){') < TICK.index('sleep 60 || sleep 60'), '回落没挂进主循环'
 assert 'reload' not in TICK[TICK.index('dhcp_fallback(){'):TICK.index('# WDS 角色收敛')], '回落段引入 reload'
 for k in ['mgmt_proto','V_mgmt_proto','"mgmt_proto":"dhcp"','MP=$(cfg_get mgmt_proto)',
@@ -8494,11 +8497,13 @@ def run_fb(mode,cfg,addr,show):
     return MARK.read_text()
 o1=run_fb('ap','','',''); assert 'addr replace 172.10.10.241/22 dev br-lan' in o1, o1
 o2=run_fb('ap','','2: br-lan    inet 192.168.1.37/24 brd 192.168.1.255 scope global br-lan\n','2: br-lan    inet 172.10.10.241/22 scope global br-lan\n')
-assert 'addr del 172.10.10.241/22 dev br-lan' in o2, o2
-assert 'addr replace 172.10.10.241/22' not in o2, o2
+# ★ r29.65am：有租约时管理别名【仍常驻】，旧断言「del 回落别名」按用户新口径改写，
+#   并加负例护栏防止旧行为回潮（不是放宽：replace 必须真实发生）。
+assert 'addr replace 172.10.10.241/22 dev br-lan' in o2, o2
+assert 'addr del 172.10.10.241/22' not in o2, o2
 o3=run_fb('wds','','',''); assert 'addr' not in o3, 'WDS 被动了: '+o3
 o4=run_fb('ap','mgmt_proto=static','',''); assert 'addr' not in o4, '手动模式被动了: '+o4
-print('  ④ dhcp_fallback 真跑 4 场景：无租约回落 / 有租约删回落 / WDS 零动作 / 手动零动作 OK')
+print('  ④ dhcp_fallback 真跑 4 场景：无租约回落 / 有租约别名常驻 / WDS 零动作 / 手动零动作 OK')
 
 # ⑤ 真跑 vs010-host：AP-末段 / 回落 AP-241 / WDS 主客原样
 def run_host(mode,role,addr):
@@ -10682,7 +10687,7 @@ assert len(rows)==30 and len(list((R/'ATR文件').iterdir()))==6
 assert not (R/'_交付').exists() and not (R/'vs010-custom/_交付').exists()
 assert hashlib.sha256((R/'vs010-custom/.github/workflows/build-source.yml').read_bytes()).hexdigest().startswith('781df06c8855')
 rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
-assert len(rl)==1 and '第 29.65ak 次' in rl[0] and len(rl[0])<1600
+assert len(rl)==1 and '第 29.65am 次' in rl[0] and len(rl[0])<1600
 print('  r29.65af ⑤ 契约 211 / 3×238 / manifest 63 / 板级 30 / ATR 6 / 留档 sha / 零 _交付 / RESULT 精简 全绿 ✅')
 shutil.rmtree(T,ignore_errors=True)
 PY65AF
@@ -10784,7 +10789,7 @@ assert 'vs010-ubnt' in WF and 'ported-3000d-5.4' in WF and '11axa' in WF
 assert WF[WF.index('  build:'):WF.index('  publish:')].count('- name:')==23
 assert WF.count('body: |')==1 and WF.count('body_path:')==0
 rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
-assert len(rl)==1 and '第 29.65ak 次' in rl[0] and len(rl[0])<1600
+assert len(rl)==1 and '第 29.65am 次' in rl[0] and len(rl[0])<1600
 print('  r29.65ag ⑦ 契约 211 / 3×238 包 / 关键服务 11 项 / manifest 63 / 界面主题 / 出厂 AX / 23 step 全齐 ✅')
 shutil.rmtree(T,ignore_errors=True)
 PY65AG
@@ -10883,7 +10888,7 @@ assert not (R/'_交付').exists() and not (R/'vs010-custom/_交付').exists()
 assert hashlib.sha256((R/'vs010-custom/.github/workflows/build-source.yml').read_bytes()).hexdigest().startswith('781df06c8855')
 assert 'ported-3000d-5.4' in WF and '11axa' in WF
 rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
-assert len(rl)==1 and '第 29.65ak 次' in rl[0] and len(rl[0])<1600
+assert len(rl)==1 and '第 29.65am 次' in rl[0] and len(rl[0])<1600
 print('  r29.65ah ⑦ 契约 211 / 3×238 / manifest 63 / 零 _交付 / 留档 sha / 23 step 全齐 ✅')
 shutil.rmtree(T,ignore_errors=True)
 PY65AH
@@ -11032,7 +11037,7 @@ assert not (R/'_交付').exists() and not (R/'vs010-custom/_交付').exists()
 assert hashlib.sha256((R/'vs010-custom/.github/workflows/build-source.yml').read_bytes()).hexdigest().startswith('781df06c8855')
 assert 'ported-3000d-5.4' in WF and '11axa' in WF
 rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
-assert len(rl)==1 and '第 29.65ak 次' in rl[0] and len(rl[0])<1600
+assert len(rl)==1 and '第 29.65am 次' in rl[0] and len(rl[0])<1600
 print('  ⑧ 契约 211 / 3×238 包 / manifest 63 / 23 step / 零 _交付 / 留档 sha / 出厂 AX 全齐 ✅')
 shutil.rmtree(T,ignore_errors=True)
 PY65AI
@@ -11145,7 +11150,7 @@ assert len([x for x in (S/'files.manifest').read_text().splitlines() if x.strip(
 assert 'ported-3000d-5.4' in WF and '11axa' in WF
 assert not (R/'_交付').exists() and not (R/'vs010-custom/_交付').exists()
 rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
-assert len(rl)==1 and '第 29.65ak 次' in rl[0]
+assert len(rl)==1 and '第 29.65am 次' in rl[0]
 print('  ⑦ 契约 211 / 3×238 包 / manifest 63 / 23 step / 零 _交付 / 出厂 AX 全齐 ✅')
 shutil.rmtree(T,ignore_errors=True)
 PY65AJ
@@ -11261,17 +11266,299 @@ assert len([x for x in (S/'files.manifest').read_text().splitlines() if x.strip(
 assert 'ported-3000d-5.4' in WF and '11axa' in WF
 assert hashlib.sha256((S/'vendor/dl'/FINAL).read_bytes()).hexdigest()=='a21d845ee16922e768bea041dd6264b95ee35c92f7a1bf5b0e3e8f44f362fbd9'
 rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
-assert len(rl)==1 and '第 29.65ak 次' in rl[0]
+assert len(rl)==1 and '第 29.65am 次' in rl[0]
 print('  ⑧ 契约 211 / 3×238 包 / manifest 63 / 23 step / 留档 sha / 出厂 AX 全齐 ✅')
 shutil.rmtree(T,ignore_errors=True)
 PY65AK
 [ $? = 0 ] && ok 'r29.65ak backports 离线化 · 复现与真跑' || bad 'r29.65ak 缺项'
 
+# ══════════ r29.65al · 界面细节：2.4G 频宽 / 28 dBm / 整卡显隐 / 三张界面图 ══════════
+python3 -u - <<'PY65AL'
+import pathlib,re,json,hashlib,subprocess,sys,os
+R=pathlib.Path('../..'); S=pathlib.Path('.'); D=R/'vs010-custom/demo'
+V=(S/'tools/verify.sh').read_text(); WF=(R/'.github/workflows/vs010-build.yml').read_text()
+SETUP=(S/'files/www/vs010-setup.js').read_text()
+CGI=(S/'files/www/cgi-bin/bridge').read_text()
+UBNT=(S/'files/www/ubnt/index.html').read_text()
+PREV=(D/'ubnt-预览.html').read_text()
+MAKE=(D/'make_demo.py').read_text()
+
+# ① 真实页面：2.4G 频宽 / 5.8G 频宽 / 出厂 28 dBm / 整卡显隐
+for k in ["'2.4G 频宽'","'5.8G 频宽'","ht24:'HT40'","txpower:'28'","r29.65al：整张卡片"]:
+    assert k in SETUP,k
+assert 'document.querySelectorAll(\'#vs010-setup .sec\')' in SETUP
+print('  ① 真实 setup.js：2.4G 频宽 HT40 / 5.8G 频宽 HT160 / 28 dBm / 整卡显隐 ✅')
+
+# ② demo 两个预览页与真实页面逐项同步（不再指向 _r28）
+for pg in ['ap.html','bridge.html']:
+    t=(D/pg).read_text()
+    for k in ["'2.4G 频宽'","ht24:'HT40'","txpower:'28'","r29.65al：整张卡片"]:
+        assert k in t,(pg,k)
+    assert "txpower:'auto'" not in t and '_r28' not in t,(pg,'旧快照')
+assert "R = D.parent / 'sourcebuild/files/www'" in MAKE and 'modeinfo' in MAKE and 'state = dict(STATE, mode=mode' in MAKE
+print('  ② demo 生成器与两页：读当前真实树 / mode 按页分开 / 自检条 sysinfo 补全 ✅')
+
+# ③ 功率一致性：CGI、UBNT 后台、UBNT 预览页均无 20/auto 残留
+assert ': "${RF_TXPOWER:=28}"' in CGI and 'tp=28' in CGI
+assert ': "${RF_TXPOWER:=20}"' not in CGI and 'tp=20;' not in CGI
+for name,t in [('ubnt/index.html',UBNT),('ubnt-预览.html',PREV)]:
+    assert "txpower:'auto'" not in t and 'txpower:20' not in t,(name,'旧功率')
+    assert "txpower:'28'" in t or 'txpower:28' in t,name
+    assert '2.4 GHz' in t and '5 GHz' in t,(name,'缺双频 radio')
+print('  ③ 功率 20→28：CGI 默认+回退 / UBNT 后台兜底 / 预览页 全部一致 ✅')
+
+# ④ 三张界面图 + 设置面板放大图真实落盘（覆盖历史快照）
+for nm in ['ap.png','bridge.png','ubnt-宽屏.png','ap-top.png']:
+    p=D/nm
+    assert p.is_file() and p.stat().st_size>40000,nm
+    assert p.read_bytes()[:8]==b'\x89PNG\r\n\x1a\n',nm
+print('  ④ 三界面图 + AP 设置面板放大图：PNG 有效 / 已覆盖 demo 历史快照 ✅')
+
+# ⑤ node 语法：真实 setup.js 零错误（上一轮拼接改动曾让面板整块空白）
+r=subprocess.run(['node','--check',str(S/'files/www/vs010-setup.js')],capture_output=True,text=True)
+assert r.returncode==0,(r.stdout[-300:],r.stderr[-300:])
+print('  ⑤ node --check 真实 setup.js：0 错误 ✅')
+
+# ⑥ 防漂移：契约 / 包基线 / manifest / 23 step / 跳转 / 主题 / 默认 BDF
+C=json.loads((S/'MIGRATION-CONTRACT.json').read_text()); assert len(C['items'])==211
+r=subprocess.run([sys.executable,str(S/'tools/verify-migration.py'),'--check'],capture_output=True,text=True)
+assert r.returncode==0,(r.stdout[-400:],r.stderr[-400:])
+for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
+    assert len(re.findall(r'^CONFIG_PACKAGE_[\w.\-]+=y$',(S/n).read_text(),re.M))==238,n
+assert len([x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')])==63
+assert WF.count('stage-vendor-dl.sh')==3 and WF.count('pin-backports-offline.py')==3
+assert WF[WF.index('  build:'):WF.index('  publish:')].count('- name:')==23 and WF.count('body: |')==1
+assert 'location.replace' in (S/'files/www/index.html').read_text()
+assert 'VARIANT_FALLBACK' in (S/'variant/variant-tune.py').read_text()
+assert 'vs010-ubnt' in (S/'files/etc/init.d/vs010-luci-fix').read_text()
+assert 'ported-3000d-5.4' in WF and '11axa' in WF
+assert not (R/'_交付').exists() and not (R/'vs010-custom/_交付').exists()
+rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
+assert len(rl)==1 and '第 29.65am 次' in rl[0]
+print('  ⑥ 契约 211 / 3×238 / manifest 63 / 23 step / IP 跳转 / UBNT 主题 / 出厂 AX 全齐 ✅')
+PY65AL
+[ $? = 0 ] && ok 'r29.65al 界面细节 · 2.4G 频宽 / 28 dBm / 三张图' || bad 'r29.65al 缺项'
+
+# ══════════ r29.65am · 一次到位：241 常驻 / DHCP 口径 / 编译链全 run 块 ══════════
+python3 -u - <<'PY65AM'
+import pathlib,re,json,hashlib,subprocess,sys,os,tempfile,shutil,yaml
+R=pathlib.Path('../..'); S=pathlib.Path('.'); W=pathlib.Path('../..')/'.github/workflows/vs010-build.yml'
+WF=W.read_text(); C=json.loads((S/'MIGRATION-CONTRACT.json').read_text())
+TICK=(S/'files/usr/sbin/vs010-tick').read_text()
+MODE=(S/'files/etc/init.d/vs010-mode').read_text()
+VT=(S/'variant/variant-tune.py').read_text()
+SETUP=(S/'files/www/vs010-setup.js').read_text()
+LINKS=(S/'files/www/cgi-bin/vs010-links').read_text()
+V=(S/'tools/verify.sh').read_text()
+
+# ① 241 常驻：静态 + 六场景 shell 真跑（mock ip/uci）
+assert 'ip -4 addr del "$F/$PFX"' not in TICK, '旧「有租约就删 241」回潮'
+assert 'ip -4 addr replace "$F/$PFX" dev br-lan' in TICK
+assert 'ensure_mgmt_alias(){' in MODE and 'VS010_NETDIR' in MODE
+i_call=MODE.index('  ensure_mgmt_alias   #'); i_ret=MODE.index("[ \"$(cat \"$STAMP\" 2>/dev/null)\" = \"$BID\" ] && return 0")
+assert i_call < i_ret, 'ensure_mgmt_alias 必须在 stamp return 之前（每次开机都跑）'
+def extract(txt,prefix):
+    L=txt.splitlines(); a=next(i for i,l in enumerate(L) if l.startswith(prefix))
+    b=next(i for i,l in enumerate(L[a:],a) if l=='}'); return '\n'.join(L[a:b+1])
+fb=extract(TICK,'dhcp_fallback(){')
+a=MODE.index('ensure_mgmt_alias(){'); b=MODE.index('\n}\n',a)+2; ens=MODE[a:b]
+SIM="""#!/bin/sh
+TMP="$1"; D="$TMP/etc/vs010"; NETD="$TMP/net"
+mkdir -p "$D" "$NETD/br-lan"; printf 'ap\\n' > "$D/mode"; printf 'dhcp\\n' > "$D/protosel"
+printf '255.255.252.0\\n' > "$D/netmask"; : > "$TMP/ip.log"
+ip(){ echo "ip $*" >> "$TMP/ip.log"; }
+uci(){ case "$3" in network.lan.ipaddr) printf '172.10.10.241\\n';; network.lan.netmask) printf '255.255.252.0\\n';; *) printf '\\n';; esac; }
+cfg_get(){ printf '\\n'; }
+mgmt_proto_eff(){ cat "$D/protosel"; }
+mask2pfx(){ case "$1" in 255.255.252.0) echo 22;; 255.255.255.0) echo 24;; *) echo 22;; esac; }
+VS010_DIR="$D"; VS010_NETDIR="$NETD"; MODE=$(cat "$D/mode"); export VS010_DIR VS010_NETDIR
+__FB__
+__ENS__
+case "$2" in
+ ap_lease|ap_no_lease) dhcp_fallback;;
+ wds) printf 'wds\\n' > "$D/mode"; MODE=wds; dhcp_fallback;;
+ ens_ap) ensure_mgmt_alias;;
+ ens_wds) printf 'wds\\n' > "$D/mode"; MODE=wds; ensure_mgmt_alias;;
+ ens_static) printf 'static\\n' > "$D/protosel"; ensure_mgmt_alias;;
+esac
+cat "$TMP/ip.log"
+""".replace('__FB__',fb).replace('__ENS__',ens)
+with tempfile.TemporaryDirectory() as td:
+    sh=pathlib.Path(td)/'sim.sh'; sh.write_text(SIM); calls={}
+    for sc in ['ap_lease','ap_no_lease','wds','ens_ap','ens_wds','ens_static']:
+        r=subprocess.run(['sh',str(sh),td,sc],capture_output=True,text=True,timeout=60)
+        assert r.returncode==0,(sc,r.stderr[-300:]); calls[sc]=r.stdout.strip()
+    assert 'ip -4 addr replace 172.10.10.241/22 dev br-lan' in calls['ap_lease']
+    assert 'ip -4 addr del 172.10.10.241/22' not in calls['ap_lease']
+    assert 'ip -4 addr replace 172.10.10.241/22 dev br-lan' in calls['ap_no_lease']
+    assert calls['wds']=='' and calls['ens_wds']=='' and calls['ens_static']==''
+    assert 'ip -4 addr replace 172.10.10.241/22 dev br-lan' in calls['ens_ap']
+print('  ① 241 常驻：静态 + 六场景真跑（有租约不删 / WDS 不动 / static 不重复）✅')
+
+# ② DHCP 口径：装配真跑 ap/wds，旧文案零残留
+BAD=['可在此开启 DHCP 服务端','可按需开启','按需开启','AP 模式可在「⑥ DHCP 服务」','仅 AP 模式可开','本模式可用']
+for v in ['ap','wds']:
+    with tempfile.TemporaryDirectory() as td:
+        T=pathlib.Path(td); shutil.copytree(S/'files',T/'files')
+        r=subprocess.run([sys.executable,str(S/'variant/variant-tune.py'),str(T/'files'),v],
+                         capture_output=True,text=True,timeout=120)
+        assert r.returncode==0,(v,r.stderr[-400:])
+        txt=''.join(p.read_text(errors='replace') for p in (T/'files').rglob('*')
+                    if p.is_file() and p.suffix in ('.html','.js','.htm'))
+        left=[x for x in BAD if x in txt]; assert not left,(v,left)
+        assert '全模式永久关闭' in txt or '硬禁止' in txt or '只允许上级一台 DHCP' in txt
+assert '✅ AP 模式可在此开启' not in VT and '本机 DHCP 服务端可在' not in VT
+assert '管理入口 <code>172.10.10.241</code> 常驻' in SETUP
+assert 'mgmt_entry' in LINKS
+prev=(R/'vs010-custom/demo/ubnt-预览.html').read_text()
+assert all(x not in prev for x in ['AP 模式可在','可按需开启'])
+print('  ② DHCP 口径：ap/wds 装配真跑零残留 / BR 字典 / 界面与预览页全一致 ✅')
+
+# ③ 编译链防失败：25 个 run 块逐个 bash -n + meta outputs + 路径实体
+J=yaml.safe_load(WF)['jobs']; nb=0; total=0
+for jn,job in J.items():
+    for st in job.get('steps',[]):
+        run=st.get('run')
+        if not isinstance(run,str): continue
+        total+=1; src=re.sub(r'\$\{\{[^}]*\}\}','GHEXPR',run)
+        r=subprocess.run(['bash','-n'],input=src,text=True,capture_output=True)
+        if r.returncode!=0: nb+=1
+assert nb==0 and total>=25,('run 块语法异常',nb,total)
+outs=set(re.findall(r'^\s+(\w+):\s*\$\{\{\s*steps\.\w+\.outputs',WF,re.M))
+used=set(re.findall(r'needs\.meta\.outputs\.(\w+)',WF)); assert used<=outs,(used-outs)
+assert WF.count('ln -sf "../init.d/$s"')>=1 and WF.count('files.manifest')>=1
+print('  ③ 编译链：%d 个 run 块 bash -n 零异常 / meta outputs 全定义 / rc.d 软链与 manifest 在位 ✅'%total)
+
+# ④ 注入链与功能防漂移
+assert WF[WF.index('  build:'):WF.index('  publish:')].count('- name:')==23 and WF.count('body: |')==1
+assert len([x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')])==63
+for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
+    assert len(re.findall(r'^CONFIG_PACKAGE_[\w.\-]+=y$',(S/n).read_text(),re.M))==238,n
+assert len(C['items'])==211
+r=subprocess.run([sys.executable,str(S/'tools/verify-migration.py'),'--check'],capture_output=True,text=True)
+assert r.returncode==0,(r.stdout[-400:],r.stderr[-400:])
+PORTAL=(S/'variant/portal.html').read_text()
+assert PORTAL.count('VARIANT_FALLBACK')>=3 and PORTAL.count('location.replace')>=2
+for k in ['11axa','HT160','0x1000','0x26800','vs010-ubnt','CST-8','28']:
+    assert k in ''.join(p.read_text(errors='replace') for p in (S/'files').rglob('*')
+                        if p.is_file() and p.stat().st_size<200000 and p.suffix in ('','.sh','.js','.html','.htm','.conf')),k
+assert "'2.4G 频宽'" in SETUP and "ht24:'HT40'" in SETUP and "txpower:'28'" in SETUP
+assert 'r29.65al：整张卡片' in SETUP
+r=subprocess.run(['node','--check',str(S/'files/www/vs010-setup.js')],capture_output=True,text=True)
+assert r.returncode==0,r.stderr[-300:]
+for nm in ['ap.png','bridge.png','ubnt-宽屏.png','ap-top.png']:
+    p=R/'vs010-custom/demo'/nm; assert p.is_file() and p.stat().st_size>40000 and p.read_bytes()[:8]==b'\x89PNG\r\n\x1a\n',nm
+assert not (R/'_交付').exists() and not (R/'vs010-custom/_交付').exists()
+rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
+assert len(rl)==1 and '第 29.65am 次' in rl[0]
+print('  ④ 契约 211 / 3×238 / manifest 63 / 23 step / IP 跳转 / UBNT 主题 / 出厂 AX / 2.4G 频宽 / 28 dBm / 四图 全齐 ✅')
+# ⑤ r29.65am 补充：WIFI 有数据 LED 就闪（静态护栏 + 四场景真跑）
+LA2=(S/'files/usr/sbin/vs010-led-apply').read_text()
+TR2=(S/'files/usr/sbin/vs010-led-traffic').read_text()
+TK2=(S/'files/usr/sbin/vs010-tick').read_text()
+LD2=(S/'files/etc/init.d/vs010-led').read_text()
+for k in ['wifi_led_dev()','WDEV=$(wifi_led_dev)','BIND=${WDEV:-$DEV}','WIFI 流量灯']:
+    assert k in LA2,'LED apply 缺 '+k
+for k in ['WIFI=0','WIFI=1','WREADY','无线 VAP 优先']:
+    assert k in TR2,'LED traffic 缺 '+k
+assert 'pr=0; pt=0; on=0\nwhile :; do' in TR2,'守护档循环头被改（历史自检替换锚点）'
+assert '  if [ "$LED_BUSY" = 1 ]; then sleep 0.2 2>/dev/null || sleep 1' in TR2,'nap 分级被改'
+assert 'wifi_led_rebind(){' in TK2 and TK2.count('wifi_led_rebind')>=3
+assert 'wifi_led_rebind || true' in TK2 and 'for _ in 1 2 3; do sleep 10 || sleep 10; wlan_bridge_heal || true; done' in TK2
+assert 'WIFI 有数据' in LD2 and 'br-lan' in LA2 and '零常驻' in LA2 and '原生 netdev' in LA2
+print('  ⑤-0 LED 静态：无线优先 / 无无线回退 / VAP 重绑 / 守护档锚点 / 历史关键词 全在 ✅')
+
+def mkled(root,devs):
+    L=root/'sys/class/leds'
+    for nm in ['mesh','pwr']:
+        d=L/nm; d.mkdir(parents=True,exist_ok=True)
+        (d/'trigger').write_text('none heartbeat netdev [none]\n')
+        (d/'brightness').write_text('0\n')
+        for f in ['device_name','interval','link','tx','rx']: (d/f).write_text('0\n')
+    N=root/'sys/class/net'
+    for dv in devs:
+        st=N/dv/'statistics'; st.mkdir(parents=True,exist_ok=True)
+        (st/'rx_packets').write_text('0\n'); (st/'tx_packets').write_text('0\n')
+    (root/'etc/vs010').mkdir(parents=True,exist_ok=True)
+    (root/'etc/vs010/finalized').write_text('wds\n')
+    return L
+def run_la(root,L):
+    code=LA2.replace('/etc/vs010/finalized',str(root/'etc/vs010/finalized'))
+    f=root/'la.sh'; f.write_text(code)
+    e=dict(os.environ,VS010_LED_ROOT=str(L),VS010_NET_ROOT=str(root/'sys/class/net'),
+           VS010_LED_PID=str(root/'led.pid'),
+           VS010_LED_TRAFFIC_BIN=str(S/'files/usr/sbin/vs010-led-traffic'))
+    r=subprocess.run(['sh',str(f),'start'],env=e,capture_output=True,text=True,timeout=30)
+    assert r.returncode==0,r.stderr[-200:]
+    return (L/'pwr/device_name').read_text().strip(),(L/'pwr/tx').read_text().strip(),(L/'pwr/rx').read_text().strip()
+with tempfile.TemporaryDirectory() as td:
+    root=pathlib.Path(td); L=mkled(root,['br-lan','wlan0','wlan1'])
+    dn,tx,rx=run_la(root,L)
+    assert dn=='wlan0' and tx=='1' and rx=='1','有无线 VAP 没绑无线: '+str((dn,tx,rx))
+with tempfile.TemporaryDirectory() as td:
+    root=pathlib.Path(td); L=mkled(root,['br-lan'])
+    dn,_,_=run_la(root,L)
+    assert dn=='br-lan','无无线 VAP 没回退 br-lan: '+dn
+print('  ⑤-1 LED 真跑 A/B：有 wlan0 绑无线·rx/tx=1 / 无无线回退 br-lan ✅')
+
+a=TK2.index('wifi_led_rebind(){'); b=TK2.index('\n}\n',a)+2; fn=TK2[a:b]
+SIM="""#!/bin/sh
+R="$1"; N="$2"; : > "$R/log"
+log(){ echo "LOG $*" >> "$R/log"; }
+VS010_LED_ROOT="$R/leds"; VS010_LED_NET="$N"; VS010_LED_YELLOW=pwr
+export VS010_LED_ROOT VS010_LED_NET VS010_LED_YELLOW
+__FN__
+wifi_led_rebind
+echo "CUR=$(cat "$R/leds/pwr/device_name" 2>/dev/null)"
+echo "TX=$(cat "$R/leds/pwr/tx" 2>/dev/null) RX=$(cat "$R/leds/pwr/rx" 2>/dev/null)"
+cat "$R/log" 2>/dev/null
+""".replace('__FN__',fn)
+with tempfile.TemporaryDirectory() as td:
+    root=pathlib.Path(td); (root/'leds/pwr').mkdir(parents=True)
+    (root/'leds/pwr/trigger').write_text('none heartbeat netdev [netdev]\n')
+    (root/'leds/pwr/device_name').write_text('br-lan\n')
+    (root/'leds/pwr/tx').write_text('0\n'); (root/'leds/pwr/rx').write_text('0\n')
+    N=root/'net'; (N/'wlan1/statistics').mkdir(parents=True)
+    (N/'wlan1/statistics/rx_packets').write_text('5\n')
+    sh=root/'sim.sh'; sh.write_text(SIM)
+    r1=subprocess.run(['sh',str(sh),str(root),str(N)],capture_output=True,text=True,timeout=30)
+    r2=subprocess.run(['sh',str(sh),str(root),str(N)],capture_output=True,text=True,timeout=30)
+    assert r1.returncode==0 and r2.returncode==0
+    assert 'CUR=wlan1' in r1.stdout and 'TX=1 RX=1' in r1.stdout and 'LOG [led]' in r1.stdout
+    assert 'LOG [led]' not in r2.stdout and 'CUR=wlan1' in r2.stdout,'重绑不幂等'
+print('  ⑤-2 LED 真跑 C：VAP 首启/重建 → tick 重绑 wlan1（tx/rx=1），第二次零动作 ✅')
+
+src=TR2.replace('pr=0; pt=0; on=0\nwhile :; do',
+                'pr=0; pt=0; on=0; CNT=0\nwhile [ $CNT -lt 4 ]; do CNT=$((CNT+1));',1)
+with tempfile.TemporaryDirectory() as td:
+    T=pathlib.Path(td); LEDS=T/'leds'; NET=T/'net'; BIN=T/'bin'; BIN.mkdir()
+    for nm in ['mesh','pwr']:
+        d=LEDS/nm; d.mkdir(parents=True); (d/'brightness').write_text('0\n')
+    W=NET/'wlan0/statistics'; W.mkdir(parents=True)
+    RX=W/'rx_packets'; RX.write_text('0\n'); (W/'tx_packets').write_text('0\n')
+    LOG=T/'sleep.log'
+    (BIN/'sleep').write_text('#!/bin/sh\necho "$*" >> "'+str(LOG)+'"\n'
+        'echo $(( $(cat "'+str(RX)+'") + 7 )) > "'+str(RX)+'"\n'
+        '/bin/sleep 0.01 2>/dev/null || true\n')
+    (BIN/'sleep').chmod(0o755)
+    sh=T/'led.sh'; sh.write_text(src)
+    e=dict(os.environ,VS010_LED_ROOT=str(LEDS),VS010_NET_ROOT=str(NET),
+           VS010_LED_DEV='wlan0',PATH=str(BIN)+':'+os.environ['PATH'])
+    r=subprocess.run(['sh',str(sh)],env=e,capture_output=True,text=True,timeout=30)
+    out=[x.strip() for x in LOG.read_text().splitlines() if x.strip()]
+    assert r.returncode==0 and '0.2' in out and '1' in out,(r.returncode,out,r.stderr[-200:])
+print('  ⑤-3 LED 真跑 D：守护档仅 wlan0（无 br-lan）→ WIFI 计数涨走 0.2s 快相位、空闲 1s ✅')
+
+PY65AM
+[ $? = 0 ] && ok 'r29.65am 一次到位 · 241 常驻 / DHCP 口径 / 编译链全检' || bad 'r29.65am 缺项'
 
 
 
 
 
-[ "$F" = 0 ] && echo "RESULT: PASS —— 第 29.65ak 次（配置注入链路核查 / 出厂 AX 归一 / 四口三层保证 / 固件标识 / 界面单排 / 配置前移 / 实机四问 / #34 散件自愈 / Actions 只留 5 次 · 相对线上 1f355b1 累积含 r29.64q/r/s）：① 核查旧口径是半关：r25 只把非 5G radio 写 disabled=1，vs010-wds-pair converge 对 2.4G iface 仍「保留普通 AP 本地覆盖」→ uci 里 2.4G iface 仍 enabled；② converge 补齐：遍历所有 wifi-device 非 5G 一律 disabled=1 + 2.4G 分支清残留 wds 标记后 iface 一并 disabled=1，5G 仍只留一个 WDS 回程 VAP（HT160/11axa/4addr），其余同 radio iface 关掉；③ vs010-mode apply() WDS 分支补一段把所有非 5G iface 也 disabled=1，与 converge 双保险，AP 模式双频一字不动；④ 首启 scrub（STAMP_OK=0 收敛一次）+ 面板保存 apply-config→converge 两路径共用，wifi-bringup 跳过 disabled radio、safe-reload 仍零 reload，不删段避免闭源 qca-wifi VAP 索引错乱；⑤ WDS 文案统一「2.4G 已关闭（仅 5G 桥接）」：设置台 / 装配模板 WDS·AP 两套替换 / 4 个演示页 / wds-pair status / 自检断言全同步；⑥ 前情全保留：首启清 192.168.1.1 统一 .241/22、10/20/30s 无线自愈快速复查、6 红项修完、完整时区名 ✅ Asia/Shanghai（IANA）打勾、AP 出厂 dhcp / 服务端全关 / 双界面大写 MB/s 流量、r29.64n 发布页动态期望 / r29.64m 环境分流 / r29.64l 日志收敛；🟢 编译链零改动：workflow sha 781df06c8855 / 238 包 / BDF / DTS / 1:wan / manifest 63 项 / 内核 config / rc.d 全未动" \
+
+
+
+[ "$F" = 0 ] && echo "RESULT: PASS —— 第 29.65am 次（配置注入链路核查 / 出厂 AX 归一 / 四口三层保证 / 固件标识 / 界面单排 / 配置前移 / 实机四问 / #34 散件自愈 / Actions 只留 5 次 · 相对线上 1f355b1 累积含 r29.64q/r/s）：① 核查旧口径是半关：r25 只把非 5G radio 写 disabled=1，vs010-wds-pair converge 对 2.4G iface 仍「保留普通 AP 本地覆盖」→ uci 里 2.4G iface 仍 enabled；② converge 补齐：遍历所有 wifi-device 非 5G 一律 disabled=1 + 2.4G 分支清残留 wds 标记后 iface 一并 disabled=1，5G 仍只留一个 WDS 回程 VAP（HT160/11axa/4addr），其余同 radio iface 关掉；③ vs010-mode apply() WDS 分支补一段把所有非 5G iface 也 disabled=1，与 converge 双保险，AP 模式双频一字不动；④ 首启 scrub（STAMP_OK=0 收敛一次）+ 面板保存 apply-config→converge 两路径共用，wifi-bringup 跳过 disabled radio、safe-reload 仍零 reload，不删段避免闭源 qca-wifi VAP 索引错乱；⑤ WDS 文案统一「2.4G 已关闭（仅 5G 桥接）」：设置台 / 装配模板 WDS·AP 两套替换 / 4 个演示页 / wds-pair status / 自检断言全同步；⑥ 前情全保留：首启清 192.168.1.1 统一 .241/22、10/20/30s 无线自愈快速复查、6 红项修完、完整时区名 ✅ Asia/Shanghai（IANA）打勾、AP 出厂 dhcp / 服务端全关 / 双界面大写 MB/s 流量、r29.64n 发布页动态期望 / r29.64m 环境分流 / r29.64l 日志收敛；🟢 编译链零改动：workflow sha 781df06c8855 / 238 包 / BDF / DTS / 1:wan / manifest 63 项 / 内核 config / rc.d 全未动" \
              || echo "RESULT: FAIL"
 exit $F

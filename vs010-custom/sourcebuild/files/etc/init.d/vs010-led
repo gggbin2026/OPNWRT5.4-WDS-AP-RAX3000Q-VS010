@@ -9,14 +9,14 @@
 #
 # 行为：
 #   · 系统启动成功 → 绿灯常亮（trigger=none + brightness=1）
-#   · br-lan 有收发（有线 LAN + wlan0/wlan1 全桥进来）→ 绿/黄轮流点亮 ≈2.5Hz
+#   · WIFI 有数据 → 黄灯闪（r29.65am：netdev 直接绑无线 VAP，NSS 捷径也不漏）；无无线接口时回退 br-lan（有线 LAN 同样触发）
 #   · 无流量 → 自动回到绿灯常亮
 #   · 默认走单 sh 守护（零 fork、200ms 内建 read 计数）；守护自等 br-lan 出现，
 #     所以这里开机不再阻塞等桥，绿灯能更早亮起来。
 #   · VS010_LED_ALTERNATE=0 可退回 r29.46 的内核 netdev trigger 单灯兼容档。
 #
 # 可调（写 /etc/profile 或直接 export）：
-#   VS010_LED_DEV=wlan1            只跟 5G 无线流量（默认 br-lan = LAN+WIFI）
+#   VS010_LED_DEV=br-lan           无无线 VAP 时的回退设备（默认）；有 wlan*/ath* 时自动优先绑无线
 #   VS010_LED_GREEN / VS010_LED_YELLOW   实机颜色相反时互换 LED 名
 #   VS010_LED_ROOT / VS010_LED_PID / VS010_LED_TRAFFIC_BIN 仅自检注入用
 #

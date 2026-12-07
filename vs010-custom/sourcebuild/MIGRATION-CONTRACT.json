@@ -222,8 +222,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/etc/banner",
-      "sha256": "e3cd6c3aaba57360ac3af3898b8d33430cbf1c6ce2fb1e44b89e6491ab989828",
-      "bytes": 484,
+      "sha256": "3f73f63e74af8114a725d76496da3202bfeb68b35707798cfed87ce084b4d712",
+      "bytes": 728,
       "group": "config"
     },
     {
@@ -264,8 +264,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/etc/init.d/vs010-mode",
-      "sha256": "7c0a09d2156a9694cd568d2aa5bccb35031930743cd1d803b957a180c11ae61a",
-      "bytes": 53025,
+      "sha256": "085f1f6dc7018271d168d8c1f461a42426ba72bad9af9b891e9ecd4ca160cfd5",
+      "bytes": 54133,
       "group": "settings"
     },
     {
@@ -366,8 +366,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/sysauth.htm",
-      "sha256": "7305dea9ed68113e27afc2fac77276ecc72316e8d4fa3406d50330d69eb7bb48",
-      "bytes": 5310,
+      "sha256": "66d0a12bf1277249e8b5e961848252a359c1af2b6846062982313e6540735cd0",
+      "bytes": 6003,
       "group": "ui"
     },
     {
@@ -546,8 +546,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/cgi-bin/vs010",
-      "sha256": "f9574410d76739c00cb10a4586f19dcda6df1b339b7e0313038b11e655006421",
-      "bytes": 3675,
+      "sha256": "1d2c4b0c6ee2ec6d58e08b59dca8fcec2f7e1bef758432d4d55c6f906fda4d8f",
+      "bytes": 4111,
       "group": "ui"
     },
     {
@@ -558,8 +558,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/index.html",
-      "sha256": "efd271c399af4ff8fbbdd612059429812ed78ec79bd884b91d22de2ae7a4c0af",
-      "bytes": 4041,
+      "sha256": "11ad1660580df4c893fee44181d4365ab8c0fbc394122913b6e4cbe956e78c9f",
+      "bytes": 4438,
       "group": "ui"
     },
     {
@@ -588,8 +588,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/vs010-ubnt-skin.js",
-      "sha256": "3fd1d0cd56fb65f02052e142897c43b6afa1cbabbb8dec39c9cf6058381d1e71",
-      "bytes": 7710,
+      "sha256": "3d05a63e4aad1b18ac89819012f923a07c996025f116386b006029c5106e5658",
+      "bytes": 8460,
       "group": "ui"
     },
     {

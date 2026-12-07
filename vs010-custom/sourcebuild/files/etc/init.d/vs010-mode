@@ -125,7 +125,15 @@ fix_login(){
     log 'VS010_KEEP_PASSWORD 已设：保留用户自设 root 密码'
     return 0
   fi
-  [ "$cur" = "$PW_HASH" ] && return 0   # 已是 admin，无需重写（避免每次 copy-up）
+  # ★ r29.65ap：出厂默认口令安全提示（用户 2026-12-08 要求）
+  #   日志（syslog / logread）+ 串口控制台 /dev/console 双通道都提醒改口令；
+  #   界面侧另见登录页 / 根跳转页 / UBNT 三页皮肤 / SSH 横幅 / 日志采集脚本。
+  #   🔴 只加提示，r29.63「每次开机归一 admin」口径与显式保留开关一字不改。
+  if [ "$cur" = "$PW_HASH" ]; then
+    log '⚠ 安全提示：root 仍为出厂默认口令 admin，请立即修改，避免他人用默认口令改动配置'
+    printf '%s\n' '⚠ [VS010 安全提示] root 仍为出厂默认口令 admin，请立即修改：LuCI 系统→管理权 或 SSH 执行 touch /etc/vs010/keep_password && passwd root' > /dev/console 2>/dev/null || true
+    return 0   # 已是 admin，无需重写（避免每次 copy-up）
+  fi
   T=/tmp/.vs010-shadow.$$
   awk -v h="$PW_HASH" 'BEGIN{FS=OFS=":"} /^root:/{$2=h} {print}' "$SH" > "$T" 2>/dev/null \
     || { rm -f "$T"; return 0; }
@@ -136,8 +144,13 @@ fix_login(){
   chmod 600 "$SH" 2>/dev/null || true
   rm -f "$T"
   now=$(sed -n 's/^root:\([^:]*\):.*/\1/p' "$SH" 2>/dev/null | head -n 1)
-  [ "$now" = "$PW_HASH" ] && log 'root/admin 已写入 shadow（SSH/LuCI/串口同密）' \
-    || log 'shadow 写入未生效（overlay 不可写？可串口 passwd root）'
+  if [ "$now" = "$PW_HASH" ]; then
+    log 'root/admin 已写入 shadow（SSH/LuCI/串口同密）'
+    log '⚠ 安全提示：root 仍为出厂默认口令 admin，请立即修改，避免他人用默认口令改动配置'
+    printf '%s\n' '⚠ [VS010 安全提示] root 仍为出厂默认口令 admin，请立即修改：LuCI 系统→管理权 或 SSH 执行 touch /etc/vs010/keep_password && passwd root' > /dev/console 2>/dev/null || true
+  else
+    log 'shadow 写入未生效（overlay 不可写？可串口 passwd root）'
+  fi
 }
 
 # ★★ 第 15 次：IPv6 全关（每次开机，不受 stamp 限制）★★

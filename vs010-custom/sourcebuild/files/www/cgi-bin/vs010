@@ -54,6 +54,15 @@ j ssid "$SSIDS"; printf ','
 MEM_AVAIL=$(awk '/^MemAvailable:/{printf "%.0f",$2/1024}' /proc/meminfo 2>/dev/null || echo 0)
 MEM_TOTAL=$(awk '/^MemTotal:/{printf "%.0f",$2/1024}' /proc/meminfo 2>/dev/null || echo 0)
 LOW=0; [ -f /etc/sysctl.d/99-vs010-lowmem.conf ] && LOW=1
+# ★ r29.65ap：只读暴露「是否仍为出厂默认口令」布尔值，供界面 / 排障核验。
+#   🔴 绝不把 hash 或明文口令写进 JSON（r29.42 未登录零回显红线）。
+PW_DEFAULT=1
+CURPH=$(sed -n 's/^root://([^:]*//):.*///1/p' /etc/shadow 2>/dev/null | head -n 1)
+case "$CURPH" in
+  ''|'!'|'*'|'x'|'!!'|'$1$VS010Z$UZ4qew78etSeRS5gXbjrR1') ;;
+  *) PW_DEFAULT=0 ;;
+esac
+printf '"pw_default":%s,' "$PW_DEFAULT"
 printf '"radios":%s,"bdf":%s,' "$RADIOS" "$BDF"
 printf '"mem_avail":%s,"mem_total":%s,"lowmem":%s,"ports":[%s]' "$MEM_AVAIL" "$MEM_TOTAL" "$LOW" "$PORT_JSON"
 printf '}\n'

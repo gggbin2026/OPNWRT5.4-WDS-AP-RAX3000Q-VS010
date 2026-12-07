@@ -70,7 +70,15 @@ h=$(sed -n 's/^root:\([^:]*\):.*/\1/p' /etc/shadow 2>/dev/null | head -n 1)
 case "$h" in
   ''|'!'|'*'|'x'|'!!') put 'root 密码为空或锁定（异常，建议 passwd root）' ;;
   "$ADMIN_HASH")         put 'root 仍为出厂 admin' ;;
-  *)                     put 'root 为用户自设密码 ✅ 开机不会改回 admin（r29.17）' ;;
+  *)                     put 'root 为用户自设密码（若已写 /etc/vs010/keep_password 则开机保留）' ;;
+esac
+# ★ r29.65ap：默认口令安全提示 —— 日志里也必须提醒改口令（用户 2026-12-08 要求）
+case "$h" in
+  ''|'!'|'*'|'x'|'!!'|"$ADMIN_HASH")
+    put '⚠ 安全提示：root 仍为出厂默认口令 admin，存在被他人用默认口令改动配置的风险'
+    put '  请立即修改：LuCI 系统 → 管理权，或 SSH 执行 passwd root'
+    put '  让自设口令重启后仍生效：touch /etc/vs010/keep_password && passwd root'
+    ;;
 esac
 
 sec '08 · 无线 / BDF'

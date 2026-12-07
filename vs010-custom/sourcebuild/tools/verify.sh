@@ -7659,7 +7659,7 @@ print('  r29.65s ④ 精简脚本真跑：dry-run / --apply 真删 / 护栏未�
 # ⑥ 防漂移 + 按实际日志
 for k in ['strip-upstream-basefiles.py','restore-package-baseline.py',
           'preflight-three-boards.py','r29.65q','0 条新提交','6 build / 12 份',
-          '网口 ping 不通排查','VS010-5.4-上游比对报告.md']:
+          '网口 ping 不通排查','VS010-5.4-upstream-report.md']:
     assert k in WF,'workflow 丢 65q 项: '+k
 b=WF[WF.index('  build:'):WF.index('  publish:')]
 assert b.count('- name:')==23,'build step 数被改（应 23）'
@@ -11701,12 +11701,73 @@ PY65AO
 [ $? = 0 ] && ok 'r29.65ao 编译成功后发版声明 · 原文逐字 / 两路径 / 真跑 / 负例' || bad 'r29.65ao 缺项'
 
 
+echo "── r29.65ap：默认口令安全提示（界面 / 日志 / 只读布尔）+ Release 附件名 ASCII ──"
+# ① 四处界面提示（登录页 / 根跳转页 / UBNT 三页共享皮肤 / SSH 串口横幅）
+grep -Fq '安全提示' files/usr/lib/lua/luci/view/sysauth.htm \
+  && grep -Fq '默认 admin' files/usr/lib/lua/luci/view/sysauth.htm \
+  && grep -Fq '安全提示' files/www/index.html \
+  && grep -Fq '安全提示' files/www/vs010-ubnt-skin.js \
+  && grep -Fq '安全提示' files/etc/banner \
+  && ok 'r29.65ap ① 登录页 / 根跳转页 / UBNT 皮肤 / SSH 横幅 四处改口令提示在位' \
+  || bad 'r29.65ap 界面缺改口令提示'
+# ② 日志双通道 + 日志采集脚本
+grep -Fq '安全提示' files/etc/init.d/vs010-mode \
+  && grep -Fq '/dev/console' files/etc/init.d/vs010-mode \
+  && grep -Fq 'logger -t vs010-mode' files/etc/init.d/vs010-mode \
+  && grep -Fq '安全提示' ../VS010-日志采集.sh \
+  && ok 'r29.65ap ② syslog + 串口控制台 + 日志采集脚本三处提示在位' \
+  || bad 'r29.65ap 日志缺改口令提示'
+# ③ 只读布尔 pw_default，绝不输出 hash / 明文
+grep -Fq '"pw_default"' files/www/cgi-bin/vs010 \
+  && ! grep -Fq '"pw_hash"' files/www/cgi-bin/vs010 \
+  && sh -n files/www/cgi-bin/vs010 \
+  && ok 'r29.65ap ③ 状态 CGI 只读布尔 pw_default / 零 hash 泄露 / sh -n 通过' \
+  || bad 'r29.65ap CGI 布尔缺或泄露 hash'
+# ④ 归一口径零变更护栏（r29.63 语义一字未改，只内联加日志）
+grep -Fq '已是 admin，无需重写' files/etc/init.d/vs010-mode \
+  && grep -Fq 'root/admin 已写入 shadow' files/etc/init.d/vs010-mode \
+  && grep -Fq 'VS010_KEEP_PASSWORD' files/etc/init.d/vs010-mode \
+  && ok 'r29.65ap ④ r29.63 归一口径与显式保留开关一字未改' \
+  || bad 'r29.65ap 归一口径被顺手改了'
+# ⑤ Release 附件名 ASCII 化
+grep -Fq 'VS010-5.4-upstream-report.md' ../../.github/workflows/vs010-build.yml \
+  && ! grep -Fq 'release-assets/VS010-5.4-上游比对报告.md' ../../.github/workflows/vs010-build.yml \
+  && ok 'r29.65ap ⑤ Release 比对报告附件名已 ASCII 化（sha256sum -c 不再缺件）' \
+  || bad 'r29.65ap 附件名仍含中文'
+python3 -u - <<'PY65AP'
+import pathlib,subprocess,json,yaml
+S=pathlib.Path('.')
+# ⑥ 语法与负例
+for f in ['files/www/vs010-ubnt-skin.js']:
+    r=subprocess.run(['node','--check',f],capture_output=True,text=True)
+    assert r.returncode==0,(f,r.stderr[-300:])
+for f in ['files/etc/init.d/vs010-mode','files/www/cgi-bin/vs010','../VS010-日志采集.sh']:
+    r=subprocess.run(['sh','-n',f],capture_output=True,text=True)
+    assert r.returncode==0,(f,r.stderr[-300:])
+a=(S/'files/usr/lib/lua/luci/view/sysauth.htm').read_text()
+assert '<%' not in a and 'luci_username' in a and 'luci_password' in a
+w=(S/'../../.github/workflows/vs010-build.yml').read_text()
+assert 'VS010-5.4-upstream-report.md' in w
+neg=w.replace('VS010-5.4-upstream-report.md','VS010-5.4-上游比对报告.md')
+assert 'VS010-5.4-upstream-report.md' not in neg,'负例：改回中文名应被拦'
+# ⑦ 结构防漂移：A5 23/6、A7 63、I1 body: | 1 处、契约 211 项
+J=yaml.safe_load(w)['jobs']
+assert len(J['build']['steps'])==23 and len(J['publish']['steps'])==6
+assert w.count('body: |')==1
+mf=[l for l in (S/'files.manifest').read_text().splitlines() if l.strip() and not l.startswith('#')]
+assert len(mf)==63
+C=json.loads((S/'MIGRATION-CONTRACT.json').read_text()); assert len(C['items'])==211
+print('  ⑥⑦ 语法 / 登录页零 Lua / 负例可拦 / A5 23·6 / A7 63 / body 1 处 / 契约 211 ✅')
+PY65AP
+[ $? = 0 ] && ok 'r29.65ap 语法与结构防漂移' || bad 'r29.65ap 语法/结构失败'
 
 
 
 
 
 
-[ "$F" = 0 ] && echo "RESULT: PASS —— 第 29.65ao 次（配置注入链路核查 / 出厂 AX 归一 / 四口三层保证 / 固件标识 / 界面单排 / 配置前移 / 实机四问 / #34 散件自愈 / Actions 只留 5 次 · 相对线上 1f355b1 累积含 r29.64q/r/s）：① 核查旧口径是半关：r25 只把非 5G radio 写 disabled=1，vs010-wds-pair converge 对 2.4G iface 仍「保留普通 AP 本地覆盖」→ uci 里 2.4G iface 仍 enabled；② converge 补齐：遍历所有 wifi-device 非 5G 一律 disabled=1 + 2.4G 分支清残留 wds 标记后 iface 一并 disabled=1，5G 仍只留一个 WDS 回程 VAP（HT160/11axa/4addr），其余同 radio iface 关掉；③ vs010-mode apply() WDS 分支补一段把所有非 5G iface 也 disabled=1，与 converge 双保险，AP 模式双频一字不动；④ 首启 scrub（STAMP_OK=0 收敛一次）+ 面板保存 apply-config→converge 两路径共用，wifi-bringup 跳过 disabled radio、safe-reload 仍零 reload，不删段避免闭源 qca-wifi VAP 索引错乱；⑤ WDS 文案统一「2.4G 已关闭（仅 5G 桥接）」：设置台 / 装配模板 WDS·AP 两套替换 / 4 个演示页 / wds-pair status / 自检断言全同步；⑥ 前情全保留：首启清 192.168.1.1 统一 .241/22、10/20/30s 无线自愈快速复查、6 红项修完、完整时区名 ✅ Asia/Shanghai（IANA）打勾、AP 出厂 dhcp / 服务端全关 / 双界面大写 MB/s 流量、r29.64n 发布页动态期望 / r29.64m 环境分流 / r29.64l 日志收敛；🟢 编译链零改动：workflow sha 781df06c8855 / 238 包 / BDF / DTS / 1:wan / manifest 63 项 / 内核 config / rc.d 全未动" \
+
+
+[ "$F" = 0 ] && echo "RESULT: PASS —— 第 29.65ap 次（默认口令安全提示 / Release 附件名 ASCII / 配置注入链路核查 / 出厂 AX 归一 / 四口三层保证 / 固件标识 / 界面单排 / 配置前移 / 实机四问 / #34 散件自愈 / Actions 只留 5 次 · 相对线上 1f355b1 累积含 r29.64q/r/s）：① 核查旧口径是半关：r25 只把非 5G radio 写 disabled=1，vs010-wds-pair converge 对 2.4G iface 仍「保留普通 AP 本地覆盖」→ uci 里 2.4G iface 仍 enabled；② converge 补齐：遍历所有 wifi-device 非 5G 一律 disabled=1 + 2.4G 分支清残留 wds 标记后 iface 一并 disabled=1，5G 仍只留一个 WDS 回程 VAP（HT160/11axa/4addr），其余同 radio iface 关掉；③ vs010-mode apply() WDS 分支补一段把所有非 5G iface 也 disabled=1，与 converge 双保险，AP 模式双频一字不动；④ 首启 scrub（STAMP_OK=0 收敛一次）+ 面板保存 apply-config→converge 两路径共用，wifi-bringup 跳过 disabled radio、safe-reload 仍零 reload，不删段避免闭源 qca-wifi VAP 索引错乱；⑤ WDS 文案统一「2.4G 已关闭（仅 5G 桥接）」：设置台 / 装配模板 WDS·AP 两套替换 / 4 个演示页 / wds-pair status / 自检断言全同步；⑥ 前情全保留：首启清 192.168.1.1 统一 .241/22、10/20/30s 无线自愈快速复查、6 红项修完、完整时区名 ✅ Asia/Shanghai（IANA）打勾、AP 出厂 dhcp / 服务端全关 / 双界面大写 MB/s 流量、r29.64n 发布页动态期望 / r29.64m 环境分流 / r29.64l 日志收敛；🟢 编译链零改动：workflow sha 781df06c8855 / 238 包 / BDF / DTS / 1:wan / manifest 63 项 / 内核 config / rc.d 全未动" \
              || echo "RESULT: FAIL"
 exit $F

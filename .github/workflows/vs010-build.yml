@@ -154,7 +154,7 @@ jobs:
           --upstream https://github.com/FlyFish-go/H3C-RT3000-Product-R1.git \
           --locked ec46e0e179bc1f8577c77cf311365f46aabe810f \
           --out /tmp/upstream-summary.txt \
-          --report release-assets/VS010-5.4-上游比对报告.md \
+          --report release-assets/VS010-5.4-upstream-report.md \
           || echo '⚠️ 上游比对跳过，本次按锁定 commit 编译' > /tmp/upstream-summary.txt
         # ★ r29.65aj · run #9 根治：上面脚本的 --out 原本是【无末尾换行】的单行摘要，
         #   cat 之后直接 echo 结束分隔符会粘成 "...摘要VS010_UP_EOF" 同一行，
@@ -171,7 +171,7 @@ jobs:
       uses: actions/upload-artifact@v4
       with:
         name: fw-5.4-meta-${{ github.run_id }}
-        path: release-assets/VS010-5.4-上游比对报告.md
+        path: release-assets/VS010-5.4-upstream-report.md
         retention-days: 90
         if-no-files-found: ignore
 
@@ -1189,7 +1189,7 @@ jobs:
 
           > 规则：每次修复 / 编译前先比对直系上游；白名单内核·驱动修复转成 `.patch` 下一轮接入，
           > 🔴 板级 / DTS / BDF / `.config` / base-files 一律只报告不自动接入（保护 FROZEN54）。
-          > 完整分类见本次 Release 附件 `VS010-5.4-上游比对报告.md`。
+          > 完整分类见本次 Release 附件 `VS010-5.4-upstream-report.md`。
 
           ## 校验与日志
 

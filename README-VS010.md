@@ -1317,3 +1317,26 @@ L727/L729 的 `CONFIG_MTD_UBI=y` / `CONFIG_MTD_UBI_BLOCK=y` 已开。
 声明是**发版页面文案**，不写进固件、不动 `files.manifest` 63 项、不改 238 包基线。
 `verify.sh` r29.65ao 段：原文逐字、两处位置、编译成功门槛、结构不变、补建 shell 真跑、负例判红全检。
 基准清单新增 **I 组 I1** 并登记变更。
+
+
+---
+
+## r29.65ap 修订（2026-12-08）· 默认口令安全提示 + Release 附件名修复
+
+**本轮用户要求**：admin 默认口令必须在**日志**和**系统界面**里都提示去修改，防止有人用默认密码改动配置；并体检其它可修项。修复后需推送仓库并重新编译。
+
+### 改了什么
+
+1. **界面四处提示**：LuCI/UBNT 登录页、根跳转页 `/`、UBNT 三页共享皮肤、SSH/串口登录横幅，醒目写明出厂默认口令 `root / admin` 的风险、修改入口（LuCI 系统→管理权 / SSH `passwd root`）与保留开关命令。
+2. **日志双通道提示**：开机脚本 `fix_login()` 在仍是出厂 admin 时，同时写 `logger`（syslog / `logread`）与 `/dev/console`（串口控制台）；`VS010-日志采集.sh` 的「07 登录密码状态」节也输出提示。全程不打印 hash / 明文口令。
+3. **只读状态布尔**：`/cgi-bin/vs010` 增 `pw_default`（0/1），便于界面与排障判断是否仍为出厂口令。
+4. **口径不动**：r29.63「每次开机归一 admin」与官方 `VS010_KEEP_PASSWORD` / `/etc/vs010/keep_password` 保留开关**一字未改**。想让自设口令长期生效，按界面提示执行一条命令即可：`touch /etc/vs010/keep_password && passwd root`。执行后默认口令失效、重启不再被归一。
+5. **顺带修**：Release 上游比对报告中文附件名被 GitHub 截成 `VS010-5.4-.md`，`sha256sum -c` 有一条找不到文件；改为纯 ASCII `VS010-5.4-upstream-report.md`。
+
+### 结构零漂移
+
+`files.manifest` 仍 63 项、build 仍 23 step / publish 仍 6 step、`body: |` 仍 1 处、声明原文仍 2 处、契约仍 211 项（只回填 sha/bytes）、既有自检断言一条未删。基准清单第 10 节已登记本次变更并新增 J 组 J1~J5。
+
+### 如实边界
+
+沙盒不实机刷入：界面提示实际渲染、串口提示可见性、`sysupgrade -c` 保配置、3000D-CI 实验 BDF、28 dBm 钳制、时区兜底仍需刷机后确认。首次刷机走 U-Boot web failsafe 刷 `factory.ubi`（清配置），之后升级走 `sysupgrade -c` / LuCI 升级页刷 `sysupgrade.ubi`。

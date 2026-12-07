@@ -101,7 +101,15 @@
       content.appendChild(n);
     }
     var jump=el('div','u-jump'); jump.innerHTML=jumpHTML();
-    main.appendChild(top); main.appendChild(jump); main.appendChild(content);
+    /* r29.65ap：默认口令安全提示（静态常驻，零额外请求、不碰任何写入端点） */
+    var pwWarn=el('div','u-pwWarn');
+    pwWarn.setAttribute('style','margin:10px 16px 0;padding:10px 14px;border-radius:9px;'+
+      'font-size:12px;line-height:1.65;color:#ffd9a8;background:rgba(255,152,0,.10);'+
+      'border:1px solid rgba(255,152,0,.38)');
+    pwWarn.innerHTML='⚠ <b>安全提示</b>：当前仍使用出厂默认口令 <b>root / admin</b>，'+
+      '任何人都能登录并改动配置。请立即到 LuCI「系统 → 管理权」或 SSH 执行 <code>passwd root</code> 修改；'+
+      '若要自设口令重启后仍生效，先执行 <code>touch /etc/vs010/keep_password</code>。';
+    main.appendChild(top); main.appendChild(pwWarn); main.appendChild(jump); main.appendChild(content);
     D.body.insertBefore(side,D.body.firstChild);
     D.body.appendChild(main);
     var btn=D.getElementById('uRefresh');

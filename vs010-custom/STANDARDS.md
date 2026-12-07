@@ -1558,3 +1558,41 @@ L727/L729 的 `CONFIG_MTD_UBI=y` / `CONFIG_MTD_UBI_BLOCK=y` 已开。
 声明是**发版页面文案**，不写进固件、不动 `files.manifest` 63 项、不改 238 包基线。
 `verify.sh` r29.65ao 段：原文逐字、两处位置、编译成功门槛、结构不变、补建 shell 真跑、负例判红全检。
 基准清单新增 **I 组 I1** 并登记变更。
+
+
+---
+
+## r29.65ap · 默认口令安全提示 + Release 附件名 ASCII 化（2026-12-08）
+
+用户要求：**「admin 密码一定要提示修改密码，日志、系统里都要提示去修改密码，防止有人用默认密码去修改配置」**，并要一并体检其它可修项。
+
+### ① 口径边界（重要）
+
+清单规矩「清单没写的，我不擅自加；清单写了的，我不擅自删」，而 r29.63 是用户 2026-12-01 明确要求的「固定 admin、每次开机归一」。本轮**不推翻该口径**，只按第 10 节登记新增 J 组「提示」条目：
+
+- 出厂仍是 `root / admin`；界面 + 日志醒目提示立即改口令。
+- 提示里给出仓库**已有**的官方保留开关命令 `touch /etc/vs010/keep_password && passwd root`：执行后 `fix_login()` 检测到标记即跳过归一，自设口令重启仍生效、默认口令失效 —— 这才是「防止有人用默认口令改配置」的落地路径。
+- 若以后要改成「改完密码自动永久生效、无需这条命令」，须再登记一次并同步 r29.63 自检段与 Release 文案。
+
+### ② 落点（全部改现有文件，零新增 manifest 项）
+
+| 层 | 文件 | 内容 |
+|---|---|---|
+| 登录页 | `files/usr/lib/lua/luci/view/sysauth.htm` | 卡片内红色 `.vsWarn` 警告条；保留 `luci_username` / `luci_password` / `默认 admin` / 零 Lua 标签 |
+| 根跳转页 | `files/www/index.html` | 3 秒跳转前可见的一行警告 |
+| UBNT 三页 | `files/www/vs010-ubnt-skin.js` | `build()` 里插静态 `.u-pwWarn` 常驻条，零额外请求、不碰 `/save` |
+| SSH / 串口 | `files/etc/banner` | 框外追加两行醒目提示（不动原有 5 行抬头） |
+| 开机日志 | `files/etc/init.d/vs010-mode` | `fix_login()` **内联** `logger` + `printf > /dev/console`，只在仍是出厂 admin 时提示；归一语义一字未改 |
+| 日志采集 | `vs010-custom/VS010-日志采集.sh` | 「07 登录密码状态」节追加改口令提示；顺手修正旧行「开机不会改回 admin」与现行口径不符的误导 |
+| 只读状态 | `files/www/cgi-bin/vs010` | 增 `pw_default`（0/1），绝不输出 hash |
+
+### ③ 顺带修掉的可修项
+
+- **Release 中文附件名被 GitHub 截断**：`VS010-5.4-上游比对报告.md` 上传后 asset `name` 变成 `VS010-5.4-.md`（中文被吃掉、只留在 `label`），导致 `sha256sum -c` 有一条「找不到文件」。改为纯 ASCII `VS010-5.4-upstream-report.md`，workflow 3 处引用 + 自检断言同步。
+- 契约 211 项只回填改动文件的 sha/bytes，项数不变。
+
+### ④ 验收 / 如实边界
+
+- `verify.sh` 新增 r29.65ap 段：四处界面提示、日志双通道、CGI 布尔、归一口径零变更护栏、附件名 ASCII、语法（`node --check` / `sh -n`）、负例、结构防漂移（A5 23·6 / A7 63 / I1 1 处 / 契约 211）。
+- 既有 65ao / 65an / 63 / 64 段断言**一条未改**（仅附件名字符串同步）；「每次开机强制归一 admin」文案与留档 workflow sha 均保持。
+- 🔴 沙盒仍不实机刷入（H5）：提示是否真的在每个界面渲染、串口能否看到、`sysupgrade -c` 保配置、3000D-CI 实验 BDF、28 dBm 钳制、时区兜底，都需刷机后回传串口 / 截图确认。

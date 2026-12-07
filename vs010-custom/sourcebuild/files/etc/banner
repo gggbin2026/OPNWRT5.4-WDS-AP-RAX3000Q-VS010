@@ -3,3 +3,5 @@
   │  模式由固件固化 · 5.8G 160MHz · 纯二层桥     │
   │  管理 IP 172.10.10.241 · 后台 /cgi-bin/luci/   │
   └──────────────────────────────────────────────┘
+⚠ 安全提示：root 出厂默认口令 admin，请立即修改（LuCI 系统→管理权 / SSH passwd root），避免他人用默认口令改动配置。
+   让自设口令重启后仍生效：touch /etc/vs010/keep_password && passwd root

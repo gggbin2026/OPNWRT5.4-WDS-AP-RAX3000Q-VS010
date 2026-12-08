@@ -55,5 +55,14 @@
       "suffix": "nand-sysupgrade.ubi"
     }
   ],
-  "shared": "238 个系统包、63 项注入配置且首次启动即生效、三套仿 UBNT 界面、出厂即 Wi-Fi 6 AX、纯二层 br-lan、四个 RJ45 全通、NSS/ECM 硬件加速、zram 压缩交换、常驻仅 vs010-tick、本机 DHCP 服务端全关、Asia/Shanghai 完整时区"
+  "shared": "238 个系统包、63 项注入配置且首次启动即生效、三套仿 UBNT 界面、出厂即 Wi-Fi 6 AX、纯二层 br-lan、四个 RJ45 全通、NSS/ECM 硬件加速、zram 压缩交换、常驻仅 vs010-tick、本机 DHCP 服务端全关、Asia/Shanghai 完整时区",
+  "log_diagnosis": "r29.65at 完整串口日志实证：qmi caldata downloaded type 2 ×2 / board_id 0x24·0x60 / ubiblock0_1 created / QDSS -12 无害；信号差根因转向 BDF 功率表",
+  "kernel_full": "Linux 5.4.164",
+  "qsdk_full": "11.5.0.5",
+  "kernel_tag": "Linux5.4.164-QSDK11.5",
+  "arch": "ipq50xx / 32-bit arm",
+  "name_size": "<整数MiB>MiB（镜像实测字节数四舍五入，最小 1）",
+  "naming_rule": "Nwrt-QSDK12.2-<机型>-5.4NSS-<AP|WDS>-UBNT-Linux5.4.164-QSDK11.5-<256M|512M>-<批次戳>-<整数MiB>MiB-squashfs-nand-<factory|sysupgrade>.ubi",
+  "naming_note": "精确内核名与镜像大小写进文件名；Nwrt-QSDK12.2- 只是沿用字符串，不代表内核版本。",
+  "per_board_assets": "三机型各自专用 DTS / BDF / ART / LED 名；编译期按 matrix.device 分别落位，互不串用"
 }

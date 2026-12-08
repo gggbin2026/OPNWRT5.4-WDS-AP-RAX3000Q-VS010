@@ -204,14 +204,14 @@
     },
     {
       "path": "vs010-custom/sourcebuild/diy-part1.sh",
-      "sha256": "482ff1ea0e90281f70182413defca9e77b4f9ef3b85d69e458fb4c4d33d77794",
-      "bytes": 1335,
+      "sha256": "052ce25500682728d90b5706de3fe858755b9223c6d737c928faa26e5ed4ef14",
+      "bytes": 1552,
       "group": "config"
     },
     {
       "path": "vs010-custom/sourcebuild/diy-part2.sh",
-      "sha256": "61742edc02629c50f881f21d49ad75067a9f8a526e0950edc882cddfe5e1175f",
-      "bytes": 2548,
+      "sha256": "e3d4d4e773d9af79aafaae1356bb5ca69cd28a16c9d1bb1c699aa6b2047ede6e",
+      "bytes": 2900,
       "group": "config"
     },
     {
@@ -222,8 +222,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/etc/banner",
-      "sha256": "10cf0bc5a77e788dc65354047e38a8163668037c3d9c80c5e3b0d61f57d0c2c7",
-      "bytes": 978,
+      "sha256": "3f73f63e74af8114a725d76496da3202bfeb68b35707798cfed87ce084b4d712",
+      "bytes": 728,
       "group": "config"
     },
     {
@@ -264,8 +264,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/etc/init.d/vs010-mode",
-      "sha256": "5a8f23f759822c6b5abb265e8536b04655e1dbc3a9746a88053ab50108108a08",
-      "bytes": 55148,
+      "sha256": "085f1f6dc7018271d168d8c1f461a42426ba72bad9af9b891e9ecd4ca160cfd5",
+      "bytes": 54133,
       "group": "settings"
     },
     {
@@ -366,8 +366,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/sysauth.htm",
-      "sha256": "1531f07cb0bf32e3b987b82b8a05716e70f9448ea664bcb10fbcf4abf96c04ce",
-      "bytes": 6675,
+      "sha256": "66d0a12bf1277249e8b5e961848252a359c1af2b6846062982313e6540735cd0",
+      "bytes": 6003,
       "group": "ui"
     },
     {
@@ -558,8 +558,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/index.html",
-      "sha256": "49bf3911bc6c37bd082e9adedfdd49d00143f22e9b3b2e01e59b402724e4d5c7",
-      "bytes": 4998,
+      "sha256": "11ad1660580df4c893fee44181d4365ab8c0fbc394122913b6e4cbe956e78c9f",
+      "bytes": 4438,
       "group": "ui"
     },
     {
@@ -588,8 +588,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/vs010-ubnt-skin.js",
-      "sha256": "ead229c967284f6519fdea153dad0dc9fb0b3bf1baa55be64d232f8822a2acee",
-      "bytes": 8813,
+      "sha256": "3d05a63e4aad1b18ac89819012f923a07c996025f116386b006029c5106e5658",
+      "bytes": 8460,
       "group": "ui"
     },
     {
@@ -684,8 +684,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/release/boards.json",
-      "sha256": "f496d992bc01d809ed88e2b2d13455efabd7ddfb1eee572b4f39437f65c1fd8e",
-      "bytes": 1745,
+      "sha256": "48a0b34c5da2677c82af470c677fafad0a80014fa548949efcdb23dfb674c427",
+      "bytes": 2582,
       "group": "config"
     },
     {
@@ -726,20 +726,20 @@
     },
     {
       "path": "vs010-custom/sourcebuild/target/ipq50xx/ipq5000-mr3000d-ci-oem.dts",
-      "sha256": "1243cbcf31ba672d186c729def066ba9893e53e1ba64bdd76350825bdbd2f2e7",
-      "bytes": 14221,
+      "sha256": "f7d4483d4d18e8ee5a21651fa8fd065acb2422db75ba5f4de8113d846999934c",
+      "bytes": 14782,
       "group": "config"
     },
     {
       "path": "vs010-custom/sourcebuild/target/ipq50xx/ipq5000-mr3000d-ci.dts",
-      "sha256": "88e32abd8bf2b522db6e21e055cc49f006444b565e7f9e5d4a0143901b7e633e",
-      "bytes": 13728,
+      "sha256": "dcd75c3174a221dc23a96be8d4a28fa225dae9cef6ebc3c262e6d6b26e90ac73",
+      "bytes": 14289,
       "group": "config"
     },
     {
       "path": "vs010-custom/sourcebuild/target/ipq50xx/ipq5000-vs010.dts",
-      "sha256": "608eef6e17188a8a0f74f61a3b2bd7d63d1035e8a5e4dd18a81a0039b85265ee",
-      "bytes": 13279,
+      "sha256": "ea58d7e4ca4b38b2ca25623a5db6902754d7a210ac87c83d119e8179b5e4eb6d",
+      "bytes": 13840,
       "group": "config"
     },
     {

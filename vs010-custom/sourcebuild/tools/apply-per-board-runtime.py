@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+# r29.65at · 编译期【副本】增强：ART caldata / LED 名 / 三机型标识
+# 在 openwrt/ 下由 diy-part2.sh 调用；只改 openwrt/files/ 与源码树副本，
+# 仓库 files.manifest 63 项、FROZEN54 冻结文件、verify.sh 断言链全部零改动。
+import pathlib, sys, re, os
+root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else '.')
+F = root/'files'
+cfg = (root/'.config').read_text(encoding='utf-8') if (root/'.config').is_file() else ''
+m = re.search(r'^CONFIG_TARGET_PROFILE="?([\w.\-]+)"?\s*$', cfg, re.M)
+prof = m.group(1) if m else 'unknown'
+if 'cucc_vs010' in prof: dev='cucc_vs010'
+elif 'mr3000d' in prof: dev='cmcc_mr3000d-ci'
+elif 'rax3000q' in prof: dev='cmcc_rax3000q'
+else: dev='cmcc_rax3000q'   # 3000Q 是上游默认 profile，兜底不判红
+LED = {
+ 'cucc_vs010':        ('mesh','pwr'),
+ 'cmcc_mr3000d-ci':   ('mesh','pwr'),
+ 'cmcc_rax3000q':     ('yellow:system','blue:system'),
+}
+GREEN, YELLOW = LED[dev]
+print('[per-board] device=%s  LED green=%s / yellow=%s' % (dev, GREEN, YELLOW))
+
+def patch(rel, pairs, required=True):
+    p = F/rel
+    if not p.is_file():
+        if required: raise RuntimeError('缺 files/'+rel)
+        return
+    s = p.read_text(encoding='utf-8')
+    for old, new in pairs:
+        if old in s: s = s.replace(old, new, 1)
+        elif new not in s: raise RuntimeError('锚点缺且未幂等: '+rel+' :: '+old[:70])
+    p.write_text(s, encoding='utf-8')
+    print('  [per-board] patched '+rel)
+
+# ① ART caldata：三机型分派 + 开机主动 prime + 成功/失败双通道日志
+HOT = F/'etc/hotplug.d/firmware/12-vs010-caldata'
+if HOT.is_file():
+    s = HOT.read_text(encoding='utf-8')
+    # 1a 三机型 board case（workflow 的 3000D patch 可能已加，幂等跳过）
+    if 'cmcc,mr3000d-ci' not in s:
+        s = s.replace('cucc,vs010|cmcc,rax3000q|cmcc,rax3000qy) ;;',
+                      'cucc,vs010|cmcc,rax3000q|cmcc,rax3000qy|cmcc,mr3000d-ci) ;;', 1)
+    # 1b FIRMWARE 为空 = 开机 prime 模式（S97 一次性脚本调用，零常驻）
+    if '[prime]' not in s:
+        s = s.replace('[ -n "$FIRMWARE" ] || exit 1', """# r29.65at · 开机主动 prime（S97 vs010-caldata-prime 调用，零常驻）
+if [ -z "${FIRMWARE:-}" ]; then
+  for _fw in caldata.bin caldata_1.bin; do
+    FIRMWARE="$_fw" sh "$0" >/dev/null 2>&1 || true
+  done
+  logger -t vs010-caldata '[prime] 本机 ART caldata 预生成完成（r29.65at）' 2>/dev/null || true
+  printf '%s\\n' '[VS010] ART caldata prime 完成' > /dev/console 2>/dev/null || true
+  exit 0
+fi
+
+[ -n "$FIRMWARE" ] || exit 1""", 1)
+    # 1c 失败/成功日志都写 syslog + 串口，用户能一眼判断「ART 有没有加载」
+    s = s.replace('logger -t vs010-caldata "ART $art @$OFF 读取失败（$FIRMWARE）" 2>/dev/null || true; exit 1; }',
+                  'logger -t vs010-caldata "🔴 ART 未加载：$art @$OFF 读取失败（$FIRMWARE）→ 无线会走 minimal performance，信号差" 2>/dev/null || true; printf "%s\\n" "[VS010] 🔴 ART 未加载，信号可能偏弱，请查 logread | grep vs010-caldata" > /dev/console 2>/dev/null || true; exit 1; }', 1)
+    s = s.replace('logger -t vs010-caldata "r29.58: 本机 ART $art @$OFF → $OUT（raw，无 MAC patch）" 2>/dev/null || true',
+                  'logger -t vs010-caldata "r29.65at [per-board] ✅ 本机 ART $art @$OFF → $OUT（$FIRMWARE / $(wc -c < "$OUT") B / raw 无 MAC patch）" 2>/dev/null || true\nprintf "%s\\n" "[VS010] ✅ ART 已加载：$art @$OFF → $FIRMWARE" > /dev/console 2>/dev/null || true', 1)
+    HOT.write_text(s, encoding='utf-8')
+    assert s.count('caldata_extract "$art"') == 1, 'ART 提取调用被破坏'
+    assert '"caldata.bin"|"ath11k/IPQ5018/hw1.0/caldata.bin"' in s, 'FIRMWARE 匹配被破坏'
+    print('  [per-board] ART 三机型 / prime / 双通道日志 OK')
+
+# ② LED 名按机型映射（RAX3000Q 的 sysfs 名与 VS010/3000D 不同）
+patch('usr/sbin/vs010-led-apply', [
+    ('GREEN=${VS010_LED_GREEN:-mesh}',   "GREEN=${VS010_LED_GREEN:-'%s'}" % GREEN),
+    ('YELLOW=${VS010_LED_YELLOW:-pwr}', "YELLOW=${VS010_LED_YELLOW:-'%s'}" % YELLOW),
+])
+patch('usr/sbin/vs010-tick', [
+    ('${VS010_LED_YELLOW:-pwr}', "${VS010_LED_YELLOW:-'%s'}" % YELLOW),
+])
+
+# ③ 一次性 prime 脚本 + S97 自启链接（执行完即退出，不常驻、不占 CPU/内存）
+init = F/'etc/init.d/vs010-caldata-prime'
+init.parent.mkdir(parents=True, exist_ok=True)
+init.write_text("""#!/bin/sh /etc/rc.common
+# r29.65at · 开机一次性从【本机 ART】预生成 caldata（零常驻）
+START=97
+start() {
+  H=/etc/hotplug.d/firmware/12-vs010-caldata
+  [ -f "$H" ] || return 0
+  FIRMWARE= sh "$H" >/dev/null 2>&1 || true
+  logger -t vs010-caldata '[prime] S97 已执行（本机 ART → /lib/firmware/caldata*.bin）' 2>/dev/null || true
+}
+""", encoding='utf-8')
+os.chmod(init, 0o755)
+rcd = F/'etc/rc.d'; rcd.mkdir(parents=True, exist_ok=True)
+link = rcd/'S97vs010-caldata-prime'
+if link.is_symlink() or link.exists(): link.unlink()
+link.symlink_to('../init.d/vs010-caldata-prime')
+print('  [per-board] S97 一次性 prime 已装（非驻留）')
+
+# ④ 机型资产标识（刷后 SSH 可读，三台各自专用可核验）
+idp = F/'etc/vs010/board_assets'; idp.parent.mkdir(parents=True, exist_ok=True)
+idp.write_text('device=%s\nkernel=Linux5.4.164-QSDK11.5\nled_green=%s\nled_yellow=%s\nart=本机 0:ART @0x1000 / @0x26800（raw，无 MAC patch）\n' %
+               (dev, GREEN, YELLOW), encoding='utf-8')
+print('[per-board] ✅ 完成（仓库冻结文件零改动）')

@@ -123,17 +123,6 @@ fix_login(){
   #   仅当显式声明保留（环境变量 / 标记文件）时跳过，默认一定写回 admin。
   if [ "${VS010_KEEP_PASSWORD:-0}" = 1 ] || [ -f /etc/vs010/keep_password ]; then
     log 'VS010_KEEP_PASSWORD 已设：保留用户自设 root 密码'
-    # ★ r29.65ar · J7：改完密码后提示（用户 2026-12-08 要求「系统里修改完密码也要提示，防止忘记」）
-    #   仅在「保留开关已生效 + shadow 确为自设口令」时输出；仍是出厂 admin / 空口令不误报。
-    #   🔴 只加 logger（syslog / logread）与 /dev/console（串口）两行提示，
-    #      不碰 r29.63 归一 admin 语义、不写 shadow、不打印 hash / 明文。
-    case "$cur" in
-      ''|'!'|'*'|'x'|'!!'|"$PW_HASH") ;;
-      *)
-        log '🔒 [VS010 口令提示] 管理员密码已修改并永久保存（重启 / 切模式 / sysupgrade -c 保配置升级都不回退），请务必牢记；系统只存 hash、无法找回，忘记后 SSH / LuCI / 串口都进不去，只能恢复出厂或不保配置重刷（重置）'
-        printf '%s\n' '🔒 [VS010 口令提示] 密码已永久保存，请务必牢记；忘记只能恢复出厂或不保配置重刷（重置）' > /dev/console 2>/dev/null || true
-        ;;
-    esac
     return 0
   fi
   # ★ r29.65ap：出厂默认口令安全提示（用户 2026-12-08 要求）

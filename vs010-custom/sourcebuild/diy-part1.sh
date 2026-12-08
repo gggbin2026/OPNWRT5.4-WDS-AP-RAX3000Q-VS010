@@ -21,8 +21,12 @@ case "$D" in
     python3 "$W/target/inject-3000d-ci.py" "$W"
     echo "[diy-p1]    512M 由 .config.3000d-ci 的 CONFIG_ATH11K_MEM_PROFILE_512M 驱动（不动 DTS）"
     ;;
+  cmcc_rax3000q)
+    echo "[diy-p1] ✅ RAX3000Q：注入 5.4 线专用 DTS + 2 个专属 BDF（r29.65at 三机型各自专用）"
+    python3 "$W/target/inject-rax3000q.py" "$W" "${VS010_BOARDS:-../vs010-custom/reference/boards}"
+    ;;
   *)
-    echo "[diy-p1] 3000Q 用源码树原生 Device/cmcc_rax3000q，无需注入"
+    echo "[diy-p1] 其他机型沿用源码树原生定义"
     ;;
 esac
 echo "[diy-p1] ✅ 完成"

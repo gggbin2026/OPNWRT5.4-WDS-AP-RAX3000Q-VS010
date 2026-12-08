@@ -37,4 +37,9 @@ sh "$W/tools/slim-kernel.sh"
 [ -f "$W/tools/ensure-ubi-boot.py" ] || { echo "::error::缺 ensure-ubi-boot.py"; exit 1; }
 python3 "$W/tools/ensure-ubi-boot.py" --root .
 
+# ★ r29.65at · 三机型各自专用：DTS/BDF 已由 diy-part1 按机型注入；
+#   这里只在【编译期副本】上做 ART / LED 名 / 一次性 prime，仓库冻结文件零改动。
+[ -f "$W/tools/apply-per-board-runtime.py" ] || { echo "::error::缺 apply-per-board-runtime.py"; exit 1; }
+python3 "$W/tools/apply-per-board-runtime.py" .
+
 echo "[diy-p2] ✅ 完成"

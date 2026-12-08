@@ -860,6 +860,11 @@ jobs:
         #   r29.60 的 WDS-AP-UBNT 是「双模式单包」旧串，已按用户要求拆成两段。
         #   ★ r29.62b 的教训：改命名必须同步 publish 检查前缀，否则又「编译成功发布判红」。
         case "$D" in cucc_vs010) DEV=VS010 ;; cmcc_mr3000d-ci) DEV=3000D-CI ;; *) DEV=RAX3000Q ;; esac
+        # ★ K1/K2：包名写死【精确内核名 + QSDK + 内存档 + 镜像实测大小】，和 6.x 一眼分开。
+        #   Nwrt-QSDK12.2- 只是沿用至今的文件名字符串，不代表内核版本；以 KTAG 为准。
+        KTAG='Linux5.4.164-QSDK11.5'
+        case "$DEV" in 3000D-CI) MEM=512M ;; *) MEM=256M ;; esac
+        mib(){ _s=$(stat -c %s "$1" 2>/dev/null || echo 0); _m=$(( (_s + 524288) / 1048576 )); [ "$_m" -gt 0 ] || _m=1; printf '%s' "$_m"; }
         V='${{ matrix.variant }}'
         case "$V" in ap) VT=AP ;; wds) VT=WDS ;; *) VT=WDS; V=wds ;; esac
         # ★ r29.39：用 meta 的统一批次戳（秒级），两个机型同批文件名完全一致
@@ -867,7 +872,8 @@ jobs:
         mkdir -p "$GITHUB_WORKSPACE/out"
         for f in *nand-factory.ubi; do
           [ -f "$f" ] || continue
-          out="Nwrt-QSDK12.2-${DEV}-5.4NSS-${VT}-UBNT-${STAMP}-squashfs-nand-factory.ubi"
+          MB=$(mib "$f")
+          out="Nwrt-QSDK12.2-${DEV}-5.4NSS-${VT}-UBNT-${KTAG}-${MEM}-${STAMP}-${MB}MiB-squashfs-nand-factory.ubi"
           cp "$f" "$GITHUB_WORKSPACE/out/$out"
           echo "[name] U-Boot 刷机包 $out"
         done
@@ -878,7 +884,8 @@ jobs:
           [ -f "$f" ] || continue
           case "$f" in *.bin|*.ubi|*.tar|*.img) ;; *) continue ;; esac
           ext=${f##*.}
-          out="Nwrt-QSDK12.2-${DEV}-5.4NSS-${VT}-UBNT-${STAMP}-squashfs-nand-sysupgrade.${ext}"
+          MB=$(mib "$f")
+          out="Nwrt-QSDK12.2-${DEV}-5.4NSS-${VT}-UBNT-${KTAG}-${MEM}-${STAMP}-${MB}MiB-squashfs-nand-sysupgrade.${ext}"
           cp "$f" "$GITHUB_WORKSPACE/out/$out"
           echo "[name] 系统内升级包（源码树原生） $out"
           SU=$((SU+1))
@@ -889,7 +896,8 @@ jobs:
         if [ "$SU" -eq 0 ]; then
           for f in *nand-factory.ubi; do
             [ -f "$f" ] || continue
-            out="Nwrt-QSDK12.2-${DEV}-5.4NSS-${VT}-UBNT-${STAMP}-squashfs-nand-sysupgrade.ubi"
+            MB=$(mib "$f")
+            out="Nwrt-QSDK12.2-${DEV}-5.4NSS-${VT}-UBNT-${KTAG}-${MEM}-${STAMP}-${MB}MiB-squashfs-nand-sysupgrade.ubi"
             cp "$f" "$GITHUB_WORKSPACE/out/$out"
             echo "[name] 系统内升级包（同镜像另命名） $out"
           done

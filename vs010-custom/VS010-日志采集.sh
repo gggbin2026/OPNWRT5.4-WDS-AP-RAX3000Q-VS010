@@ -72,6 +72,20 @@ case "$h" in
   "$ADMIN_HASH")         put 'root 仍为出厂 admin' ;;
   *)                     put 'root 为用户自设密码（若已写 /etc/vs010/keep_password 则开机保留）' ;;
 esac
+# ★ r29.65ar · J7：改完密码后也要提示，防止忘记（用户 2026-12-08 要求）
+#   🔴 只加脱敏提示，不打印 hash / 明文；不改动上面的口令状态判定口径。
+case "$h" in
+  "$ADMIN_HASH"|''|'!'|'*'|'x'|'!!') ;;
+  *)
+    put '🔒 改完密码请务必牢记：新密码永久保存（重启 / 切模式 / sysupgrade -c 保留配置升级都不回退）'
+    put '   系统只存 hash、不存明文、无法找回；忘记后 SSH / LuCI / 串口都进不去，只能恢复出厂或不保配置重刷（重置）'
+    if [ -f /etc/vs010/keep_password ]; then
+      put '   ✅ 已写 /etc/vs010/keep_password：自设口令开机保留、不会被归一回 admin'
+    else
+      put '   🔴 未写 /etc/vs010/keep_password：重启会按 r29.63 归一回 admin，先执行 touch /etc/vs010/keep_password && passwd root'
+    fi
+    ;;
+esac
 # ★ r29.65ap：默认口令安全提示 —— 日志里也必须提醒改口令（用户 2026-12-08 要求）
 case "$h" in
   ''|'!'|'*'|'x'|'!!'|"$ADMIN_HASH")

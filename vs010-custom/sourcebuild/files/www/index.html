@@ -28,6 +28,9 @@ small{opacity:.65;display:block;margin-top:14px}
   <div style="margin:10px auto 0;max-width:460px;padding:9px 12px;border-radius:9px;
       font-size:12px;line-height:1.6;color:#ffd9a8;background:rgba(255,152,0,.10);
       border:1px solid rgba(255,152,0,.38)">⚠ 安全提示：出厂默认口令 <b>root / admin</b> 请立即修改（LuCI 系统→管理权 / SSH <code>passwd root</code>），避免他人用默认口令改动配置。</div>
+  <div style="margin:10px auto 0;max-width:460px;padding:9px 12px;border-radius:9px;
+      font-size:12px;line-height:1.6;color:#bfe9d0;background:rgba(74,222,128,.08);
+      border:1px solid rgba(74,222,128,.28)">🔒 <b>改完密码请务必牢记</b>：改口令后：新密码<b>永久保存</b>（重启 / 切模式 / sysupgrade -c 保留配置升级都不回退），<b>请务必牢记</b>；系统只存 hash、不存明文、无法找回，忘记后 SSH / LuCI / 串口都进不去，<b>只能恢复出厂或不保配置重刷（重置）</b>。</div>
     <div class="nav">
       <a href="/ubnt/">◧ 概览</a><a href="/bridge/">⇄ 网桥状态</a><a href="/ap/">≋ AP 状态</a>
       <a href="/cgi-bin/luci/admin/status/vs010_setup">⚙ 常用设置</a>

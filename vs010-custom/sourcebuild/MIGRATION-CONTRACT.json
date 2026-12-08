@@ -222,8 +222,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/etc/banner",
-      "sha256": "3f73f63e74af8114a725d76496da3202bfeb68b35707798cfed87ce084b4d712",
-      "bytes": 728,
+      "sha256": "10cf0bc5a77e788dc65354047e38a8163668037c3d9c80c5e3b0d61f57d0c2c7",
+      "bytes": 978,
       "group": "config"
     },
     {
@@ -264,8 +264,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/etc/init.d/vs010-mode",
-      "sha256": "085f1f6dc7018271d168d8c1f461a42426ba72bad9af9b891e9ecd4ca160cfd5",
-      "bytes": 54133,
+      "sha256": "5a8f23f759822c6b5abb265e8536b04655e1dbc3a9746a88053ab50108108a08",
+      "bytes": 55148,
       "group": "settings"
     },
     {
@@ -366,8 +366,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/sysauth.htm",
-      "sha256": "66d0a12bf1277249e8b5e961848252a359c1af2b6846062982313e6540735cd0",
-      "bytes": 6003,
+      "sha256": "1531f07cb0bf32e3b987b82b8a05716e70f9448ea664bcb10fbcf4abf96c04ce",
+      "bytes": 6675,
       "group": "ui"
     },
     {
@@ -558,8 +558,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/index.html",
-      "sha256": "11ad1660580df4c893fee44181d4365ab8c0fbc394122913b6e4cbe956e78c9f",
-      "bytes": 4438,
+      "sha256": "49bf3911bc6c37bd082e9adedfdd49d00143f22e9b3b2e01e59b402724e4d5c7",
+      "bytes": 4998,
       "group": "ui"
     },
     {
@@ -588,8 +588,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/vs010-ubnt-skin.js",
-      "sha256": "3d05a63e4aad1b18ac89819012f923a07c996025f116386b006029c5106e5658",
-      "bytes": 8460,
+      "sha256": "ead229c967284f6519fdea153dad0dc9fb0b3bf1baa55be64d232f8822a2acee",
+      "bytes": 8813,
       "group": "ui"
     },
     {

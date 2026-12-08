@@ -10687,7 +10687,7 @@ assert len(rows)==30 and len(list((R/'ATR文件').iterdir()))==6
 assert not (R/'_交付').exists() and not (R/'vs010-custom/_交付').exists()
 assert hashlib.sha256((R/'vs010-custom/.github/workflows/build-source.yml').read_bytes()).hexdigest().startswith('781df06c8855')
 rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
-assert len(rl)==1 and '第 29.65ao 次' in rl[0] and len(rl[0])<1600
+assert len(rl)==1 and 'RESULT: PASS' in rl[0] and '第 29.65a' in rl[0] and len(rl[0])<1600
 print('  r29.65af ⑤ 契约 211 / 3×238 / manifest 63 / 板级 30 / ATR 6 / 留档 sha / 零 _交付 / RESULT 精简 全绿 ✅')
 shutil.rmtree(T,ignore_errors=True)
 PY65AF
@@ -10789,7 +10789,7 @@ assert 'vs010-ubnt' in WF and 'ported-3000d-5.4' in WF and '11axa' in WF
 assert WF[WF.index('  build:'):WF.index('  publish:')].count('- name:')==23
 assert WF.count('body: |')==1 and WF.count('body_path:')==0
 rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
-assert len(rl)==1 and '第 29.65ao 次' in rl[0] and len(rl[0])<1600
+assert len(rl)==1 and 'RESULT: PASS' in rl[0] and '第 29.65a' in rl[0] and len(rl[0])<1600
 print('  r29.65ag ⑦ 契约 211 / 3×238 包 / 关键服务 11 项 / manifest 63 / 界面主题 / 出厂 AX / 23 step 全齐 ✅')
 shutil.rmtree(T,ignore_errors=True)
 PY65AG
@@ -10888,7 +10888,7 @@ assert not (R/'_交付').exists() and not (R/'vs010-custom/_交付').exists()
 assert hashlib.sha256((R/'vs010-custom/.github/workflows/build-source.yml').read_bytes()).hexdigest().startswith('781df06c8855')
 assert 'ported-3000d-5.4' in WF and '11axa' in WF
 rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
-assert len(rl)==1 and '第 29.65ao 次' in rl[0] and len(rl[0])<1600
+assert len(rl)==1 and 'RESULT: PASS' in rl[0] and '第 29.65a' in rl[0] and len(rl[0])<1600
 print('  r29.65ah ⑦ 契约 211 / 3×238 / manifest 63 / 零 _交付 / 留档 sha / 23 step 全齐 ✅')
 shutil.rmtree(T,ignore_errors=True)
 PY65AH
@@ -11037,7 +11037,7 @@ assert not (R/'_交付').exists() and not (R/'vs010-custom/_交付').exists()
 assert hashlib.sha256((R/'vs010-custom/.github/workflows/build-source.yml').read_bytes()).hexdigest().startswith('781df06c8855')
 assert 'ported-3000d-5.4' in WF and '11axa' in WF
 rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
-assert len(rl)==1 and '第 29.65ao 次' in rl[0] and len(rl[0])<1600
+assert len(rl)==1 and 'RESULT: PASS' in rl[0] and '第 29.65a' in rl[0] and len(rl[0])<1600
 print('  ⑧ 契约 211 / 3×238 包 / manifest 63 / 23 step / 零 _交付 / 留档 sha / 出厂 AX 全齐 ✅')
 shutil.rmtree(T,ignore_errors=True)
 PY65AI
@@ -11150,7 +11150,7 @@ assert len([x for x in (S/'files.manifest').read_text().splitlines() if x.strip(
 assert 'ported-3000d-5.4' in WF and '11axa' in WF
 assert not (R/'_交付').exists() and not (R/'vs010-custom/_交付').exists()
 rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
-assert len(rl)==1 and '第 29.65ao 次' in rl[0]
+assert len(rl)==1 and 'RESULT: PASS' in rl[0] and '第 29.65a' in rl[0]
 print('  ⑦ 契约 211 / 3×238 包 / manifest 63 / 23 step / 零 _交付 / 出厂 AX 全齐 ✅')
 shutil.rmtree(T,ignore_errors=True)
 PY65AJ
@@ -11266,7 +11266,7 @@ assert len([x for x in (S/'files.manifest').read_text().splitlines() if x.strip(
 assert 'ported-3000d-5.4' in WF and '11axa' in WF
 assert hashlib.sha256((S/'vendor/dl'/FINAL).read_bytes()).hexdigest()=='a21d845ee16922e768bea041dd6264b95ee35c92f7a1bf5b0e3e8f44f362fbd9'
 rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
-assert len(rl)==1 and '第 29.65ao 次' in rl[0]
+assert len(rl)==1 and 'RESULT: PASS' in rl[0] and '第 29.65a' in rl[0]
 print('  ⑧ 契约 211 / 3×238 包 / manifest 63 / 23 step / 留档 sha / 出厂 AX 全齐 ✅')
 shutil.rmtree(T,ignore_errors=True)
 PY65AK
@@ -11334,7 +11334,7 @@ assert 'vs010-ubnt' in (S/'files/etc/init.d/vs010-luci-fix').read_text()
 assert 'ported-3000d-5.4' in WF and '11axa' in WF
 assert not (R/'_交付').exists() and not (R/'vs010-custom/_交付').exists()
 rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
-assert len(rl)==1 and '第 29.65ao 次' in rl[0]
+assert len(rl)==1 and 'RESULT: PASS' in rl[0] and '第 29.65a' in rl[0]
 print('  ⑥ 契约 211 / 3×238 / manifest 63 / 23 step / IP 跳转 / UBNT 主题 / 出厂 AX 全齐 ✅')
 PY65AL
 [ $? = 0 ] && ok 'r29.65al 界面细节 · 2.4G 频宽 / 28 dBm / 三张图' || bad 'r29.65al 缺项'
@@ -11450,7 +11450,7 @@ for nm in ['ap.png','bridge.png','ubnt-宽屏.png','ap-top.png']:
     p=R/'vs010-custom/demo'/nm; assert p.is_file() and p.stat().st_size>40000 and p.read_bytes()[:8]==b'\x89PNG\r\n\x1a\n',nm
 assert not (R/'_交付').exists() and not (R/'vs010-custom/_交付').exists()
 rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
-assert len(rl)==1 and '第 29.65ao 次' in rl[0]
+assert len(rl)==1 and 'RESULT: PASS' in rl[0] and '第 29.65a' in rl[0]
 print('  ④ 契约 211 / 3×238 / manifest 63 / 23 step / IP 跳转 / UBNT 主题 / 出厂 AX / 2.4G 频宽 / 28 dBm / 四图 全齐 ✅')
 # ⑤ r29.65am 补充：WIFI 有数据 LED 就闪（静态护栏 + 四场景真跑）
 LA2=(S/'files/usr/sbin/vs010-led-apply').read_text()
@@ -11762,12 +11762,46 @@ PY65AP
 [ $? = 0 ] && ok 'r29.65ap 语法与结构防漂移' || bad 'r29.65ap 语法/结构失败'
 
 
+echo "── r29.65aq：基准清单 J6（改口令后永久保存 / 务必牢记 / 忘记只能重置）+ 轮次断言根治 ──"
+# ① 清单 J6 条目在位（纯文档风险提示，零固件改动）
+L=../../VS010-54-需求配置界面基准清单.md
+grep -Fq '| **J6** |' "$L" \
+  && grep -Fq '永久保存' "$L" \
+  && grep -Fq '务必牢记' "$L" \
+  && grep -Fq '只能重置' "$L" \
+  && grep -Fq 'touch /etc/vs010/keep_password && passwd root' "$L" \
+  && ok 'r29.65aq ① 清单 J6：永久保存 / 务必牢记 / 忘记只能重置 / 保留开关口径全在' \
+  || bad 'r29.65aq 清单缺 J6 登记'
+# ② 负例 / 第 10 节登记 / J1~J5 零删 / 8 处轮次硬断言已根治
+python3 -u - <<'PY65AQ'
+import pathlib
+L=pathlib.Path('../../VS010-54-需求配置界面基准清单.md').read_text()
+V=pathlib.Path('tools/verify.sh').read_text()
+j6=[x for x in L.splitlines() if x.startswith('| **J6** |')]
+assert len(j6)==1,'J6 条目应恰好一条'
+for t in ['永久保存','务必牢记','只能重置','keep_password','/etc/shadow','sysupgrade -c']:
+    assert t in j6[0],t
+neg='\n'.join(x for x in L.splitlines() if not x.startswith('| **J6** |'))
+assert '| **J6** |' not in neg,'负例：删掉 J6 后仍被放行'
+sec10=L.split('## 10. 变更登记区')[1].split('### 候选')[0]
+assert 'J6' in sec10,'第 10 节未登记'
+for t in ['| **J1** |','| **J2** |','| **J3** |','| **J4** |','| **J5** |']:
+    assert t in L,t
+_old="'第 29.65ao"+" 次'"
+assert V.count(_old)==0,'轮次硬断言未根治'
+_guard="'第 29.65a' in rl[0]"
+assert V.count(_guard)>=8,'版本无关护栏不足 8 处'
+print('  ② 负例可拦 / 第 10 节已登记 / J1~J5 零删 / 8 处轮次断言根治 ✅')
+PY65AQ
+[ $? = 0 ] && ok 'r29.65aq ② 清单护栏与轮次断言根治' || bad 'r29.65aq 护栏失败'
 
 
 
 
 
 
-[ "$F" = 0 ] && echo "RESULT: PASS —— 第 29.65ap 次（默认口令安全提示 / Release 附件名 ASCII / 配置注入链路核查 / 出厂 AX 归一 / 四口三层保证 / 固件标识 / 界面单排 / 配置前移 / 实机四问 / #34 散件自愈 / Actions 只留 5 次 · 相对线上 1f355b1 累积含 r29.64q/r/s）：① 核查旧口径是半关：r25 只把非 5G radio 写 disabled=1，vs010-wds-pair converge 对 2.4G iface 仍「保留普通 AP 本地覆盖」→ uci 里 2.4G iface 仍 enabled；② converge 补齐：遍历所有 wifi-device 非 5G 一律 disabled=1 + 2.4G 分支清残留 wds 标记后 iface 一并 disabled=1，5G 仍只留一个 WDS 回程 VAP（HT160/11axa/4addr），其余同 radio iface 关掉；③ vs010-mode apply() WDS 分支补一段把所有非 5G iface 也 disabled=1，与 converge 双保险，AP 模式双频一字不动；④ 首启 scrub（STAMP_OK=0 收敛一次）+ 面板保存 apply-config→converge 两路径共用，wifi-bringup 跳过 disabled radio、safe-reload 仍零 reload，不删段避免闭源 qca-wifi VAP 索引错乱；⑤ WDS 文案统一「2.4G 已关闭（仅 5G 桥接）」：设置台 / 装配模板 WDS·AP 两套替换 / 4 个演示页 / wds-pair status / 自检断言全同步；⑥ 前情全保留：首启清 192.168.1.1 统一 .241/22、10/20/30s 无线自愈快速复查、6 红项修完、完整时区名 ✅ Asia/Shanghai（IANA）打勾、AP 出厂 dhcp / 服务端全关 / 双界面大写 MB/s 流量、r29.64n 发布页动态期望 / r29.64m 环境分流 / r29.64l 日志收敛；🟢 编译链零改动：workflow sha 781df06c8855 / 238 包 / BDF / DTS / 1:wan / manifest 63 项 / 内核 config / rc.d 全未动" \
+
+
+[ "$F" = 0 ] && echo "RESULT: PASS —— 第 29.65aq 次（清单 J6 口令永久保存警示 / 8 处版本断言根治 / 默认口令安全提示 / Release 附件名 ASCII / 配置注入链路核查 / 出厂 AX 归一 / 四口三层保证 / 固件标识 / 界面单排 / 配置前移 / 实机四问 / #34 散件自愈 / Actions 只留 5 次 · 相对线上 1f355b1 累积含 r29.64q/r/s）：① 核查旧口径是半关：r25 只把非 5G radio 写 disabled=1，vs010-wds-pair converge 对 2.4G iface 仍「保留普通 AP 本地覆盖」→ uci 里 2.4G iface 仍 enabled；② converge 补齐：遍历所有 wifi-device 非 5G 一律 disabled=1 + 2.4G 分支清残留 wds 标记后 iface 一并 disabled=1，5G 仍只留一个 WDS 回程 VAP（HT160/11axa/4addr），其余同 radio iface 关掉；③ vs010-mode apply() WDS 分支补一段把所有非 5G iface 也 disabled=1，与 converge 双保险，AP 模式双频一字不动；④ 首启 scrub（STAMP_OK=0 收敛一次）+ 面板保存 apply-config→converge 两路径共用，wifi-bringup 跳过 disabled radio、safe-reload 仍零 reload，不删段避免闭源 qca-wifi VAP 索引错乱；⑤ WDS 文案统一「2.4G 已关闭（仅 5G 桥接）」：设置台 / 装配模板 WDS·AP 两套替换 / 4 个演示页 / wds-pair status / 自检断言全同步；⑥ 前情全保留：首启清 192.168.1.1 统一 .241/22、10/20/30s 无线自愈快速复查、6 红项修完、完整时区名 ✅ Asia/Shanghai（IANA）打勾、AP 出厂 dhcp / 服务端全关 / 双界面大写 MB/s 流量、r29.64n 发布页动态期望 / r29.64m 环境分流 / r29.64l 日志收敛；🟢 编译链零改动：workflow sha 781df06c8855 / 238 包 / BDF / DTS / 1:wan / manifest 63 项 / 内核 config / rc.d 全未动" \
              || echo "RESULT: FAIL"
 exit $F

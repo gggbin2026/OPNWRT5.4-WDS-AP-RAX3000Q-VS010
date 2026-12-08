@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# r29.65at · 编译期【副本】增强：ART caldata / LED 名 / 三机型标识
+# r29.65aw · 编译期【副本】增强：ART caldata / LED 名 / 三机型标识
 # 在 openwrt/ 下由 diy-part2.sh 调用；只改 openwrt/files/ 与源码树副本，
 # 仓库 files.manifest 63 项、FROZEN54 冻结文件、verify.sh 断言链全部零改动。
 import pathlib, sys, re, os
@@ -42,12 +42,12 @@ if HOT.is_file():
                       'cucc,vs010|cmcc,rax3000q|cmcc,rax3000qy|cmcc,mr3000d-ci) ;;', 1)
     # 1b FIRMWARE 为空 = 开机 prime 模式（S97 一次性脚本调用，零常驻）
     if '[prime]' not in s:
-        s = s.replace('[ -n "$FIRMWARE" ] || exit 1', """# r29.65at · 开机主动 prime（S97 vs010-caldata-prime 调用，零常驻）
+        s = s.replace('[ -n "$FIRMWARE" ] || exit 1', """# r29.65aw · 开机主动 prime（S97 vs010-caldata-prime 调用，零常驻）
 if [ -z "${FIRMWARE:-}" ]; then
   for _fw in caldata.bin caldata_1.bin; do
     FIRMWARE="$_fw" sh "$0" >/dev/null 2>&1 || true
   done
-  logger -t vs010-caldata '[prime] 本机 ART caldata 预生成完成（r29.65at）' 2>/dev/null || true
+  logger -t vs010-caldata '[prime] 本机 ART caldata 预生成完成（r29.65aw）' 2>/dev/null || true
   printf '%s\\n' '[VS010] ART caldata prime 完成' > /dev/console 2>/dev/null || true
   exit 0
 fi
@@ -57,7 +57,7 @@ fi
     s = s.replace('logger -t vs010-caldata "ART $art @$OFF 读取失败（$FIRMWARE）" 2>/dev/null || true; exit 1; }',
                   'logger -t vs010-caldata "🔴 ART 未加载：$art @$OFF 读取失败（$FIRMWARE）→ 无线会走 minimal performance，信号差" 2>/dev/null || true; printf "%s\\n" "[VS010] 🔴 ART 未加载，信号可能偏弱，请查 logread | grep vs010-caldata" > /dev/console 2>/dev/null || true; exit 1; }', 1)
     s = s.replace('logger -t vs010-caldata "r29.58: 本机 ART $art @$OFF → $OUT（raw，无 MAC patch）" 2>/dev/null || true',
-                  'logger -t vs010-caldata "r29.65at [per-board] ✅ 本机 ART $art @$OFF → $OUT（$FIRMWARE / $(wc -c < "$OUT") B / raw 无 MAC patch）" 2>/dev/null || true\nprintf "%s\\n" "[VS010] ✅ ART 已加载：$art @$OFF → $FIRMWARE" > /dev/console 2>/dev/null || true', 1)
+                  'logger -t vs010-caldata "r29.65aw [per-board] ✅ 本机 ART $art @$OFF → $OUT（$FIRMWARE / $(wc -c < "$OUT") B / raw 无 MAC patch）" 2>/dev/null || true\nprintf "%s\\n" "[VS010] ✅ ART 已加载：$art @$OFF → $FIRMWARE" > /dev/console 2>/dev/null || true', 1)
     HOT.write_text(s, encoding='utf-8')
     assert s.count('caldata_extract "$art"') == 1, 'ART 提取调用被破坏'
     assert '"caldata.bin"|"ath11k/IPQ5018/hw1.0/caldata.bin"' in s, 'FIRMWARE 匹配被破坏'
@@ -76,7 +76,7 @@ patch('usr/sbin/vs010-tick', [
 init = F/'etc/init.d/vs010-caldata-prime'
 init.parent.mkdir(parents=True, exist_ok=True)
 init.write_text("""#!/bin/sh /etc/rc.common
-# r29.65at · 开机一次性从【本机 ART】预生成 caldata（零常驻）
+# r29.65aw · 开机一次性从【本机 ART】预生成 caldata（零常驻）
 START=97
 start() {
   H=/etc/hotplug.d/firmware/12-vs010-caldata

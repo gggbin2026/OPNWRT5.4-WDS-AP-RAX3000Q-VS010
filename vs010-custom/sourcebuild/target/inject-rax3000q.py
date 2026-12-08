@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# r29.65at · CMCC RAX3000Q 专用注入（diy-part1 的 cmcc_rax3000q 分支调用）
+# r29.65aw · CMCC RAX3000Q 专用注入（diy-part1 的 cmcc_rax3000q 分支调用）
 # 与 inject-vs010.py / inject-3000d-ci.py 同范式，但【只落 RAX3000Q 自己的 DTS + 2 个 BDF】，
 # 绝不写 cucc_vs010 / mr3000d-ci 的文件 → 三机型互不串用。
 import pathlib, sys, hashlib

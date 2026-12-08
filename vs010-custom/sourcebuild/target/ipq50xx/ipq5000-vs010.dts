@@ -46,7 +46,7 @@
 		ethernet1 = &mac1;
 
 		// r23：实机只有 mesh(GPIO33) / pwr(GPIO31) 两颗 LED，没有 RGB 三色
-		// r29.65at · 用户授权改 LED DTS（6.18 实机口径，顺序 = (pwr, mesh)）：
+		// r29.65aw · 用户授权改 LED DTS（6.18 实机口径，顺序 = (pwr, mesh)）：
 		//   绿 = 0.1（pwr 灭 / mesh 亮）  ← 开机与系统就绪
 		//   红 = 1.0（pwr 亮 / mesh 灭）  ← failsafe / upgrade
 		//   黄 = 1.1（pwr 亮 / mesh 亮）  ← WIFI/LAN 有数据，双色合成
@@ -199,7 +199,7 @@
 		led_mesh: led_mesh {
 			label = "mesh";
 			gpios = <&tlmm 33 GPIO_ACTIVE_LOW>;
-			/* r29.65at：不设活动 trigger，亮度只由 default-state 决定 */
+			/* r29.65aw：不设活动 trigger，亮度只由 default-state 决定 */
 			linux,default-trigger = "none";
 			default-state = "on";
 		};
@@ -207,7 +207,7 @@
 		led_pwr: led_pwr {
 			label = "pwr";
 			gpios = <&tlmm 31 GPIO_ACTIVE_LOW>;
-			/* r29.65at：不设活动 trigger，亮度只由 default-state 决定 */
+			/* r29.65aw：不设活动 trigger，亮度只由 default-state 决定 */
 			linux,default-trigger = "none";
 			default-state = "off";
 		};

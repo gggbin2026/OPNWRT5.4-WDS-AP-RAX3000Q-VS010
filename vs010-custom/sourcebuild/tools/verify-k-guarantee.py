@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# VS010-5.4 r29.65at · K/L 组护栏自检（只读 / 不联网 / 不改文件）
+# VS010-5.4 r29.65aw · K/L 组护栏自检（只读 / 不联网 / 不改文件）
 import hashlib, json, pathlib, re, sys
 S=pathlib.Path(__file__).resolve().parent.parent
 R=S.parent.parent
@@ -58,9 +58,9 @@ RT=(S/'tools/apply-per-board-runtime.py').read_text(encoding='utf-8')
 for k in ['cmcc,mr3000d-ci','[prime]','/dev/console','S97vs010-caldata-prime','本机 ART','minimal performance']:
     ck(k in RT,'L3 ART 增强缺 '+k)
 ck('caldata_extract "$art"' in RT,'L3 未保留 ART 提取')
-# ── L7 完整串口日志判读口径（r29.65at）：防止把「ART 没加载」旧推断写回来 ──
-CL=(R/'VS010-5.4-r29.65at-配置设置界面清单.md').read_text(encoding='utf-8')
-LOGD=(R/'VS010-5.4-r29.65at-串口日志判读.md').read_text(encoding='utf-8')
+# ── L7 完整串口日志判读口径（r29.65aw）：防止把「ART 没加载」旧推断写回来 ──
+CL=(R/'VS010-5.4-r29.65aw-配置设置界面清单.md').read_text(encoding='utf-8')
+LOGD=(R/'VS010-5.4-r29.65aw-串口日志判读.md').read_text(encoding='utf-8')
 for k in ['qmi caldata downloaded: type: 2','ART **已经加载成功**','推断被日志推翻','board_id 0x24','0x60','BDF 功率表','qdss_trace_config.bin','ubiblock0_1: created']:
     ck(k in CL or k in LOGD,'L7 日志判读缺 '+k)
 ck('推断被日志推翻' in CL and 'ART 已加载' in LOGD,'L7 未订正旧推断')
@@ -119,6 +119,41 @@ for path,h in re.findall(r"'([^']+)':\s*'([0-9a-f]{64})'",fz):
     if q.is_file():
         ck(hashlib.sha256(q.read_bytes()).hexdigest()==h,'FROZEN54 sha 不符：'+path)
 
+# ── M 组 信号回归护栏（r29.65aw）：5.4 资产 / 撤 6.x / @493 / 默认零改动 ──
+SD=(R/'VS010-5.4-r29.65aw-信号回归根因与修复.md').read_text(encoding='utf-8')
+for k in ['reference/vs010-oem/','r29.58','6.18 BDF 实证：不搬','r29.51','结构区必须保持 3000Q 的合法值',
+          'native-vs010-5.4','hybrid-vs010-5.4','per-board-5.4','@493','DTS 不用改','未实机验证','vs010_signal_bdf']:
+    ck(k in SD,'M1 根因文档缺 '+k)
+PB=R/'vs010-custom/reference/boards/vs010/5.4-native'
+for n in ['vs010-native.ipq5018','vs010-native.qcn6122','vs010-hybrid.ipq5018','vs010-hybrid.qcn6122']:
+    q=PB/n
+    ck(q.is_file() and q.stat().st_size==131156,'M3 派生 BDF 缺/长度错 '+n)
+    if q.is_file():
+        d=q.read_bytes()
+        ck(d[:16]==b'QCA-ATH11K-BOARD','M3 5.4 头不对 '+n)
+        if n.startswith('vs010-hybrid'):
+            legal=5 if n.endswith('ipq5018') else 3
+            ck(d[84+493]==legal,'M3 hybrid @493 未保合法值 '+n)
+        else:
+            ck(d[84+493]==6,'M3 native @493 应保留原值 6 '+n)
+ck(not (R/'vs010-custom/reference/boards/vs010/5.4-line-ported').exists(),'M2 6.x 移植目录未删净')
+A=(R/'vs010-custom/sourcebuild/tools/apply-official-bdf.py').read_text(encoding='utf-8')
+for k in ["'native-vs010-5.4'", "'hybrid-vs010-5.4'", "'per-board-5.4'", '--signal-boost',
+          'cucc_vs010-native','cucc_vs010-hybrid','r29.65x：默认档 = ported-3000d-5.4']:
+    ck(k in A,'M3 注入脚本缺 '+k)
+ck('ported-vs010-5.4' not in A and '5.4-line-ported' not in A,'M2 注入脚本仍引用 6.x 档')
+W=(R/'.github/workflows/vs010-build.yml').read_text(encoding='utf-8')
+for k in ['vs010_signal_bdf',"default: 'false'",
+          "options: ['false', 'native-vs010-5.4', 'hybrid-vs010-5.4', 'per-board-5.4']",'--signal-boost','零 6.x']:
+    ck(k in W,'M3 workflow 缺 '+k)
+ck(W.count("default: 'ported-3000d-5.4'")==1,'M7 默认档被改')
+ck(W.count("github.event.inputs.board_bdf || 'ported-3000d-5.4'")==2,'M7 旧断言锚点被破')
+ck("options: ['stable', 'official-3000d', 'official-all', 'ported-3000d-5.4']" in W,'M7 旧 options 被改')
+ck(W.count('        body: |')==1 and W.count('body_path:')==0,'M7 body 结构被改')
+ck('BDF @493 结构字段' in (R/'vs010-custom/sourcebuild/tools/vs010-bdf-check').read_text(encoding='utf-8'),'M6 诊断缺')
+ck('| **M1**' in (R/'VS010-5.4-r29.65aw-配置设置界面清单.md').read_text(encoding='utf-8'),'M 组清单缺')
+ck("default: 'per-board-5.4'" in W,'N1 默认档不是 per-board-5.4')
+ck((S/'tools/verify-per-board-default.py').is_file(),'N 组独立护栏脚本缺')
 print('K-GUARANTEE: %s / %d FAIL'%('PASS' if not bad else 'FAIL',len(bad)))
 for b in bad: print('  🔴',b)
 sys.exit(1 if bad else 0)

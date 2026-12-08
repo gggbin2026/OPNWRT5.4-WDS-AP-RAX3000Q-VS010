@@ -57,6 +57,30 @@ else
 fi
 echo '  🔴 判读：retry_pct 不飘、协商速率稳定 → 专属 BDF 未拖慢链路'
 echo ''
+echo '--- ⑦ r29.65aw 信号 A/B 只读诊断（5.4 资产档）---'
+echo "  实际档位: $(cat /etc/vs010/bdf_mode 2>/dev/null || echo '未写入（旧固件）')"
+echo '  实际 txpower / 信道（iw dev，只列接口不跑 link）：'
+iw dev 2>/dev/null | grep -E 'txpower|channel|type' | head -12 | sed 's/^/    /' || true
+echo '  regdomain（法规钳制看这里）：'
+iw reg get 2>/dev/null | head -6 | sed 's/^/    /' || true
+echo '  BDF @493 结构字段（5.4 Q6 合法值 5/3；6 会触发 phyrf_bdf.c:6245）：'
+for f in /lib/firmware/ath11k/IPQ5018/hw1.0/board-2.bin /lib/firmware/ath11k/QCN6122/hw1.0/board-2.bin; do
+  [ -f "$f" ] && echo "    $(basename "$(dirname "$f")")  @493=$(od -An -tu1 -j $((84+493)) -N1 "$f" 2>/dev/null | tr -d ' ')" || true
+done
+echo '  🔴 A/B：同一位置、同一客户端、同一信道，分别刷默认档 / native / hybrid；'
+echo '     比 RSSI / iperf3 / retry_pct。异常立刻回退 vs010_signal_bdf=false 重编（sysupgrade -c）。'
+echo '  🔴 逐机校准仍由 12-vs010-caldata 从本机 0:ART 取；BDF 替代不了 ART。'
+echo ''
+echo '--- ⑧ r29.65aw 开机绿灯只读核验 ---'
+echo '  LED 亮度（开机应为：绿灯 1 / 红或黄灯 0）：'
+for d in /sys/class/leds/*; do
+  [ -r "$d/brightness" ] || continue
+  printf '    %-24s brightness=%s  trigger=%s
+' "$(basename "$d")"     "$(cat "$d/brightness" 2>/dev/null)" "$(cat "$d/trigger" 2>/dev/null | grep -oE '\[[^]]+\]' | head -1)"
+done
+echo '  🔴 判读：VS010/3000D 看 mesh=1 且 pwr=0；RAX3000Q 看 yellow:system=1 且 blue:system=0。'
+echo '     开机若不是绿，先看 DTS default-state / vs010-led-apply status，不要改 BDF。'
+echo ''
 echo '===== 回退方法（无线起不来 / 卡顿 / 死机）====='
 echo '  Actions 重编：board_bdf=stable → 刷 sysupgrade -c（保配置）'
 echo '  🔴 本诊断只读；沙盒没实机验证过 5.4 QSDK 是否识别 6.x variant，TTL 串口在手边'

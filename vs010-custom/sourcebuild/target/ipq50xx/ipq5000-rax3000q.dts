@@ -18,7 +18,7 @@
 		ethernet0 = &mac0;
 		ethernet1 = &mac1;
 
-		// r29.65at · RAX3000Q 专用：绿=0.1 / 红=1.0 / 黄=1.1（顺序 red,green）
+		// r29.65aw · RAX3000Q 专用：绿=0.1 / 红=1.0 / 黄=1.1（顺序 red,green）
 		//   led-boot / led-running 固定绿灯；红灯只留给 failsafe。
 		led-boot = &led_status_green;
 		led-failsafe = &led_status_red;

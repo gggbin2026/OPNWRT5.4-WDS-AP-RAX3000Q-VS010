@@ -1375,13 +1375,13 @@ L727/L729 的 `CONFIG_MTD_UBI=y` / `CONFIG_MTD_UBI_BLOCK=y` 已开。
   成功/失败双通道日志 + LED 名按机型映射；**仓库 `12-vs010-caldata` 与 63 项 manifest 一字未动**。
 - 默认口令 syslog / 串口 / banner / 登录页 / 皮肤 / 根跳转六处提示已核验（J1~J6 零改动）。
 - 编译条目只留 5 次（KEEP_RUNS / KEEP_RELEASES）已核验。
-- 逐条对照与如实边界见 `VS010-5.4-r29.65at-配置设置界面清单.md`；三张界面真实渲染图见 `界面图-三合一.png`。
+- 逐条对照与如实边界见 `VS010-5.4-r29.65aw-配置设置界面清单.md`；三张界面真实渲染图见 `界面图-三合一.png`。
 
 ⚠️ 沙盒不跑真实 `make`、不实机刷入；刷完按清单第 3 节核验 ART / LED / 7 天长稳。
 
 ---
 
-## r29.65at · 完整串口日志判读（口径订正）
+## r29.65aw · 完整串口日志判读（口径订正）
 
 用户补贴完整启动日志后，关键结论变了：**`block ubiblock0_1: created` + VFS 挂载 + UBIFS overlay
 证明 `ubi.block=0,1` 修复实机生效；两路 `qmi caldata downloaded: type: 2` 证明 ART 已加载成功**，
@@ -1389,6 +1389,53 @@ L727/L729 的 `CONFIG_MTD_UBI=y` / `CONFIG_MTD_UBI_BLOCK=y` 已开。
 信号疑点转向 BDF 板级功率表 / regdomain / 实测 txpower；QDSS `-12`、`mac.sh` 缺失、
 preinit switch 连不上、`gpio26 -517` 均定性为无害。
 
-🔴 **本轮编译链 / DTS / BDF / 12-vs010-caldata 一字未动**，只订正文档口径、新增日志判读与取证留档、
-护栏加 L7 防回退。候选「VS010 专属 5.4 移植 BDF 可选档」已写进文档，**未改默认档，需拍板**。
-详见 `VS010-5.4-r29.65at-串口日志判读.md`。
+🔴 **r29.65at 当时编译链零改动**；r29.65aw 起把候选方案落地为「信号优先」**可选档**，
+默认编译链仍一字未动。详见 `VS010-5.4-r29.65aw-串口日志判读.md`。
+
+---
+
+## r29.65aw · 无线信号回归（用户核对后改回 5.4 资产）
+
+用户核对：「本来 5.4 的 VS010 BDF / DTS 就有，你不用，去用 6.18 的，不麻烦了吗？」
+**核对结果：用户完全正确。** 线上 `main` 逐份都在：
+
+- `reference/vs010-oem/board-cucc_vs010.{ipq5018,qcn6122}`：131156 B，**84 B 5.4 容器头**
+  （`qmi-board-id=36/96`）+ 本机 ART @`0x1000`/@`0x26800` 的 131072 B；
+  同款留档在 `vs010-6.4-baseline/bdf/`、`sourcebuild/reference/variants/`。
+- `vs010-6.4-baseline/dts/ipq5000-vs010.dts`、`vs010.dtb`、`boards/vs010/5.4-line/ipq5000-vs010.dts`
+  与编译用 `target/ipq50xx/ipq5000-vs010.dts`：三份 5.4 DTS 的 `qcom,board_id` 全是 `0x24/0x60`，
+  与 5.4 容器头天然匹配 → **DTS 一个字不用改**。
+
+🔴 上一轮拿 6.x 官方 payload 做移植档是绕远路，而且踩了仓库 **r29.58「6.18 BDF 实证：不搬」**
+明确判定的 `@493=0x06` 崩溃点 —— **本轮 `5.4-line-ported/` 整体作废删除，零 6.x 派生二进制**。
+
+修复照 **r29.51 仓库自述的正解** 做，三档全部由 5.4 资产派生：
+`native-vs010-5.4`（整份 5.4 本机 ART 档，⚠ 历史判负待重测）/
+`hybrid-vs010-5.4`（3000Q 合法结构区 + VS010 功率表段，**推荐**）/ `per-board-5.4`。
+`build-vs010-5.4-bdf.py --check` 离线可逐字节重算；`vs010-bdf-check` ⑦ 段读 BDF `@493` 字节。
+
+🔴 r29.65aw 当时 `board_bdf` 默认与 FROZEN54 一字未动、三档不设默认；
+**r29.65aw 起 `vs010_signal_bdf=per-board-5.4` 已是默认**（见下节），`false` 才回退到与 r29.65at 逐字节一致的产物。
+逐份证据 / 编译输入 / A/B 判据见 `VS010-5.4-r29.65aw-信号回归根因与修复.md`。
+
+---
+
+## r29.65aw · 三台各自专用设为默认 + 开机绿灯硬保证
+
+用户要求「三台都用专用 DTS BDF 编译，并且一定要保证开机是绿色的 LED」：
+
+- **`vs010_signal_bdf` 默认改为 `per-board-5.4`**：不勾任何输入，三台就各自专用。
+  VS010 = 3000Q 合法结构区 + 本机 ART 功率表段；RAX3000Q = 5.4 原生档；
+  MR3000D-CI = 3000Q 合法结构区 + **3000D 本机 ART** 功率表段（旧 6.x payload 档只留回退）。
+  三份 BDF 两两差 519 B 以上，`@493` 全为 5/3，**零 6.x、不踩历史断言点**。
+- **DTS 一个字没改**：四份专用 DTS 按机型分支注入互不覆盖，`qcom,board_id=0x24/0x60`
+  与容器头天然匹配，FROZEN54 sha 不变。
+- **开机绿五重保证**：绿灯 `default-state="on"` / 红灯 `"off"`；
+  `led-boot` + `led-running` 全指绿灯；`vs010-led-apply` 系统就绪再写一次；
+  `verify-led-runtime.py` 三台**各真跑一次** + 四份 DTS 静态断言；
+  `vs010-bdf-check` ⑧ 刷后只读打印 LED 亮度；`verify-per-board-default.py`（N 组）挂 `check-all.sh`。
+- **`board_bdf` 默认 / options / 两处 `||` / 23 step / 63 项 / 211 契约一字未动**；
+  回退 `vs010_signal_bdf=false` 重编 → `sysupgrade -c`，与上一版逐字节一致。
+
+🔴 首次试刷先单台 VS010、**TTL 在手边**；三台默认档未经 7 天实机浸泡。
+详见 `VS010-5.4-r29.65aw-三机型专用DTS-BDF与开机绿灯.md`。

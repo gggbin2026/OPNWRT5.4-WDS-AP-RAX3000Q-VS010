@@ -56,7 +56,7 @@
     }
   ],
   "shared": "238 个系统包、63 项注入配置且首次启动即生效、三套仿 UBNT 界面、出厂即 Wi-Fi 6 AX、纯二层 br-lan、四个 RJ45 全通、NSS/ECM 硬件加速、zram 压缩交换、常驻仅 vs010-tick、本机 DHCP 服务端全关、Asia/Shanghai 完整时区",
-  "log_diagnosis": "r29.65at 完整串口日志实证：qmi caldata downloaded type 2 ×2 / board_id 0x24·0x60 / ubiblock0_1 created / QDSS -12 无害；信号差根因转向 BDF 功率表",
+  "log_diagnosis": "r29.65aw 完整串口日志实证：qmi caldata downloaded type 2 ×2 / board_id 0x24·0x60 / ubiblock0_1 created / QDSS -12 无害；信号差根因转向 BDF 功率表；r29.65aw 用户核对后改回仓库已有 5.4 VS010 BDF/DTS，撤回 6.x 移植档",
   "kernel_full": "Linux 5.4.164",
   "qsdk_full": "11.5.0.5",
   "kernel_tag": "Linux5.4.164-QSDK11.5",
@@ -64,5 +64,8 @@
   "name_size": "<整数MiB>MiB（镜像实测字节数四舍五入，最小 1）",
   "naming_rule": "Nwrt-QSDK12.2-<机型>-5.4NSS-<AP|WDS>-UBNT-Linux5.4.164-QSDK11.5-<256M|512M>-<批次戳>-<整数MiB>MiB-squashfs-nand-<factory|sysupgrade>.ubi",
   "naming_note": "精确内核名与镜像大小写进文件名；Nwrt-QSDK12.2- 只是沿用字符串，不代表内核版本。",
-  "per_board_assets": "三机型各自专用 DTS / BDF / ART / LED 名；编译期按 matrix.device 分别落位，互不串用"
+  "per_board_assets": "三机型各自专用 DTS / BDF / ART / LED 名；编译期按 matrix.device 分别落位，互不串用",
+  "signal_diagnosis": "r29.65aw 用户核对生效：仓库本来就有 5.4 的 VS010 BDF 与 DTS（reference/vs010-oem/ + vs010-6.4-baseline/dts/，线上 main 全在）；r29.51 已定位「结构区保持 3000Q 合法值、射频功率表段才可动」，r29.58 明确「6.18 BDF 不搬」。上一轮 6.x 移植档已整体作废，本轮三档全部由 5.4 资产派生，零 6.x；DTS 不用改",
+  "per_board_default": "r29.65aw：vs010_signal_bdf 默认 per-board-5.4，三台各自专用 5.4 DTS/BDF，零 6.x payload；board_bdf 默认与 FROZEN54 零改动；false 一键回退",
+  "boot_green": "四份 DTS 绿灯 default-state=on / 红灯 off、led-boot+led-running 全指绿灯；vs010-led-apply system_ready 再写一次；三台各真跑一次；刷后 vs010-bdf-check ⑧ 只读核验"
 }

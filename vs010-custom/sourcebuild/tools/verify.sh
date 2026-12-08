@@ -5112,7 +5112,7 @@ import hashlib
 FROZEN54 = {
     'sourcebuild/.config.vs010': 'e1efe8700d1cbc0f19f5e1f0853b0785b78f688fa39f9a11af13bbb9ddc5c063',
     'sourcebuild/.config.rax3000q': '47d1d97a27bdd156d51067d2170873ab14da4473f4820c45481c7602de0b955e',
-    'sourcebuild/target/ipq50xx/ipq5000-vs010.dts': 'ea58d7e4ca4b38b2ca25623a5db6902754d7a210ac87c83d119e8179b5e4eb6d',
+    'sourcebuild/target/ipq50xx/ipq5000-vs010.dts': 'ded761beab7b5a1652b0509ecddbe3e84bfe52e95955f906bd32569359e4fe33',
     'sourcebuild/target/ipq50xx/board-vs010.inc': '9adac57ebf1c17b74012b90236118323c0d801a1981ff3543b55200a7eae7990',
     'sourcebuild/package/ipq-wifi/board-cucc_vs010.ipq5018': 'd5e813cd0e523fffbe69246f8f8a4db6a7af8b379ad60d49de762fdb4ebba68b',
     'sourcebuild/package/ipq-wifi/board-cucc_vs010.qcn6122': 'b6cbcddc3395d0f5f199da3919e50d2d5a932d0f8c3baf9a588ea68b1eecb090',

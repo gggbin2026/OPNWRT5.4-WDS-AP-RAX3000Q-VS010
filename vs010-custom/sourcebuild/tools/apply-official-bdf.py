@@ -34,6 +34,19 @@ TARGETS={
  'cmcc_mr3000d-ci-ported':[
    ('board-cmcc_mr3000d-ci.ipq5018','mr3000d-ci/5.4-line/board-cmcc_mr3000d-ci.ipq5018',131156,b'qmi-board-id=36'),
    ('board-cmcc_mr3000d-ci.qcn6122','mr3000d-ci/5.4-line/board-cmcc_mr3000d-ci.qcn6122',131156,b'qmi-board-id=96')],
+ 'cucc_vs010-native':[
+   ('board-cucc_vs010.ipq5018','vs010/5.4-native/vs010-native.ipq5018',131156,b'qmi-board-id=36'),
+   ('board-cucc_vs010.qcn6122','vs010/5.4-native/vs010-native.qcn6122',131156,b'qmi-board-id=96')],
+ 'cucc_vs010-hybrid':[
+   ('board-cucc_vs010.ipq5018','vs010/5.4-native/vs010-hybrid.ipq5018',131156,b'qmi-board-id=36'),
+   ('board-cucc_vs010.qcn6122','vs010/5.4-native/vs010-hybrid.qcn6122',131156,b'qmi-board-id=96')],
+ # r29.65aw：三台各自专属，全部 5.4 资产、零 6.x payload
+ 'cmcc_rax3000q-native':[
+   ('board-cmcc_rax3000q.ipq5018','rax3000q/5.4-line/board-cmcc_rax3000q.ipq5018',131156,b'qmi-board-id=36'),
+   ('board-cmcc_rax3000q.qcn6122','rax3000q/5.4-line/board-cmcc_rax3000q.qcn6122',131156,b'qmi-board-id=96')],
+ 'cmcc_mr3000d-ci-native':[
+   ('board-cmcc_mr3000d-ci.ipq5018','mr3000d-ci/5.4-native/mr3000d-hybrid.ipq5018',131156,b'qmi-board-id=36'),
+   ('board-cmcc_mr3000d-ci.qcn6122','mr3000d-ci/5.4-native/mr3000d-hybrid.qcn6122',131156,b'qmi-board-id=96')],
 }
 MODE_MAP={
  'stable':[],
@@ -41,6 +54,11 @@ MODE_MAP={
  'official-all':['cucc_vs010','cmcc_rax3000q','cmcc_mr3000d-ci'],
  # r29.65w：只给 3000D-CI 换「5.4 容器头 + 官方专属 payload」的移植版
  'ported-3000d-5.4':['cmcc_mr3000d-ci-ported'],
+ # r29.65aw 信号优先：三档全部来自仓库已有的 5.4 VS010 资产，零 6.x
+ #   native = 整份 5.4 VS010 本机 ART 档；hybrid = 3000Q 合法结构区 + VS010 功率表段
+ 'native-vs010-5.4':['cucc_vs010-native'],
+ 'hybrid-vs010-5.4':['cucc_vs010-hybrid'],
+ 'per-board-5.4':['cucc_vs010-hybrid','cmcc_rax3000q-native','cmcc_mr3000d-ci-native'],
 }
 
 def warn(s): print('::warning::[bdf] '+s)
@@ -79,10 +97,16 @@ def main():
     ap.add_argument('--mode',default='stable',choices=list(MODE_MAP))
     ap.add_argument('--boards',default='vs010-custom/reference/boards')
     ap.add_argument('--check',action='store_true',help='只预检不落位')
+    ap.add_argument('--signal-boost',default='false',
+                    choices=['false','native-vs010-5.4','hybrid-vs010-5.4','per-board-5.4'],
+                    help='r29.65aw 三台各自专用：非 false 时覆盖 --mode（默认 per-board-5.4）')
     ap.add_argument('--marker',default='/tmp/vs010-bdf-mode.txt')
     a=ap.parse_args()
     R=pathlib.Path(a.root); BR=pathlib.Path(a.boards)
     fw=R/'package/firmware/ipq-wifi'
+    if a.signal_boost!='false':
+        a.mode=a.signal_boost
+        note('信号优先覆盖 → 实际档位 '+a.mode)
     devs=MODE_MAP[a.mode]
     note('档位 %s → 接入机型：%s'%(a.mode,', '.join(devs) if devs else '无（stable 零改动）'))
     try:

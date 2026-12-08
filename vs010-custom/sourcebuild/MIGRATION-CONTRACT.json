@@ -204,13 +204,13 @@
     },
     {
       "path": "vs010-custom/sourcebuild/diy-part1.sh",
-      "sha256": "052ce25500682728d90b5706de3fe858755b9223c6d737c928faa26e5ed4ef14",
+      "sha256": "707bb6d02ed95b3b0f710e2139f3e5781ca1b9afe23f1d2ab260830cff75e808",
       "bytes": 1552,
       "group": "config"
     },
     {
       "path": "vs010-custom/sourcebuild/diy-part2.sh",
-      "sha256": "e3d4d4e773d9af79aafaae1356bb5ca69cd28a16c9d1bb1c699aa6b2047ede6e",
+      "sha256": "a1b5814f45d32f236161218ae67e89fadd456437948392c9d668ec4017d0149e",
       "bytes": 2900,
       "group": "config"
     },
@@ -684,8 +684,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/release/boards.json",
-      "sha256": "48a0b34c5da2677c82af470c677fafad0a80014fa548949efcdb23dfb674c427",
-      "bytes": 2582,
+      "sha256": "e72f2373495326d93d62b71978f836fa16fead0d1d3b68edd0829013bf4f93a4",
+      "bytes": 3473,
       "group": "config"
     },
     {
@@ -726,19 +726,19 @@
     },
     {
       "path": "vs010-custom/sourcebuild/target/ipq50xx/ipq5000-mr3000d-ci-oem.dts",
-      "sha256": "f7d4483d4d18e8ee5a21651fa8fd065acb2422db75ba5f4de8113d846999934c",
+      "sha256": "b2d798bb67385a322c0bacf51b0f71790bcbe46a4b845ff5372a237440614836",
       "bytes": 14782,
       "group": "config"
     },
     {
       "path": "vs010-custom/sourcebuild/target/ipq50xx/ipq5000-mr3000d-ci.dts",
-      "sha256": "dcd75c3174a221dc23a96be8d4a28fa225dae9cef6ebc3c262e6d6b26e90ac73",
+      "sha256": "0b08bf89f21a3dc87a280ffd06a8e149591c6627df348bf718618738fa5618e9",
       "bytes": 14289,
       "group": "config"
     },
     {
       "path": "vs010-custom/sourcebuild/target/ipq50xx/ipq5000-vs010.dts",
-      "sha256": "ea58d7e4ca4b38b2ca25623a5db6902754d7a210ac87c83d119e8179b5e4eb6d",
+      "sha256": "ded761beab7b5a1652b0509ecddbe3e84bfe52e95955f906bd32569359e4fe33",
       "bytes": 13840,
       "group": "config"
     },
@@ -750,8 +750,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/tools/apply-official-bdf.py",
-      "sha256": "0ad0a07f5e34ce110810bd36fb15a725609d9ab3b11730c06f22917cae24d378",
-      "bytes": 7583,
+      "sha256": "f33ff2306ef949e981abc8669f3c26be4250a12b14ddff1d1a82a0d2d235cd4f",
+      "bytes": 9338,
       "group": "tools"
     },
     {
@@ -912,8 +912,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/tools/vs010-bdf-check",
-      "sha256": "d64aea71a3780219e63fcd591a72a197ab2dd029cec5e1ff26a7463d1bf67a92",
-      "bytes": 3399,
+      "sha256": "14f80f076d23f14027b97a352da6a746749a4217e23187687486130fc13d817b",
+      "bytes": 5090,
       "group": "tools"
     },
     {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# r29.65at · 三机型各自专用【真跑】：在最小源码树上跑编译期副本增强，验证互不串用
+# r29.65aw · 三机型各自专用【真跑】：在最小源码树上跑编译期副本增强，验证互不串用
 import os, pathlib, subprocess, sys, tempfile, shutil
 S=pathlib.Path(__file__).resolve().parent.parent
 bad=[]

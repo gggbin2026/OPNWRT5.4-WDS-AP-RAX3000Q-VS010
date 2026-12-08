@@ -1,0 +1,59 @@
+# r29.65aw 增量包文件清单
+
+| 动作 | 路径 | 字节 |
+|---|---|---|
+| LED 修订 | `vs010-custom/sourcebuild/target/ipq50xx/ipq5000-vs010.dts` | 13840 |
+| LED 修订 | `vs010-custom/sourcebuild/target/ipq50xx/ipq5000-vs010.dts` | 13840 |
+| LED 修订 | `vs010-custom/sourcebuild/target/ipq50xx/ipq5000-mr3000d-ci.dts` | 14289 |
+| LED 修订 | `vs010-custom/sourcebuild/target/ipq50xx/ipq5000-mr3000d-ci.dts` | 14289 |
+| LED 修订 | `vs010-custom/sourcebuild/target/ipq50xx/ipq5000-mr3000d-ci-oem.dts` | 14782 |
+| LED 修订 | `vs010-custom/sourcebuild/target/ipq50xx/ipq5000-mr3000d-ci-oem.dts` | 14782 |
+| 新增 | `vs010-custom/sourcebuild/target/ipq50xx/ipq5000-rax3000q.dts` | 10798 |
+| FROZEN54 sha 同步 | `vs010-custom/sourcebuild/tools/verify.sh` | 774893 |
+| 新增 | `vs010-custom/sourcebuild/target/inject-rax3000q.py` | 2043 |
+| 修改 | `vs010-custom/sourcebuild/diy-part1.sh` | 1552 |
+| 新增 | `vs010-custom/sourcebuild/tools/apply-per-board-runtime.py` | 5552 |
+| 修改 | `vs010-custom/sourcebuild/diy-part2.sh` | 2900 |
+| 修改 | `.github/workflows/vs010-build.yml` | 93057 |
+| 修改 | `.github/workflows/vs010-build.yml` | 93057 |
+| 修改 | `.github/workflows/vs010-build.yml` | 93057 |
+| 修改 | `.github/workflows/vs010-build.yml` | 93057 |
+| 修改 | `vs010-custom/sourcebuild/release/boards.json` | 3473 |
+| 新增 | `vs010-custom/sourcebuild/tools/verify-k-guarantee.py` | 10916 |
+| 新增 | `vs010-custom/sourcebuild/tools/verify-led-runtime.py` | 5585 |
+| 新增 | `vs010-custom/sourcebuild/tools/verify-per-board-assets.py` | 3025 |
+| 修改 | `vs010-custom/sourcebuild/tools/check-all.sh` | 1410 |
+| 新增 | `vs010-custom/sourcebuild/release/BUILD-ID-规范.md` | 1255 |
+| 新增 | `VS010-5.4-r29.65aw-配置设置界面清单.md` | 21805 |
+| 修改 | `VS010-54-需求配置界面基准清单.md` | 28294 |
+| 新增 | `VS010-5.4-r29.65aw-串口日志判读.md` | 6268 |
+| 新增 | `vs010-custom/reference/upstream/user-logs/AP-开机完整-20261208.txt` | 2600 |
+| 新增 | `vs010-custom/reference/boards/vs010/5.4-native/vs010-native.ipq5018` | 131156 |
+| 新增 | `vs010-custom/reference/boards/vs010/5.4-native/vs010-hybrid.ipq5018` | 131156 |
+| 新增 | `vs010-custom/reference/boards/vs010/5.4-native/vs010-native.qcn6122` | 131156 |
+| 新增 | `vs010-custom/reference/boards/vs010/5.4-native/vs010-hybrid.qcn6122` | 131156 |
+| 新增 | `vs010-custom/reference/boards/vs010/5.4-native/build-vs010-5.4-bdf.py` | 2494 |
+| 新增 | `vs010-custom/reference/boards/mr3000d-ci/5.4-native/mr3000d-hybrid.ipq5018` | 131156 |
+| 新增 | `vs010-custom/reference/boards/mr3000d-ci/5.4-native/mr3000d-hybrid.qcn6122` | 131156 |
+| 新增 | `vs010-custom/reference/boards/mr3000d-ci/5.4-native/build-mr3000d-5.4-bdf.py` | 2013 |
+| 新增 | `vs010-custom/reference/boards/mr3000d-ci/5.4-native/README.md` | 1292 |
+| 新增 | `vs010-custom/reference/boards/vs010/5.4-native/README.md` | 2198 |
+| 修改 | `vs010-custom/sourcebuild/tools/apply-official-bdf.py` | 9338 |
+| 修改 | `vs010-custom/sourcebuild/tools/apply-official-bdf.py` | 9338 |
+| 修改 | `vs010-custom/sourcebuild/tools/apply-official-bdf.py` | 9338 |
+| 修改 | `vs010-custom/sourcebuild/tools/apply-official-bdf.py` | 9338 |
+| 修改 | `.github/workflows/vs010-build.yml` | 93057 |
+| 修改 | `.github/workflows/vs010-build.yml` | 93057 |
+| 修改 | `.github/workflows/vs010-build.yml` | 93057 |
+| 修改 | `vs010-custom/sourcebuild/tools/vs010-bdf-check` | 5090 |
+| 修改 | `vs010-custom/sourcebuild/release/boards.json` | 3473 |
+| 新增 | `VS010-5.4-r29.65aw-信号回归根因与修复.md` | 10492 |
+| 新增 | `VS010-5.4-r29.65aw-三机型专用DTS-BDF与开机绿灯.md` | 6820 |
+| 修改 | `VS010-5.4-r29.65aw-配置设置界面清单.md` | 21805 |
+| 修改 | `VS010-5.4-r29.65aw-配置设置界面清单.md` | 21805 |
+| 修改 | `VS010-54-需求配置界面基准清单.md` | 28294 |
+| 修改 | `vs010-custom/sourcebuild/tools/verify-k-guarantee.py` | 10916 |
+| 新增 | `vs010-custom/sourcebuild/tools/verify-per-board-default.py` | 5843 |
+| 修改 | `VS010-5.4-r29.65aw-串口日志判读.md` | 6268 |
+| 修改 | `README-VS010.md` | 110354 |
+| 契约 sha 回填 | `vs010-custom/sourcebuild/MIGRATION-CONTRACT.json` | 59861 |

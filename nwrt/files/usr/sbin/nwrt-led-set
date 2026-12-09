@@ -1,0 +1,9 @@
+#!/bin/sh
+# VS010-6.18-R104 · 指示灯命令行（转发 S98 唯一写手）
+#   nwrt-led-set status                 看两路亮度 / 模式 / patch-rev
+#   nwrt-led-set cycle                 4 组认色轮播
+#   nwrt-led-set combo 0,1            固定绿灯组合（实机已确认 0,1）
+#   nwrt-led-set green|red|amber|off   临时切色
+#   nwrt-led-set traffic alternate|auto|netdev|eth1|off|status
+#   nwrt-led-set scan|invert
+exec /etc/init.d/nwrt-led-color "${1:-status}" "${2:-}"

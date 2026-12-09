@@ -1,0 +1,17 @@
+#!/bin/sh
+# R98 · LED 应用器（薄封装，委托 S98 nwrt-led-color）
+#
+# R95~R97 的旧实现用 READY_CANDIDATES 单颗 pick + netdev/守护，
+#   与 6.18 实机 sysfs 名（":power"/":status"）对不上，且被 S96 diag.sh
+#   与官方 led 服务反复覆盖 → 刷完一直红、改配置也不绿。
+# R98 起统一由 S98 按「两路电平组合」出绿/红/黄（见 led.conf）。
+# 本文件保留路径与 start/stop/status 接口，只为兼容 rc.d 链接、
+# nwrt-led-check 与 CI 产物回读；S97 与 S98 写的是同一组状态，不再抢灯。
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+I=/etc/init.d/nwrt-led-color
+case "${1:-start}" in
+  start|stop|restart) [ -x "$I" ] && "$I" start >/dev/null 2>&1 || true ;;
+  status)             [ -x "$I" ] && "$I" status || echo "nwrt-led-color 缺失" ;;
+  *) echo "用法: $0 start|stop|status" ;;
+esac
+exit 0

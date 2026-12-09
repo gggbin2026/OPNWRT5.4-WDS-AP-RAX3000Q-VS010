@@ -1,0 +1,126 @@
+#!/bin/sh
+# WDS/AP（仿UBNT）· R38 运行期 LED 状态机
+#   · 不新增常驻：本脚本仅「开机一次 / 手动调用」，跑完即退出；
+#     WDS 未关联时不自动切 warn 态。
+#   · 只写 /sys/class/leds/<name>/{trigger,brightness,delay_on,delay_off}
+#   · 不改 DTS、不改极性、不 reboot、不碰无线、不依赖任何 ipk
+#   · trigger 能力探测：内核没编 heartbeat/timer 就退化成常亮，不假装成功
+#   · 状态去重：同一状态不重复写 sysfs（--force 强制重写）
+#   · LED_SYSFS 环境变量可指向模拟目录，供 verify.sh 本地真跑
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+C=${LED_CONF:-/etc/nwrt/led.conf}
+L=${LED_SYSFS:-/sys/class/leds}
+S=${LED_STATUS:-/tmp/nwrt-led.status}
+FORCE=0
+STATE=''
+
+# 只接受固定枚举，杜绝注入面
+case "$1" in
+  ok|warn|off|boot) STATE=$1 ;;
+  --status) [ -r "$S" ] && cat "$S" || echo 'state=unknown（尚无状态文件）'; exit 0 ;;
+  --force) FORCE=1; case "$2" in ok|warn|off|boot) STATE=$2 ;; *) STATE=ok ;; esac ;;
+  *) STATE=ok ;;
+esac
+
+getconf(){
+  v=$(grep -m1 "^$1=" "$C" 2>/dev/null | cut -d= -f2-)
+  printf '%s' "${v:-$2}"
+}
+OK=$(getconf OK_LED green:wan)
+WARN=$(getconf WARN_LED red:lan)
+OKC=$(getconf OK_CANDIDATES 'green:wan,green:status')
+WARNC=$(getconf WARN_CANDIDATES 'red:lan,red:status')
+OKP=$(getconf OK_PREFIX green)
+WARNP=$(getconf WARN_PREFIX red)
+OKT=$(getconf OK_TRIGGER heartbeat)
+WONT=$(getconf WARN_BLINK_ON 200)
+WOFFT=$(getconf WARN_BLINK_OFF 800)
+BOOT=$(getconf BOOT_STATE ok)
+
+# 参数展开切逗号串（dash 安全，不用 IFS / 管道子 shell）
+pick(){
+  _rest=$1; _pref=$2
+  [ -d "$L" ] || return 1
+  while [ -n "$_rest" ]; do
+    case "$_rest" in
+      *,*) _n=${_rest%%,*}; _rest=${_rest#*,} ;;
+      *)   _n=$_rest; _rest='' ;;
+    esac
+    case "$_n" in ''|*[!A-Za-z0-9:._-]*) continue ;; esac
+    [ -d "$L/$_n" ] && { printf '%s' "$_n"; return 0; }
+  done
+  for _d in "$L"/*; do
+    [ -d "$_d" ] || continue
+    _b=${_d##*/}
+    case "$_b" in "$_pref"*) printf '%s' "$_b"; return 0 ;; esac
+  done
+  return 1
+}
+
+OKN=$(pick "$OK,$OKC" "$OKP") || OKN=''
+WARN_N=$(pick "$WARN,$WARNC" "$WARNP") || WARN_N=''
+
+maxb(){ [ -r "$1/max_brightness" ] && cat "$1/max_brightness" 2>/dev/null || echo 255; }
+set_led(){ # <name> <off|on|heartbeat|blink> [on_ms off_ms]
+  _n=$1; _m=$2
+  [ -n "$_n" ] && [ -d "$L/$_n" ] || return 1
+  _d="$L/$_n"; _tf="$_d/trigger"
+  # 🔴 R38 自检抓到：必须在写 none 【之前】把可用 trigger 列表读进变量。
+  #    真实 sysfs 写 none 只改 [选中] 标记，但 mock / 某些驱动会把文件覆成单行，
+  #    之后再 grep 就永远找不到 heartbeat/timer → 假退化成常亮。
+  _avail=$(cat "$_tf" 2>/dev/null)
+  [ -f "$_tf" ] && echo none > "$_tf" 2>/dev/null
+  _mb=$(maxb "$_d")
+  case "$_m" in
+    off) [ -f "$_d/brightness" ] && echo 0 > "$_d/brightness" 2>/dev/null ;;
+    on)  [ -f "$_d/brightness" ] && echo "$_mb" > "$_d/brightness" 2>/dev/null ;;
+    heartbeat)
+      if [ -f "$_tf" ] && printf '%s' "$_avail" | grep -qw heartbeat \
+         && echo heartbeat > "$_tf" 2>/dev/null; then
+        :
+      else
+        [ -f "$_d/brightness" ] && echo "$_mb" > "$_d/brightness" 2>/dev/null
+      fi ;;
+    blink)
+      _on=$3; _off=$4
+      case "$_on" in ''|*[!0-9]*) _on=200 ;; esac
+      case "$_off" in ''|*[!0-9]*) _off=800 ;; esac
+      if [ -f "$_tf" ] && printf '%s' "$_avail" | grep -qw timer \
+         && echo timer > "$_tf" 2>/dev/null; then
+        echo "$_on" > "$_d/delay_on" 2>/dev/null
+        echo "$_off" > "$_d/delay_off" 2>/dev/null
+      else
+        [ -f "$_d/brightness" ] && echo "$_mb" > "$_d/brightness" 2>/dev/null
+      fi ;;
+  esac
+}
+
+[ "$STATE" = boot ] && STATE=$BOOT
+# 去重（同一状态只更新时间戳，不反复写 sysfs）
+if [ "$FORCE" = 0 ] && [ -r "$S" ] && grep -q "^state=$STATE " "$S"; then
+  exit 0
+fi
+
+case "$STATE" in
+  ok)
+    [ "$WARN_N" = "$OKN" ] || set_led "$WARN_N" off
+    set_led "$OKN" heartbeat
+    ;;
+  warn)
+    [ "$WARN_N" = "$OKN" ] || set_led "$OKN" off
+    set_led "$WARN_N" blink "$WONT" "$WOFFT"
+    ;;
+  off)
+    set_led "$OKN" off; set_led "$WARN_N" off
+    ;;
+esac
+if [ -z "$OKN" ] && [ -z "$WARN_N" ]; then
+  printf 'state=no-led（本机无 LED sysfs，如实留白）\n' > "$S"
+else
+  # 写【实际生效】的 trigger，不写配置值：内核缺模块退化成常亮时一眼可辨
+  _act='?'
+  [ -n "$OKN" ] && [ -r "$L/$OKN/trigger" ] && _act=$(head -1 "$L/$OKN/trigger" 2>/dev/null)
+  printf 'state=%s ok=%s warn=%s actual_ok_trigger=%s sysfs=%s\n' \
+    "$STATE" "${OKN:-无}" "${WARN_N:-无}" "$_act" "$L" > "$S"
+fi
+exit 0

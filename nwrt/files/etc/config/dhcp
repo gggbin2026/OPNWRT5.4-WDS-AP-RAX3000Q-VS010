@@ -1,0 +1,12 @@
+config dnsmasq 'main'
+config dhcp 'lan'
+	option interface 'lan'
+	option ignore '1'
+	# R89 · 用户点名：纯二层 WDS/AP 不做任何 IPv6 委派 / RA / DHCPv6
+	option dhcpv6 'disabled'
+	option ra 'disabled'
+	option ndp 'disabled'
+	option master '0'
+	option start '100'
+	option limit '150'
+	option leasetime '12h'

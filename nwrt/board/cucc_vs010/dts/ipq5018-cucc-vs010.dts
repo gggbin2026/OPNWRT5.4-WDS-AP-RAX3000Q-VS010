@@ -1,0 +1,397 @@
+// SPDX-License-Identifier: GPL-2.0-or-later OR MIT
+
+/*
+ * VS010-6.18-R104 · 指示灯 DTS 修正（依据 5.4 老仓实机资料 + 2026-12-06 认色轮播）
+ *
+ * ✅ 三方互证的真值（不再靠极性推导）：
+ *   ① 5.4 老仓 ipq5000-vs010.dts r29.63 注释：
+ *      「上电常亮的 GPIO31/pwr 是【红】灯，GPIO33/mesh 是【绿】灯；
+ *        原厂把红 pwr 设 on、绿 mesh 设 off → 开机整段时间红」
+ *   ② 5.4 老仓 VS010-反编译DTS.dts（原厂运行态 FDT）：
+ *      led@30 label="pwr"  default-state="on"   ← 红灯常亮
+ *      led@35 label="mesh" default-state=off
+ *   ③ 本仓 6.18 实机 cycle 轮播（用户肉眼确认）：
+ *      0,1=绿   1,0=红   1,1=红黄   0,0=全灭
+ *      → GPIO33(status 路)=绿、GPIO31(power 路)=红、两路同亮=红黄
+ *
+ * 🔴 6.18 上游 DTS 的红灯根因：aliases 里 led-running = &led_power（GPIO31 红），
+ *    且【没有写 default-state】。官方 base-files/diag.sh 的 set_state done
+ *    会 status_led_on(led-running) → 红灯 trigger=none + 常亮。
+ *    5.4 靠 default-state 把绿点亮压住了红，6.18 上游漏抄了这一段。
+ *
+ * R103 修法（保留 6.18 的 GPIO_ACTIVE_HIGH 极性，不动 GPIO 号、不动其它节点）：
+ *   · led-boot / led-running 从 &led_power 改指 &led_status（绿）
+ *   · led_status 补 color=GREEN + default-state="on"（上电即绿）
+ *   · led_power  补 color=RED   + default-state="off"（红灯灭）
+ *   · color 标签让 sysfs 名变成 green:status / red:power，
+ *     S98 按「名字含 power/status」匹配，旧名 :power/:status 同样命中。
+ *   · S98 nwrt-led-color 开机再兜一次（防 diag.sh / 后到 hotplug 抢写）。
+ *
+ * 🔴 另两台（RAX3000Q / MR3000D-CI）上游已正确：三颗/两颗独立单色灯，
+ *    aliases 的 led-running 本就指向 &led_status_green，无需改动，仅核对存档。
+ */
+
+
+/dts-v1/;
+
+#include "ipq5018.dtsi"
+#include "ipq5018-ess.dtsi"
+#include "ipq5018-qcn6122.dtsi"
+#include "ipq5018-nss.dtsi"
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/leds/common.h>
+
+/*
+ * AP-MP02.1 like the H3C Magic NX30 and RC3000 v1: WAN is GMAC0's own GE
+ * PHY, GMAC1 is the QCA8337 trunk. The stock kernel lists switch ports 1-4
+ * as LAN (lan_bmp 0x1e) while the case has three LAN sockets, and which
+ * socket goes where is not confirmed yet: all four switch ports are
+ * declared, so a test shows the mapping.
+ */
+
+/ {
+	model = "CUCC VS010";
+	compatible = "cucc,vs010", "qcom,ipq5018";
+
+	reserved-memory {
+		q6_region_qcn6122_1: q6-region-qcn6122-1@4d200000 {
+			reg = <0x0 0x4d200000 0x0 0xd00000>;
+			no-map;
+		};
+
+		m3_dump_qcn6122_1: m3-dump-qcn6122-1@4df00000 {
+			reg = <0x0 0x4df00000 0x0 0x100000>;
+			no-map;
+		};
+	};
+
+	aliases {
+		serial0 = &blsp1_uart1;
+		label-mac-device = &gmac0;
+		led-boot = &led_status;		/* R103: 上电即绿，不再红 */
+		led-failsafe = &led_status;
+		led-running = &led_status;	/* R103 ★ 红灯根因修复 */
+		led-upgrade = &led_status;
+	};
+
+	chosen {
+		bootargs-append = " root=/dev/ubiblock0_1 swiotlb=1 coherent_pool=512K";
+		stdout-path = "serial0:115200n8";
+	};
+
+	keys {
+		compatible = "gpio-keys";
+		pinctrl-0 = <&button_pins>;
+		pinctrl-names = "default";
+
+		button-reset {
+			label = "reset";
+			gpios = <&tlmm 32 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_RESTART>;
+		};
+
+		button-wps {
+			label = "wps";
+			gpios = <&tlmm 34 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_WPS_BUTTON>;
+		};
+	};
+
+	leds {
+		compatible = "gpio-leds";
+		pinctrl-0 = <&led_pins>;
+		pinctrl-names = "default";
+
+		led_power: led-power {
+			function = LED_FUNCTION_POWER;
+			color = <LED_COLOR_ID_RED>;		/* R103: 实机 GPIO31 = 红 */
+			gpios = <&tlmm 31 GPIO_ACTIVE_HIGH>;
+			default-state = "off";			/* R103: 灭红 */
+		};
+
+		led_status: led-status {
+			function = LED_FUNCTION_STATUS;
+			color = <LED_COLOR_ID_GREEN>;		/* R103: 实机 GPIO33 = 绿 */
+			gpios = <&tlmm 33 GPIO_ACTIVE_HIGH>;
+			default-state = "on";			/* R103: 亮绿 */
+		};
+	};
+};
+
+/* the stock TZ takes 4 MiB here (upstream reserves 2 MiB) */
+&tz_region {
+	reg = <0x0 0x4ac00000 0x0 0x400000>;
+};
+
+&sleep_clk {
+	clock-frequency = <32000>;
+};
+
+&xo_board_clk {
+	clock-div = <4>;
+	clock-mult = <1>;
+};
+
+&blsp1_uart1 {
+	status = "okay";
+
+	pinctrl-0 = <&serial_0_pins>;
+	pinctrl-names = "default";
+};
+
+&prng {
+	status = "okay";
+};
+
+&qfprom {
+	status = "okay";
+};
+
+&qpic_bam {
+	status = "okay";
+};
+
+&qpic_nand {
+	pinctrl-0 = <&qpic_pins>;
+	pinctrl-names = "default";
+	status = "okay";
+
+	flash@0 {
+		compatible = "spi-nand";
+		reg = <0>;
+		nand-ecc-engine = <&qpic_nand>;
+		nand-bus-width = <8>;
+
+		partitions {
+			compatible = "qcom,smem-part";
+
+			partition-0-art {
+				label = "0:art";
+				read-only;
+
+				nvmem-layout {
+					compatible = "fixed-layout";
+					#address-cells = <1>;
+					#size-cells = <1>;
+
+					hw_mac_gmac0: mac-address@0 {
+						reg = <0x0 0x6>;
+					};
+
+					hw_mac_gmac1: mac-address@6 {
+						reg = <0x6 0x6>;
+					};
+				};
+			};
+		};
+	};
+};
+
+&uniphy0 {
+	status = "okay";
+
+	assigned-clocks = <&uniphy0 UNIPHY_CLK_REF>;
+	assigned-clock-rates = <UNIPHY_REFCLK_25MHZ>;
+};
+
+/* MAC0 -> IPQ5018 GE PHY (WAN) */
+&gmac0 {
+	status = "okay";
+
+	label = "wan";
+
+	nvmem-cells = <&hw_mac_gmac0>;
+	nvmem-cell-names = "mac-address";
+};
+
+/* MAC1 ---SGMII---> QCA8337 port 0 */
+&gmac1 {
+	status = "okay";
+
+	nvmem-cells = <&hw_mac_gmac1>;
+	nvmem-cell-names = "mac-address";
+	phy-mode = "sgmii";
+
+	fixed-link {
+		speed = <1000>;
+		full-duplex;
+	};
+};
+
+&mdio0 {
+	status = "okay";
+};
+
+&mdio1 {
+	status = "okay";
+
+	pinctrl-0 = <&mdio1_pins>;
+	pinctrl-names = "default";
+	reset-gpios = <&tlmm 26 GPIO_ACTIVE_LOW>;
+
+	qca8337_0: ethernet-phy@0 {
+		reg = <0>;
+	};
+
+	qca8337_1: ethernet-phy@1 {
+		reg = <1>;
+	};
+
+	qca8337_2: ethernet-phy@2 {
+		reg = <2>;
+	};
+
+	qca8337_3: ethernet-phy@3 {
+		reg = <3>;
+	};
+
+	switch1: ethernet-switch@17 {
+		compatible = "qca,qca8337";
+		reg = <17>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		ethernet-ports {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			ethernet-port@0 {
+				reg = <0>;
+				phy-mode = "sgmii";
+				ethernet = <&gmac1>;
+				qca,sgmii-enable-pll;
+
+				fixed-link {
+					speed = <1000>;
+					full-duplex;
+				};
+			};
+
+			ethernet-port@1 {
+				reg = <1>;
+				label = "lan4";
+				phy-handle = <&qca8337_0>;
+			};
+
+			ethernet-port@2 {
+				reg = <2>;
+				label = "lan1";
+				phy-handle = <&qca8337_1>;
+			};
+
+			ethernet-port@3 {
+				reg = <3>;
+				label = "lan2";
+				phy-handle = <&qca8337_2>;
+			};
+
+			ethernet-port@4 {
+				reg = <4>;
+				label = "lan3";
+				phy-handle = <&qca8337_3>;
+			};
+		};
+	};
+};
+
+&tlmm {
+	button_pins: button-state {
+		button-pins {
+			pins = "gpio32", "gpio34";
+			function = "gpio";
+			drive-strength = <8>;
+			bias-pull-up;
+		};
+	};
+
+	led_pins: led-state {
+		pins = "gpio31", "gpio33";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-disable;
+	};
+
+	mdio1_pins: mdio-state {
+		mdc-pins {
+			pins = "gpio36";
+			function = "mdc";
+			drive-strength = <8>;
+			bias-pull-up;
+		};
+
+		mdio-pins {
+			pins = "gpio37";
+			function = "mdio";
+			drive-strength = <8>;
+			bias-pull-up;
+		};
+	};
+
+	qpic_pins: qpic-state {
+		clock-pins {
+			pins = "gpio9";
+			function = "qspi_clk";
+			drive-strength = <8>;
+			bias-disable;
+		};
+
+		cs-pins {
+			pins = "gpio8";
+			function = "qspi_cs";
+			drive-strength = <8>;
+			bias-disable;
+		};
+
+		data-pins {
+			pins = "gpio4", "gpio5", "gpio6", "gpio7";
+			function = "qspi_data";
+			drive-strength = <8>;
+			bias-disable;
+		};
+	};
+
+	serial_0_pins: uart0-state {
+		pins = "gpio28", "gpio29";
+		function = "blsp0_uart1";
+		drive-strength = <8>;
+		bias-disable;
+	};
+
+};
+
+&q6v5_wcss {
+	/* QCN6122 on PCIe1 as user PD 2, reset on GPIO27 (stock mp02.1) */
+	boot-args = <0x2 4 2 27 0 0>;
+	status = "okay";
+};
+
+/* 256 MiB of RAM: low-memory firmware mode */
+&wifi {
+	status = "okay";
+
+	qcom,rproc = <&q6v5_wcss>;
+	qcom,ath11k-calibration-variant = "CUCC-VS010";
+	qcom,ath11k-fw-memory-mode = <2>;
+
+	ieee80211-freq-limit = <2400000 2483000>;
+};
+
+&wifi1 {
+	status = "okay";
+
+	qcom,rproc = <&q6v5_wcss>;
+	qcom,ath11k-calibration-variant = "CUCC-VS010";
+	qcom,ath11k-fw-memory-mode = <2>;
+
+	ieee80211-freq-limit = <5150000 5850000>;
+
+	memory-region = <&q6_region_qcn6122_1>, <&q6_region_ipq5018>, <&m3_dump_qcn6122_1>;
+	memory-region-names = "q6-region", "m3-region", "m3-dump";
+};
+
+/* 256 MiB of RAM: NSS heap 8 MiB, as in the stock reserved-memory */
+&nss_region {
+	reg = <0x0 0x40000000 0x0 0x800000>;
+};

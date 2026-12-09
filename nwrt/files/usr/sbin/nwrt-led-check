@@ -1,0 +1,45 @@
+#!/bin/sh
+# R63 · 只读 LED 体检（零写入、零常驻、零参数）
+# 刷完一条命令看清：有没有 LED sysfs、哪颗是绿灯、是不是 netdev 在闪、为什么没闪。
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+L=/sys/class/leds
+echo "=== nwrt-led-check · LED 只读体检（R63 绿色常亮 + 活动绿闪） ==="
+if [ ! -d "$L" ] || [ -z "$(ls -1 "$L" 2>/dev/null)" ]; then
+  echo "❌ /sys/class/leds/ 为空 → 内核没编 GPIO LED 驱动"
+  echo "   本仓 .config 已加 CONFIG_PACKAGE_kmod-leds-gpio=y；若仍为空，"
+  echo "   说明该包没进镜像 → 看 Assemble 硬校验与 diffconfig，脚本层无能为力。"
+  echo "=== 完成（本脚本不做任何修改） ==="; exit 0
+fi
+echo "[LED 列表]"
+for d in "$L"/*; do
+  [ -d "$d" ] || continue
+  printf '  %-24s trigger=%-28s brightness=%s/%s\n' "${d##*/}" \
+    "$(head -1 "$d/trigger" 2>/dev/null | tr -d '\n')" \
+    "$(cat "$d/brightness" 2>/dev/null || echo '?')" \
+    "$(cat "$d/max_brightness" 2>/dev/null || echo '?')"
+done
+echo
+echo "[R63 生效判定]"
+CONF=/etc/nwrt/led.conf
+echo "  TRAFFIC_MODE=$(grep -m1 '^TRAFFIC_MODE=' "$CONF" 2>/dev/null | cut -d= -f2-)  TRAFFIC_ON_READY=$(grep -m1 '^TRAFFIC_ON_READY=' "$CONF" 2>/dev/null | cut -d= -f2-)  TRAFFIC_DEV=$(grep -m1 '^TRAFFIC_DEV=' "$CONF" 2>/dev/null | cut -d= -f2-)  FALLBACK_DAEMON=$(grep -m1 '^FALLBACK_DAEMON=' "$CONF" 2>/dev/null | cut -d= -f2-)"
+FOUND=0
+for d in "$L"/*; do
+  [ -d "$d" ] && [ -r "$d/trigger" ] || continue
+  if grep -qw netdev "$d/trigger" 2>/dev/null && \
+     [ "$(head -1 "$d/trigger" 2>/dev/null | tr -d '[]\n')" = netdev ]; then
+    FOUND=1
+    echo "  ✅ ${d##*/} 正挂 netdev：device_name=$(cat "$d/device_name" 2>/dev/null || echo '?') link=$(cat "$d/link" 2>/dev/null || echo '?') tx=$(cat "$d/tx" 2>/dev/null || echo '?') rx=$(cat "$d/rx" 2>/dev/null || echo '?')"
+  fi
+done
+[ "$FOUND" = 1 ] || echo "  ⚠ 没有 LED 挂 netdev → 当前只是绿色常亮，不会随流量闪（看 /etc/init.d/nwrt-led status 与 logread | grep nwrt-led）"
+echo
+echo "[流量计数参考]（NSS 卸载的报文不进 Linux netdev 统计，计数偏低属正常）"
+for n in eth1 br-lan lan1 lan2 lan3 wan wlan0 wlan1; do
+  f="/sys/class/net/$n/statistics/rx_packets"
+  [ -r "$f" ] && printf '  %-8s rx=%s tx=%s\n' "$n" "$(cat "$f" 2>/dev/null)" "$(cat "/sys/class/net/$n/statistics/tx_packets" 2>/dev/null)"
+done
+echo
+echo "[STP]  uci=$(uci -q get network.br_lan.stp 2>/dev/null || echo '?') 内核=$(cat /sys/class/net/br-lan/bridge/stp_state 2>/dev/null || echo 'n/a')（R63 起应为 0=关闭）"
+echo
+echo "改灯不重编：vi /etc/nwrt/led.conf && /etc/init.d/nwrt-led restart"
+echo "=== 完成（本脚本不做任何修改） ==="

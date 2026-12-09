@@ -1,0 +1,56 @@
+#!/bin/sh
+# R68 · 长时间稳定性只读对比（零写入、零常驻、零 reload、零 reboot）
+#   回答「跑几天后 CPU / 内存有没有暴增」：拿开机基线比现在，给明确结论。
+#   基线由 /etc/init.d/nwrt-longrun 开机写一次（一次性脚本，跑完退出）。
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+B=/etc/nwrt/longrun.baseline
+num(){ awk -v k="$1" -F= '$1==k{print $2;exit}' "$2" 2>/dev/null; }
+echo "=== nwrt-longrun · R68 长稳对比（只读） ==="
+echo "[固件] profile=$(cat /etc/nwrt/profile 2>/dev/null || echo '?')  build=$(cat /etc/nwrt/build-date 2>/dev/null || echo '?')"
+echo "[现在] $(date '+%Y-%m-%d %H:%M:%S %Z' 2>/dev/null)   $(uptime 2>/dev/null | sed 's/^ *//')"
+if [ ! -r "$B" ]; then
+  echo "[!] 缺开机基线 $B（没刷 R68 或 /etc/nwrt 没保留）。"
+  echo "    先跑 nwrt-mem 看真值；刷 R68 后本命令才有差值可比。"
+  exit 0
+fi
+BV(){ num "$1" "$B"; }
+MA=$(awk '/^MemAvailable:/{print $2;exit}' /proc/meminfo 2>/dev/null || echo 0)
+MT=$(awk '/^MemTotal:/{print $2;exit}' /proc/meminfo 2>/dev/null || echo 0)
+NP=$(ls -d /proc/[0-9]* 2>/dev/null | wc -l)
+L1=$(cut -d' ' -f1 /proc/loadavg 2>/dev/null || echo 0)
+L1I=${L1%%.*}; [ -z "$L1I" ] && L1I=0
+ZR=$(cat /sys/block/zram0/mem_used_total 2>/dev/null || echo 0)
+BMA=$(BV memavailable_kb); BNP=$(BV procs); BL1=$(BV load1); BZR=$(BV zram_used)
+BMA=${BMA:-0}; BNP=${BNP:-0}; BL1=${BL1:-0}; BZR=${BZR:-0}
+DMA=$((BMA-MA)); DNP=$((NP-BNP)); DZR=$((ZR-BZR))
+echo ""
+echo "=== ① 开机 → 现在（差值 = 长时间运行有没有涨） ==="
+printf '  %-22s %12s → %-12s  差 %+d\n' 'MemAvailable (KB)' "$BMA" "$MA" "$((MA-BMA))"
+printf '  %-22s %12s → %-12s  差 %+d\n' '进程数' "$BNP" "$NP" "$DNP"
+printf '  %-22s %12s → %-12s\n' 'load1' "$BL1" "$L1"
+printf '  %-22s %12s → %-12s  差 %+d\n' 'zram 已用' "$BZR" "$ZR" "$DZR"
+echo "  MemTotal=$MT KB   页缓存可回收：$((MT-MA)) KB 是「已用」但 BusyBox free 把它算进 used%，别当泄漏"
+echo ""
+echo "=== ② 判定（阈值按 256MiB 平台给的保守值） ==="
+WARN=0
+[ "$DMA" -gt 40960 ] && { echo "  ⚠ MemAvailable 比开机少 > 40 MiB → 疑似增长，看 ③"; WARN=1; }
+[ "$DNP" -gt 8 ] && { echo "  ⚠ 进程数比开机多 > 8 → 有服务被反复拉起，看 ③"; WARN=1; }
+[ "$L1I" -ge 3 ] && { echo "  ⚠ load1 ≥ 3（双核小机器偏高）→ 看 ③ 有没有空转守护"; WARN=1; }
+[ "$MA" -lt 30720 ] && { echo "  ⚠ MemAvailable < 30 MiB → 真紧张，贴本输出 + logread | grep -iE 'oom|killed process|nss|hostapd'"; WARN=1; }
+[ "$WARN" = 0 ] && echo "  ✅ 长稳 OK：内存 / 进程 / 负载均未随时间暴增（页缓存波动属正常回收）"
+echo ""
+echo "=== ③ 若真的涨了，按这个顺序查（全部只读） ==="
+echo "  · 进程 RSS top：ps -o pid,rss,comm | sort -k2 -nr | head -12"
+echo "  · OOM 痕迹：logread | grep -iE 'oom|killed process|out of memory|hostapd'"
+echo "  · NSS 缓冲：cat /sys/kernel/debug/qca-nss-drv/stats/n2h"
+echo "  · NSS 固件必须 12.2（12.5 会漏 host buffer → 有线断流 + hostapd OOM，kuncy7#64）"
+echo "  · 常驻诊断：pgrep -af 'nss-wedge-watch|nssqos-resolve|nwrt-led-traffic'（R68 已收敛）"
+echo "  · /tmp 占 RAM：du -sh /tmp/*；日志应恒为环形 64KB"
+echo "  · 别 apk upgrade、别装 AdGuard Home 类 Go 程序 + 大拦截表（上游明确警告）"
+echo ""
+echo "=== ④ 加速与精简现状 ==="
+echo "  NSS/ECM/wifili 由内核侧接管，卸载流量不进 Linux 网桥（看 eth0/eth1 与 NSS debugfs，别看 br-lan）"
+echo "  本仓自建 init.d 全 USE_PROCD=0：S02/S18/S19/S21/S22/S23/S24/S25/S26/S97 跑完即退出"
+echo "  R69 全站只一个 LuCI 入口（cgi-bin/luci），独立页 / app.js / state CGI 已删；无短进程 fork、零定时器/零轮询"
+echo "  LED 守护已加自适应节流（低内存自动降频 / 极低内存保护性退出），见 nwrt-led-traffic"
+echo "=== 完成（本脚本不做任何修改） ==="

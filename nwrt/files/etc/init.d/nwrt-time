@@ -1,0 +1,25 @@
+#!/bin/sh /etc/rc.common
+if [ -r /etc/nwrt/log.sh ]; then . /etc/nwrt/log.sh; else nwrt_qlog(){ :; }; fi
+# R47 · 开机一次性时间兜底（零常驻 / 零联网 / 零 reboot / 零内核改动）
+#   正常路径：R47 已把 version.date 写成编译当天，squashfs 的 /etc mtime 就是当天，
+#             S00sysfixtime 自动把系统时间设到当天，本脚本比对后直接退出（零写入）。
+#   兜底路径：万一 version.date 被上游 / 离线包覆盖回 2024，且 sysfixtime 没纠正，
+#             这里只在「当前时间 < 构建 epoch」时用 busybox date -s @epoch 校正一次。
+#   busybox date 支持 @epoch —— 官方 sysfixtime 自己就是 `date -s @$maxtime`。
+START=02
+USE_PROCD=0
+
+boot() {
+  E=$(cat /etc/nwrt/build-epoch 2>/dev/null | tr -cd '0-9')
+  [ -n "$E" ] || return 0
+  C=$(date -u +%s 2>/dev/null) || return 0
+  # R62：除了「早于构建日期（典型 2024 回退）」，也拦「明显跑到别的年份」
+  #      （RTC 残留 / 上游 sysfixtime 取到旧 mtime）。一周内不反复拉回，避免
+  #      用户手动校时或跑几天后被重置；无 RTC 断电回编译当天是 OpenWrt 正常行为。
+  if [ "$C" -lt "$E" ] || [ "$C" -gt "$((E + 604800))" ]; then
+    date -s "@$E" >/dev/null 2>&1 || true
+    nwrt_qlog nwrt-time "系统时间偏离构建日期，已设为 $(cat /etc/nwrt/build-date 2>/dev/null)"
+  fi
+  return 0
+}
+start() { boot; }

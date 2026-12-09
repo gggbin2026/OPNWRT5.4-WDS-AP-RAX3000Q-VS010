@@ -1,0 +1,111 @@
+#!/bin/sh /etc/rc.common
+# R78.4 日志分级：OK/INFO 默认静默，WARN/FAILED 照常（详见 /etc/nwrt/log.sh）
+if [ -r /etc/nwrt/log.sh ]; then . /etc/nwrt/log.sh; else nwrt_qlog(){ :; }; fi
+# R68 · 长稳一次性收敛（START=26，USE_PROCD=0，跑完即退出，零常驻）
+#   「系统能长时间工作后 CPU 和内存不暴增死机」的落地层：
+#     ① 内核回收参数（sysctl）        ② 关 THP（小内存机器后台 compaction 抢 CPU）
+#     ③ 清 /tmp（tmpfs 占 RAM）       ④ 日志环形 64KB（logd 不涨）
+#     ⑤ 无规则的 nssqos 常驻停掉     ⑥ 校验 NSS 固件 12.2 红线（12.5 会漏缓冲 OOM）
+#     ⑦ 写开机基线快照，供 nwrt-longrun 事后对比「有没有暴增」
+#     ⑧ R73：桥快路径 + 停纯桥用不到的周期/发现类守护
+#   🔴 不新增任何进程、不改 NSS 转发路径、不 rmmod、不 swapoff、不重启。
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+START=26
+USE_PROCD=0
+BASE=/etc/nwrt/longrun.baseline
+
+start() {
+  # ① 确定存在的键
+  [ -r /etc/sysctl.d/99-nwrt-longrun.conf ] && \
+    sysctl -p /etc/sysctl.d/99-nwrt-longrun.conf >/dev/null 2>&1 || true
+  # 可选键：内核没编就静默跳过，绝不产生 warning / 不影响启动
+  # 直接交给 sysctl：内核没编该键会报错，被 2>/dev/null 吞掉，绝不产生 warning
+  for kv in vm.watermark_boost_factor=15000 vm.compaction_proactiveness=0 \
+            vm.compact_unevictable_allowed=0 vm.page_cluster=0 \
+            net.bridge.bridge-nf-call-iptables=0 \
+            net.bridge.bridge-nf-call-ip6tables=0 \
+            net.bridge.bridge-nf-call-arptables=0 \
+            net.bridge.bridge-nf-filter-vlan-tagged=0 \
+            net.bridge.bridge-nf-pass-vlan-input-dev=0 ; do
+    # R73：br_netfilter 未加载时 net.bridge.* 键不存在 → 静默跳过，S21 已写过一层
+    sysctl -w "$kv" >/dev/null 2>&1 || true
+  done
+  # ② THP：256MB 上后台透明大页合并会周期性吃 CPU，关掉更稳
+  for t in /sys/kernel/mm/transparent_hugepage/enabled \
+           /sys/kernel/mm/transparent_hugepage/defrag; do
+    [ -w "$t" ] && printf 'never\n' > "$t" 2>/dev/null || true
+  done
+  nwrt_qlog nwrt-longrun "OK 回收参数 / THP=never（零常驻）"
+
+  # ③ /tmp 是 tmpfs：清 LuCI 缓存、CGI 锁残留、临时文件（不删用户数据）
+  rm -f /tmp/luci-indexcache* /tmp/luci-modulecache* /tmp/luci-* \
+        /tmp/.nwrt-state.lock /tmp/nwrt-*.tmp 2>/dev/null || true
+  [ -x /usr/sbin/uci ] && {
+    uci -q set system.@system[0].log_size='64' 2>/dev/null || true
+    uci -q set system.@system[0].log_type='circular' 2>/dev/null || true
+    uci -q commit system 2>/dev/null || true
+  }
+  nwrt_qlog nwrt-longrun "OK /tmp 缓存清理 + logd 环形 64KB（日志不随时间涨）"
+
+  # ④ nssqos-resolve 是 procd respawn 常驻；没有 nssqos 规则就纯占进程
+  #    （NSS 转发/ECM/wifili 加速不依赖它，停掉不影响内核加速）
+  if [ -x /etc/init.d/nssqos ]; then
+    if [ ! -s /etc/config/nssqos ] || ! grep -q 'config .*rule\|option .*enable' /etc/config/nssqos 2>/dev/null; then
+      /etc/init.d/nssqos stop >/dev/null 2>&1 || true
+      /etc/init.d/nssqos disable >/dev/null 2>&1 || true
+      nwrt_qlog nwrt-longrun "OK 无 nssqos 规则 → 停 respawn 常驻（NSS 转发不受影响）"
+    fi
+  fi
+  # nss-wedge-watch（while : 诊断）由 nwrt-mem-tune 停，这里再确认一次
+  [ -x /etc/init.d/nss-wedge-watch ] && {
+    /etc/init.d/nss-wedge-watch stop >/dev/null 2>&1 || true
+    /etc/init.d/nss-wedge-watch disable >/dev/null 2>&1 || true
+  }
+  # ── R73 · 纯二层桥用不到的周期 / 发现类守护 ────────────────────
+  #   存在才 stop+disable，脚本不存在直接跳过；绝不碰
+  #   nss（ath11k 唯一加载触发者）/ netifd / rpcd / uhttpd / dnsmasq（已 ignore=1）。
+  #   R98：用户点名要 NTP 客户端 → sysntpd 从停用清单移除（不再 stop+disable）。
+  #   crond 周期 fork、mDNS 周期组播 —— 这些仍是长跑白开销。
+  for s in cron umdns mdnsd odhcpd; do
+    [ -x "/etc/init.d/$s" ] || continue
+    "/etc/init.d/$s" stop >/dev/null 2>&1 || true
+    "/etc/init.d/$s" disable >/dev/null 2>&1 || true
+  done
+  nwrt_qlog nwrt-longrun "R98 OK 周期/发现守护停（cron/umdns/mdnsd/odhcpd；sysntpd 保留）+ 桥快路径"
+
+  # ⑤ ★ 上游实证红线：NSS 12.5 在 256MB 板遇高重传 WiFi 客户端会占住 host
+  #    buffer → 几分钟后有线断流、hostapd 被 OOM 杀。12.2-156 无此问题
+  #    （kuncy7/openwrt-nss-edma#64）。编译期已锁 12.2，这里运行期二次校验。
+  FW=$(cat /sys/kernel/debug/qca-nss-drv/fw_version 2>/dev/null || \
+       dmesg 2>/dev/null | grep -oE 'NSS FW [0-9]+\.[0-9]+[^ ]*' | head -1 || echo '')
+  case "$FW" in
+    *12.5*) logger -t nwrt-longrun "WARN 检出 NSS 12.5！256MB 板长跑会漏缓冲 OOM，请刷 12.2 固件" ;;
+    *12.2*) nwrt_qlog nwrt-longrun "OK NSS 12.2 红线保持（内核加速 + 长稳）" ;;
+    *)      nwrt_qlog nwrt-longrun "INFO NSS FW 版本运行期未暴露，编译期 12.2 硬校验已拦编" ;;
+  esac
+
+  # ⑥ 开机基线：不常驻，只要一份快照，事后 nwrt-longrun 对比差值
+  MA=$(awk '/^MemAvailable:/{print $2;exit}' /proc/meminfo 2>/dev/null || echo 0)
+  MT=$(awk '/^MemTotal:/{print $2;exit}' /proc/meminfo 2>/dev/null || echo 0)
+  P=$(cat /etc/nwrt/profile 2>/dev/null || echo '?')
+  NP=$(ls -d /proc/[0-9]* 2>/dev/null | wc -l)
+  L1=$(cut -d' ' -f1 /proc/loadavg 2>/dev/null || echo 0)
+  UP=$(cut -d' ' -f1 /proc/uptime 2>/dev/null || echo 0)
+  ZR=$(cat /sys/block/zram0/mem_used_total 2>/dev/null || echo 0)
+  NC=$(cat /sys/kernel/debug/qca-nss-drv/stats/n2h 2>/dev/null | wc -l)
+  {
+    echo "# R68 开机基线（只读快照；nwrt-longrun 会读它算差值）"
+    echo "profile=$P"
+    echo "boot_epoch=$(date -u +%s 2>/dev/null || echo 0)"
+    echo "uptime_s=${UP%%.*}"
+    echo "memtotal_kb=$MT"
+    echo "memavailable_kb=$MA"
+    echo "procs=$NP"
+    echo "load1=$L1"
+    echo "zram_used=$ZR"
+    echo "nss_n2h_lines=$NC"
+  } > "$BASE" 2>/dev/null || true
+  chmod 600 "$BASE" 2>/dev/null || true
+  nwrt_qlog nwrt-longrun "OK 基线已写 $BASE（MemAvailable=${MA}KB procs=$NP）+ 一次性完成（0 常驻）"
+  return 0
+}

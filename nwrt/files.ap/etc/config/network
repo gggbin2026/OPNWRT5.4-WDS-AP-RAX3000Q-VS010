@@ -1,0 +1,38 @@
+# R76 · AP 接入点固件出厂：LAN 自动获取（DHCP），刷完零操作
+#   多台 AP 接同一上级时各自拿不同地址，不会再都撞 172.10.10.241。
+#   设备名自动变成 AP-<IP 末段>（如 172.10.10.105 → AP-105），见 nwrt-devname。
+#   R76.1：上级没开 DHCP 时由 S28 一次性脚本固定回落 172.10.10.241/22，
+#   不写进本文件（升级不污染）；上级恢复时 hotplug 自动删回落。
+# WDS / AP 共用同一套纯二层桥框架
+# 模式差异由 nwrt-apply-mode 运行期只改 wireless，绝不重建 radio
+# 实际端口成员由 bridge-netfix 按 sysfs 动态补齐，这里只定框架
+config interface 'loopback'
+	option device 'lo'
+	option proto 'static'
+	option ipaddr '127.0.0.1'
+	option netmask '255.0.0.0'
+
+config device 'br_lan'
+	option name 'br-lan'
+	option type 'bridge'
+	# R63：STP 全关（用户实测开启后有线特别慢且引发其它问题）
+	option stp '0'
+	option ipv6 '0'
+	# R73：纯二层 WDS/AP 不需要 IGMP snooping / 组播查询器
+	#   开着会让组播帧进 Linux 桥的 snooping 软转路径（NSS 卸载的包本来不进桥），
+	#   白白吃 CPU；关掉后组播按普通二层泛洪，对纯桥最省。
+	option igmp_snooping '0'
+	option multicast_querier '0'
+	# ports 由 bridge-netfix 按 sysfs 动态补齐（必须写在本 device 段，不是 interface 段）
+
+# R76：AP 出厂 proto dhcp —— 不写 ipaddr/netmask，由上级 DHCP 分配。
+#   defaultroute=0 / peerdns=0：纯二层 AP 不要默认路由、不改 resolv.conf，
+#   避免每台 AP 都抢网关与 DNS。delegate=0 配合 IPv6 全关。
+#   手动静态模式由界面写入 lan_proto=static，脚本再下发 ipaddr/netmask。
+config interface 'lan'
+	option device 'br-lan'
+	option proto 'dhcp'
+	option defaultroute '0'
+	option peerdns '0'
+	option delegate '0'
+	option ipv6 '0'

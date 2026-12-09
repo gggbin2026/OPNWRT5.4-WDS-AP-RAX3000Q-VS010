@@ -1,0 +1,16 @@
+免责声明 / Disclaimer
+
+本文件都来源于网络，编译固件为了自用和娱乐，没有用于商业行为，没有侵权的意思表示。
+
+本声明适用于本次编译生成的固件、源码片段、配置、界面、脚本、文档及随附的一切材料。
+相关开源项目的著作权、商标及其他权利归各自权利人所有；本固件遵循上游项目相应的开源许可证，
+仅用于个人学习、研究与自用，未以任何形式出售、出租、预装或用于商业活动，亦无任何侵权的意思表示。
+
+本固件按「现状」提供，不作任何明示或暗示的担保；因刷机、使用、修改或再分发产生的任何后果，
+由使用者自行承担。使用者应遵守所在地区法律法规、设备厂商相关规定及上游开源许可证要求。
+如权利人认为本内容涉及侵权，请联系本仓库维护者，我们将及时核实并删除相关内容。
+
+This firmware and all accompanying materials are collected from publicly available online and
+open-source sources, compiled solely for personal, non-commercial study and entertainment use.
+No infringement is intended. All copyrights, trademarks and other rights belong to their
+respective owners. Provided "as is", without warranty of any kind.

@@ -1,0 +1,78 @@
+#!/bin/sh
+# R65 · 内存占用只读体检（零写入、零常驻、零 reload、零 reboot）
+#   重点回答「刷完 free 显示 62% 是不是有问题」——先看 MemAvailable，别看 used%。
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+echo "=== nwrt-mem · 6.18NSS / 256MiB 平台只读体检 ==="
+echo "[内核] $(uname -r)  $(uname -m)"
+echo "[构建] $(cat /etc/nwrt/build-date 2>/dev/null || echo '?')   当前 $(date '+%Y-%m-%d %H:%M:%S %Z' 2>/dev/null)"
+echo "[运行] $(uptime 2>/dev/null | sed 's/^ *//')"
+
+echo ""
+echo "=== ① 内存真值（/proc/meminfo，KB） ==="
+for k in MemTotal MemFree MemAvailable Buffers Cached SReclaimable SUnreclaim Slab \
+         SwapTotal SwapFree CommitLimit Committed_AS VmallocUsed PageTables; do
+  v=$(awk -v k="$k" '$1==k":"{print $2;exit}' /proc/meminfo 2>/dev/null)
+  [ -n "$v" ] && printf '  %-18s %10s KB  (%6.1f MiB)\n' "$k" "$v" "$(awk -v x="$v" 'BEGIN{printf "%.1f",x/1024}')"
+done
+echo "  ── free（BusyBox 口径，used 常含 page cache，别直接当泄漏） ──"
+free 2>/dev/null || head -8 /proc/meminfo 2>/dev/null
+
+echo ""
+echo "=== ② 固定开销（这部分省不掉，也不是 bug） ==="
+dmesg 2>/dev/null | grep -oE 'Memory: [0-9]+K/[0-9]+K available.*reserved' | head -1 || true
+dmesg 2>/dev/null | grep -E 'OF: reserved mem' | sed -E 's/.*OF: reserved mem: /  /' | head -12 || true
+echo "  ↑ 上游 README：可用约 170 MiB，其余给 NSS 和 Wi-Fi 固件（256MB 平台固定开销）"
+
+echo ""
+echo "=== ③ 谁在占 RAM（用户态 RSS top 12） ==="
+ps -o pid,rss,vsz,comm 2>/dev/null | tail -n +2 | sort -k2 -nr | head -12 | \
+  awk '{printf "  pid=%-6s rss=%-8s KB  %s\n",$1,$2,$4}' || true
+echo "  ── 已知上游常驻（纯 WDS/AP 可评估是否保留） ──"
+for p in nss-up nss-dwmac-up nssqos-resolve nss-wedge-watch procd netifd uhttpd dropbear \
+         ubusd logd urngd ttyd dnsmasq sysntpd nwrt-led-traffic; do
+  n=$(pgrep -f "$p" 2>/dev/null | wc -l)
+  [ "$n" -gt 0 ] && echo "  ⚠ $p : $n 个进程"
+done
+echo "  ✅ 本仓自建 init.d 全 USE_PROCD=0（S02/S18/S19/S21/S22/S23/S24/S25/S97 跑完退出）"
+echo "  ⚠ R65 LED 绿/黄交替 = 1 个 nwrt-led-traffic sh（200ms 内建 read、零 fork）；"
+echo "     想彻底零常驻：led.conf 改 TRAFFIC_MODE=netdev 后 /etc/init.d/nwrt-led restart"
+
+echo ""
+echo "=== ④ /tmp（tmpfs，占 RAM）/ zram ==="
+df -h /tmp /overlay 2>/dev/null | sed 's/^/  /'
+du -sh /tmp/* 2>/dev/null | sort -h | tail -8 | sed 's/^/  /'
+for z in /sys/block/zram0/disksize /sys/block/zram0/mem_used_total; do
+  [ -r "$z" ] && echo "  $(basename "$z") = $(cat "$z")"
+done
+
+echo ""
+echo "=== ⑤ 低内存 / IPv6 sysctl 实测 ==="
+for k in vm.swappiness vm.vfs_cache_pressure vm.dirty_ratio vm.dirty_background_ratio \
+         vm.dirty_writeback_centisecs vm.dirty_expire_centisecs kernel.printk \
+         net.ipv6.conf.all.disable_ipv6 net.ipv6.conf.default.disable_ipv6 \
+         net.ipv6.conf.default.accept_ra net.ipv6.conf.default.use_tempaddr; do
+  v=$(sysctl -n "$k" 2>/dev/null) && echo "  $k = $v"
+done
+
+echo ""
+echo "=== ⑥ 包规模 / 服务 ==="
+if command -v apk >/dev/null 2>&1; then echo "  apk installed: $(apk info 2>/dev/null | wc -l)"
+elif command -v opkg >/dev/null 2>&1; then echo "  opkg installed: $(opkg list-installed 2>/dev/null | wc -l)"; fi
+echo "  rc.d: $(ls /etc/rc.d/S* 2>/dev/null | sed 's#.*/##' | tr '\n' ' ')"
+echo "  ntp.enabled=$(uci -q get system.ntp.enabled 2>/dev/null || echo '?')  stp=$(uci -q get network.br_lan.stp 2>/dev/null || echo '?')  ipv6=$(uci -q get network.lan.ipv6 2>/dev/null || echo '?')"
+
+echo ""
+echo "=== ⑦ 「62%」怎么读（判定表） ==="
+echo "  · MemAvailable > 90 MiB  → 正常。BusyBox free 的 used% 把 squashfs 页缓存"
+echo "    算进去了，页缓存可回收；NSS/WiFi 固件 ~78 MiB reserved 本来就不在 MemTotal 里。"
+echo "  · MemAvailable 50~90 MiB → 看 ③ 有没有 nss-wedge-watch / nssqos-resolve 常驻，"
+echo "    看 ④ /tmp 是否被日志/缓存撑大；nwrt-mem-tune 已按开关收敛。"
+echo "  · MemAvailable < 50 MiB 或持续下降 → 真泄漏：贴本输出 + logread | grep -iE"
+echo "    'oom|killed process|nss|hostapd'，并跑 cat /sys/kernel/debug/qca-nss-drv/stats/n2h"
+echo "  · 别 apk upgrade、别装 AdGuard Home 类 Go 程序 + 大拦截表（上游明确警告会吃紧）"
+echo "=== 完成（本脚本不做任何修改） ==="
+
+echo ""
+echo "=== ⑧ 长时间稳定性（R68） ==="
+echo "  跑 nwrt-longrun 看「开机基线 → 现在」的内存/进程/负载差值与暴增判定；"
+echo "  nwrt-wifi-recover 用于升级后无线没起来的主动恢复（结构兜底之外）。"

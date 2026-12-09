@@ -1,0 +1,277 @@
+#!/bin/sh
+if [ -r /etc/nwrt/log.sh ]; then . /etc/nwrt/log.sh; else nwrt_qlog(){ :; }; fi
+# R68 · 配置唯一应用入口（零参数：只读 /etc/nwrt/user.cfg）
+#   ★ 只由「用户主动保存 / 首次开机」调用；WEB 升级后的开机路径由 nwrt-mode
+#     跳过本脚本（见 files/etc/init.d/nwrt-mode），保证配置一字不动。
+#   LuCI admin 树的 save 端点负责「字段白名单 + 值校验 + 原子写 user.cfg」，
+#   本脚本不接收任何命令行参数 → 零参数注入面、零 eval。
+#   应用后仅一次 wifi reload；不重建 radio、不 wifi down、不重启、不新增常驻。
+# 🔴 6.18 主线升级修复：频宽只认 HE*，QSDK 的 HT160/HT80/db_rssi_thr 不下发。
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+C=/etc/nwrt/user.cfg
+[ -r "$C" ] || { echo "FAILED: 无 $C"; exit 1; }
+cfg(){ v=$(grep -m1 "^$1=" "$C" 2>/dev/null | cut -d= -f2-); printf '%s' "$v"; }
+note(){ echo "[note] $1"; }
+bad=0
+
+# R67：模式只读固件身份文件，user.cfg 里已无 mode 字段，界面/HTTP 都改不了
+PROFILE=$(cat /etc/nwrt/profile 2>/dev/null || echo wds)
+case "$PROFILE" in ap) MODE=ap ;; *) MODE=wds; PROFILE=wds ;; esac
+ROLE=$(cfg role); case "$ROLE" in master|client) ;; *) ROLE=master ;; esac
+# R109：默认值与三份 user.cfg / nwrt-apply-mode 完全同源（auto / HE160 / HE40），
+#   user.cfg 缺失或非法时也落在同一口径。
+CH5=$(cfg ch5g); case "$CH5" in auto|36|40|44|48|52|56|60|64|100|104|108|112|116|120|124|128|132|136|140|144|149|153|157|161|165) ;; *) CH5=auto ;; esac
+HT5=$(cfg htmode); RAW5=$HT5; case "$HT5" in HE160|HE80|HE40|HE20) ;; *) HT5=HE160; note "非法 5G 频宽 '$RAW5' 回落 HE160" ;; esac
+CH2=$(cfg ch24g); case "$CH2" in auto|1|2|3|4|5|6|7|8|9|10|11|12|13) ;; *) CH2=auto ;; esac
+HT2=$(cfg ht24); RAW2=$HT2; case "$HT2" in HE40|HE20) ;; *) HT2=HE40; note "非法 2.4G 频宽 '$RAW2' 回落 HE40" ;; esac
+IP_CFG=$(cfg ip); case "$IP_CFG" in ''|*[!0-9.]*) IP_CFG=172.10.10.241 ;; esac
+MASK_CFG=$(cfg mask); case "$MASK_CFG" in ''|*[!0-9.]*) MASK_CFG=255.255.252.0 ;; esac
+# R63：STP 用户点名「都关闭、不开起」——硬关，不再读 user.cfg 的开值
+#   （实测 STP 开启后有线特别慢且引发其它问题）。界面仍显示状态但恒为 0。
+STP=0
+
+# ── R63：设备名随模式/角色（覆盖文件 /etc/nwrt/hostname 优先） ──
+#   AP 模式 → AP；WDS 客户端 → WDS-K；WDS 主端 → WDS-Z（出厂默认 wds/master）。
+#   写 uci system + /proc/sys/kernel/hostname + /etc/nwrt/devname（供界面读）。
+set_devname(){
+  # R76：单一真值 /usr/sbin/nwrt-devname（AP-<IP末段> / WDS-Z / WDS-K / 用户自定义）
+  DN=$(/usr/sbin/nwrt-devname 2>/dev/null)
+  case "$DN" in ''|*[!A-Za-z0-9-]*) DN=WDS-Z ;; esac
+  uci -q set system.@system[0].hostname="$DN" 2>/dev/null || true
+  uci -q commit system 2>/dev/null || true
+  printf '%s\n' "$DN" > /proc/sys/kernel/hostname 2>/dev/null || true
+  printf '%s\n' "$DN" > /etc/nwrt/devname 2>/dev/null || true
+  nwrt_qlog nwrt-mode "R76 设备名=$DN（mode=$MODE role=$ROLE lan=${LANP:-static}）"
+}
+# R68：双保险 —— 即便被人手动调用，升级态（.configured 在）也不改主机名
+KEEP_CFG=0
+[ -f /etc/nwrt/.configured ] && KEEP_CFG=1
+[ "$KEEP_CFG" = 0 ] && set_devname
+# R77：本机 DHCP 服务端已彻底删除（无开关字段）；AP 只做 udhcpc【客户端】。
+#   dnsmasq 一律不启，零常驻；下面 ④ 段无条件 ignore=1。
+LANP=$(cfg lan_proto); case "$LANP" in dhcp|static) ;; *) LANP=static ;; esac
+[ "$MODE" = wds ] && LANP=static   # WDS 桥保持静态管理地址（.241/.242）
+# 6.18 主线真实 UCI（本仓上游树 wifi-scripts / hostapd.sh 实证），对齐「弱信号 / WMM / MU-MIMO」
+WMM=$(cfg wmm); case "$WMM" in 0|1) ;; *) WMM=1 ;; esac
+MU=$(cfg mu_mimo); case "$MU" in 0|1) ;; *) MU=1 ;; esac
+# R78.3 · 弱信号拒绝关联默认 -95（原 -85 太激进：隔一堵墙的手机 RSSI 常在 -86~-92，
+#   会被 hostapd 直接拒绝关联 / 不回 probe → 观感就是「信号差、搜不到、连不上」）。
+REJ=$(cfg rssi_thr); case "$REJ" in ''|*[!0-9-]*) REJ=-95 ;; esac
+REJT=$(cfg rssi_timeout); case "$REJT" in ''|*[!0-9]*) REJT=10 ;; esac
+# R78.3 · 发射功率：界面/controller/user.cfg 三层都有，本脚本此前【从未读取】→ 假开关。
+#   OpenWrt UCI wifi-device.txpower 单位 dBm；auto = 不写 option，交回驱动/BDF 默认。
+# R98：用户点名 28 dBm。白名单改成 1..33 范围（不再写死 20/17/14）；
+#   实际 EIRP = min(board-2.bin CTL, CN regulatory, txpower)，见下方如实边界。
+# R106-hotfix8 · 兜底从 20 抬到 28：读到脏值/越界时不再悄悄把功率降一档
+TX=$(cfg txpower); case "$TX" in auto) ;; *[!0-9]*) TX=28 ;; *) { [ "$TX" -ge 1 ] && [ "$TX" -le 33 ]; } || TX=28 ;; esac
+
+# ① 模式（沿用固定枚举命令，不重复实现；r29 起 apply-mode 同时按 role 下发 STA/4addr）
+# 🔴 r29：role 开关是「用户主动切」，此时才允许同步自动 IP；用户手写覆盖文件优先级最高。
+#    旧版两个极端都修过：① role=master 开机 rm 覆盖文件 → 用户改的 IP 第二天回 .241；
+#    ② 全只读不写 → 切 client 不自动 .242。现在只在「role 真的变了」且覆盖文件为空
+#    或仍是上一个 role 的自动值时，把覆盖文件同步成新自动值；自定义值一律保留。
+case "$ROLE" in client) AUTOIP=172.10.10.242; AUTOMASK=255.255.252.0 ;; *) AUTOIP=172.10.10.241; AUTOMASK=255.255.252.0 ;; esac
+PREV=$(cat /etc/nwrt/role.applied 2>/dev/null)
+case "$PREV" in client) PREVIP=172.10.10.242 ;; *) PREVIP=172.10.10.241 ;; esac
+CUR=$(cat /etc/nwrt/ipaddr 2>/dev/null)
+case "$CUR" in ''|*[!0-9.]*) CUR='' ;; esac
+if [ -n "$PREV" ] && [ "$PREV" != "$ROLE" ]; then
+  if [ -z "$CUR" ] || [ "$CUR" = "$PREVIP" ]; then
+    mkdir -p /etc/nwrt 2>/dev/null || true
+    printf '%s\n' "$AUTOIP" > /etc/nwrt/ipaddr 2>/dev/null || true
+    CUR="$AUTOIP"
+    echo "[ok] role 切到 $ROLE → 管理 IP 自动设为 $AUTOIP（覆盖文件同步）"
+  else
+    echo "[ok] 检测到自定义管理 IP $CUR，保留不被 role 自动值改回"
+  fi
+  printf '%s\n' "$ROLE" > /etc/nwrt/role.applied 2>/dev/null || true
+  printf '%s\n' "$ROLE" > /tmp/nwrt-role 2>/dev/null || true
+else
+  # 首次开机只登记，不写覆盖文件：bridge-netfix 直接按 role 取自动值。
+  printf '%s\n' "$ROLE" > /etc/nwrt/role.applied 2>/dev/null || true
+  printf '%s\n' "$ROLE" > /tmp/nwrt-role 2>/dev/null || true
+fi
+/usr/sbin/nwrt-apply-mode boot 2>/dev/null || true
+
+# ② 射频参数：只改既有 wifi-device / wifi-iface
+for sec in $(uci show wireless 2>/dev/null | grep '=wifi-device' | cut -d. -f2 | cut -d= -f1); do
+  B=$(uci -q get "wireless.$sec.band" 2>/dev/null); H=$(uci -q get "wireless.$sec.hwmode" 2>/dev/null)
+  # r29：band 优先。旧写法 case "$B$H" in *11a* 会把 2.4G 的 hwmode=11axg 误判成 5G
+  # （"11axg" 含 "11a"），导致 WDS 下 2.4G 不禁用 / STA 下发到错射频。
+  case "$B" in *5g*|*5G*) FIVE=1 ;; '') case "$H" in *11a*) FIVE=1 ;; *) FIVE=0 ;; esac ;; *) FIVE=0 ;; esac
+  uci -q set "wireless.$sec.country=CN"
+  # R78.3 · 发射功率真下发（此前界面有下拉但本脚本不读 → 选 20 dBm 等于没选）。
+  #   最终实际功率 = min(BDF/board-2.bin 的 CTL 限值, regulatory 限值, 这里的值)；
+  #   auto 时删除 option，绝不伪造「已设满功率」。disabled 的 2.4G 写了也不生效。
+  if [ "$TX" = auto ]; then
+    uci -q delete "wireless.$sec.txpower" 2>/dev/null || true
+  else
+    uci -q set "wireless.$sec.txpower=$TX"
+  fi
+  # 弱信号拒绝连接：wifi-device 级真实 UCI（hostapd.sh:245 → rssi_reject_assoc_*）。
+  # 仅 AP 模式生效（WDS 是 STA / wpa_supplicant，hostapd 不跑）→ WDS 时删除，绝不假装生效。
+  if [ "$MODE" = ap ]; then
+    uci -q set "wireless.$sec.rssi_reject_assoc_rssi=$REJ"
+    uci -q set "wireless.$sec.rssi_reject_assoc_timeout=$REJT"
+    uci -q set "wireless.$sec.rssi_ignore_probe_request=$REJ"
+  else
+    uci -q delete "wireless.$sec.rssi_reject_assoc_rssi" 2>/dev/null || true
+    uci -q delete "wireless.$sec.rssi_reject_assoc_timeout" 2>/dev/null || true
+    uci -q delete "wireless.$sec.rssi_ignore_probe_request" 2>/dev/null || true
+  fi
+  if [ "$FIVE" = 1 ]; then
+    uci -q set "wireless.$sec.channel=$CH5"
+    uci -q set "wireless.$sec.htmode=$HT5"
+  else
+    uci -q set "wireless.$sec.channel=$CH2"
+    uci -q set "wireless.$sec.htmode=$HT2"
+    if [ "$MODE" = wds ]; then uci -q set "wireless.$sec.disabled=1"
+    else uci -q set "wireless.$sec.disabled=0"; fi
+  fi
+done
+for sec in $(uci show wireless 2>/dev/null | grep '=wifi-iface' | cut -d. -f2 | cut -d= -f1); do
+  dev=$(uci -q get "wireless.$sec.device" 2>/dev/null)
+  B=$(uci -q get "wireless.$dev.band" 2>/dev/null); H=$(uci -q get "wireless.$dev.hwmode" 2>/dev/null)
+  # r29：band 优先。旧写法 case "$B$H" in *11a* 会把 2.4G 的 hwmode=11axg 误判成 5G
+  # （"11axg" 含 "11a"），导致 WDS 下 2.4G 不禁用 / STA 下发到错射频。
+  case "$B" in *5g*|*5G*) FIVE=1 ;; '') case "$H" in *11a*) FIVE=1 ;; *) FIVE=0 ;; esac ;; *) FIVE=0 ;; esac
+  PB=$(cfg peer_bssid); case "$PB" in *[!0-9A-Fa-f:.-]*) PB='' ;; esac
+  # r29：role 决定 SSID/密码来源与 STA/AP；2.4G 在 WDS 下只做禁用，不下发回程参数。
+  if [ "$MODE" = wds ] && [ "$FIVE" = 0 ]; then
+    uci -q set "wireless.$sec.disabled=1"
+    uci -q set "wireless.$sec.mode=ap"
+    uci -q delete "wireless.$sec.wds" 2>/dev/null || true
+    uci -q delete "wireless.$sec.bssid" 2>/dev/null || true
+    continue
+  fi
+  # R62：AP 模式双频共用 ssid2/key2（AP-WIFI / AP123456）；WDS 仍按 5G ssid5 / peer_ssid
+  if [ "$MODE" = ap ]; then
+    K=$(cfg key2); S=$(cfg ssid2)
+    [ -n "$S" ] || S=AP-WIFI; [ -n "$K" ] || K=AP123456
+  else
+    K=$(cfg key5); S=$(cfg ssid5); [ "$FIVE" = 0 ] && { K=$(cfg key2); S=$(cfg ssid2); }
+  fi
+  if [ "$MODE" = wds ]; then
+    if [ "$ROLE" = client ]; then K=$(cfg peer_key); S=$(cfg peer_ssid)
+    else K=$(cfg key5); S=$(cfg ssid5); fi
+  fi
+  uci -q set "wireless.$sec.ssid=$S"
+  uci -q set "wireless.$sec.key=$K"
+  uci -q set "wireless.$sec.encryption=psk2"
+  # R78.3 · disassoc_low_ack=0：=1 会在客户端超出范围 / 传输失败时主动断开，
+  #   OpenWrt 官方 FAQ「Deauthenticated due to inactivity」明确建议设 0；
+  #   本仓是单 AP / 纯二层桥，无多 AP 漫游需求，踢弱终端只制造「老掉线」。
+  uci -q set "wireless.$sec.disassoc_low_ack=0"
+  if [ "$MODE" = wds ] && [ "$ROLE" = client ] && [ "$FIVE" = 1 ]; then
+    # 客户端：STA + 4addr，wpa_supplicant 在下面的 wifi reload 时自动关联上级主端。
+    uci -q set "wireless.$sec.mode=sta"
+    uci -q set "wireless.$sec.wds=1"
+    uci -q set "wireless.$sec.disabled=0"
+    if [ -n "$PB" ]; then uci -q set "wireless.$sec.bssid=$PB"
+    else uci -q delete "wireless.$sec.bssid" 2>/dev/null || true; fi
+  elif [ "$MODE" = wds ]; then
+    uci -q set "wireless.$sec.mode=ap"
+    uci -q set "wireless.$sec.wds=1"
+    uci -q set "wireless.$sec.disabled=0"
+    uci -q delete "wireless.$sec.bssid" 2>/dev/null || true
+  else
+    uci -q set "wireless.$sec.mode=ap"
+    uci -q set "wireless.$sec.disabled=0"
+    uci -q delete "wireless.$sec.wds" 2>/dev/null || true
+    uci -q delete "wireless.$sec.bssid" 2>/dev/null || true
+  fi
+done
+uci commit wireless
+wifi reload >/dev/null 2>&1 || true
+# R78.2 · 与 nwrt-apply-mode 同口径：WDS 只开 5.8G，2.4G 彻底关。
+#   上面 ① 段已把 2.4 radio / iface 写成 disabled=1；这里再按 device 精确
+#   `wifi down`，防止界面「保存并应用」后的 reload 把旧状态带回来。
+#   AP 固件不进这个分支（双频都开）。
+if [ "$MODE" = wds ]; then
+  for sec in $(uci show wireless 2>/dev/null | grep '=wifi-device' | cut -d. -f2 | cut -d= -f1); do
+    B=$(uci -q get "wireless.$sec.band" 2>/dev/null)
+    H=$(uci -q get "wireless.$sec.hwmode" 2>/dev/null)
+    case "$B" in *5g*|*5G*) FIVE=1 ;; '') case "$H" in *11a*) FIVE=1 ;; *) FIVE=0 ;; esac ;; *) FIVE=0 ;; esac
+    [ "$FIVE" = 0 ] && {
+      wifi down "$sec" >/dev/null 2>&1 || true
+      nwrt_qlog nwrt-apply-config "R78.2 WDS 2.4G radio $sec 已 netifd down（彻底关）"
+    }
+  done
+fi
+
+# ③ 本机网络：面板「管理 IP / 子网掩码」真正落到 network（旧版读了却没用 = 假生效）
+#   r29 优先级与 bridge-netfix 完全一致：
+#     覆盖文件（用户显式） > role 自动值 > user.cfg ip > 出厂默认。
+#   ① 段已在 role 变化时同步过覆盖文件，这里只读、不再写。
+IP=$(cat /etc/nwrt/ipaddr 2>/dev/null)
+case "$IP" in ''|*[!0-9.]*) IP="$AUTOIP" ;; esac
+case "$IP" in ''|*[!0-9.]*) IP="$IP_CFG" ;; esac
+MASK=$(cat /etc/nwrt/netmask 2>/dev/null)
+case "$MASK" in ''|*[!0-9.]*) MASK="$MASK_CFG" ;; esac
+if [ "$LANP" = dhcp ]; then
+  # R76：AP 自动获取 —— 不写静态 ipaddr/netmask，绝不把用户切回静态
+  uci -q set network.lan.proto='dhcp' 2>/dev/null || true
+  uci -q set network.lan.defaultroute='0' 2>/dev/null || true
+  uci -q set network.lan.peerdns='0' 2>/dev/null || true
+  uci -q set network.lan.delegate='0' 2>/dev/null || true
+  uci -q delete network.lan.ipaddr 2>/dev/null || true
+  uci -q delete network.lan.netmask 2>/dev/null || true
+  echo "[ok] LAN 自动获取（DHCP）· 多台 AP 不再撞 172.10.10.241"
+else
+  uci -q set network.lan.proto='static' 2>/dev/null || true
+  uci -q set network.lan.ipaddr="$IP" 2>/dev/null || true
+  uci -q set network.lan.netmask="$MASK" 2>/dev/null || true
+fi
+uci -q set network.lan.ipv6='0' 2>/dev/null || true
+uci -q set network.br_lan.stp="$STP" 2>/dev/null || true
+uci -q commit network 2>/dev/null || true
+/etc/init.d/network reload >/dev/null 2>&1 || true
+# R63：内核侧也硬关，避免 netifd 未按 UCI 生效时出现转发慢 / 成环告警
+printf '0\n' > /sys/class/net/br-lan/bridge/stp_state 2>/dev/null || true
+echo "[ok] 管理 IP=$IP 掩码=$MASK role=$ROLE（自动值 $AUTOIP；用户自定义值永不被改回）"
+NTPV=$(cfg ntp); case "$NTPV" in ''|*[!0-9.]*) NTPV=172.10.10.254 ;; esac
+printf '%s\n' "$NTPV" > /etc/nwrt/ntpserver 2>/dev/null || true
+# R98 NTP UCI：只写文件不够，界面改的 NTP 服务器必须落到 system.ntp.server
+uci -q set system.ntp.enabled=1
+uci -q delete system.ntp.server 2>/dev/null || true
+uci -q add_list system.ntp.server="$NTPV"
+uci -q commit system
+
+# ④ R77 · 本机 DHCP 服务端恒关（WDS / AP 都不启 dnsmasq，界面零操作项）
+#   多台 AP 若各自发地址会互相冲突；AP 的「自动获取」是 udhcpc 客户端，
+#   与这里的 dnsmasq 服务端是两回事，关掉不影响自动拿地址。
+uci -q set dhcp.lan.ignore='1' 2>/dev/null || true
+uci -q commit dhcp 2>/dev/null || true
+/etc/init.d/dnsmasq stop >/dev/null 2>&1 || true
+/etc/init.d/dnsmasq disable >/dev/null 2>&1 || true
+echo "[ok] 本机 DHCP 服务端恒关（无开关；AP 仅作 udhcpc 客户端；上级透传，零常驻）"
+
+# ⑤ 主题：user.cfg 的 theme 真正落到 /etc/config/luci（目录存在才切，绝不指向空气）
+THEME=$(cfg theme); case "$THEME" in ubnt|bootstrap) ;; *) THEME=ubnt ;; esac
+if [ -f "/www/luci-static/$THEME/cascade.css" ]; then
+  uci -q set luci.main.mediaurlbase="/luci-static/$THEME" 2>/dev/null || true
+  uci -q commit luci 2>/dev/null || true
+  echo "[ok] LuCI 主题=$THEME（UBNT 仿 UniFi / bootstrap 底资源）"
+else
+  echo "[note] 主题目录 $THEME 不存在，保持出厂 mediaurlbase 不动"
+fi
+
+# ⑥ 主线真实口径：能下发的说下发，不能独立开关的如实说明，绝不伪造
+if [ "$MODE" = ap ]; then
+  echo "[ok] 弱信号拒绝连接：rssi_reject_assoc_rssi=$REJ timeout=$REJT（hostapd 生效）"
+  echo "[ok] R78.3 弱信号：rssi_reject_assoc_rssi=$REJ / disassoc_low_ack=0（不再主动踢客户端）"
+else
+  echo "[note] WDS 是 STA 模式，hostapd 不运行：rssi_reject_assoc_* 不下发（如实）"
+fi
+# WMM：hostapd.sh:614 无条件 wmm_enabled=1，主线没有独立 UCI 开关
+if [ "$WMM" = 0 ]; then note "WMM 用户选了关闭，但 6.18 主线 hostapd 恒定 wmm_enabled=1（802.11ax 必需），关闭被忽略"; fi
+echo "[ok] WMM=wmm_enabled=1（hostapd 强制开启） MU-MIMO=随 HE160/ieee80211ax 由 ath11k 固件协商（无独立 UCI 开关）"
+if [ "$MU" = 0 ]; then note "MU-MIMO 用户选了关闭，但主线无对应 UCI，保持 HE 模式不改动（不伪造关闭）"; fi
+echo "[ok] R78.3 发射功率：txpower=$TX（UCI wifi-device，单位 dBm；auto=驱动/BDF 默认）"
+note "实际 Tx-Power = min(board-2.bin 的 CTL/目标功率表, CN regulatory 限值, txpower)；BDF 是上游 ipq-wifi-* 通用板级数据，可能明显低于 5.4 QSDK 实机 24/25 dBm"
+note "QSDK 私有 db_rssi_thr / db_timeout / HT160 该基线不支持，不下发；本版改用主线真实 UCI"
+note "主题：UBNT（仿 UniFi）覆盖层 + 官方 bootstrap 底资源；Argon/Footstrap 不在 feed（防 427 白屏）"
+echo "OK act=apply mode=$MODE role=$ROLE lan=${LANP:-static} ip=$IP mask=$MASK 5G=$CH5/$HT5 2.4G=$CH2/$HT2 txpower=$TX rssi=$REJ disassoc=0 dhcp=server-off wmm=1 mu=HE"
+if [ "$MODE" = wds ] && [ "$ROLE" = client ]; then
+  echo "[ok] WDS 客户端：5G STA + 4addr 已下发，wifi reload 后自动关联主端 SSID=$(cfg peer_ssid)"
+fi

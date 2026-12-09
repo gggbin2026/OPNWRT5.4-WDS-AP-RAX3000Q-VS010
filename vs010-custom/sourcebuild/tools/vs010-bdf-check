@@ -1,4 +1,6 @@
 #!/bin/sh
+# r29.65az：默认档已回退 false（per-board-5.4 实机无限重启判负）；
+#   本脚本只读打印实际档位，勿按旧发布页段落把实验档当默认。
 # VS010-5.4 r29.65v · 刷机后 BDF / 无线 / 长稳一键只读诊断
 # 🔴 全程只读：不 reload、不写 uci、不碰 wifi 命令、不跑 WDS/STA 口 iw link（上游 Issue #11 自旋死机）
 # 用法：vs010-bdf-check

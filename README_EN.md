@@ -439,3 +439,19 @@ Makefile L530-531 写了两行致命依赖声明：
 | 不动 | DTS 两颗 GPIO LED、`.config` 三份 238 包、`99-vs010-zfinalize` 的 uci LED 事件登记（LuCI 页面可见）、S99 自启软链、绿常亮表示系统就绪、`led_alternate` 开关、`VS010_LED_MODE` 双色合成 |
 
 🟢 自检真跑覆盖：A 档「无无线接口 → 回退 br-lan」、B 档「有 wlan0/wlan1 → 绑无线且 rx/tx=1」、C 档「VAP 重建 → tick 重绑」、D 档「守护档 WIFI 计数涨 → 走 0.2s 快相位」、E 档「注回旧 br-lan 绑定 → 负例可拦」。全部并入 `verify.sh` 的 r29.65am 段。
+
+---
+
+## 🔴 Current defaults (r29.65ay — overrides all historical sections below)
+
+| Item | Now | Old wording below |
+|---|---|---|
+| BDF build mode | **`vs010_signal_bdf=per-board-5.4`** (default, no input needed) | `board_bdf=ported-3000d-5.4` |
+| Per-board | Each of the 3 boards uses its own **5.4** DTS + BDF, zero 6.x payload | 3000D-only 6.x port |
+| Rollback | **`vs010_signal_bdf=false`** → byte-identical to r29.65at | `board_bdf=stable` |
+| TX power | **1–30 dBm full dropdown + auto**, factory default **28 dBm**, `user.cfg` is the single source of truth, applied on save, never reverted | text input / `txpower=auto` |
+| Boot LED | Green `on`, red `off` on all three DTS | — |
+
+`board_bdf` still exists for legacy experiments, but `vs010_signal_bdf` takes priority unless set to `false`.
+`uci option txpower` is a **requested** value; actual `iw dev` txpower is clamped by BDF power tables,
+regdomain and per-unit caldata (historical real-device readings: 25 / 24 dBm).

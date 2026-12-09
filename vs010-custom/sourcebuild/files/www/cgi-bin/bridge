@@ -105,9 +105,17 @@ v=$(get_conf SWITCH_TYPE);    [ -n "$v" ] && SWITCH_TYPE="$v"
 v=$(get_conf REFRESH);        case "$v" in ''|*[!0-9]*) ;; *) [ "$v" -ge 3 ] && REFRESH="$v" ;; esac
 v=$(get_conf ADMIN_IP);       [ -n "$v" ] && ADMIN_IP="$v"
 # 距离估算用的两个可调假设（不填走保守默认值）
-v=$(get_conf RF_TXPOWER);      case "$v" in ''|*[!0-9]*) ;; *) [ "$v" -le 40 ] && RF_TXPOWER="$v" ;; esac
+# ★ r29.65ax：功率显示跟随 user.cfg（设置台唯一真源），不再写死 28 / 20。
+#   空 / 非法 / auto → 28 dBm 出厂默认；1–30 原样显示，用户改了界面就跟着变。
+TXU=$(sed -n 's/^txpower=//p' /etc/vs010/user.cfg 2>/dev/null | head -n 1 | tr -d ' \r')
+case "$TXU" in
+  ''|0|auto|*[!0-9]*) TXU=28 ;;
+  *) [ "$TXU" -ge 1 ] && [ "$TXU" -le 30 ] || TXU=28 ;;
+esac
+RF_TXPOWER="$TXU"
+v=$(get_conf RF_TXPOWER);      case "$v" in ''|*[!0-9]*) ;; *) [ "$v" -ge 1 ] && [ "$v" -le 30 ] && RF_TXPOWER="$v" ;; esac
 v=$(get_conf RF_ANT_GAIN);     case "$v" in ''|*[!0-9]*) ;; *) [ "$v" -le 15 ] && RF_ANT_GAIN="$v" ;; esac
-: "${RF_TXPOWER:=28}"  # r29.65al：与 65ai 出厂 28 dBm 一致（旧值 20 会让界面显示假功率）; : "${RF_ANT_GAIN:=3}"
+: "${RF_TXPOWER:=28}"  # 极端兜底：仍是 28 dBm 出厂默认; : "${RF_ANT_GAIN:=3}"
 
 # ── 小工具 ──────────────────────────────────────────────────────
 jesc() {  # JSON 字符串转义
@@ -395,8 +403,12 @@ if [ -d "$SYSFS/$RF_IF" ]; then
   n=$(printf '%s\n' "$IWI" | sed -n 's/^[[:space:]]*Noise:[[:space:]]*\(-\{0,1\}[0-9][0-9]*\).*/\1/p' | head -n 1)
   [ -z "$n" ] && n=$(iw dev "$RF_IF" survey dump 2>/dev/null | sed -n 's/^[[:space:]]*noise:[[:space:]]*\(-\{0,1\}[0-9][0-9]*\).*/\1/p' | head -n 1)
   case "$n" in -[0-9]*|[0-9]*) NOISE="$n" ;; esac
-  t=$(printf '%s\n' "$IWI" | sed -n 's/^[[:space:]]*TX Power:[[:space:]]*\([0-9][0-9]*\).*/\1/p' | head -n 1)
-  case "$t" in ''|*[!0-9]*) ;; *) [ "$t" -le 40 ] && TXPWR="$t" ;; esac
+  # ★ r29.65ay 体检修复（P0）：iwinfo 的 `TX Power` 是【硬件实际发射功率】，
+  #   只作只读取证，绝不覆盖 TXPWR（设定值真源 = /etc/vs010/user.cfg）。
+  #   🔴 旧版这两行会把网桥界面「发射功率」从用户设的 28 打回驱动实报的 20，
+  #      正是用户反馈的「设置完以后它会自动成 20」。实际值另存 TX_HW 输出 JSON。
+  TX_HW=$(printf '%s\n' "$IWI" | sed -n 's/^[[:space:]]*TX Power:[[:space:]]*\([0-9][0-9]*\).*/\1/p' | head -n 1)
+  case "$TX_HW" in ''|*[!0-9]*) TX_HW=0 ;; esac
   CHAN=$(printf '%s\n' "$IWD" | sed -n 's/.*channel \([0-9][0-9]*\) (\([0-9][0-9]*\) MHz.*/\1/p' | head -n 1)
   FREQ=$(printf '%s\n' "$IWD" | sed -n 's/.*channel \([0-9][0-9]*\) (\([0-9][0-9]*\) MHz.*/\2/p' | head -n 1)
   [ -z "$CHAN" ] && CHAN=$(printf '%s\n' "$IWI" | sed -n 's/^[[:space:]]*Channel:[[:space:]]*\([0-9][0-9]*\).*/\1/p' | head -n 1)
@@ -719,6 +731,7 @@ cat <<EOF
     "channel": $CHAN,
     "freq": $FREQ,
     "txpower": $TXPWR,
+    "txpower_hw": $TX_HW,
     "retries": $RETRIES,
     "failed": $FAILED,
     "tx_packets": $TXPKT,

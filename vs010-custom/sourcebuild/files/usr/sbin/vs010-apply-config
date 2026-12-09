@@ -67,6 +67,11 @@ get_json(){
            wds_ssid wds_key peer_ssid peer_key peer_bssid \
            ch5g ch24g htmode ht24 txpower wmm mumimo weak_rssi weak_timeout \
            mgmt_ip mgmt_mask mgmt_proto hostname stp igmp_snooping ntp_server ntp_interval theme dhcp_enabled dhcp_start dhcp_limit dhcp_leasetime; do
+    # ★ r29.65ax：从未保存过（user.cfg 空）也回显出厂 28 dBm，界面不出现空值 / 20
+    if [ "$k" = txpower ]; then
+      _tx=$(cfg_get txpower); case "$_tx" in ''|0) _tx=28 ;; esac
+      printf '"txpower":"%s",' "$(jesc "$_tx")"; continue
+    fi
     # ★ r29.61 STP_PERMANENT_OFF：对外只读 0，不暴露可开启值
     [ "$k" = stp ] && { printf '"stp":"0",'; continue; }
     # ★ r29.64i IGMP_PERMANENT_OFF：对外只读 0，不暴露可开启值
@@ -78,6 +83,27 @@ get_json(){
   APDEF=AP   # r29.62：AP 模式出厂 SSID = AP
   printf '"defaults":{"ap_ssid":"%s","ap_key":"AP123456","wds_ssid":"WDS-Z","wds_key":"WDS123456","ch5g":"auto","ch24g":"auto","htmode":"HT160","ht24":"HT40","txpower":"28","wmm":"1","mumimo":"1","weak_rssi":"-70","weak_timeout":"10","mgmt_ip":"%s","mgmt_mask":"255.255.252.0","mgmt_proto":"dhcp","stp":"0","ntp_interval":"300","theme":"ubnt","dhcp_enabled":"0","dhcp_start":"172.10.10.50","dhcp_limit":"200","dhcp_leasetime":"12h"},' "$APDEF" "$(uci -q get network.lan.ipaddr 2>/dev/null || echo 172.10.10.241)"
   printf '"auth":"luci-admin-sysauth","note":"配置经 LuCI 会话鉴权；WPA 明文存 UCI（驱动需要），重启从 user.cfg 联动重建"}\n'
+}
+
+# ★ r29.65ax · 发射功率【单一应用点】：面板保存后立即写 uci，用户值不回退。
+#   真源 = /etc/vs010/user.cfg 的 txpower；空 / 0 / 非法 → 28 dBm 出厂默认；
+#   auto = 用户显式「恢复驱动默认」→ 删 uci option（QSDK 走 20 dBm），不偷改回 28。
+#   🔴 只 set 既有 wifi-device，绝不重建 radio / 绝不 wifi down / 不新增进程。
+#   🔴 与 vs010-mode / vs010-tick / cgi-bin/bridge 同一套取值口径。
+apply_txpower(){
+  TX=$(cfg_get txpower)
+  case "$TX" in
+    auto) TX=auto ;;
+    ''|0|*[!0-9]*) TX=28 ;;
+    *) [ "$TX" -ge 1 ] && [ "$TX" -le 30 ] || TX=28 ;;
+  esac
+  for x in $(uci show wireless 2>/dev/null \
+            | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+    case "$TX" in auto) uci -q delete "wireless.$x.txpower" ;;
+                 *) uci -q set "wireless.$x.txpower=$TX" ;; esac
+  done
+  uci -q commit wireless 2>/dev/null || true
+  log "发射功率已应用 $TX dBm（user.cfg 为真源；保存即生效，重启 / 重载不回退）"
 }
 
 apply_cfg(){
@@ -129,7 +155,7 @@ apply_cfg(){
       # ★ r29.11：ht24 只管 2.4G。HT40 = QSDK 的 20/40MHz 共存（20MHz 客户端照样能关联），
       #   HT20 = 强制仅 20MHz。2.4G 绝不接受 HT160/HT80（写了 radio 起不来）。
       ht24)       case "$v" in ''|HT40|HT20) V_ht24=$v ;; *) printf '{"ok":0,"msg":"2.4G 频宽只支持 HT40（20/40 共存）/HT20（仅 20MHz），不支持 80/160MHz"}\n'; exit 1 ;; esac ;;
-      txpower)    [ -z "$v" ] || [ "$v" = auto ] || num_ok "$v" 1 30 || { printf '{"ok":0,"msg":"发射功率须 1–30 dBm（出厂默认 28，可填 auto 恢复驱动默认）"}\n'; exit 1; }; V_txpower=$v ;;
+      txpower)    [ -z "$v" ] || [ "$v" = auto ] || num_ok "$v" 1 30 || { printf '{"ok":0,"msg":"发射功率须 1–30 dBm 或 auto（出厂默认 28 dBm；保存立即生效，重启 / 重载不会被自动改回）"}\n'; exit 1; }; V_txpower=$v ;;
       wmm|mumimo|stp|igmp_snooping) case "$v" in ''|0|1) ;; *) printf '{"ok":0,"msg":"%s 只能是 0/1"}\n' "$k"; exit 1 ;; esac
                   # ★ r29.61 STP_PERMANENT_OFF：stp=1 也归一为 0，绝不开生成树
                   # ★ r29.64i IGMP_PERMANENT_OFF：igmp_snooping=1 也归一为 0
@@ -194,7 +220,7 @@ apply_cfg(){
   # 弱信号两份存量脚本读的文件，同步写（不在 user.cfg 里重复存）
   [ -n "$V_weak_rssi" ]    && printf '%s\n' "$V_weak_rssi"    > "$D/weak.rssi" 2>/dev/null || true
   [ -n "$V_weak_timeout" ] && printf '%s\n' "$V_weak_timeout" > "$D/weak.timeout" 2>/dev/null || true
-  log "user.cfg 已更新（mode=$MODE role=$ROLE mgmt_ip=$V_mgmt_ip mgmt_mask=$V_mgmt_mask ch5g=$V_ch5g ch24g=$V_ch24g htmode=$V_htmode ht24=$V_ht24 weak=$V_weak_rssi/$V_weak_timeout）"
+  log "user.cfg 已更新（mode=$MODE role=$ROLE txpower=$(cfg_get txpower) mgmt_ip=$V_mgmt_ip mgmt_mask=$V_mgmt_mask ch5g=$V_ch5g ch24g=$V_ch24g htmode=$V_htmode ht24=$V_ht24 weak=$V_weak_rssi/$V_weak_timeout）"
 
   MODE_SWITCHED=0
   # ── ② 工作模式切换：写 overlay 的 mode + 清 stamp + 重跑首启配置（不重启机器）──
@@ -230,9 +256,14 @@ apply_cfg(){
   fi
 
   # ── ④ 无线联动：只改既有 iface，绝不重建 radio / 绝不 wifi down ──
+  # ★ r29.65ax：功率与 SSID / 信道一样，保存后立刻落 uci（AP / WDS 两条分支共用），
+  #   不再等 5 分钟 tick 或下次开机；用户改成任何 1–30 值都以 user.cfg 为准。
+  apply_txpower
   if [ "$ROLE_CHANGED" = 1 ] && [ "$MODE" = wds ]; then
     :   # vs010-role → wds-pair set-role → apply() 已 converge + reload 一次
   elif [ "$MODE" = wds ]; then
+    # ★ r29.65bb：扫码选用主端后，保存瞬间就跟随一次（ch5g 保持 auto 时）
+    /usr/sbin/vs010-wds-pair follow >/dev/null 2>&1 || true
     /usr/sbin/vs010-wds-pair converge >/dev/null 2>&1 || true
     sh /usr/sbin/vs010-wifi-safe-reload.sh apply >/dev/null 2>&1 || true
   elif [ "$MODE_SWITCHED" = 0 ]; then
@@ -240,6 +271,11 @@ apply_cfg(){
     AS=$(cfg_get ap_ssid); AK=$(cfg_get ap_key)
     [ -n "$AS" ] || AS=$(cat "$D/ap.ssid" 2>/dev/null || echo AP)
     [ -n "$AK" ] || AK=AP123456
+    # ★ r29.65bc：独立双频 SSID / 密码在【保存瞬间】也要生效。
+    #   旧版这里把所有 iface 一律写 $AS，与开机 set_ap_ssid 的分频逻辑不一致 →
+    #   用户改 ap2_ssid / ap5_ssid 后 uci 仍广播统一名，直到重启才恢复。
+    A2=$(cfg_get ap2_ssid); A5=$(cfg_get ap5_ssid)
+    K2=$(cfg_get ap2_key);  K5=$(cfg_get ap5_key)
     W=$(cat "$D/weak.rssi" 2>/dev/null || echo -70)
     T=$(cat "$D/weak.timeout" 2>/dev/null || echo 10)
     seen=''
@@ -251,9 +287,16 @@ apply_cfg(){
         *" $dev "*) uci -q set "wireless.$sec.disabled=1"; continue ;;
       esac
       seen="$seen $dev"
-      uci -q set "wireless.$sec.ssid=$AS"
+      # ★ r29.65bc：按 radio hwmode 分流，与 set_ap_ssid 完全同口径
+      #   （5G 结尾 a/ac/axa → ap5_ssid；2.4G → ap2_ssid；留空回落统一值）。
+      _ss=$AS; _kk=$AK
+      case "$(uci -q get "wireless.$dev.hwmode" 2>/dev/null | tr 'A-Z' 'a-z')" in
+        *axa*|*ac*|*a) [ -n "$A5" ] && _ss=$A5; [ -n "$K5" ] && _kk=$K5 ;;
+        *)              [ -n "$A2" ] && _ss=$A2; [ -n "$K2" ] && _kk=$K2 ;;
+      esac
+      uci -q set "wireless.$sec.ssid=$_ss"
       uci -q set "wireless.$sec.encryption=psk2+ccmp"
-      uci -q set "wireless.$sec.key=$AK"
+      uci -q set "wireless.$sec.key=$_kk"
       uci -q set "wireless.$sec.network=lan"
       uci -q set "wireless.$sec.db_rssi_thr=$W"
       uci -q set "wireless.$sec.db_timeout=$T"

@@ -245,7 +245,7 @@ tr:hover td{background:rgba(255,255,255,.035)}
 */
 var DEMO = (location.protocol==='file:' || /[?&]demo=1/.test(location.search));
 var MOCK = {
-  mode:'ap', host:'VS010', model:'CUCC VS010', board:'cucc,vs010',
+  mode:'ap', host:'VS010', model:'CUCC VS010', board:'cucc,vs010', txpower:28,
   uptime:'3天 04:12:56', time:'2026-11-28 10:42:07 CST', time_synced:1,
   admin_ip:'172.10.10.241', proto:'static', gateway:'172.10.10.1', dns:'172.10.10.1',
   sys:{cpu_usage_pct:12,mem_used_pct:34,mem_used:'87 MB',mem_total:'256 MB',mem_avail:'169 MB',temp_c:46,temp_has:1,cpu_cores:2},
@@ -320,16 +320,16 @@ function render(j,L){
     '；AP 的「自动获取」是 DHCP 客户端收地址，与本机服务端无关。';
 
   // 无线射频
-  var rs=j.radios||[];
+  var rs=j.radios||[], TP=j.txpower||28;   /* r29.65ax：当前设定功率，缺省 28 dBm 出厂默认 */
   if(!rs.length){
-    rs=[{band:'5 GHz',ssid:j.wds&&j.wds.ssid||'—',channel:'auto',htmode:'HT160',txpower:'28',clients:0},
-        {band:'2.4 GHz',ssid:'—',channel:'auto',htmode:'HT40',txpower:'28',clients:0}];
+    rs=[{band:'5 GHz',ssid:j.wds&&j.wds.ssid||'—',channel:'auto',htmode:'HT160',txpower:TP,clients:0},
+        {band:'2.4 GHz',ssid:'—',channel:'auto',htmode:'HT40',txpower:TP,clients:0}];
   }
   $('radioCnt').textContent=rs.length+' 个射频';
   $('radios').innerHTML=rs.map(function(r){
     var band=r.band||r.hwmode||'—', nm=r.ssid||'—';
     return '<div class="radio"><div><b>'+esc(nm)+'</b><small>'+esc(band)+' · 信道 '+esc(r.channel||'auto')+
-      ' · '+esc(r.htmode||'—')+' · 功率 '+esc(r.txpower||'auto')+'</small></div>'+
+      ' · '+esc(r.htmode||'—')+' · 功率 '+esc(r.txpower||TP)+' dBm</small></div>'+
       '<span class="tag2 '+(r.disabled?'gray':'ok')+'">'+num(r.clients,0)+' 客户端</span></div>';
   }).join('');
 

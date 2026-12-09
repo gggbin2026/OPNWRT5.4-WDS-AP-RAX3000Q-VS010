@@ -124,6 +124,9 @@ mark_of(){ [ -r "$MARKF" ] || { printf '正常'; return; }; \
 STATIONS=''
 STF=/tmp/.apstatus_stations.$$
 : > "$STF"
+# ★ r29.65ax：射频列表带当前设定功率（空 / 非法 / auto → 出厂 28 dBm）
+TXCUR=$(sed -n 's/^txpower=//p' /etc/vs010/user.cfg 2>/dev/null | head -n 1 | tr -d ' \r')
+case "$TXCUR" in ''|0|auto|*[!0-9]*) TXCUR=28 ;; *) [ "$TXCUR" -ge 1 ] && [ "$TXCUR" -le 30 ] || TXCUR=28 ;; esac
 RADIOS=''
 first=1
 for radio in radio0 radio1; do
@@ -167,7 +170,7 @@ for radio in radio0 radio1; do
     [ -z "$clist" ] && clist=''
     [ "$first" = 0 ] && RADIOS="$RADIOS,"
     first=0
-    RADIOS="$RADIOS{\"dev\":\"$(jesc "$ifn")\",\"ssid\":\"$(jesc "$ssid")\",\"channel\":\"$(jesc "$chan")\",\"htmode\":\"$(jesc "$ht")\",\"disabled\":\"$(jesc "$dis")\",\"present\":\"$([ -d "/sys/class/net/$ifn" ] && echo 1 || echo 0)\",\"clients\":\"$(num "$cnt")\",\"client_list\":[$clist]}"
+    RADIOS="$RADIOS{\"dev\":\"$(jesc "$ifn")\",\"ssid\":\"$(jesc "$ssid")\",\"channel\":\"$(jesc "$chan")\",\"htmode\":\"$(jesc "$ht")\",\"txpower\":\"$(jesc "$TXCUR")\",\"disabled\":\"$(jesc "$dis")\",\"present\":\"$([ -d "/sys/class/net/$ifn" ] && echo 1 || echo 0)\",\"clients\":\"$(num "$cnt")\",\"client_list\":[$clist]}"
 done
 STATIONS=$(cat "$STF" 2>/dev/null | tr '\n' ',' | sed 's/,$//')
 rm -f "$STF"

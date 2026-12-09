@@ -8,6 +8,9 @@
 PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
 D=/etc/vs010
 ROLE=$D/role; PEER=$D/peer; STATE=$D/wds.state
+# ★ r29.65bb：WDS 客户端「跟随主端信道」独立状态文件。
+#   🔴 故意【不写 user.cfg】：ch5g 保持 auto 或用户手选值，三者不打架。
+FOLLOW=$D/wds.follow_ch
 WDS_SEC=wds_z                      # 仅「5G 上无任何 iface」时的兜底段名
 WDS_SSID=WDS-Z
 WDS_KEY=WDS123456
@@ -18,7 +21,12 @@ cfg_get(){ [ -f "$D/user.cfg" ] || { printf ''; return; }; \
 resolve_wds(){
   a=$(cfg_get wds_ssid); [ -n "$a" ] || a=WDS-Z
   b=$(cfg_get wds_key);  [ -n "$b" ] || b=WDS123456
+  # ★ r29.65bb 三级优先级：用户显式 ch5g > 跟随主端 follow_ch > 出厂 auto
   c=$(cfg_get ch5g);     [ -n "$c" ] || c=auto
+  if [ "$c" = auto ]; then
+    f=$(cat "$FOLLOW" 2>/dev/null || echo '')
+    case "$f" in ''|*[!0-9]*) c=auto ;; *) c=$f ;; esac
+  fi
   if [ "$(cat "$ROLE" 2>/dev/null || echo ap)" = sta ]; then
     p=$(cfg_get peer_ssid); [ -n "$p" ] && a=$p
     q=$(cfg_get peer_key);  [ -n "$q" ] && b=$q
@@ -28,6 +36,88 @@ resolve_wds(){
   fi
   WDS_SSID=$a; WDS_KEY=$b; WDS_CH=$c
 }
+# ══════════════════════════════════════════════════════════════════════
+# ★★ r29.65bb：WDS 客户端自动跟随主端信道 ★★
+#   用户口径：默认信道自动；手改了能保存；客户端扫到主 WDS 的信道后自动变，
+#             主端以后换信道也自动跟着变 → 4addr 桥两端始终同信道。
+#   🔴 硬约束（沿用全仓实机教训）：
+#     ① 绝不对无线做 reload / down / up（Q6 会重解析 BDF → panic）；
+#     ② 绝不 flap br-lan → NSS 虚拟接口毁；只写 UCI，由首启 netifd 或自然重关联生效；
+#     ③ 不新增常驻进程：挂在已有 vs010-tick 的 120s 低频巡检；
+#     ④ 幂等：信道没变 → 零文件写、零 uci commit、零日志；
+#     ⑤ 用户手选 ch5g（非 auto）→ 锁死，跟随自动让位（「改了能保存」）；
+#     ⑥ 只动 5G channel，WDS 2.4G radio/iface 的 disabled=1 一字不碰。
+# ══════════════════════════════════════════════════════════════════════
+freq2ch(){
+  f=$1
+  case "$f" in ''|*[!0-9]*) return 0 ;; esac
+  if [ "$f" -ge 5000 ] && [ "$f" -le 5900 ]; then
+    printf '%s\n' "$(( (f - 5000) / 5 ))"
+  elif [ "$f" -eq 2484 ]; then
+    printf '14\n'
+  elif [ "$f" -ge 2412 ] && [ "$f" -le 2472 ]; then
+    printf '%s\n' "$(( (f - 2407) / 5 ))"
+  fi
+}
+
+# 解析扫描结果，回显「主端当前信道」纯数字；扫不到则空。
+#   优先 wlanconfig（QSDK 原生，CHAN 在第一列），回退 iw（freq → 信道）。
+#   定向优先级：peer_bssid（面板扫码选用主端时填） > peer_ssid / wds_ssid。
+scan_ch(){
+  v=$(vap); [ -z "$v" ] && return 0
+  B=$(cfg_get peer_bssid)
+  S=$(cfg_get peer_ssid); [ -n "$S" ] || S=$(cfg_get wds_ssid)
+  [ -n "$S" ] || S=WDS-Z
+  C=''
+  if command -v wlanconfig >/dev/null 2>&1; then
+    C=$(wlanconfig "$v" list scan 2>/dev/null | awk -v b="$B" -v s="$S" '
+      $1 ~ /^[0-9]+$/ {
+        c=$1+0; line=tolower($0);
+        if (b!="") { if (index(line,tolower(b))>0) { print c; exit } }
+        else if (index(line,tolower(s))>0) { print c; exit }
+      }' | head -n 1)
+  fi
+  if [ -z "$C" ] && command -v iw >/dev/null 2>&1; then
+    C=$(iw dev "$v" scan 2>/dev/null | awk -v b="$B" -v s="$S" '
+      function f2c(f){ if(f>=5000&&f<=5900) return int((f-5000)/5);
+                       if(f==2484) return 14;
+                       if(f>=2412&&f<=2472) return int((f-2407)/5); return 0 }
+      /^BSS /{
+        if (have && ok && freq>0) { c=f2c(freq); if(c>0){ print c; exit } }
+        mac=$2; sub(/\(.*/,"",mac); mac=tolower(mac)
+        freq=0; have=1; ok=(b=="" || mac==tolower(b)); next
+      }
+      /^[[:space:]]*freq:/{ freq=$2+0; next }
+      /^[[:space:]]*SSID:/{
+        line=$0; sub(/^[[:space:]]*SSID:[[:space:]]*/,"",line)
+        if (b=="" && s!="" && index(tolower(line),tolower(s))>0) ok=1; next
+      }
+      END{ if (have && ok && freq>0) { c=f2c(freq); if(c>0) print c } }' | head -n 1)
+  fi
+  case "$C" in ''|*[!0-9]*) C='' ;; esac
+  printf '%s\n' "$C"
+}
+
+# 跟随主端：只在 WDS 客户端 + 用户未手锁信道时动作。
+#   写入 $FOLLOW（不写 user.cfg）→ converge 只写 UCI，不 reload。
+follow_peer(){
+  [ "$(cat "$ROLE" 2>/dev/null || echo ap)" = sta ] || return 0
+  U=$(cfg_get ch5g)
+  if [ -n "$U" ] && [ "$U" != auto ]; then
+    # 用户手选 → 清掉历史跟随值，避免「显式值」和「跟随值」互相打架
+    [ -f "$FOLLOW" ] && rm -f "$FOLLOW" 2>/dev/null || true
+    return 0
+  fi
+  P=$(scan_ch)
+  [ -n "$P" ] || return 0                 # 主端没扫到 → 保持 auto / 上次跟随值
+  OLD=$(cat "$FOLLOW" 2>/dev/null || echo '')
+  [ "$OLD" = "$P" ] && return 0          # 幂等：无变化零写、零 commit
+  printf '%s\n' "$P" > "$FOLLOW" || return 0
+  log "WDS 客户端跟随主端信道 → ch$P（ch5g=auto / 用户未锁定；只写 UCI 不 reload）"
+  converge >/dev/null 2>&1 || true
+  printf '%s\n' "[VS010] WDS 跟随主端 ch$P（首启/自然重关联生效）" > /dev/console 2>/dev/null || true
+}
+
 vap(){ for i in ath1 wifi1 wlan1 ath0 wifi0; do
   [ -d "/sys/class/net/$i" ] && { echo "$i"; return; }; done; echo ''; }
 mymac(){ for i in br-lan eth0 eth1; do
@@ -198,6 +288,7 @@ case "${1:-once}" in
       sleep 120
     done ;;
   once) decide; cat "$STATE" ;;
+  follow) follow_peer; echo "跟随完成：ch=$(cat "$FOLLOW" 2>/dev/null || echo 无，保持 auto)" ;;
   converge) converge && echo "5G 单 VAP 已收敛：$(cat "$D/wds.section") / $WDS_SSID" ;;
   apply) decide; apply; echo 'WDS 配置已应用（射频守卫判定是否执行 reload）' ;;
   set-role)
@@ -242,9 +333,10 @@ network=$(uci -q get wireless.$s.network 2>/dev/null || echo 未应用)"
 ch=$(uci -q get wireless.$(dev5g).channel 2>/dev/null || echo '-')（HE160） | 5G 仅 1 个 SSID | 2.4G 已关闭（仅 5G 桥接）"
     echo "host   : $(cat /proc/sys/kernel/hostname 2>/dev/null || echo '?')（AP 模式 AP / WDS 主 WDS-Z / 客户端 WDS-K）"
     echo "state  : $(cat "$STATE" 2>/dev/null || echo 尚未扫描)"
+    echo "follow : $(cat "$FOLLOW" 2>/dev/null || echo 无)（主端信道自动跟随；ch5g 手选值时锁定）"
     echo "注意   : 4addr 是否建立请实机 wlanconfig ath1 list 确认；本脚本不重启机器" ;;
   link)
     v=$(vap); [ -z "$v" ] && { echo '未发现 5G VAP'; exit 1; }
     echo "VAP=$v  WDS=$WDS_SSID"; wlanconfig "$v" list 2>/dev/null | head -12 || true ;;
-  *) echo '用法: vs010-wds-pair loop|once|converge|apply|set-role master|client|auto|off|status|link' ;;
+  *) echo '用法: vs010-wds-pair loop|once|follow|converge|apply|set-role master|client|auto|off|status|link' ;;
 esac

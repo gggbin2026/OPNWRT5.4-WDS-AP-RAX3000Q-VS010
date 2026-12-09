@@ -1439,3 +1439,22 @@ preinit switch 连不上、`gpio26 -517` 均定性为无害。
 
 🔴 首次试刷先单台 VS010、**TTL 在手边**；三台默认档未经 7 天实机浸泡。
 详见 `VS010-5.4-r29.65aw-三机型专用DTS-BDF与开机绿灯.md`。
+
+---
+
+## r29.65ax · 发射功率 28 dBm / 全档下拉 / 改了不自动变
+
+用户反馈「信号下拉只有 20 或 28，设置完会自动成 20 或 80，一定要默认 28 dBm 且自己改了不会被自动变」。
+定位到四条链路各写各的：保存只落 `user.cfg`、不立即写 uci；tick 补洞写死 28；网桥 CGI 与 UBNT 后台显示写死 28 / auto。
+
+- 「发射功率」改成 **`auto` + 1–30 dBm 全档下拉**，28 标注「出厂默认」；历史当前值自动补 option。
+- 新增 `apply_txpower()`：**面板保存即写 uci + commit**，AP / WDS 两条分支共用。
+- `user.cfg` 为唯一真源：开机 `vs010-mode` 重读、tick 补洞补的是**用户值**、三个界面显示跟随；
+  空/非法→**28 dBm**，`auto`→删 uci option 走驱动默认，1–30 原样保留**永不回退**。
+- `cgi-bin/bridge` / `cgi-bin/vs010` / `cgi-bin/apstatus` / `www/ubnt/index.html` 全部跟随用户值。
+- 🔴 界面提示拆开 **HT20 / HT80 是频宽(MHz)**，不是功率(dBm)。
+- 新增 `tools/verify-txpower.py`（O 组，含 fake-uci 真跑）挂 `check-all.sh`；
+  **编译链 / DTS / BDF / FROZEN54 / 63 项 manifest 零改动**，上一轮 aw 三台专用档 + 开机绿灯全部保留。
+
+🔴 `uci option txpower` 是请求值，实际 `iw dev` 受 BDF 功率表 / 法规 / caldata 钳制（历史实机 25/24 dBm），
+不承诺硬件一定发射 28 dBm。详见 `VS010-5.4-r29.65ax-发射功率28dBm与不回退.md`。

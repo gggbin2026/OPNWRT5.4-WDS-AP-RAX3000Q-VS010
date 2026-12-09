@@ -25,6 +25,9 @@ small{opacity:.65;display:block;margin-top:14px}
   <h1><span class="dot"></span><span id="msg">正在进入设备状态页…</span></h1>
     <div style="font-size:12px;opacity:.75;margin-top:6px">WDS/AP（仿UBNT）</div>
   <div id="sub">只读状态无需登录；修改配置需登录 LuCI。</div>
+  <div style="margin:10px auto 0;max-width:460px;padding:9px 12px;border-radius:9px;
+      font-size:12px;line-height:1.6;color:#ffd9a8;background:rgba(255,152,0,.10);
+      border:1px solid rgba(255,152,0,.38)">⚠ 安全提示：出厂默认口令 <b>root / admin</b> 请立即修改（LuCI 系统→管理权 / SSH <code>passwd root</code>），避免他人用默认口令改动配置。</div>
     <div class="nav">
       <a href="/ubnt/">◧ 概览</a><a href="/bridge/">⇄ 网桥状态</a><a href="/ap/">≋ AP 状态</a>
       <a href="/cgi-bin/luci/admin/status/vs010_setup">⚙ 常用设置</a>

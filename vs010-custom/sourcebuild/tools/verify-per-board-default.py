@@ -13,8 +13,11 @@ W = (R/'.github/workflows/vs010-build.yml').read_text(encoding='utf-8')
 A = (S/'tools/apply-official-bdf.py').read_text(encoding='utf-8')
 
 # ── N1 默认档：三台专用成为默认，旧断言锚点全部保留 ──
-ck("default: 'per-board-5.4'" in W, 'N1 默认档不是 per-board-5.4')
-ck("github.event.inputs.vs010_signal_bdf || 'per-board-5.4'" in W, 'N1 调用 fallback 没同步')
+# ★ r29.65az：实机无限重启判负后，默认必须回退 false（稳定优先）
+ck("default: 'false'" in W, 'N1 默认档没回退到 false')
+ck("github.event.inputs.vs010_signal_bdf || 'false'" in W, 'N1 调用 fallback 没同步')
+ck("default: 'per-board-5.4'" not in W, 'N1 又把判负档设成了默认')
+ck('无限重启' in W, 'N1 发布页缺实机判负说明')
 ck(W.count("github.event.inputs.board_bdf || 'ported-3000d-5.4'") == 2, 'N1 旧断言锚点被破')
 ck(W.count("default: 'ported-3000d-5.4'") == 1, 'N1 旧默认档被改')
 ck("options: ['stable', 'official-3000d', 'official-all', 'ported-3000d-5.4']" in W, 'N1 旧 options 被改')
@@ -68,6 +71,25 @@ EXPECT = {'board-cucc_vs010.ipq5018': V2, 'board-cucc_vs010.qcn6122': V5,
 for n, e in EXPECT.items():
     ck((FW/n).read_bytes() == e, 'N4 ' + n + ' 未落位到本机专属 5.4 源')
 shutil.rmtree(T, ignore_errors=True)
+
+# ── N6 r29.65az：默认 false 真跑 → VS010 / RAX3000Q 的 BDF 一个字节都不动 ──
+T6 = pathlib.Path(tempfile.mkdtemp(prefix='azN6_'))
+FW6 = T6/'package/firmware/ipq-wifi'; FW6.mkdir(parents=True)
+for i,n in enumerate(NAMES):
+    (FW6/n).write_bytes(b'QCA-ATH11K-BOARD' + bytes([i+21])*131139)
+(FW6/'Makefile').write_text('\tcmcc_rax3000q \\\n$(eval $(call generate-ipq-wifi-package,cmcc_rax3000q,CMCC RAX3000Q))\n')
+mk6 = T6/'m.txt'
+r6 = subprocess.run([sys.executable, str(S/'tools/apply-official-bdf.py'), str(T6),
+                     '--mode','ported-3000d-5.4','--boards',str(BB),
+                     '--marker',str(mk6),'--signal-boost','false'],
+                    capture_output=True, text=True)
+ck(r6.returncode == 0, 'N6 默认 false 真跑 rc=%d'%r6.returncode)
+ck(mk6.is_file() and mk6.read_text().strip()=='ported-3000d-5.4', 'N6 档位 marker 不对')
+for n in NAMES[:4]:   # VS010 / RAX3000Q 四份保持源码树原档
+    ck((FW6/n).read_bytes() == b'QCA-ATH11K-BOARD'+bytes([NAMES.index(n)+21])*131139,
+       'N6 默认 false 却改了 '+n)
+print('  N6 默认 false：VS010 / RAX3000Q 四份 BDF 零落位 ✅')
+shutil.rmtree(T6, ignore_errors=True)
 
 # ── N5 开机绿：四份 DTS 静态 + 三台真跑脚本 + 运行期诊断 ──
 for f, g, red in [('ipq5000-vs010.dts', 'led_mesh', 'led_pwr'),

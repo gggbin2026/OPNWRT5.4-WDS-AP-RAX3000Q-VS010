@@ -30,8 +30,8 @@
     },
     {
       "path": "vs010-custom/demo/ap.html",
-      "sha256": "ad64b58590732405e6bde26228b2410864e176f13a01275ede44d31c258d726c",
-      "bytes": 92084,
+      "sha256": "448c598cffb90214d8371d585310c99803b3c22091da321fb88882c72fd98ba0",
+      "bytes": 93054,
       "group": "ui"
     },
     {
@@ -48,8 +48,8 @@
     },
     {
       "path": "vs010-custom/demo/bridge.html",
-      "sha256": "fe30a970734e88736683a2f4e66effa448bdaf5e6435e9ea966a8f4ec27b1f20",
-      "bytes": 93947,
+      "sha256": "c7763110fba7d7360884fcafd7f84cceb861964ffad531e623c71cc268eea808",
+      "bytes": 94917,
       "group": "ui"
     },
     {
@@ -78,14 +78,14 @@
     },
     {
       "path": "vs010-custom/demo/site/ap/index.html",
-      "sha256": "ad64b58590732405e6bde26228b2410864e176f13a01275ede44d31c258d726c",
-      "bytes": 92084,
+      "sha256": "448c598cffb90214d8371d585310c99803b3c22091da321fb88882c72fd98ba0",
+      "bytes": 93054,
       "group": "ui"
     },
     {
       "path": "vs010-custom/demo/site/bridge/index.html",
-      "sha256": "fe30a970734e88736683a2f4e66effa448bdaf5e6435e9ea966a8f4ec27b1f20",
-      "bytes": 93947,
+      "sha256": "c7763110fba7d7360884fcafd7f84cceb861964ffad531e623c71cc268eea808",
+      "bytes": 94917,
       "group": "ui"
     },
     {
@@ -96,8 +96,8 @@
     },
     {
       "path": "vs010-custom/demo/site/index.html",
-      "sha256": "efd271c399af4ff8fbbdd612059429812ed78ec79bd884b91d22de2ae7a4c0af",
-      "bytes": 4041,
+      "sha256": "11ad1660580df4c893fee44181d4365ab8c0fbc394122913b6e4cbe956e78c9f",
+      "bytes": 4438,
       "group": "ui"
     },
     {
@@ -150,8 +150,8 @@
     },
     {
       "path": "vs010-custom/demo/ubnt-预览.html",
-      "sha256": "c4e9727901697d39ec8967ad796292efb9d2185d6ce3c34a553dd52f6f5ffb17",
-      "bytes": 22704,
+      "sha256": "9c3785292c716bd3471cb9b5ff5931f3bb34483933c4ecbe869903f317777c3f",
+      "bytes": 22706,
       "group": "ui"
     },
     {
@@ -264,8 +264,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/etc/init.d/vs010-mode",
-      "sha256": "085f1f6dc7018271d168d8c1f461a42426ba72bad9af9b891e9ecd4ca160cfd5",
-      "bytes": 54133,
+      "sha256": "831cf2e0008b2a73060220d94bac04f46462d6c3751523ee0e8fe0ae1cd7895b",
+      "bytes": 56195,
       "group": "settings"
     },
     {
@@ -360,8 +360,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/usr/lib/lua/luci/controller/admin/vs010_setup.lua",
-      "sha256": "ca794d7b50b769d048e776114954f731d8af720831ebafbafc6f418dc2c1cfa8",
-      "bytes": 7231,
+      "sha256": "740afcf57897896313cb8369d3af8241d951416bf7246686759109758ac1d6dc",
+      "bytes": 7253,
       "group": "ui"
     },
     {
@@ -438,8 +438,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/usr/sbin/vs010-apply-config",
-      "sha256": "888727a71d725b6ceb8510fb1740da4263828bac3b9103b8f4854d4e7513459f",
-      "bytes": 27308,
+      "sha256": "fd9e73d59d0fb999a8efebfb1b5fd533e4d5b7647800ec27125b35156b3d1d67",
+      "bytes": 29912,
       "group": "settings"
     },
     {
@@ -492,14 +492,14 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/usr/sbin/vs010-tick",
-      "sha256": "9c4ef01f2ee793dff6e17e66ca209b28168f9113635204b5a5a2281e4910a03b",
-      "bytes": 14627,
+      "sha256": "ab318cb8a70759aca914a2853b283d1d96b17a097b4666457f65c0f98184b682",
+      "bytes": 15263,
       "group": "settings"
     },
     {
       "path": "vs010-custom/sourcebuild/files/usr/sbin/vs010-wds-pair",
-      "sha256": "d9fb75f80744daf6f813b530a97d88eb2835a7c2835f39173387389598636961",
-      "bytes": 13082,
+      "sha256": "dc68b3af93cca26fd6ee64d9eb795f5d405fa22e1709b20c716c3e0909ea65c2",
+      "bytes": 18031,
       "group": "settings"
     },
     {
@@ -534,20 +534,20 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/cgi-bin/apstatus",
-      "sha256": "c20b6f7ff19b0301f2338863428417feb45bc226c46192b46d3bfc1134b4dc13",
-      "bytes": 20821,
+      "sha256": "c5d7f4c0a95ec014a434f041a3e35c383c0b1c8a4f2ac3b0546ae8b2c638ccbc",
+      "bytes": 21153,
       "group": "ui"
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/cgi-bin/bridge",
-      "sha256": "4c8e337ca5aca929f84e877467de433330acf45e8e56af3d7f08a42d4ebc98a3",
-      "bytes": 39047,
+      "sha256": "12752a97d6a30aa5ab08f7d9fa4873685eb9b4ba14ece579ba1f946615f72c22",
+      "bytes": 39857,
       "group": "ui"
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/cgi-bin/vs010",
-      "sha256": "1d2c4b0c6ee2ec6d58e08b59dca8fcec2f7e1bef758432d4d55c6f906fda4d8f",
-      "bytes": 4111,
+      "sha256": "6f665b3420000e1c38e823607c4f049a763cc53bb33912f53ff28cd7b7432cee",
+      "bytes": 4455,
       "group": "ui"
     },
     {
@@ -570,8 +570,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/ubnt/index.html",
-      "sha256": "733f21e4bad44a045f2b82737a1c1ce72d4a5e7ae587c5368eb6371585cdc504",
-      "bytes": 23932,
+      "sha256": "3880764c5bc66f32a1e4bf7a3ec8aeade14ad0e6f6e095136f2016ba3be69a61",
+      "bytes": 24025,
       "group": "ui"
     },
     {
@@ -582,8 +582,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/vs010-setup.js",
-      "sha256": "dbc113a130f3162905c94ca3fce672aa947e77cf20589c4ed9a0c14decb70883",
-      "bytes": 40868,
+      "sha256": "e1ca3ae6aeb5ec4e92b805f4222af6664625275ed2ae035093f84b18b71cc4ac",
+      "bytes": 41975,
       "group": "ui"
     },
     {
@@ -912,8 +912,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/tools/vs010-bdf-check",
-      "sha256": "14f80f076d23f14027b97a352da6a746749a4217e23187687486130fc13d817b",
-      "bytes": 5090,
+      "sha256": "b2dd11f55ea38f528b2082d784d1ebe94d2cffb6a773932de532b6517458b75e",
+      "bytes": 5264,
       "group": "tools"
     },
     {

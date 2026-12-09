@@ -46,9 +46,9 @@ on:
         type: choice
         options: ['stable', 'official-3000d', 'official-all', 'ported-3000d-5.4']
       vs010_signal_bdf:
-        description: '✅ r29.65aw 默认 per-board-5.4：三台各自专用 5.4 DTS+BDF、零 6.x payload、开机绿灯。此输入优先于 board_bdf。false=一键回退旧编译链；native-vs010-5.4=整份 VS010 5.4 本机 ART 档（⚠ @493=6 历史判负，需 TTL 重测）；hybrid-vs010-5.4=只换 VS010。刷前 TTL 在手边'
+        description: '🔴 r29.65az 默认 false：per-board-5.4 实机刷入后无限重启已判负（VS010 功率表段与 5.4 Q6 不兼容），默认回到已验证的 5.4 共用档（能开机，信号偏低）。此输入优先于 board_bdf。false=稳定默认；per-board-5.4 / hybrid-vs010-5.4 / native-vs010-5.4 仅实验档，试刷 TTL 必须手边'
         required: false
-        default: 'per-board-5.4'
+        default: 'false'
         type: choice
         options: ['false', 'native-vs010-5.4', 'hybrid-vs010-5.4', 'per-board-5.4']
 
@@ -681,7 +681,7 @@ jobs:
           --mode '${{ github.event.inputs.board_bdf || 'ported-3000d-5.4' }}' \
           --boards "$GITHUB_WORKSPACE/vs010-custom/reference/boards" \
           --marker /tmp/vs010-bdf-mode.txt \
-          --signal-boost '${{ github.event.inputs.vs010_signal_bdf || 'per-board-5.4' }}'
+          --signal-boost '${{ github.event.inputs.vs010_signal_bdf || 'false' }}'
         MODE_TXT=$(cat /tmp/vs010-bdf-mode.txt 2>/dev/null || echo stable)
         mkdir -p "$GITHUB_WORKSPACE/openwrt/files/etc/vs010" "$GITHUB_WORKSPACE/openwrt/files/usr/sbin"
         printf '%s\n' "$MODE_TXT" > "$GITHUB_WORKSPACE/openwrt/files/etc/vs010/bdf_mode"
@@ -1075,14 +1075,20 @@ jobs:
 
           ## 🧩 本轮 BDF 档位（r29.65x · 默认改为 5.4 移植版）
 
-          ✅ **r29.65aw 默认档 `per-board-5.4`：三台各自专用 5.4 DTS + BDF，零 6.x payload。**
-          VS010 = 3000Q 合法结构区（`@493` 保 5/3）+ 本机 ART 功率表段；
-          RAX3000Q = 上游 5.4 原生档；MR3000D-CI = 3000Q 合法结构区 + 3000D 本机 ART 功率表段。
-          三份 BDF 两两不同（差 519 / 763 B 以上），`@493` 全为 5/3，**不踩 `phyrf_bdf.c:6245`**。
-          三台 DTS 也各自专用，`led-boot` / `led-running` 全指绿灯、`default-state="on"`，
-          红灯 `"off"` → **开机恒绿**；`vs010-led-apply` 系统就绪再写一次绿=1/红=0。
-          **DTS 不用改**：5.4 DTS `qcom,board_id=0x24/0x60` 与容器头 `36/96` 天然匹配。
-          刷后 `vs010-bdf-check` 看实际档位、BDF `@493` 与 LED 亮度；异常回退 `false` 重编。
+          🔴 **r29.65az 实机判负订正：默认档已回退 `false`（稳定优先）。**
+          实验档本身仍是纯 5.4 资产、零 6.x payload，但与 5.4 Q6 的兼容性已被实机判负。
+          刷入 `per-board-5.4` 产物后实机**无限重启**。逐字节比对 #22→#23 确认：四份 DTS
+          只改了注释版本号（硬件语义零变化）、ART prime / LED / 界面 / 注入脚本全部不变，
+          **唯一实质变化是 VS010 的 BDF**：容器头 84 B 与 body 前 1 KiB（含 `@493`=5/3）
+          与「之前能开机」的共用档逐字节相同，只有 **body 1 KiB 之后的射频功率表段**
+          被换成本机 ART（2.4G 差 714 B / 5G 差 2492 B）。5.4 Q6 解析这段功率表时崩溃，
+          触发 subsystem restart / watchdog → 无限重启。仓库 r29.51「功率表段才是可以动的地方」
+          是未实机验证的推断，现已被实机推翻。
+          ✅ 当前默认 `false` = VS010 / RAX3000Q 保持 5.4 已验证共用档（能开机，信号偏低），
+          3000D 仍走 `ported-3000d-5.4`，与 #22 产物口径一致。
+          开机绿灯由 DTS `led-boot` / `led-running` 全指绿灯保证，**与 BDF 档位无关，不丢失**。
+          `per-board-5.4` 等三档保留为实验档，试刷 TTL 串口在手边、先抓重启前 30 行。
+          刷后 `vs010-bdf-check` 看实际档位、BDF `@493` 与 LED 亮度。
 
           ## 🧩 本轮 BDF 档位（r29.65x · 默认改为 5.4 移植版）
 

@@ -63,6 +63,10 @@ case "$CURPH" in
   *) PW_DEFAULT=0 ;;
 esac
 printf '"pw_default":%s,' "$PW_DEFAULT"
+# ★ r29.65ax：当前设定功率随状态 JSON 一起回前端（空 / 非法 / auto → 出厂 28）
+TXCUR=$(sed -n 's/^txpower=//p' /etc/vs010/user.cfg 2>/dev/null | head -n 1 | tr -d ' \r')
+case "$TXCUR" in ''|0|auto|*[!0-9]*) TXCUR=28 ;; *) [ "$TXCUR" -ge 1 ] && [ "$TXCUR" -le 30 ] || TXCUR=28 ;; esac
+printf '"txpower":"%s",' "$TXCUR"
 printf '"radios":%s,"bdf":%s,' "$RADIOS" "$BDF"
 printf '"mem_avail":%s,"mem_total":%s,"lowmem":%s,"ports":[%s]' "$MEM_AVAIL" "$MEM_TOTAL" "$LOW" "$PORT_JSON"
 printf '}\n'

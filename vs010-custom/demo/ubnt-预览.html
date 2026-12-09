@@ -313,7 +313,7 @@ function render(j,L){
   $('radios').innerHTML=rs.map(function(r){
     var band=r.band||r.hwmode||'—', nm=r.ssid||'—';
     return '<div class="radio"><div><b>'+esc(nm)+'</b><small>'+esc(band)+' · 信道 '+esc(r.channel||'auto')+
-      ' · '+esc(r.htmode||'—')+' · 功率 '+esc(r.txpower||'auto')+'</small></div>'+
+      ' · '+esc(r.htmode||'—')+' · 功率 '+esc(r.txpower||'28')+' dBm</small></div>'+
       '<span class="tag2 '+(r.disabled?'gray':'ok')+'">'+num(r.clients,0)+' 客户端</span></div>';
   }).join('');
 

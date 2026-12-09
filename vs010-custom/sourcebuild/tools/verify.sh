@@ -11010,13 +11010,18 @@ for kw in ['hour12','toLocaleTimeString','getHours','AM/PM','%r ']:
     assert kw not in BR+APCGI,'12 小时制残留 '+kw
 print('  ⑤ /etc/TZ=CST-8 双写 + IANA 名保留 / CGI 显式 %H 24 小时制 / 零 12h 残留 ✅')
 
-# ⑥ 出厂 28 dBm（三层 + 只补空值）
-assert '|| TX=28' in MO and '"txpower":"28"' in AC and "txpower:'28'" in SETUP
+# ⑥ 出厂 28 dBm（r29.65ax：user.cfg 唯一真源 / 保存即写 uci / 改了不回退）
+#   历史 r29.65ai 锁的是「|| TX=28 + tick 写死补 28」旧实现；本轮把断言推进到新语义，
+#   强度不降反升：要求开机/保存/补洞/回显四处都读 user.cfg 且默认 28。
+assert 'TX=$(cfg_get txpower)' in MO and 'TX=28' in MO and 'case "$TX" in auto) uci -q delete' in MO
+assert '"txpower":"28"' in AC and "txpower:'28'" in SETUP
+assert 'apply_txpower(){' in AC and '\n  apply_txpower\n' in AC
 assert 'tx_check()' in TICK and 'tx_check;' in TICK
-assert 'wireless.$x.txpower=28' in TICK and "case \"$tp\" in ''|auto|0)" in TICK
-assert "'*') : ;; esac" in TICK or '*) : ;; esac' in TICK,'用户自设数值应保留'
-assert MO.replace('|| TX=28','|| TX=auto')!=MO
-print('  ⑥ 28 dBm：S99 / 面板 defaults / tick tx_check 三层 · 只补空值不改用户数值 ✅')
+assert 'TXU=$(sed -n' in TICK and 'wireless.$x.txpower=$TXU' in TICK
+assert "case \"$tp\" in ''|0)" in TICK and '*) : ;; esac' in TICK,'用户自设数值应保留'
+assert 'case "$TXU" in auto) return 0' in TICK,'auto 不应被补成数值'
+assert 'wireless.$x.txpower=28' not in TICK,'tick 仍写死补 28 会覆盖用户值'
+print('  ⑥ 28 dBm：user.cfg 唯一真源 / 保存即写 uci / 开机与补洞都不回退 · 面板 1–30 全档 ✅')
 
 # ⑦ 系统主题强制仿 UBNT（左手边菜单）
 assert 'theme.chosen' in MO and 'luci.themes.UBNT=/luci-static/vs010-ubnt' in MO

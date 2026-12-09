@@ -116,12 +116,14 @@ dhcp_fallback(){
   return 0
 }
 
-# WDS 角色收敛：只在网桥模式、且用户没手动指定角色时跑（与旧 loop 同语义）
+# WDS 角色收敛 + 主端信道跟随（120s 低频，挂在唯一常驻 tick 上，零新增进程）
+# ★ r29.65bb：手动指定角色时【仍跑 follow】—— 面板「扫描选用主端」会设 sta + manual，
+#   旧版 manual 直接 return 会把「主端换信道自动跟着变」整条链路漏掉。
 wds_once(){
   [ "$MODE" = wds ] || return 0
   [ -x /usr/sbin/vs010-wds-pair ] || return 0
-  [ -f "$D/wds.manual" ] && return 0
-  /usr/sbin/vs010-wds-pair once >/dev/null 2>&1 || true
+  [ -f "$D/wds.manual" ] || /usr/sbin/vs010-wds-pair once >/dev/null 2>&1 || true
+  /usr/sbin/vs010-wds-pair follow >/dev/null 2>&1 || true
 }
 
 # ★ r29.64r：无线 VAP 入桥自愈（纯二层，零新增常驻 / 零新增文件 / 零驱动触碰）
@@ -166,21 +168,28 @@ ax_check(){
   log "[ax] 检测到出厂 N 模式，已写回 AX（uci 持久；本轮不 reload，下次开机即 AX）"
 }
 
-# ★ r29.65ai · 出厂发射功率 28 dBm 三层兜底（只补空 / auto / 0，用户手改数值保留）
-#   三层：S99 vs010-mode 写 28 → 面板 defaults 28 → 这里 5 分钟补洞。
-#   QSDK 闭源 wifi-detect 不写 txpower 时 uci 为空 → 驱动走默认 20 dBm（信号弱）。
-#   零 reload、零新增进程；已是数值 → 零写零日志（长时间不累积）。
+# ★ r29.65ax · 发射功率补洞：只补【空 / 0】（wifi-detect 重建 wireless 时丢 option）
+#   真源 = user.cfg 的 txpower；用户改 1–30 任意值都优先，空 / 非法才用 28 dBm 出厂默认；
+#   auto 是用户显式「恢复驱动默认」→ 保持，绝不悄悄改回 28 / 20。
+#   🔴 已是数值 / auto → 零写零日志（长时间不累积）；不 reload、不新增进程。
 tx_check(){
   [ -f /etc/config/wireless ] || return 0
+  TXU=$(sed -n 's/^txpower=//p' /etc/vs010/user.cfg 2>/dev/null | head -n 1 | tr -d ' \r')
+  case "$TXU" in
+    auto) TXU=auto ;;
+    ''|0|*[!0-9]*) TXU=28 ;;
+    *) [ "$TXU" -ge 1 ] && [ "$TXU" -le 30 ] || TXU=28 ;;
+  esac
+  case "$TXU" in auto) return 0 ;; esac   # 用户选 auto：保持驱动默认，不补数值
   FIX=0
   for x in $(uci -q show wireless 2>/dev/null \
             | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
     tp=$(uci -q get "wireless.$x.txpower" 2>/dev/null)
-    case "$tp" in ''|auto|0) FIX=1; uci -q set "wireless.$x.txpower=28" ;; *) : ;; esac
+    case "$tp" in ''|0) FIX=1; uci -q set "wireless.$x.txpower=$TXU" ;; *) : ;; esac
   done
   [ "$FIX" = 1 ] || return 0
   uci -q commit wireless 2>/dev/null || true
-  log "[tx] 出厂功率空值已补 28 dBm（uci 持久；本轮不 reload）"
+  log "[tx] wireless 功率空值已补 ${TXU} dBm（user.cfg 真源；本轮不 reload，不覆盖用户设定）"
 }
 
 wlan_bridge_heal(){

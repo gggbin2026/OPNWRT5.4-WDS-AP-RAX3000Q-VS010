@@ -8,10 +8,10 @@ module("luci.controller.admin.vs010_setup", package.seeall)
 -- ★ r29.61 STP_PERMANENT_OFF：stp 仅为兼容旧页面提交保留，后端 vs010-apply-config 强制写 0，不提供开启
 local KEYS = { "mode", "role", "ap_ssid", "ap_key", "ap2_ssid", "ap2_key",
                "ap5_ssid", "ap5_key", "wds_ssid", "wds_key", "peer_ssid",
-               "peer_key", "peer_bssid", "ch5g", "ch24g", "htmode", "txpower",
-               "wmm", "mumimo", "weak_rssi", "weak_timeout", "mgmt_ip",
-               "mgmt_mask", "hostname", "stp", "ntp_server", "ntp_interval",
-               "theme" }
+               "peer_key", "peer_bssid", "ch5g", "ch24g", "htmode", "ht24",
+               "txpower", "wmm", "mumimo", "weak_rssi", "weak_timeout",
+               "mgmt_ip", "mgmt_mask", "mgmt_proto", "hostname", "stp",
+               "ntp_server", "ntp_interval", "theme" }
 
 -- ★ r27：维护动作白名单。键是枚举、值是【固定命令串】，不接受任何用户参数，
 --   所以不存在命令注入面；未登录一律 403。改配置仍只走 save()。

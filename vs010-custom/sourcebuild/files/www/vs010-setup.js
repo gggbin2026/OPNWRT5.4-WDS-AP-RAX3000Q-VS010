@@ -211,10 +211,23 @@
   }
   /* r29.11：选项值与显示文案分离，频宽可写中文说明而 UCI 值仍是 HT40/HT20 */
   function selLabels(name,label,hint,opts,val){
-    var o='';for(var i=0;i<opts.length;i++){o+='<option value="'+esc(opts[i][0])+'"'+
-      (String(opts[i][0])===String(val)?' selected':'')+'>'+esc(opts[i][1])+'</option>';}
+    var o='',hit=false;
+    for(var i=0;i<opts.length;i++){var on=String(opts[i][0])===String(val);if(on)hit=true;
+      o+='<option value="'+esc(opts[i][0])+'"'+(on?' selected':'')+'>'+esc(opts[i][1])+'</option>';}
+    /* ★ r29.65ax：历史手填的合法值不在预置档位里 → 自动补一项并选中，绝不显示成空/回退 */
+    if(!hit && val!=='' && val!=null)
+      o='<option value="'+esc(val)+'" selected>'+esc(val)+'（当前设定）</option>'+o;
     return '<label class="f"><span>'+label+'</span><select id="f_'+name+'">'+o+'</select><i>'+hint+'</i></label>';
   }
+  /* ★ r29.65ax · 发射功率全档下拉：1–30 dBm + auto，出厂默认 28 dBm。
+     🔴 HT20 / HT80 是「频宽」（MHz），不是功率（dBm），两个下拉别混。
+     旧版这里只是个文本框，用户看到的可选值只有 20 / 28；现在全档可选，
+     且当前值若不在列表（历史手填）自动补 option，绝不丢用户设定。 */
+  var TX_OPTS=(function(){
+    var a=[['auto','auto · 驱动默认(20 dBm)']];
+    for(var i=1;i<=30;i++) a.push([String(i), i+' dBm'+(i===28?'（出厂默认）':'')]);
+    return a;
+  })();
   function sec(title,sub,body){return '<div class="sec"><h3>'+title+' <em>'+sub+'</em></h3>'+body+'</div>';}
   /* ★ r29.41：只读无线自检条。数据全来自 /cgi-bin/vs010（radios/bdf/model/kernel/ssid），
      不新增请求、不写任何配置；让「无线不能用」在页面上就能看出是模式设计还是射频没起来。 */
@@ -303,7 +316,7 @@
 
     h+=sec('④ WiFi 射频参数','5.8G 160MHz / 2.4G 20·40 共存 / 功率 / WMM / MU-MIMO / 弱信号',
       '<div class="row">'
-      +sel('ch5g','5.8G 信道','auto = QSDK 原生 ACS 自动选道',five,v('ch5g'))
+      +sel('ch5g','5.8G 信道','auto = ACS 自动选道；WDS 客户端会自动跟随主端信道，手选则锁定该值',five,v('ch5g'))
       +sel('ch24g','2.4G 信道','AP 模式用；网桥模式 2.4G radio 关闭',two,v('ch24g'))
       +'</div><div class="row">'
       +sel('htmode','5.8G 频宽','默认 HT160 = 160MHz 满速（QSDK 写法，勿填 HE160）；可降 HT80/HT40',['HT160','HT80','HT40'],v('htmode'))
@@ -311,7 +324,7 @@
           [['HT40','HT40 · 20/40MHz 共存'],['HT20','HT20 · 仅 20MHz']],v('ht24'))
       +'</div><div class="row">'
       +'</div><div class="row">'
-      +f('txpower','发射功率','出厂 28 dBm · 可填 1–30 或 auto','','text').replace('value=""','value="'+esc(v('txpower'))+'"')
+      +selLabels('txpower','发射功率','出厂默认 28 dBm · 1–30 dBm 全档 + auto（驱动默认 20）· 保存立即生效，重启 / 重载不会被自动改回 · 🔴 HT20/HT80 是频宽不是功率',TX_OPTS,v('txpower'))
       +f('weak_rssi','SSID 信号剔除值','低于此值剔除，-100…-30 dBm','','text').replace('value=""','value="'+esc(v('weak_rssi'))+'"')
       +f('weak_timeout','最低连接保持时间','弱信号持续多少秒拒绝连接，1–60','','text').replace('value=""','value="'+esc(v('weak_timeout'))+'"')
       +'</div><div class="row">'
@@ -471,24 +484,20 @@
       var a=SCAN[i];if(!a)return;
       setVal('f_peer_ssid',a.ssid);setVal('f_peer_bssid',a.bssid);
       var is5=(a.band==='5G'||parseInt(a.freq,10)>=5000);
-      var el=document.getElementById(is5?'f_ch5g':'f_ch24g'), want=String(a.channel||'auto');
-      if(el){
-        var found=false;
-        for(var k=0;k<el.options.length;k++) if(el.options[k].value===want){found=true;break;}
-        if(!found&&want!=='auto'){
-          var o=document.createElement('option');o.value=want;
-          o.textContent=want+'（扫描得到）';el.appendChild(o);
-        }
-        el.value=want;
-      }
+      /* ★ r29.65bb：扫码选用【不再锁死具体信道】，ch5g 保持 auto，
+         由后台 vs010-wds-pair follow 按主端 BSSID 自动对齐；主端以后换信道
+         也会跟着变。想锁死某信道请到「④ WiFi 射频参数」手动选（手选值优先）。 */
+      var el=document.getElementById(is5?'f_ch5g':'f_ch24g');
+      if(el){ el.value='auto'; }
       var r=document.getElementById('f_role'),autorole=false;
       if(r&&!r.checked){r.checked=true;autorole=true;}
       var hint=document.getElementById('scanHint');
       if(hint)hint.innerHTML='✅ 已选 <b>'+esc(a.ssid)+'</b>：桥接目标 SSID / BSSID 已填，'
-        +'频段自动跟随 <b>'+(is5?'5 GHz':'2.4 GHz')+' · '+esc(a.freq)+' MHz · ch'+esc(a.channel)+'</b>（HE160）'
-        +(a.approx?' <i>（兜底解析估算值，保存前请核对信道）</i>':'')
+        +'主端 <b>'+(is5?'5 GHz':'2.4 GHz')+' · '+esc(a.freq)+' MHz · ch'+esc(a.channel)+'</b>（HE160）'
+        +(a.approx?' <i>（兜底解析估算值）</i>':'')
         +(autorole?'；角色已切到 <b>WDS 客户端</b>':'')
-        +'。现在填「桥接目标密码」并保存即可关联 WDS 组。';
+        +'。<b>频段自动跟随主端：ch5g 保持 auto，后台每 120s 对齐；主端换信道也会跟着变</b>'
+        +'（想锁死请到④手选 5.8G 信道）。现在填「桥接目标密码」并保存即可关联 WDS 组。';
       var pk=document.getElementById('f_peer_key');if(pk)pk.focus();
     }
 

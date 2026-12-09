@@ -14,4 +14,11 @@ python3 tools/verify-k-guarantee.py          || { echo "🔴 K/L 组护栏未过
 python3 tools/verify-led-runtime.py           || { echo "🔴 LED 行为真跑未过"; exit 1; }
 python3 tools/verify-per-board-assets.py      || { echo "🔴 三机型各自专用真跑未过"; exit 1; }
 python3 tools/verify-per-board-default.py     || { echo "🔴 N 组（三台专用默认档/开机绿）未过"; exit 1; }
+python3 tools/verify-txpower.py              || { echo "🔴 O 组（28 dBm 默认 / 全档下拉 / 不回退）未过"; exit 1; }
+# ★ r29.65ba · P 组：AP / WDS 出厂信道自动 / WDS 2.4G 保持关闭 / 用户值不回退
+python3 tools/verify-channel-auto.py         || { echo "🔴 P 组（AP/WDS 信道自动 / WDS 2.4G 不启用）未过"; exit 1; }
+# ★ r29.65bb · Q 组：WDS 客户端自动跟随主端信道 / 不 reload / 手选锁定
+python3 tools/verify-wds-follow.py           || { echo "🔴 Q 组（WDS 跟随主端信道）未过"; exit 1; }
+# ★ r29.65bc · R 组：WIFI 名字手动改能保存 / 独立双频即时生效 / 开机不回退
+python3 tools/verify-ssid-save.py            || { echo "🔴 R 组（SSID 手动修改保存）未过"; exit 1; }
 echo "══ 迁移后完整性核验完成：配置 / 界面 / 主题 / 设置 / DTS / ART / BDF / K·L 组 全在 ══"

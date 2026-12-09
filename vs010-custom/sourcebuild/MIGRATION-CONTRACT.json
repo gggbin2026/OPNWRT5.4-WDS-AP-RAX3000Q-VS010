@@ -294,8 +294,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/etc/init.d/vs010-wifi-bringup",
-      "sha256": "d5bd20b9bd4327100ae094183ca2c26099980e73ecea8cd819b281c9c09e2f23",
-      "bytes": 3911,
+      "sha256": "46dddedfa7f2e64200119dd5baa7ec794d3fa805327bc7d90343394bf15e900c",
+      "bytes": 8421,
       "group": "settings"
     },
     {
@@ -372,38 +372,38 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_ap.htm",
-      "sha256": "0c2c5549ce55d03eb030101eca946449407ebb3b84654d0f3af72fa69d3a0919",
-      "bytes": 1777,
+      "sha256": "67b6a96acd680b5dfcc9883c4ff692ee11cc2fcd330947eeb84e88dfdc89e78b",
+      "bytes": 1784,
       "group": "ui"
     },
     {
       "path": "vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_bridge.htm",
-      "sha256": "97f5dbadfe55310d3affbfda0cab830f397cdc55ffd658082e02eacadedb43d3",
-      "bytes": 1798,
+      "sha256": "30e4e970150c3fb4601a0be831080a572452b4451f2e39298aa03f08bfb36479",
+      "bytes": 1805,
       "group": "ui"
     },
     {
       "path": "vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_console.htm",
-      "sha256": "58b4c02d74319957708901ff59ec1393fcc85c43dcafde04ac7e436c3933d53e",
-      "bytes": 2182,
+      "sha256": "ba12f94326caf0d3e5e5b544203a77840523b2eda7b5741f029096ced7b710ad",
+      "bytes": 2189,
       "group": "ui"
     },
     {
       "path": "vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_ports.htm",
-      "sha256": "fe1e07c4616e53d05c39956f2a6e1b05725d576e3271c7d751b1cd32f014d7a1",
-      "bytes": 2903,
+      "sha256": "ad226a8c99afd58920a5cd187d0d7eb44a504a7aa4369a3c083147bd1a90853b",
+      "bytes": 2910,
       "group": "ui"
     },
     {
       "path": "vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_role.htm",
-      "sha256": "2c56500d6e1b3a1992a2caf823b50aadc308ace5e02d0aa5fbe3c858c57580db",
-      "bytes": 3886,
+      "sha256": "0dd8292c7be7d97410127686c9d3e21e882f8e614cc53bba0a9f44984b1f4c02",
+      "bytes": 3893,
       "group": "ui"
     },
     {
       "path": "vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_setup.htm",
-      "sha256": "5510de6055c3cacbd18d40d81806d57cd5505d3f1c6a8ba053cf75dbeceef67a",
-      "bytes": 2122,
+      "sha256": "487285ffeb72865e626cb3efb9b1628be0dd47f12d672ccc10f09c2984384696",
+      "bytes": 3714,
       "group": "ui"
     },
     {
@@ -450,8 +450,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/usr/sbin/vs010-led-apply",
-      "sha256": "4e6fcf5316df692b82c9cf318a737a80b7e3c3e28a85f290eabf3c237543d650",
-      "bytes": 7682,
+      "sha256": "430789b97d382964a997619018a8475e0e5295f43c34b2deae4c305788249408",
+      "bytes": 8609,
       "group": "settings"
     },
     {
@@ -492,8 +492,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/usr/sbin/vs010-tick",
-      "sha256": "ab318cb8a70759aca914a2853b283d1d96b17a097b4666457f65c0f98184b682",
-      "bytes": 15263,
+      "sha256": "63c31e40eb570d50138660e4bf7e217b486572d38e2c0c9e726faec9f8f93bf4",
+      "bytes": 16628,
       "group": "settings"
     },
     {
@@ -558,8 +558,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/index.html",
-      "sha256": "11ad1660580df4c893fee44181d4365ab8c0fbc394122913b6e4cbe956e78c9f",
-      "bytes": 4438,
+      "sha256": "b733ce1e844163a2ca1248a27ca61d6068e168f4e0e7414aa1f27209c7ce2b42",
+      "bytes": 4445,
       "group": "ui"
     },
     {
@@ -570,8 +570,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/ubnt/index.html",
-      "sha256": "3880764c5bc66f32a1e4bf7a3ec8aeade14ad0e6f6e095136f2016ba3be69a61",
-      "bytes": 24025,
+      "sha256": "e6ee2886f532630d750ce657cad991d6dd5bd544cd600ffca2fa3c8f7f61ad0f",
+      "bytes": 24032,
       "group": "ui"
     },
     {
@@ -582,14 +582,14 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/vs010-setup.js",
-      "sha256": "e1ca3ae6aeb5ec4e92b805f4222af6664625275ed2ae035093f84b18b71cc4ac",
-      "bytes": 41975,
+      "sha256": "92ec6ec986ec8cdc44ede1f906448e9e51331a3e5f27d729fc63ca5161695e23",
+      "bytes": 41982,
       "group": "ui"
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/vs010-ubnt-skin.js",
-      "sha256": "3d05a63e4aad1b18ac89819012f923a07c996025f116386b006029c5106e5658",
-      "bytes": 8460,
+      "sha256": "d2ff0e5e964f16ae450254e5b601105aa7186dacf01f01b43674fd6edaf0801d",
+      "bytes": 8467,
       "group": "ui"
     },
     {
@@ -888,8 +888,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/tools/strip-protocols.sh",
-      "sha256": "f19415bc26ac37f47831378a8cca886c79ef7aa78dc1c5ae5252b12724230008",
-      "bytes": 14149,
+      "sha256": "0783c6f2109a166ade6852b8717611df3fb14ca2d8d5bc0d10fc5e11296be349",
+      "bytes": 14351,
       "group": "tools"
     },
     {
@@ -924,8 +924,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/variant/portal.html",
-      "sha256": "9c2d1ffea4bb194b71b9a9e5f5a899f53f5f311c2154ec320b6de09a2247d796",
-      "bytes": 12593,
+      "sha256": "494fa87721bdfc3f4bad6bdaeef647e634d6095f669d362549c8102bb4b07343",
+      "bytes": 12600,
       "group": "ui"
     },
     {

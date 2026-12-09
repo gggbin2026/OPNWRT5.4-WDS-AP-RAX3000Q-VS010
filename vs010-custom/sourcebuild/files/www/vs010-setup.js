@@ -561,7 +561,7 @@
           box.innerHTML='<div class="card" style="padding:16px;font-size:14px">'
             +'当前固件运行在 <b>'+(MODE==='ap'?'AP':'WDS 网桥')+'</b> 模式，本页是 <b>'+(PAGE==='ap'?'AP':'网桥')+'</b> 界面，设置不适用。<br>'
             +'请从主题「状态」菜单进入 <b>'+(MODE==='ap'?'AP 状态':'网桥状态')+'</b>，或打开 '
-            +'<a href="/cgi-bin/luci/admin/status/vs010_setup">常用设置</a>。'
+            +'<a href="/cgi-bin/luci/admin/status/vs010_setup?bare=1">常用设置</a>。'
             +'<br><b>2 秒后自动切换到对应界面…</b></div>';
           // ★ r27：整页也不串——手动输错网址时自动跳到当前模式的界面
           setTimeout(function(){location.href=(MODE==='ap')?'/ap/':'/bridge/';},2000);

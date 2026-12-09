@@ -173,7 +173,7 @@
    if(k==='upgrade') return '/cgi-bin/vs010-upgrade';
    if(k==='system') return '/ubnt/';
    if(k==='plain') return PLAIN();
-   if(k==='systemcfg') return '/cgi-bin/luci/admin/status/vs010_setup';
+   if(k==='systemcfg') return '/cgi-bin/luci/admin/status/vs010_setup?bare=1';
    return PLAIN()+'#'+k;   /* 设置分类交给普通界面里的同一份控制台 */
  }
  function go(k){

@@ -35,7 +35,7 @@
       ['/ubnt/','◧ 概览'],
       ['/bridge/','⇄ 网桥状态'],
       ['/ap/','≋ AP 状态'],
-      ['/cgi-bin/luci/admin/status/vs010_setup','⚙ 常用设置'],
+      ['/cgi-bin/luci/admin/status/vs010_setup?bare=1','⚙ 常用设置'],
       ['/cgi-bin/luci/','↗ OpenWrt / LuCI']
     ];
     function jumpHTML(){

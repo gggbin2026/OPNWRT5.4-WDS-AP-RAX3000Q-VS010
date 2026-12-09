@@ -1,4 +1,25 @@
-<%+header%>
+<%-- r29.65bd：从 UBNT / 网桥页点进来走 ?bare=1 → 裸页，不再「LuCI 框架里又套
+    一整套自定义 UI」的画中画。admin 树 sysauth 由 dispatcher 保证，裸页同样要登录。
+    直接访问 /cgi-bin/luci/admin/status/vs010_setup?bare=1（无 bare）仍保留原 LuCI 框架版。 --%>
+<% if bare then %><!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>常用设置 · VS010-5.4</title>
+<style>
+ body.vs010-bare{margin:0;padding:18px 20px 40px;background:#f5f7fa;color:#1f2937;
+   font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+ body.vs010-bare .vs010Nav{display:none}            /* 裸页不再叠一层导航条 */
+ body.vs010-bare h2{font-size:17px;margin:0 0 12px}
+ body.vs010-bare .cbi-section-descr{margin:10px 0 16px;color:#5b6675}
+ body.vs010-bare #vs010-setup{max-width:980px}
+ .vs010BareBar{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px}
+ .vs010BareBar a{display:inline-flex;align-items:center;padding:7px 15px;border-radius:999px;
+   background:#1677d2;color:#fff;text-decoration:none;font-size:13px;font-weight:700}
+ .vs010BareBar a.ghost{background:#eaf1fa;color:#15518f}
+</style></head><body class="vs010-bare">
+<div class="vs010BareBar"><a href="/">← 返回设备状态页</a>
+<a class="ghost" href="/cgi-bin/luci/">↗ OpenWrt / LuCI</a>
+<a class="ghost" href="/cgi-bin/luci/admin/logout">🔑 已登录 · 退出</a></div>
+<% else %><%+header%><% end %>
 <h2 name="content">常用设置 · SSID / 密码 / WDS 主客 / 信道 / 弱信号 / 工作模式</h2>
 <style>
 .vs010Back{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:999px;
@@ -16,7 +37,7 @@
   <a href="/ubnt/">◧ UBNT 概览</a>
   <a href="/bridge/">⇄ 网桥状态</a>
   <a href="/ap/">≋ AP 状态</a>
-  <a href="/cgi-bin/luci/admin/status/vs010_setup">⚙ 常用设置</a>
+  <a href="/cgi-bin/luci/admin/status/vs010_setup?bare=1">⚙ 常用设置</a>
   <a href="/cgi-bin/luci/">↗ OpenWrt / LuCI</a>
   <a class="ghost" href="/cgi-bin/luci/admin/logout">🔑 已登录 · 退出</a>
 </div>
@@ -31,4 +52,4 @@
   🔴 WDS 主 / 客户端两端都绝不能开 DHCP 服务端：本机 WDS 与 AP 均已关闭，内网只允许上级一台 DHCP，否则整网地址会乱
 </div>
 <script src="/vs010-setup.js"></script>
-<%+footer%>
+<% if bare then %></body></html><% else %><%+footer%><% end %>

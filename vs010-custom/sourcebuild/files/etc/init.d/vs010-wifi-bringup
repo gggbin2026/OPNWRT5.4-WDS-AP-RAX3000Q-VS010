@@ -19,6 +19,86 @@
 START=99
 USE_PROCD=0
 STAMP=/tmp/vs010-wifi-bringup-stamp
+# ★★ r29.65bd：phy 注册后、netifd 拉起 radio 前，最后一次归一 AX ★★
+#   实机串口时间线：8.4s uci-defaults 写 11axa/HT160 → 16.6s ath11k phy 注册
+#   → hotplug 10-wifi-detect 重新生成 /etc/config/wireless（11ng/11na + HT20）
+#   → 用户看到「N / 20MHz」，且 wlan0/wlan1 state DOWN、无 master。
+#   uci-defaults 与 S99 都太早；本脚本等 phy 出现 + sleep 3 之后才动手，
+#   是唯一「wifi-detect 已完成、netifd 尚未 up radio」的窗口。
+#   🔴 只写 uci；绝不触发无线 reload / down / reconf（Q6 重解析 BDF → 复位）。
+wifi_ax_ensure(){
+  WCFG=${WCFG:-/etc/config/wireless}
+  [ -f "$WCFG" ] || return 0
+  TX=$(sed -n 's/^txpower=//p' /etc/vs010/user.cfg 2>/dev/null | head -n1 | tr -d ' \r')
+  case "$TX" in auto) TX=auto ;; ''|*[!0-9]*) TX=28 ;; *) [ "$TX" -ge 1 ] && [ "$TX" -le 30 ] || TX=28 ;; esac
+  FIX=0
+  for r in $(uci -q show wireless 2>/dev/null \
+             | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+    hw=$(uci -q get "wireless.$r.hwmode" 2>/dev/null | tr 'A-Z' 'a-z')
+    case "$hw" in
+      *axa*|*ac*|*a) I5=1 ;; *) I5=0 ;;
+    esac
+    # 判据同 ax_normalize：已是 AX / 用户手动 AC → 只补 txpower，不强行改模式
+    case "$hw" in
+      *axa*|*axg*|*ac*) : ;;
+      *) if [ "$I5" = 1 ]; then
+           uci -q set "wireless.$r.hwmode=11axa"; uci -q set "wireless.$r.htmode=HT160"
+         else
+           uci -q set "wireless.$r.hwmode=11axg"; uci -q set "wireless.$r.htmode=HT40"
+         fi
+         FIX=1 ;;
+    esac
+    # channel 空缺（wifi-detect 重建时常丢）→ 出厂 auto（QSDK ACS 合法值）
+    [ -n "$(uci -q get "wireless.$r.channel" 2>/dev/null)" ] || {
+      uci -q set "wireless.$r.channel=auto"; FIX=1; }
+    # txpower 空缺 → 按 user.cfg / 出厂 28 补齐（信号偏弱时至少不被驱动压到最小）
+    tp=$(uci -q get "wireless.$r.txpower" 2>/dev/null)
+    case "$tp" in ''|0) case "$TX" in auto) : ;; *) uci -q set "wireless.$r.txpower=$TX"; FIX=1 ;; esac ;; esac
+  done
+  [ "$FIX" = 1 ] && uci -q commit wireless 2>/dev/null || true
+  logger -t vs010-wifi-bringup "r29.65bd AX 归一完成（fix=$FIX / phy 后窗口 / 零 reload）" 2>/dev/null || true
+}
+
+# ★ r29.65bd：判定「真的起来了」= 接口存在 + operstate up + 已挂 br-lan。
+#   旧版只看 /sys/class/net/wlan* 是否存在 → 实机 wlan0/wlan1 都在但 state DOWN、
+#   没有 master，却被判成「已存在，零动作」→ 无线永远起不来。
+wifi_is_up(){
+  [ -d /sys/class/net/br-lan ] || return 1
+  for q in /sys/class/net/wlan* /sys/class/net/ath*; do
+    [ -e "$q" ] || continue
+    n=${q##*/}
+    [ "$(cat "$q/operstate" 2>/dev/null)" = up ] || continue
+    [ -e "/sys/class/net/br-lan/brif/$n" ] && return 0
+  done
+  return 1
+}
+
+# ★ r29.65bd：ubus up 之后，纯二层把已建 VAP 拉 up 并挂回 br-lan。
+#   与 vs010-tick 的 wlan_bridge_heal 同款：不建 VAP、不下发 wifi 配置、
+#   不触发 Q6 重解析 BDF、不 flap 桥端口。WDS 模式只放行 enabled 的 5G radio。
+wifi_l2_heal(){
+  [ -d /sys/class/net/br-lan ] || return 0
+  ALLOW=''
+  for r in $(uci -q show wireless 2>/dev/null \
+             | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+    [ "$(uci -q get "wireless.$r.disabled" 2>/dev/null)" = 1 ] && continue
+    idx=$(printf '%s' "$r" | sed -n 's/.*\([0-9]\)$/\1/p')
+    [ -n "$idx" ] && ALLOW="$ALLOW wlan$idx ath$idx"
+  done
+  for q in /sys/class/net/wlan* /sys/class/net/ath*; do
+    [ -e "$q" ] || continue
+    n=${q##*/}
+    if [ -n "$ALLOW" ]; then
+      case " $ALLOW " in *" $n "*) : ;; *) continue ;; esac
+    fi
+    [ -e "/sys/class/net/br-lan/brif/$n" ] && continue
+    ip link set dev "$n" up 2>/dev/null || true
+    ip link set dev "$n" master br-lan 2>/dev/null \
+      || brctl addif br-lan "$n" 2>/dev/null || true
+    logger -t vs010-wifi-bringup "r29.65bd 二层自愈：$n 拉起并挂回 br-lan（不碰驱动）" 2>/dev/null || true
+  done
+}
+
 
 start(){
 	[ -f "$STAMP" ] && return 0
@@ -37,6 +117,8 @@ start(){
 		}
 		# 等 10-wifi-detect 把 radio 段写进 /etc/config/wireless
 		sleep 3
+		# ★ r29.65bd：wifi-detect 已落盘，这里再归一一次 AX（修 N / 20MHz）
+		wifi_ax_ensure
 		# 6.18 做法：清 LuCI 菜单缓存，避免登录页在 radio 写入前缓存
 		rm -f /tmp/luci-indexcache.* /tmp/luci-indexcache.*.json 2>/dev/null || true
 		# ★ r29.60 VS010_NO_NET_RELOAD：绝不调用 network 重载。
@@ -54,8 +136,10 @@ start(){
 			# 先看 wlan 是否已经起来；全在就零动作（实机串口的正常路径）
 			vif=0
 			for q in /sys/class/net/wlan*; do [ -e "$q" ] && vif=$((vif+1)); done
-			if [ "$vif" -ge 1 ]; then
-				logger -t vs010-wifi-bringup "wlan 接口已存在($vif)，零动作（不惊动 NSS 虚拟接口）"
+			# ★ r29.65bd：旧版只看「接口存在」，实机 wlan0/wlan1 存在却 DOWN、无 master
+			#   被误判为已起 → 无线全断。改成 operstate + 入桥双判据。
+			if [ "$vif" -ge 1 ] && wifi_is_up; then
+				logger -t vs010-wifi-bringup "wlan 接口已存在($vif)，零动作（不惊动 NSS 虚拟接口 / operstate=up 且已入桥）"
 			else
 				# 一个都没有：逐 radio 单次 up（同栈 sbin/wifi 的写法）
 				for r in $(uci -q show wireless 2>/dev/null | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
@@ -67,6 +151,9 @@ start(){
 				vif2=0
 				for q in /sys/class/net/wlan*; do [ -e "$q" ] && vif2=$((vif2+1)); done
 				logger -t vs010-wifi-bringup "up 后 wlan 接口数=$vif2（仍为 0 请贴 dmesg / wifi status）"
+				# ★ r29.65bd：ubus up 之后纯二层补一次（拉 up + 挂桥），
+				#   不 reload / 不 down / 不碰驱动，NSS VIF 保持完好。
+				wifi_l2_heal
 			fi
 		fi
 	) </dev/null >/dev/null 2>&1 &

@@ -243,7 +243,9 @@ uci -q set system.vs010_traffic.name='WIFI/LAN 活动·黄'
 uci -q set system.vs010_traffic.sysfs='pwr'
 uci -q set system.vs010_traffic.trigger='netdev'
 uci -q set system.vs010_traffic.dev='br-lan'
-uci -q set system.vs010_traffic.mode='link tx rx'
+# ★ r29.65bd：mode 去掉 link —— br-lan/eth0 恒 link up，link=1 会让 pwr(红)
+#   灯【常亮】，实测开机整段红灯。只保留 tx rx：绿灯常亮，红/黄仅在真有流量时闪。
+uci -q set system.vs010_traffic.mode='tx rx'
 uci -q set system.vs010_traffic.default='0'
 uci -q commit system
 printf '%s\n' "$V" > /etc/vs010/finalized

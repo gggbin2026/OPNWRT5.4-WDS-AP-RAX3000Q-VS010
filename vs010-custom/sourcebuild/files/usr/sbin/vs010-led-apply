@@ -27,6 +27,19 @@ ALT=${VS010_LED_ALTERNATE:-1}
 
 SYS="$ROOT/$GREEN"        # 绿灯（系统就绪）
 TRAFFIC="$ROOT/$YELLOW"   # 红/黄灯（流量相位）
+# ★ r29.65bd：LED 名探测兜底（不改 DTS、不猜硬件，只按 sysfs 实存名字找）
+if [ ! -d "$SYS" ]; then
+  for _c in "$ROOT"/*green* "$ROOT"/*GREEN* "$ROOT"/mesh "$ROOT"/*:green*; do
+    [ -d "$_c" ] || continue
+    SYS="$_c"; GREEN=${_c##*/}; break
+  done
+fi
+if [ ! -d "$TRAFFIC" ]; then
+  for _c in "$ROOT"/*red* "$ROOT"/*RED* "$ROOT"/pwr "$ROOT"/*:red*; do
+    [ -d "$_c" ] || continue
+    TRAFFIC="$_c"; YELLOW=${_c##*/}; break
+  done
+fi
 
 led_write() { # <led-dir> <file> <value>
   [ -e "$1/$2" ] && echo "$3" > "$1/$2" 2>/dev/null
@@ -74,7 +87,9 @@ native_mode() {
   led_write "$TRAFFIC" trigger netdev
   led_write "$TRAFFIC" device_name "$BIND"
   led_write "$TRAFFIC" interval 50
-  led_write "$TRAFFIC" link 1
+  # ★ r29.65bd：link 必须 0。1 = 有线一 link up 红灯就常亮（实机「开机红灯」根因）；
+  #   只留 tx/rx 才是「有数据才闪」，其余时间保持绿灯常亮。
+  led_write "$TRAFFIC" link 0
   led_write "$TRAFFIC" tx 1
   led_write "$TRAFFIC" rx 1
   logger -t vs010-led "WIFI 流量灯：netdev 单灯模式（dev=$BIND，无线优先 / 零常驻）" 2>/dev/null || true
@@ -120,6 +135,9 @@ LED_FORCE_ALT=${VS010_LED_FORCE_ALTERNATE:-0}
 case "${1:-start}" in
   start)
     kill_daemon
+    # ★ r29.65bd：绿灯常量 1 / 红黄灯 default=0 已由编译期 uci-defaults 落位；
+    #   native_mode 的 link=0 保证不会因 br-lan 恒 link up 而红灯常亮。
+    #   这里不再额外打底，避免把 trigger 写成 none 后覆盖 netdev 链。
     # ★ r29.65d：uci-defaults 已把两段 LED 登记进 /etc/config/system，
     #   LuCI「系统 → LED 配置 / LED 事件」页可见。这里走内核 netdev trigger：
     #   绿常亮 + br-lan 收发黄闪，零用户态常驻守护（更省 CPU / 长时间更稳）。

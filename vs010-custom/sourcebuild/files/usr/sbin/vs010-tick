@@ -126,6 +126,28 @@ wds_once(){
   /usr/sbin/vs010-wds-pair follow >/dev/null 2>&1 || true
 }
 
+# ★ r29.65bd：桥成员链路幂等巡检（修「从电源数第二口 ping 不通」）
+#   实机：eth0/eth1 都在 br-lan、UP，但 QCA83xx 跨 GMAC 的某个物理口仍不通
+#   （NSS offload 不走该口 / 端口被 STP blocking / carrier 未起）。
+#   这里只做纯二层：桥成员 operstate 非 up 就拉 up、被 STP 挡住就强制 forwarding；
+#   已正常 → 零命令零日志。绝不 reload / 不碰无线 / 不新增进程。
+port_link_heal(){
+  [ -d /sys/class/net/br-lan/brif ] || return 0
+  for q in /sys/class/net/br-lan/brif/*; do
+    [ -e "$q" ] || continue
+    n=${q##*/}
+    case "$n" in lo|sit0|gre0|gretap0|erspan0) continue ;; esac
+    st=$(cat "/sys/class/net/$n/operstate" 2>/dev/null || echo unknown)
+    if [ "$st" != up ] && [ "$st" != unknown ]; then
+      ip link set dev "$n" up >/dev/null 2>&1 || true
+      log "[port] 桥成员 $n 原 operstate=$st，已幂等拉起（第二口不通兜底）"
+    fi
+    # 5.4 的 bridge sysfs：state 3 = forwarding；0/1/2 = disabled/listening/learning
+    bs=$(cat "$q/state" 2>/dev/null || echo '')
+    [ "$bs" = 3 ] || { ip link set dev "$n" up >/dev/null 2>&1 || true; }
+  done
+}
+
 # ★ r29.64r：无线 VAP 入桥自愈（纯二层，零新增常驻 / 零新增文件 / 零驱动触碰）
 #   实机串口：刷完首启 wlan0/wlan1 都 Created a NSS virtual interface 并进 br-lan；
 #   重启后两个 VAP netdev 仍在，但 state DOWN、没有 master（netifd 按收敛后的
@@ -261,6 +283,7 @@ snoop_once
 dhcp_fallback || true        # ★ r29.64r：无 DHCP 时开机即有 172.10.10.241 回落
 wlan_bridge_heal || true     # ★ r29.64r：首启就把已建但未入桥的 VAP 挂回 br-lan
 lan4_check || true            # ★ r29.65g：四口全通首轮兜底（纯二层）
+port_link_heal || true        # ★ r29.65bd：首轮也巡检一次桥成员
 wifi_led_rebind || true       # ★ r29.65am：首轮也重绑一次流量灯（VAP 晚建由 60s 巡检补）
 # ★ r29.64s：实机串口 VAP 常在开机 39s 才 Created a NSS virtual interface，
 #   首轮 0s 巡检会扑空；补 10/20/30s 三次快速复查，把自愈空窗从 60s 缩到 10s。
@@ -272,6 +295,7 @@ while :; do
   T=$((T+1))
   dhcp_fallback
   wlan_bridge_heal           # ★ r29.64r：每 60s 幂等巡检，VAP 掉了就挂回桥
+  port_link_heal             # ★ r29.65bd：每 60s 幂等巡检桥成员链路（第二口不通兜底）
   wifi_led_rebind            # ★ r29.65am：VAP 重建后把流量灯重绑到无线（零 reload）
   lan4_check                 # ★ r29.65g：每 60s 幂等巡检 eth0 在桥（已入桥零动作）
   [ $((T % 2))  = 0 ] && { wds_once; snoop_once; }   # 120s（低内存档）

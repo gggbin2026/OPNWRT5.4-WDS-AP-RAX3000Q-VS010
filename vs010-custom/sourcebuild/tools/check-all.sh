@@ -21,4 +21,6 @@ python3 tools/verify-channel-auto.py         || { echo "🔴 P 组（AP/WDS 信�
 python3 tools/verify-wds-follow.py           || { echo "🔴 Q 组（WDS 跟随主端信道）未过"; exit 1; }
 # ★ r29.65bc · R 组：WIFI 名字手动改能保存 / 独立双频即时生效 / 开机不回退
 python3 tools/verify-ssid-save.py            || { echo "🔴 R 组（SSID 手动修改保存）未过"; exit 1; }
+# ★ r29.65bd · S 组：开机红灯 / 无线起+AX / 第二口 / 设置页裸页
+python3 tools/verify-boot-fix.py             || { echo "🔴 S 组（实机五症修复）未过"; exit 1; }
 echo "══ 迁移后完整性核验完成：配置 / 界面 / 主题 / 设置 / DTS / ART / BDF / K·L 组 全在 ══"

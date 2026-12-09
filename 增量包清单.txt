@@ -1,51 +1,26 @@
-# VS010-5.4 r29.65bc 增量包文件清单
+# VS010-5.4 r29.65bd 增量包文件清单
+# 基线：线上 main 43b5304（2026-12-09 13:34:05）
+# 新增 2 / 修改 18
 
-| 动作 | 路径 | 字节 |
-|---|---|---|
-| 修改 | `.github/workflows/vs010-build.yml` | 93674 |
-| 修改 | `MANIFEST.sha256` | 5655 |
-| 修改 | `README-VS010.md` | 111832 |
-| 修改 | `README.md` | 51611 |
-| 修改 | `README_EN.md` | 35250 |
-| 新增 | `VS010-5.4-r29.65ax-发射功率28dBm与不回退.md` | 7448 |
-| 新增 | `VS010-5.4-r29.65ax-配置设置界面清单.md` | 24622 |
-| 新增 | `VS010-5.4-r29.65ay-仓库体检报告.md` | 8780 |
-| 新增 | `VS010-5.4-r29.65az-无限重启差异核验报告.md` | 8815 |
-| 新增 | `VS010-5.4-r29.65ba-AP-WDS信道自动对账单.md` | 6218 |
-| 新增 | `VS010-5.4-r29.65bb-WDS自动跟随主端信道对账单.md` | 5906 |
-| 新增 | `VS010-5.4-r29.65bc-上传核查与SSID保存对账单.md` | 6599 |
-| 修改 | `VS010-54-需求配置界面基准清单.md` | 31111 |
-| 修改 | `VS010-定制总日志.md` | 105005 |
-| 修改 | `VS010-迁移说明.md` | 39926 |
-| 修改 | `vs010-custom/VS010-5.4-修复日志.md` | 329505 |
-| 修改 | `vs010-custom/demo/ap.html` | 93054 |
-| 修改 | `vs010-custom/demo/bridge.html` | 94917 |
-| 修改 | `vs010-custom/demo/site/ap/index.html` | 93054 |
-| 修改 | `vs010-custom/demo/site/bridge/index.html` | 94917 |
-| 修改 | `vs010-custom/demo/site/index.html` | 4438 |
-| 修改 | `vs010-custom/demo/ubnt-预览.html` | 22706 |
-| 修改 | `vs010-custom/sourcebuild/MIGRATION-CONTRACT.json` | 59861 |
-| 修改 | `vs010-custom/sourcebuild/files/etc/init.d/vs010-mode` | 56195 |
-| 修改 | `vs010-custom/sourcebuild/files/usr/lib/lua/luci/controller/admin/vs010_setup.lua` | 7253 |
-| 修改 | `vs010-custom/sourcebuild/files/usr/sbin/vs010-apply-config` | 29912 |
-| 修改 | `vs010-custom/sourcebuild/files/usr/sbin/vs010-tick` | 15263 |
-| 修改 | `vs010-custom/sourcebuild/files/usr/sbin/vs010-wds-pair` | 18031 |
-| 修改 | `vs010-custom/sourcebuild/files/www/cgi-bin/apstatus` | 21153 |
-| 修改 | `vs010-custom/sourcebuild/files/www/cgi-bin/bridge` | 39857 |
-| 修改 | `vs010-custom/sourcebuild/files/www/cgi-bin/vs010` | 4455 |
-| 修改 | `vs010-custom/sourcebuild/files/www/ubnt/index.html` | 24025 |
-| 修改 | `vs010-custom/sourcebuild/files/www/vs010-setup.js` | 41975 |
-| 新增 | `vs010-custom/sourcebuild/tools/_channel_auto_stub.sh` | 1221 |
-| 修改 | `vs010-custom/sourcebuild/tools/check-all.sh` | 2191 |
-| 新增 | `vs010-custom/sourcebuild/tools/verify-channel-auto.py` | 7123 |
-| 修改 | `vs010-custom/sourcebuild/tools/verify-k-guarantee.py` | 10985 |
-| 修改 | `vs010-custom/sourcebuild/tools/verify-per-board-default.py` | 7244 |
-| 新增 | `vs010-custom/sourcebuild/tools/verify-ssid-save.py` | 8144 |
-| 新增 | `vs010-custom/sourcebuild/tools/verify-txpower.py` | 11049 |
-| 新增 | `vs010-custom/sourcebuild/tools/verify-wds-follow.py` | 8677 |
-| 修改 | `vs010-custom/sourcebuild/tools/verify.sh` | 775420 |
-| 修改 | `vs010-custom/sourcebuild/tools/vs010-bdf-check` | 5264 |
-| 修改 | `增量包说明.md` | 1250 |
+# 说明：线上另有多余的历史/上游文件，不影响编译，无需删除。
 
-🔴 增量包不能删文件：请手动删除仓库根残留的 `VS010-5.4-r29.65at-串口日志判读.md` / `VS010-5.4-r29.65at-配置设置界面清单.md`。
-
+A  VS010-5.4-r29.65bd-实机五症修复对账单.md
+A  vs010-custom/sourcebuild/tools/verify-boot-fix.py
+M  vs010-custom/sourcebuild/MIGRATION-CONTRACT.json
+M  vs010-custom/sourcebuild/files/etc/init.d/vs010-wifi-bringup
+M  vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_ap.htm
+M  vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_bridge.htm
+M  vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_console.htm
+M  vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_ports.htm
+M  vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_role.htm
+M  vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_setup.htm
+M  vs010-custom/sourcebuild/files/usr/sbin/vs010-led-apply
+M  vs010-custom/sourcebuild/files/usr/sbin/vs010-tick
+M  vs010-custom/sourcebuild/files/www/index.html
+M  vs010-custom/sourcebuild/files/www/ubnt/index.html
+M  vs010-custom/sourcebuild/files/www/vs010-setup.js
+M  vs010-custom/sourcebuild/files/www/vs010-ubnt-skin.js
+M  vs010-custom/sourcebuild/tools/check-all.sh
+M  vs010-custom/sourcebuild/tools/strip-protocols.sh
+M  vs010-custom/sourcebuild/variant/portal.html
+M  增量包说明.md

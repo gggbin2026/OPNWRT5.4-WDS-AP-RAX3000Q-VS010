@@ -1,26 +1,15 @@
-# VS010-5.4 r29.65bd 增量包文件清单
-# 基线：线上 main 43b5304（2026-12-09 13:34:05）
-# 新增 2 / 修改 18
+# VS010-5.4 r29.65bg 增量包文件清单
+# 基线：线上 main 63c8b00
+# 🔴 纯新增 6 项（只读资产 + 对账单），现有文件零改动、默认编译产物不变
 
-# 说明：线上另有多余的历史/上游文件，不影响编译，无需删除。
+# 关键：Q6 2.7 固件要求 @493=5/3 且 body 16-bit XOR=0xffff（checksum 在 0xa）
+# 本包四份 BDF 同时满足两项；此前 hybrid/seam/partial 均因未重算 0xa 判负
 
-A  VS010-5.4-r29.65bd-实机五症修复对账单.md
-A  vs010-custom/sourcebuild/tools/verify-boot-fix.py
-M  vs010-custom/sourcebuild/MIGRATION-CONTRACT.json
-M  vs010-custom/sourcebuild/files/etc/init.d/vs010-wifi-bringup
-M  vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_ap.htm
-M  vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_bridge.htm
-M  vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_console.htm
-M  vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_ports.htm
-M  vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_role.htm
-M  vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_setup.htm
-M  vs010-custom/sourcebuild/files/usr/sbin/vs010-led-apply
-M  vs010-custom/sourcebuild/files/usr/sbin/vs010-tick
-M  vs010-custom/sourcebuild/files/www/index.html
-M  vs010-custom/sourcebuild/files/www/ubnt/index.html
-M  vs010-custom/sourcebuild/files/www/vs010-setup.js
-M  vs010-custom/sourcebuild/files/www/vs010-ubnt-skin.js
-M  vs010-custom/sourcebuild/tools/check-all.sh
-M  vs010-custom/sourcebuild/tools/strip-protocols.sh
-M  vs010-custom/sourcebuild/variant/portal.html
-M  增量包说明.md
+# ⚠ 尚未接进 workflow，需下一轮加默认 off 的可选输入 + TTL 实机 A/B
+
+A  vs010-custom/sourcebuild/tools/build-vs010-xorfix-power.py
+A  vs010-custom/reference/boards/vs010/xorfix-54-power/board-cucc_vs010.ipq5018.partial
+A  vs010-custom/reference/boards/vs010/xorfix-54-power/board-cucc_vs010.qcn6122.partial
+A  vs010-custom/reference/boards/vs010/xorfix-54-power/board-cucc_vs010.ipq5018.full
+A  vs010-custom/reference/boards/vs010/xorfix-54-power/board-cucc_vs010.qcn6122.full
+A  VS010-5.4-r29.65bg-wifi_fw线索核验与checksum修复对账单.md

@@ -1696,7 +1696,7 @@ PYSCAN11
 # 前端
 JS11=files/www/vs010-setup.js
 for K11 in 'id="f_scan"' 'id="scanList"' 'id="scanHint"' 'function doScan()' 'function pickScan(i)' \
-           "'scan=1'" "setVal('f_peer_ssid'" "setVal('f_peer_bssid'" "f_ch5g':'f_ch24g" \
+           "scan=1" "setVal('f_peer_ssid'" "setVal('f_peer_bssid'" "f_ch5g':'f_ch24g" \
            "r.checked=true" '频段自动跟随' '只读扫描'; do
   grep -Fq "$K11" "$JS11" || bad "前端缺 $K11"
 done
@@ -11809,6 +11809,62 @@ PY65AQ
 
 
 
+
+
+# ══════════════════════════ U 组 · r29.65bm 法规域 CN ══════════════════════════
+# 三方取证：Nwrt-2025-01-01 好固件（qcawifi_countrycode.txt「CN 156」）
+#          / 本仓 6.18 三份 etc/config/wireless（option country 'CN'）
+#          / nwrt/docs/修复日志 R78.1（country 空 → 5G iface disabled=1）
+# 5.4 定制层此前零处设置 → country 00(world) 钳 5G 到 20 dBm / DFS 不可用。
+U_MODE=files/etc/init.d/vs010-mode
+U_BR=files/etc/init.d/vs010-wifi-bringup
+grep -Fq 'wireless.$x.country=CN' "$U_MODE" \
+  && grep -Fq 'country=CN' "$U_MODE" \
+  && ok 'U1 vs010-mode 持久写 option country=CN' || bad 'U1 缺 country'
+grep -Fq 'wireless.$r.country=CN' "$U_BR" \
+  && grep -Fq 'iw reg set CN' "$U_BR" \
+  && ok 'U2 vs010-wifi-bringup phy 后窗口补 country + 下发 cfg80211 regd' || bad 'U2 缺 regd 同步'
+grep -Fq "default: 'false'" ../../.github/workflows/vs010-build.yml \
+  && ! grep -A6 'iw reg set CN' "$U_BR" | grep -Eq 'wifi reload|/etc/init.d/wifi|ubus call network reload' \
+  && ok 'U3 默认 BDF 档 false / 法规域修复零 reload 零重下发' || bad 'U3 安全面被破坏'
+python3 - <<'PYU'
+import pathlib,re,subprocess,tempfile
+src=pathlib.Path('files/etc/init.d/vs010-wifi-bringup').read_text()
+m=re.search(r'wifi_ax_ensure\(\)\{(.*?)\n\}',src,re.S)
+assert m,'抽不出 wifi_ax_ensure'
+body=m.group(1)
+t=pathlib.Path(tempfile.mkdtemp()); log=t/'calls.log'
+(t/'uci').write_text('''#!/bin/sh
+echo "uci $@" >> %(L)s
+case "$1" in
+  -q) case "$2" in
+        show) printf 'wireless.radio0=wifi-device\\nwireless.radio1=wifi-device\\n';;
+        get) case "$3" in
+               wireless.radio0.hwmode) echo 11ng;;
+               wireless.radio1.hwmode) echo 11na;;
+               *) echo '';;
+             esac;;
+        set|commit|delete) :;;
+      esac;;
+esac
+exit 0
+'''%{'L':str(log)})
+(t/'iw').write_text('#!/bin/sh\necho "iw $@" >> %s\nexit 0\n'%str(log))
+(t/'logger').write_text('#!/bin/sh\nexit 0\n')
+for f in ['uci','iw','logger']: (t/f).chmod(0o755)
+(t/'wireless').write_text('# mock\n')
+sh=t/'run.sh'
+sh.write_text('WCFG=%s\nPATH=%s:$PATH\n'%(str(t/'wireless'),str(t))+
+              'wifi_ax_ensure(){'+body+'\n}\nwifi_ax_ensure\n')
+subprocess.run(['sh',str(sh)],capture_output=True,text=True,timeout=30)
+c=log.read_text()
+assert 'uci -q set wireless.radio0.country=CN' in c,c
+assert 'uci -q set wireless.radio1.country=CN' in c,c
+assert 'iw reg set CN' in c,c
+assert 'wifi reload' not in c,c
+print('  U 组 mock 真跑：双 radio 写 country=CN / iw reg set CN / 零 reload ✅')
+PYU
+[ $? = 0 ] && ok 'U4 wifi_ax_ensure 真跑（双 radio 补 CN + regd 下发 + 零 reload）' || bad 'U4 真跑失败'
 
 [ "$F" = 0 ] && echo "RESULT: PASS —— 第 29.65aq 次（清单 J6 口令永久保存警示 / 8 处版本断言根治 / 默认口令安全提示 / Release 附件名 ASCII / 配置注入链路核查 / 出厂 AX 归一 / 四口三层保证 / 固件标识 / 界面单排 / 配置前移 / 实机四问 / #34 散件自愈 / Actions 只留 5 次 · 相对线上 1f355b1 累积含 r29.64q/r/s）：① 核查旧口径是半关：r25 只把非 5G radio 写 disabled=1，vs010-wds-pair converge 对 2.4G iface 仍「保留普通 AP 本地覆盖」→ uci 里 2.4G iface 仍 enabled；② converge 补齐：遍历所有 wifi-device 非 5G 一律 disabled=1 + 2.4G 分支清残留 wds 标记后 iface 一并 disabled=1，5G 仍只留一个 WDS 回程 VAP（HT160/11axa/4addr），其余同 radio iface 关掉；③ vs010-mode apply() WDS 分支补一段把所有非 5G iface 也 disabled=1，与 converge 双保险，AP 模式双频一字不动；④ 首启 scrub（STAMP_OK=0 收敛一次）+ 面板保存 apply-config→converge 两路径共用，wifi-bringup 跳过 disabled radio、safe-reload 仍零 reload，不删段避免闭源 qca-wifi VAP 索引错乱；⑤ WDS 文案统一「2.4G 已关闭（仅 5G 桥接）」：设置台 / 装配模板 WDS·AP 两套替换 / 4 个演示页 / wds-pair status / 自检断言全同步；⑥ 前情全保留：首启清 192.168.1.1 统一 .241/22、10/20/30s 无线自愈快速复查、6 红项修完、完整时区名 ✅ Asia/Shanghai（IANA）打勾、AP 出厂 dhcp / 服务端全关 / 双界面大写 MB/s 流量、r29.64n 发布页动态期望 / r29.64m 环境分流 / r29.64l 日志收敛；🟢 编译链零改动：workflow sha 781df06c8855 / 238 包 / BDF / DTS / 1:wan / manifest 63 项 / 内核 config / rc.d 全未动" \
              || echo "RESULT: FAIL"

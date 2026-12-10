@@ -264,8 +264,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/etc/init.d/vs010-mode",
-      "sha256": "831cf2e0008b2a73060220d94bac04f46462d6c3751523ee0e8fe0ae1cd7895b",
-      "bytes": 56195,
+      "sha256": "443ebd08a3931d2698e5e52c05c2f853e0f6a3f45860753c34913f374017411a",
+      "bytes": 56905,
       "group": "settings"
     },
     {
@@ -294,8 +294,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/etc/init.d/vs010-wifi-bringup",
-      "sha256": "46dddedfa7f2e64200119dd5baa7ec794d3fa805327bc7d90343394bf15e900c",
-      "bytes": 8421,
+      "sha256": "1735c978f7dc5b92e39215ff7dbb29c33dccf96936dc18e19717e25a9ad5614b",
+      "bytes": 9281,
       "group": "settings"
     },
     {
@@ -540,8 +540,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/cgi-bin/bridge",
-      "sha256": "904be45d368ceca1af16277eb3336de7739a9a65572c04826f6b8a4ba4050362",
-      "bytes": 40723,
+      "sha256": "ce56cd9922fa6cf98ba0d48c4767222262a5f829178f0647dcaad72a37251fa3",
+      "bytes": 40727,
       "group": "ui"
     },
     {

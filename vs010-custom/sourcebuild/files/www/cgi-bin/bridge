@@ -31,7 +31,7 @@ case "${QUERY_STRING:-}" in *net=1*)
 esac
 
 # ★ r29.65bl：WDS 界面「搜索周边 WDS 主端」免登录只读扫描分支。
-#   旧 /scan 挂在 LuCI admin 树，未登录时前端按钮 disabled、端点被 sysauth
+#   旧 /scan 挂在 LuCI admin 树，未登录时前端按钮 disabled、端点被会话鉴权
 #   重定向到登录页返回 HTML → JSON.parse 失败 →「无法搜索 WIFI 信号」。
 #   本分支由 uhttpd 直接执行，零用户参数（只认 scan=1）、零写入、零 reload；
 #   保存/改配置仍只走 admin 树（需登录），安全面一字未放宽。

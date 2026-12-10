@@ -54,9 +54,20 @@ wifi_ax_ensure(){
     # txpower 空缺 → 按 user.cfg / 出厂 28 补齐（信号偏弱时至少不被驱动压到最小）
     tp=$(uci -q get "wireless.$r.txpower" 2>/dev/null)
     case "$tp" in ''|0) case "$TX" in auto) : ;; *) uci -q set "wireless.$r.txpower=$TX"; FIX=1 ;; esac ;; esac
+    # ★ r29.65bm：wifi-detect 重建 /etc/config/wireless 时会把 country 冲掉，
+    #   这里在「phy 已注册、netifd 尚未 up radio」的唯一窗口补回 CN（与 vs010-mode 同口径）。
+    [ "$(uci -q get "wireless.$r.country" 2>/dev/null)" = CN ] || {
+      uci -q set "wireless.$r.country=CN"; FIX=1; }
   done
   [ "$FIX" = 1 ] && uci -q commit wireless 2>/dev/null || true
-  logger -t vs010-wifi-bringup "r29.65bd AX 归一完成（fix=$FIX / phy 后窗口 / 零 reload）" 2>/dev/null || true
+  # 运行期同步 cfg80211 regd：phy 已注册，此窗口合法；失败也只记日志，绝不影响开机。
+  # 只改法规域，不碰 BDF / 不重下发 / 不 reload / 不 flap 桥。
+  if command -v iw >/dev/null 2>&1; then
+    iw reg set CN 2>/dev/null \
+      && logger -t vs010-wifi-bringup 'r29.65bm 法规域 CN 已下发（cfg80211 regd / 零 reload）' 2>/dev/null \
+      || logger -t vs010-wifi-bringup 'r29.65bm iw reg set CN 不可用（uci option country=CN 已在）' 2>/dev/null
+  fi
+  logger -t vs010-wifi-bringup "r29.65bd AX 归一完成（fix=$FIX / r29.65bm country=CN / phy 后窗口 / 零 reload）" 2>/dev/null || true
 }
 
 # ★ r29.65bd：判定「真的起来了」= 接口存在 + operstate up + 已挂 br-lan。

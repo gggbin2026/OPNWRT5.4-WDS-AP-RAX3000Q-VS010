@@ -95,6 +95,13 @@ apply_radio(){
     fi
     case "$TX" in auto) uci -q delete "wireless.$x.txpower" ;;
                  *) uci -q set "wireless.$x.txpower=$TX" ;; esac
+    # ★ r29.65bm：法规域 CN（持久 uci，开机 / 界面保存都生效）。
+    #   来源：Nwrt-2025-01-01 好固件 lib/wifi/qcawifi_countrycode.txt 第 45 行「CN 156」；
+    #   本仓 6.18 线三份 etc/config/wireless 全写 option country 'CN' + txpower 28；
+    #   本仓 nwrt/docs/修复日志 R78.1 实证「country 为空 → wifi-scripts 把 5G wifi-iface 置 disabled=1」。
+    #   5.4 定制层此前一处都没写 → country 00(world) 钳 5G 到 20 dBm / DFS 不可用。
+    #   只写 uci option，不碰 BDF、不 reload、不 flap 桥、零新增进程。
+    [ "$(uci -q get "wireless.$x.country" 2>/dev/null)" = CN ] || uci -q set "wireless.$x.country=CN"
   done
   for sec in $(uci show wireless 2>/dev/null \
               | sed -n 's/^wireless\.\([^.=]*\)=wifi-iface$/\1/p'); do
@@ -106,7 +113,7 @@ apply_radio(){
     uci -q set "wireless.$sec.db_timeout=$TOUT"
   done
   uci -q commit wireless 2>/dev/null || true
-  log "r27 射频联动：5G=$C5 / 2.4G=$C2 / htmode(5.8G)=$HT / ht24(2.4G)=$HT2 / txpower=$TX / wmm=$WMM / mu=$MU / weak=$WEAK/$TOUT"
+  log "r27 射频联动：5G=$C5 / 2.4G=$C2 / htmode(5.8G)=$HT / ht24(2.4G)=$HT2 / txpower=$TX / country=CN / wmm=$WMM / mu=$MU / weak=$WEAK/$TOUT"
 }
 apply_channels(){ apply_radio; }   # 兼容 r26 称呼
 uci(){ command uci "$@" 2>/dev/null; }   # 缺 uci 时静默，不刷屏

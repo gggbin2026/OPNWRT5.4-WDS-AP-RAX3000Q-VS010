@@ -456,7 +456,7 @@ $('btn-scan').onclick=async function(){
   var tip=$('scan-tip'), out=$('scan-out');
   tip.textContent='扫描中（约 2–5 秒，桥接可能短暂抖动）…'; out.innerHTML='';
   try{
-    var r=await fetch('/cgi-bin/luci/admin/nwrt/scan',{credentials:'same-origin',cache:'no-store'});
+    var r=await fetch('/cgi-bin/nwrt-state?scan=1',{credentials:'same-origin',cache:'no-store'});
     var o=JSON.parse(await r.text());
     if(!o.ok||!o.aps||!o.aps.length){tip.textContent=o.msg||'未搜到主端';return}
     var h='<table style="width:100%;font-size:12px;border-collapse:collapse">'

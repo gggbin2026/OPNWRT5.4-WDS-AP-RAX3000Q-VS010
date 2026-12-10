@@ -46,9 +46,9 @@ on:
         type: choice
         options: ['stable', 'official-3000d', 'official-all', 'ported-3000d-5.4']
       vs010_signal_bdf:
-        description: 'r29.65bj 默认 oem-vs010-5.4：VS010 专属功率表（好固件 rootfs 实证 slot）缝进 5.4 已验证容器，@493=5/3、body 16-bit XOR=0xffff 已重算；只动 VS010，3000Q / 3000D 零影响。false=一键回退 5.4 已验证共用档（与 63c8b00 逐字节一致）；-full=整段换表（A/B 对比用）'
+        description: '🔴 r29.65bk 实机判负订正：默认已回退 false。bj 的 oem-vs010-5.4 刷机后 5G(qcn6122) 报 Invalid regulatory domain detected / regd update -22 / failed register the radio with mac80211，wlan1 不存在，WDS 完全无法桥接；换功率表这条路在 5.4 Q6 上判负。false=5.4 已验证共用档（双 radio 全 up，与 63c8b00 逐字节一致）。下面两档仅留作取证，勿选'
         required: false
-        default: 'oem-vs010-5.4'
+        default: 'false'
         type: choice
         options: ['false', 'oem-vs010-5.4', 'oem-vs010-5.4-full']
 
@@ -1095,6 +1095,38 @@ jobs:
           开机绿灯由 DTS `led-boot` / `led-running` 全指绿灯保证，**与 BDF 档位无关，不丢失**。
           `per-board-5.4` 等三档保留为实验档，试刷 TTL 串口在手边、先抓重启前 30 行。
           刷后 `vs010-bdf-check` 看实际档位、BDF `@493` 与 LED 亮度。
+
+          ## 🔴 r29.65bk · 实机判负订正（默认已回退 `false`）
+
+          **上面 r29.65bj「默认已开启」段落作废。** 2026-12-10 19:50 批次实机 TTL 日志：
+          开机不重启、系统正常进 shell，但 `ath11k soc:wifi1@c000000`（qcn6122 / 5G）
+          在 `ath11k_mac_register` 阶段报
+
+          ```
+          Invalid regulatory domain detected (cfg80211 reg.c:4018 reg_get_max_bandwidth)
+          ath11k regd update failed: -22
+          failed register the radio with mac80211: -22
+          failed to create pdev core: -22
+          ```
+
+          → `ip a` 只有 wlan0（2.4G，且 NO-CARRIER DOWN），**wlan1 根本不存在**，WDS 桥接无从谈起。
+          逐项排除：容器头 / 前 1 KiB / `@493=5/3` / `XOR=0xffff` 全部合法、两路
+          `qmi caldata downloaded: type: 2` 成功、无 `phyrf_bdf` 断言 —— 唯一变化是
+          VS010 专属功率表段。**结论：5.4 的 2022 Q6 固件按整体一致性解析 CTL/regdomain 区，
+          换整段或只缝散点都会让 regulatory domain 非法**，不是 checksum 或单个字段能修的。
+
+          ✅ 本轮默认 = **`false`**：VS010 / RAX3000Q 回到 5.4 已验证共用档（双 radio 全 up、
+          开机绿、桥正常）；MR3000D-CI 仍走 `ported-3000d-5.4`。
+          `oem-vs010-5.4` / `-full` 保留为**只读取证档**，选中只会复现 5G 注册失败。
+
+          信号强度在 5.4 开源 ath11k 上**本轮不修**：先跑零风险先手
+          `iw reg get` → 若 `country 00` 则 `iw reg set CN`，再看 `iw dev wlan1 info` 的
+          实际 txpower（界面 28 dBm 是设定值，实际值受法规域与板级功率表钳制）。
+          想要 6.18 的信号水平须换内核，代价是可用内存从 ~182 MiB 掉到 54 MiB 且高级后台进不去，
+          与本仓库「5.4.164 / 低内存 / 不卡不死机」的原则冲突，故不切。
+
+          开机绿灯、三台各自 DTS、28 dBm 全档下拉、UBNT 三界面、默认密码提示、
+          只留 5 次编译、内核名 + 包名大小 —— **全部保留，不受本次回退影响**。
 
           ## 📶 r29.65bj · 本轮 VS010 信号档订正（默认已开启）
 

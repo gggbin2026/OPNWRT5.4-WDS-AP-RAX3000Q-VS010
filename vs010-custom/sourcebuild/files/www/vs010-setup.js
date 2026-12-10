@@ -278,8 +278,8 @@
     var two=['auto','1','2','3','4','5','6','7','8','9','10','11','12','13'];
       /* r29.11：扫描块插在 ② WDS 分组内（role=客户端时最有用，主端也可看周围） */
       var scanHtml='<div class="scanbar">'
-        +'<button type="button" class="ghost" id="f_scan"'+(AUTH?'':' disabled')+'>🔎 搜索周边 WDS 主端 SSID</button>'
-        +'<span class="hint" id="scanHint">点一下列出周围 SSID；选中后自动填桥接目标并跟随主端频段（5G 信道），密码手填。扫描约 2–5 秒。</span>'
+        +'<button type="button" class="ghost" id="f_scan">🔎 搜索周边 WDS 主端 SSID</button>'
+        +'<span class="hint" id="scanHint">只读扫描，无需登录；点一下列出周围 SSID，选用后自动填桥接目标并跟随主端频段（5G 信道），密码手填。保存设置仍需登录高级后台。扫描约 2–5 秒。</span>'
         +'</div><div class="scanlist" id="scanList"></div>';
     var h=CSS+'<div class="vsf">';
     h+=sysBar();
@@ -434,7 +434,8 @@
   }
 
     /* ── r29.11：搜索周边 WDS 主端 ──────────────────────────────────────
-       只读 GET /scan（admin 树，零参数）；未登录锁定。点「选用」→ 自动填
+       r29.65bl：只读 GET /cgi-bin/bridge?scan=1（免登录 CGI，零参数、零写入）。
+    旧口径挂在 admin 树且未登录锁定，WDS 只读界面根本扫不了。点「选用」→ 自动填
        peer_ssid / peer_bssid，并把 ch5g（或 ch24g）设成主端信道 —— WDS 必须同
        信道才能建 4addr 桥，后台 vs010-wds-pair 的 resolve_wds 会读 ch5g 落盘。 */
     function setVal(id,v){var e=document.getElementById(id);if(e)e.value=(v==null?'':v);}
@@ -442,14 +443,10 @@
       var list=document.getElementById('scanList'), hint=document.getElementById('scanHint');
       if(!list)return;
       list.style.display='block';
-      if(!AUTH){
-        list.innerHTML='<div class="empty">🔒 未登录：扫描已锁定。'
-          +'<a href="/cgi-bin/luci/" style="color:#8a4b00;font-weight:800">点此登录高级设置后台</a>'
-          +'后回到本页即可搜索。</div>';
-        return;
-      }
+      /* r29.65bl：扫描是纯只读动作，不再要求 LuCI 登录；
+         保存 / 修改配置仍走 admin 树，未登录无法落盘（安全面不变）。 */
       list.innerHTML='<div class="empty">🔎 正在扫描…（约 2–5 秒，桥接可能短暂抖动）</div>';
-      fetch(BASE+'/scan?_='+Date.now(),{credentials:'same-origin',cache:'no-store'})
+      fetch('/cgi-bin/bridge?scan=1&_='+Date.now(),{credentials:'same-origin',cache:'no-store'})
         .then(function(r){return r.text();})
         .then(function(t){
           var j={};try{j=JSON.parse(t);}catch(e){}

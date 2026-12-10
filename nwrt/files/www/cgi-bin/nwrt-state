@@ -25,6 +25,23 @@ case "${QUERY_STRING:-}" in
     exit 0 ;;
 esac
 
+# ★ r29.65bl：WDS 主界面「搜索周边 WDS 主端」免登录只读扫描分支。
+#   原 /cgi-bin/luci/admin/nwrt/scan 挂在 LuCI admin 树，未登录被重定向到登录页
+#   返回 HTML → 前端 JSON.parse 失败 →「无线搜索无法正常使用」。
+#   本分支由 uhttpd 直接执行，零用户参数（只认 scan=1）、零写入、零常驻；
+#   保存/改配置仍只走受 LuCI 会话保护的 /cgi-bin/luci/admin/nwrt/save。
+case "${QUERY_STRING:-}" in
+  *scan=1*)
+    printf 'Content-Type: application/json; charset=utf-8\r\n'
+    printf 'Cache-Control: no-store\r\n\r\n'
+    if [ -f /usr/sbin/nwrt-scan ]; then
+      /usr/sbin/nwrt-scan 2>/dev/null || printf '{"ok":0,"msg":"扫描脚本执行失败","aps":[]}\n'
+    else
+      printf '{"ok":0,"msg":"扫描脚本 /usr/sbin/nwrt-scan 不存在","aps":[]}\n'
+    fi
+    exit 0 ;;
+esac
+
 # ── 流量与时间戳（内建 read，零 fork）────────────────────────────────
 ts=''; [ -r /proc/uptime ] && read -r ts _ < /proc/uptime; [ -n "$ts" ] || ts=0
 rx=0; tx=0

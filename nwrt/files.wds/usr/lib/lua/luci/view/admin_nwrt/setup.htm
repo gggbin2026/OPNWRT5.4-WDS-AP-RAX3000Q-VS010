@@ -281,7 +281,7 @@
 /* ── R110 · 搜索主端 → 选用 → 自动带 peer_ssid / peer_bssid / ch5g / htmode ──
    与自研主界面同口径：扫描只读、密码手填、保存才落盘；当前是主端则自动切客户端。 */
 (function(){
-  var SCAN="<%=dsp.build_url('admin','nwrt','scan')%>";
+  var SCAN="/cgi-bin/nwrt-state?scan=1";
   var form=document.getElementById('nwForm');
   var btn=document.getElementById('nwScanBtn');
   var tip=document.getElementById('nwScanTip');

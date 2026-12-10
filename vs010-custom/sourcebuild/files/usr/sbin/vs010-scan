@@ -4,16 +4,18 @@
 # 🔴 只读：只做一次主动扫描，不写 UCI、不改无线、不 reload、不重启。
 #    调用方是 LuCI admin 树下的 vs010_setup/scan（未登录 403）。
 # 输出：{"ok":1,"iface":"ath1","tool":"iw","aps":[{ssid,bssid,freq,channel,band,signal,enc}]}
+# r29.65bl：多接口逐个尝试 + iwinfo 兜底；调用方为免登录 CGI /cgi-bin/bridge?scan=1（只读）
 #       失败给 {"ok":0,"msg":"..."}，前端如实显示，不伪造 SSID。
 # 保留调用方 PATH（LuCI/uhttpd 给定），只补齐系统路径；不覆盖以便工具探测可注入测试
 PATH="${PATH:-/usr/sbin:/usr/bin:/sbin:/bin}:/usr/sbin:/usr/bin:/sbin:/bin"; export PATH
 
 # 与 vs010-wds-pair 的 vap() 完全一致的探测顺序（QSDK: ath1/wifi1 是 5G VAP）
 iface(){
-  for i in ath1 wifi1 wlan1 ath0 wifi0 wlan0; do
-    [ -d "/sys/class/net/$i" ] && { printf '%s' "$i"; return; }
+  # r29.65bl：QSDK VAP 名（ath/wifi/wlan）+ 主线命名（phyN-staN/apN）全部纳入，
+  # 逐个尝试扫描，避免「接口存在但名字不认 / 该 VAP 不支持主动扫描」直接失败。
+  for i in ath1 wifi1 wlan1 phy1-sta0 phy1-ap0 ath0 wifi0 wlan0 phy0-sta0 phy0-ap0; do
+    [ -d "/sys/class/net/$i" ] && printf '%s\n' "$i"
   done
-  printf ''
 }
 
 # JSON 转义由 awk 解析器就地完成；本脚本不接收任何位置参数或 HTTP 输入。
@@ -79,25 +81,37 @@ scan_wlanconfig(){
   '
 }
 
-V=$(iface)
+# r29.65bl：多接口逐个尝试 + iwinfo 兜底；调用方为免登录 CGI /cgi-bin/bridge?scan=1（只读）。
+IFS='
+'
+TOOL=''; OUT=''; V=''
+for V in $(iface); do
+  [ -n "$V" ] || continue
+  if command -v iw >/dev/null 2>&1; then
+    RAW=$(timeout 8 iw dev "$V" scan 2>/dev/null)
+    if [ -n "$RAW" ]; then OUT=$(printf '%s\n' "$RAW" | scan_iw); TOOL='iw'; fi
+  fi
+  if [ -z "$OUT" ] && command -v iwinfo >/dev/null 2>&1; then
+    RAW=$(timeout 8 iwinfo "$V" scan 2>/dev/null)
+    if [ -n "$RAW" ]; then OUT=$(printf '%s\n' "$RAW" | scan_wlanconfig); TOOL='iwinfo'; fi
+  fi
+  if [ -z "$OUT" ] && command -v wlanconfig >/dev/null 2>&1; then
+    RAW=$(timeout 8 wlanconfig "$V" list scan 2>/dev/null)
+    if [ -n "$RAW" ]; then OUT=$(printf '%s\n' "$RAW" | scan_wlanconfig); TOOL='wlanconfig'; fi
+  fi
+  # 工具在但该接口搜不到任何 AP 时返回 "[]"，视为无结果，继续换下一个接口 / 工具
+  case "$OUT" in '[]') OUT=''; TOOL='' ;; esac
+  [ -n "$OUT" ] && break
+done
+IFS=' 	
+'
 if [ -z "$V" ]; then
   printf '{"ok":0,"msg":"未找到可用的无线接口（ath1/wifi1/wlan1…）；请确认 5G radio 已启动"}\n'
   exit 0
 fi
-
-OUT=''; TOOL=''
-if command -v iw >/dev/null 2>&1; then
-  RAW=$(timeout 8 iw dev "$V" scan 2>/dev/null)
-  if [ -n "$RAW" ]; then OUT=$(printf '%s\n' "$RAW" | scan_iw); TOOL='iw'; fi
-fi
-if [ -z "$OUT" ] && command -v wlanconfig >/dev/null 2>&1; then
-  RAW=$(timeout 8 wlanconfig "$V" list scan 2>/dev/null)
-  if [ -n "$RAW" ]; then OUT=$(printf '%s\n' "$RAW" | scan_wlanconfig); TOOL='wlanconfig'; fi
-fi
 if [ -z "$OUT" ]; then
-  printf '{"ok":0,"msg":"未找到 iw / wlanconfig 扫描工具，或扫描超时；可到高级设置后台用 SSH 执行 iw dev %s scan"}\n' "$V"
+  printf '{"ok":0,"msg":"未找到 iw / iwinfo / wlanconfig 扫描工具，或全部接口扫描超时；可到高级设置后台用 SSH 执行 iw dev %s scan"}\n' "$V"
   exit 0
 fi
-# 去重（同 SSID 多 BSSID 时保留全部，便于定向桥接；按信号排序交给前端）
 printf '{"ok":1,"iface":"%s","tool":"%s","aps":%s}\n' "$V" "$TOOL" "$OUT"
 exit 0

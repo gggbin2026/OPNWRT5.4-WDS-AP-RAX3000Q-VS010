@@ -486,8 +486,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/usr/sbin/vs010-scan",
-      "sha256": "b4e4bd640b204459ea4e56d611ccbae8f527268c62463e108d42908ceec7a228",
-      "bytes": 4701,
+      "sha256": "c1db73afd261af1d099a77434f7847ae799b77468a5184c003acbe9842d7b1b1",
+      "bytes": 5550,
       "group": "settings"
     },
     {
@@ -540,8 +540,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/cgi-bin/bridge",
-      "sha256": "12752a97d6a30aa5ab08f7d9fa4873685eb9b4ba14ece579ba1f946615f72c22",
-      "bytes": 39857,
+      "sha256": "904be45d368ceca1af16277eb3336de7739a9a65572c04826f6b8a4ba4050362",
+      "bytes": 40723,
       "group": "ui"
     },
     {
@@ -582,8 +582,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/vs010-setup.js",
-      "sha256": "92ec6ec986ec8cdc44ede1f906448e9e51331a3e5f27d729fc63ca5161695e23",
-      "bytes": 41982,
+      "sha256": "99a719167edf5b741b5bace3a46afa57d21343ec3772550948f75c6a2e425cc7",
+      "bytes": 42039,
       "group": "ui"
     },
     {
@@ -594,8 +594,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/vs010-ubnt.css",
-      "sha256": "e1470a33a1fd6f58dba460e59ec143d01c320dcdd3efccda23632b0d5e5084fb",
-      "bytes": 5666,
+      "sha256": "c77af801b16c644e50bc0eaa99d5f6b78826739c7c58cff48ec91454cee65bd9",
+      "bytes": 6776,
       "group": "ui"
     },
     {

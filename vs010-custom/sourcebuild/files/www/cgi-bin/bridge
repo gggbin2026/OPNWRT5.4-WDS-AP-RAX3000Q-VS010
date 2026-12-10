@@ -30,6 +30,22 @@ case "${QUERY_STRING:-}" in *net=1*)
   exit 0 ;;
 esac
 
+# ★ r29.65bl：WDS 界面「搜索周边 WDS 主端」免登录只读扫描分支。
+#   旧 /scan 挂在 LuCI admin 树，未登录时前端按钮 disabled、端点被 sysauth
+#   重定向到登录页返回 HTML → JSON.parse 失败 →「无法搜索 WIFI 信号」。
+#   本分支由 uhttpd 直接执行，零用户参数（只认 scan=1）、零写入、零 reload；
+#   保存/改配置仍只走 admin 树（需登录），安全面一字未放宽。
+case "${QUERY_STRING:-}" in *scan=1*)
+  printf 'Content-Type: application/json; charset=utf-8\r\n'
+  printf 'Cache-Control: no-store\r\n\r\n'
+  if [ -f /usr/sbin/vs010-scan ]; then
+    /usr/sbin/vs010-scan 2>/dev/null || printf '{"ok":0,"msg":"扫描脚本执行失败，请查看系统日志"}\n'
+  else
+    printf '{"ok":0,"msg":"扫描脚本 /usr/sbin/vs010-scan 不存在"}\n'
+  fi
+  exit 0 ;;
+esac
+
 # ── 第 44 次：双栈无线关联读取（开源 ath11k / 官方闭源 qca-wifi 通用）──
 # 官方 5.4.213 没有 /sys/class/ieee80211，VAP 常叫 ath0/ath1/wifi0/wifi1，
 # 用 wlanconfig / iwinfo 兜底；输出统一成 iw station dump 格式给下游解析。

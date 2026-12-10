@@ -1696,11 +1696,11 @@ PYSCAN11
 # 前端
 JS11=files/www/vs010-setup.js
 for K11 in 'id="f_scan"' 'id="scanList"' 'id="scanHint"' 'function doScan()' 'function pickScan(i)' \
-           "BASE+'/scan" "setVal('f_peer_ssid'" "setVal('f_peer_bssid'" "f_ch5g':'f_ch24g" \
-           "r.checked=true" '频段自动跟随' '扫描已锁定'; do
+           "'scan=1'" "setVal('f_peer_ssid'" "setVal('f_peer_bssid'" "f_ch5g':'f_ch24g" \
+           "r.checked=true" '频段自动跟随' '只读扫描'; do
   grep -Fq "$K11" "$JS11" || bad "前端缺 $K11"
 done
-ok '② WDS 分组有搜索按钮/结果表/选用联动/未登录锁定'
+ok '② WDS 分组有搜索按钮/结果表/选用联动/免登录只读扫描'
 grep -Fq 'btn.onclick=doScan' "$JS11" || grep -Fq 'sb.onclick=doScan' "$JS11" \
   && ok '扫描按钮已绑定事件' || bad '扫描按钮没绑事件'
 ! grep -Fq "vs010_setup/save" "$JS11" || true

@@ -79,3 +79,17 @@ body.ubnt-body{display:flex;align-items:flex-start;min-height:100vh;padding:0;ma
   .u-kv{font-size:11px} .u-kpi{font-size:11px;padding:3px 9px}
   .u-content{padding:12px}
 }
+
+
+/* ── r29.65bk · 画中画修复：/bridge/ /ap/ 两页恢复单层 ─────────────────
+   实机反馈：UBNT 注入器外壳(侧栏+顶栏+跳转条) 套在页面自带 header/footer 外面，
+   内嵌设置台里又有一层 .nav → 三层框架，观感"画中画"。
+   这里只用 CSS 收敛 u-* 容器：隐藏外壳、u-main/u-content 退为 display:contents，
+   让页面原生 .wrap 直接成为 body 布局项；不改任何 HTML/JS、不删原有 DOM。
+   /ubnt/ 概览页 body 没有 ubnt-body 类，其自带 UBNT 侧栏完全不受影响。
+   u-pwWarn 保留（默认口令安全提示仍是系统级要求）。 */
+body.ubnt-body{display:block !important;align-items:normal !important;min-height:0 !important;padding:18px !important;margin:0 !important}
+body.ubnt-body .u-side,body.ubnt-body .u-top,body.ubnt-body .u-jump{display:none !important}
+body.ubnt-body .u-main,body.ubnt-body .u-content{display:contents !important}
+body.ubnt-body #vs010-setup .nav{display:none !important}
+@media(max-width:900px){body.ubnt-body{padding:12px !important}}

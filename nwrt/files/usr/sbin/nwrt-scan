@@ -17,6 +17,10 @@ fi
 # awk 解析 iw scan 的真实字段：DS Parameter set: channel / * STA channel width /
 # VHT operation: channel width / HE operation（读不到就留空，前端不猜）
 RAW=$(timeout 8 iw dev "$IF" scan 2>/dev/null)
+# r29.65bl：部分 6.18 基线 VAP 上 iw scan 返回空，补 iwinfo 只读兜底（同一 awk 解析器）。
+if [ -z "$RAW" ] && command -v iwinfo >/dev/null 2>&1; then
+  RAW=$(timeout 8 iwinfo "$IF" scan 2>/dev/null)
+fi
 [ -n "$RAW" ] || {
   printf '{"ok":0,"iface":"%s","msg":"扫描无结果或超时（约 2–5 秒，桥接可能短暂抖动）","aps":[]}\n' "$(esc "$IF")"
   exit 0

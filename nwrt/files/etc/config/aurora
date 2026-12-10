@@ -1,5 +1,0 @@
-# R99 · 若上游 luci-theme-aurora 被编入，强制左手边竖排 sidebar 菜单。
-# 本仓 .config 默认不编 aurora（bootstrap 是底资源），此文件只是兜底。
-config theme 'theme'
-	option nav_type 'sidebar'
-	option toolbar_enabled '1'

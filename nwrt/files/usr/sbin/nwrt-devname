@@ -1,0 +1,61 @@
+#!/bin/sh
+# R76 · 设备名一次性计算（只读、零常驻、跑完即退）
+#   优先级：/etc/nwrt/hostname 覆盖文件 > user.cfg 里非 auto 的 hostname
+#           > AP：按 br-lan 实际 IPv4 末段生成 AP-<n>（DHCP 租约变了自动跟）
+#           > WDS：WDS-Z（主端）/ WDS-K（客户端）
+#   被 nwrt-apply-config / nwrt-apply-mode 的 set_devname() 调用，
+#   以及 /etc/hotplug.d/iface/90-nwrt-devname 在 lan ifup（拿到租约）时调用。
+#   绝不用 awk/sed/tr/cat/cut：全部 POSIX sh 内建 + 一次 ip 命令。
+out(){ printf '%s\n' "$1"; exit 0; }
+R=${NWRT_ROOT:-}
+CFG=$R/etc/nwrt/user.cfg
+# ① 用户显式覆盖
+if [ -s "$R/etc/nwrt/hostname" ]; then
+  read -r DN < "$R/etc/nwrt/hostname"
+  case "$DN" in ''|*[!A-Za-z0-9-]*) ;; *) out "$DN" ;; esac
+fi
+# ② 用户在界面里填的固定名
+DN=''
+if [ -r "$CFG" ]; then
+  while IFS= read -r L; do
+    case "$L" in hostname=*) DN=${L#hostname=} ;; esac
+  done < "$CFG"
+fi
+case "$DN" in ''|auto|*[!A-Za-z0-9-]*) DN='' ;; *) out "$DN" ;; esac
+# ③ 固件身份
+PROF=''
+[ -r "$R/etc/nwrt/profile" ] && read -r PROF < "$R/etc/nwrt/profile"
+if [ "$PROF" != ap ]; then
+  ROLE=''
+  [ -r "$R/etc/nwrt/role.applied" ] && read -r ROLE < "$R/etc/nwrt/role.applied"
+  [ -z "$ROLE" ] && { while IFS= read -r L; do case "$L" in role=*) ROLE=${L#role=} ;; esac; done < "$CFG"; }
+  case "$ROLE" in client) out 'WDS-K' ;; *) out 'WDS-Z' ;; esac
+fi
+# ④ AP：先取 br-lan 上真正的 IPv4（DHCP 拿到的优先，排除 169.254 链路本地）
+IP=''
+if command -v ip >/dev/null 2>&1; then
+  set -- $(ip -4 -o addr show dev br-lan 2>/dev/null)
+  while [ $# -gt 0 ]; do
+    if [ "$1" = inet ]; then
+      shift; a=${1%%/*}
+      case "$a" in 169.254.*|127.*) ;; *) IP=$a; break ;; esac
+    fi
+    shift
+  done
+fi
+# ⑤ 还没拿到租约 → 用手动静态值 / 出厂值兜底（至少 AP-241 可辨认）
+if [ -z "$IP" ]; then
+  [ -s "$R/etc/nwrt/ipaddr" ] && read -r IP < "$R/etc/nwrt/ipaddr"
+fi
+if [ -z "$IP" ]; then
+  while IFS= read -r L; do case "$L" in ip=*) IP=${L#ip=} ;; esac; done < "$CFG"
+fi
+case "$IP" in
+  *.*.*.*) LAST=${IP##*.} ;;
+  *)
+    MAC=''; [ -r /sys/class/net/br-lan/address ] && read -r MAC < /sys/class/net/br-lan/address
+    LAST=${MAC##*:}; LAST=${LAST#*:}   # 取 MAC 倒数第二段作兜底，绝不用 cut
+    ;;
+esac
+case "$LAST" in ''|*[!0-9A-Fa-f]*) LAST='auto' ;; esac
+out "AP-$LAST"

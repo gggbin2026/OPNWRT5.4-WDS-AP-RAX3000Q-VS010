@@ -1,0 +1,28 @@
+#!/bin/sh
+# R68 · 升级后「无线起不来」的用户主动恢复（结构兜底之外，不动固件身份）
+#   场景：WEB 升级没带回 /etc/config/wireless，apply-mode 只补了空结构，
+#         不擅自写 SSID/密码。此时跑本命令，从保留的 user.cfg 重放一次。
+#   🔴 只由用户/串口主动调用；开机脚本绝不自动调（否则破坏升级保持）。
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+echo "=== nwrt-wifi-recover · R68 升级后无线恢复 ==="
+P=$(cat /etc/nwrt/profile 2>/dev/null || echo '?')
+echo "[固件身份] profile=$P（只读，不会被本命令改）"
+echo "[role]     $(grep -m1 '^role=' /etc/nwrt/user.cfg 2>/dev/null || echo '?')  ← WEB 升级保留清单带回"
+echo ""
+echo "--- 恢复前 ---"
+echo "phy: $(ls -1 /sys/class/ieee80211 2>/dev/null | tr '\n' ' ')"
+iw dev 2>/dev/null | grep -E 'Interface|ssid|channel|type' | head -12 || echo '(iw 不可用，跳过)'
+echo "wifi-iface 数: $(uci show wireless 2>/dev/null | grep -c '=wifi-iface')"
+echo ""
+echo "[执行] 从 /etc/nwrt/user.cfg 重放一次（固定脚本，零参数）"
+/usr/sbin/nwrt-apply-config 2>&1 | tail -20 || true
+wifi reload >/dev/null 2>&1 || true
+echo ""
+echo "--- 恢复后 ---"
+echo "phy: $(ls -1 /sys/class/ieee80211 2>/dev/null | tr '\n' ' ')"
+iw dev 2>/dev/null | grep -E 'Interface|ssid|channel|type' | head -12 || echo '(iw 不可用，跳过)'
+echo "wifi-iface 数: $(uci show wireless 2>/dev/null | grep -c '=wifi-iface')"
+echo ""
+echo "若仍无 phy：① 确认刷的是 aarch64 64 位 U-Boot；② nwrt-wifi-check；"
+echo "③ dmesg | grep -iE 'ath11k|nss|caldata|board-2'；④ 贴 logread 到 Issue。"
+echo "⚠ 本命令会按 user.cfg 重写无线 UCI，别和 LuCI 原生无线页混着改。"

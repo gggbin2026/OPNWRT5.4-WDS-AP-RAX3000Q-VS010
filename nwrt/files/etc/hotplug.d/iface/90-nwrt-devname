@@ -1,0 +1,22 @@
+#!/bin/sh
+if [ -r /etc/nwrt/log.sh ]; then . /etc/nwrt/log.sh; else nwrt_qlog(){ :; }; fi
+# R76 · lan 接口状态变化时重算设备名（一次性、零常驻）
+#   AP 出厂 proto dhcp：刷完 netifd 拿到租约 → ifup → 这里把设备名
+#   从临时的 AP-241 改成 AP-<租约末段>，例如 172.10.10.105 → AP-105。
+#   多台 AP 在上级租约表里按名字一眼可分；手动静态模式也走同一套逻辑。
+#   WDS 固件由 nwrt-devname 自行返回 WDS-Z / WDS-K，不受影响。
+[ "$INTERFACE" = lan ] || exit 0
+case "$ACTION" in ifup|ifupdate) ;; *) exit 0 ;; esac
+# 不处理 ifdown：续租瞬间会短暂无地址，避免名字抖回 AP-241
+[ -x /usr/sbin/nwrt-devname ] || exit 0
+DN=$(/usr/sbin/nwrt-devname 2>/dev/null) || exit 0
+[ -n "$DN" ] || exit 0
+CUR=''
+[ -r /etc/nwrt/devname ] && read -r CUR < /etc/nwrt/devname
+[ "$DN" = "$CUR" ] && exit 0          # 没变就秒退，不写不刷日志
+printf '%s\n' "$DN" > /proc/sys/kernel/hostname 2>/dev/null || true
+printf '%s\n' "$DN" > /etc/nwrt/devname 2>/dev/null || true
+uci -q set system.@system[0].hostname="$DN" 2>/dev/null || true
+uci -q commit system 2>/dev/null || true
+nwrt_qlog nwrt-devname "R76 设备名=$DN（$ACTION）"
+exit 0

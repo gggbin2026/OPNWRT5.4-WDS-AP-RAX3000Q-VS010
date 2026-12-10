@@ -1,0 +1,65 @@
+#!/bin/sh /etc/rc.common
+# R78.4 日志分级：OK/INFO 默认静默，WARN/FAILED 照常（详见 /etc/nwrt/log.sh）
+if [ -r /etc/nwrt/log.sh ]; then . /etc/nwrt/log.sh; else nwrt_qlog(){ :; }; fi
+# R63 · 无线 phy 开机补加载（一次性 / 幂等 / 零常驻）
+#   上游 6.18 ipq50xx 把 ath11k 的 AUTOLOAD 条件在 nss-tools-dwmac 上：
+#   `/etc/init.d/nss` (S19) 在 NSS core 起来后负责 modprobe ath11k/ath11k_ahb。
+#   若那一环没跑（模块缺失 / 服务被精简 / wifi_offload 未开），本脚本在 S23
+#   检测 phy 为空时补一次，绝不重复加载（lsmod 已加载就跳过），避免 Q6 wedge。
+#   S23 排在 S24 nwrt-mode 之前：先有 phy，wifi config 才生成得了 radio。
+START=23
+USE_PROCD=0
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+ST=/etc/nwrt/wifi-status
+
+mod_exists(){ find /lib/modules -type f \( -name "$1.ko" -o -name "$1.ko.gz" \) 2>/dev/null | head -1; }
+phy_count(){ ls -1 /sys/class/ieee80211 2>/dev/null | wc -l; }
+load_mod(){
+  m=$1; shift
+  lsmod 2>/dev/null | grep -q "^${m//-/_}\|_$(printf '%s' "$m" | tr - _)\b" && return 0
+  ko=$(mod_exists "$m"); [ -n "$ko" ] || return 1
+  modprobe "$m" "$@" >/dev/null 2>&1 || insmod "$ko" "$@" >/dev/null 2>&1
+  lsmod 2>/dev/null | grep -q "$m"
+}
+
+boot() {
+  mkdir -p /etc/nwrt 2>/dev/null || true
+  N=$(phy_count)
+  if [ "$N" -gt 0 ]; then
+    printf 'OK nss-service: %s 个 phy，ath11k 已由 /etc/init.d/nss 正常加载\n' "$N" > "$ST"
+    nwrt_qlog nwrt-wifi "OK nss 服务已拉起 $N 个 phy，无需补加载"
+    return 0
+  fi
+  # 上游 nss 服务（S19）应先跑完；这里最多再等 5 秒，避免和它抢加载
+  i=0
+  while [ "$i" -lt 5 ] && [ "$(phy_count)" -eq 0 ]; do
+    lsmod 2>/dev/null | grep -q ath11k && break
+    sleep 1; i=$((i+1))
+  done
+  [ "$(phy_count)" -gt 0 ] && { printf 'OK nss-service(delayed)\n' > "$ST"; return 0; }
+
+  KO1=$(mod_exists ath11k); KO2=$(mod_exists ath11k_ahb)
+  if [ -z "$KO1" ] || [ -z "$KO2" ]; then
+    printf 'FAILED 模块文件缺失 ath11k=%s ath11k_ahb=%s\n' "${KO1:-无}" "${KO2:-无}" > "$ST"
+    logger -t nwrt-wifi "FAILED 模块文件缺失，编译期/出包产物体检应拦下（跑 nwrt-wifi-check）"
+    return 1
+  fi
+  # 参数对齐上游 ath.mk：服务会先 set nss_offload，再加载总线驱动
+  load_mod ath11k nss_offload=1 frame_mode=2 || true
+  load_mod ath11k_ahb || true
+  i=0
+  while [ "$i" -lt 15 ] && [ "$(phy_count)" -eq 0 ]; do sleep 1; i=$((i+1)); done
+  N=$(phy_count)
+  if [ "$N" -gt 0 ]; then
+    printf 'OK bringup: %s 个 phy（S23 补加载）\n' "$N" > "$ST"
+    nwrt_qlog nwrt-wifi "OK S23 补加载 ath11k/ath11k_ahb，phy=$N"
+    # 让 netifd 读到新 phy；S24 nwrt-mode 随后还会按模式改 wireless
+    wifi reload >/dev/null 2>&1 || true
+  else
+    printf 'FAILED 补加载后仍无 phy（看 dmesg | grep ath11k / nwrt-wifi-check）\n' > "$ST"
+    logger -t nwrt-wifi "FAILED 补加载后仍无 phy"
+    return 1
+  fi
+  return 0
+}
+start(){ boot; }

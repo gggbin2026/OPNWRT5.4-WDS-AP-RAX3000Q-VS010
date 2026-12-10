@@ -1,0 +1,106 @@
+#!/bin/sh
+# ==========================================================================
+# VS010-6.18-R104 · 运行态验收（不靠「文件在不在」）
+#   R99 翻车复盘：CI 全绿验的是源码字符串，实机动作层整条没跑却没人发现。
+#   本脚本逐项读运行态值；第一行打印 patch-rev，一眼分清刷的是哪一版。
+# ==========================================================================
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+P=''; [ -r /etc/nwrt/profile ] && read -r P < /etc/nwrt/profile
+REV=$(cat /etc/nwrt/patch-rev 2>/dev/null | tr -d '\r\n')
+ok=0; bad=0
+ck(){ if [ "$1" = 1 ]; then printf '  ✅ PASS  %s\n' "$2"; ok=$((ok+1));
+      else printf '  ❌ FAIL  %s\n' "$2"; bad=$((bad+1)); fi; }
+echo "===== R103 运行态验收 · profile=$P ====="
+if [ "$REV" = 'VS010-6.18-R104' ]; then
+  echo "  补丁版本: $REV ✅"
+else
+  echo "  🔴🔴 补丁版本: ${REV:-<无标记>}"
+  echo "     → 刷的不是 R103 产物！本次编译没吃到补丁（apply 未打 / 未 commit / 下载了旧 release）。"
+  echo "     打 VS010-6.18-R104-全包.zip 后 git add -A && commit && push 再 Run workflow 重编。"
+fi
+ck "$([ "$REV" = 'VS010-6.18-R104' ] && echo 1 || echo 0)" "产物含 R103 版本标记"
+
+# [1] 根入口：IP 直达自研 WDS/AP 界面（真发 HTTP）
+I=$(uci -q get uhttpd.main.index_page 2>/dev/null)
+ck "$([ "$I" = index.html ] && echo 1 || echo 0)" "uhttpd.main.index_page=$I（应 index.html）"
+H=$(wget -q -O- --timeout=4 http://127.0.0.1/ 2>/dev/null | head -c 4000)
+ck "$(printf '%s' "$H" | grep -q 'R103-UBNT' && echo 1 || echo 0)" "根路径 HTTP 返回自研深色界面（不是原生 LuCI）"
+ck "$(printf '%s' "$H" | grep -q 'f-ht24' && echo 1 || echo 0)" "界面含 2.4G 频宽设置（AP 可设 HE20/HE40）"
+ck "$(printf '%s' "$H" | grep -q '倚频' && echo 0 || echo 1)" "2.4G 标签无乱码实体（R103 的 倚频 已修）"
+ck "$(printf '%s' "$H" | grep -q "content=\\\"$P\\\"" && echo 1 || echo 0)" "开机默认界面烤死为 $P（profile meta，CGI 挂了也对）"
+ck "$([ "$(cat /etc/nwrt/profile 2>/dev/null)" = "$P" ] && echo 1 || echo 0)" "/etc/nwrt/profile=$P（固件身份）"
+ck "$([ -f /www/index.html ] && printf '%s' "$H" | grep -q 'class=\"side\"' && echo 1 || echo 0)" "仿 UBNT 左侧竖排菜单按钮在"
+
+# [2] 主题
+C=$(grep -l 'R103-UBNT\|R99-UBNT' /www/luci-static/ubnt/*.css /www/luci-static/bootstrap/cascade.css 2>/dev/null | wc -l)
+ck "$([ "$C" -ge 1 ] && echo 1 || echo 0)" "UBNT 深色 CSS 实际生效文件 $C 个"
+ck "$([ "$(uci -q get luci.main.mediaurlbase 2>/dev/null)" = /luci-static/ubnt ] && echo 1 || echo 0)" "主题 mediaurlbase=/luci-static/ubnt"
+
+# [3] 无线：运行态 UCI + 真实接口
+C5=$(uci -q get wireless.radio1.channel 2>/dev/null); H5=$(uci -q get wireless.radio1.htmode 2>/dev/null)
+T5=$(uci -q get wireless.radio1.txpower 2>/dev/null); D5=$(uci -q get wireless.radio1.disabled 2>/dev/null)
+S5=$(uci -q get wireless.default_radio1.ssid 2>/dev/null)
+ck "$([ "$C5" = auto ] && [ "$H5" = HE160 ] && [ "$T5" = 28 ] && [ "$D5" = 0 ] && echo 1 || echo 0)" \
+   "5G=$C5/$H5/${T5}dBm disabled=$D5 ssid=$S5（应 auto/HE160/28/0/WDS-Z|AP-WIFI）"
+D2=$(uci -q get wireless.radio0.disabled 2>/dev/null)
+case "$P" in wds) WANT=1 ;; *) WANT=0 ;; esac
+ck "$([ "$D2" = "$WANT" ] && echo 1 || echo 0)" "2.4G disabled=$D2（WDS 应 1 / AP 应 0）"
+NP=$(ls -1 /sys/class/ieee80211 2>/dev/null | wc -l)
+ck "$([ "$NP" -ge 2 ] && echo 1 || echo 0)" "phy 数=$NP（NSS 起来后应 2）"
+ck "$(ip -o link 2>/dev/null | grep -qE 'phy[01]-(ap|sta)' && echo 1 || echo 0)" "无线 netdev 接口已起"
+
+# [4] NTP / 完整时区 / 24h
+ck "$([ "$(uci -q get system.ntp.enabled 2>/dev/null)" = 1 ] && echo 1 || echo 0)" "NTP 客户端 enabled=1"
+ck "$([ "$(uci -q get system.@system[0].zonename 2>/dev/null)" = 'Asia/Shanghai' ] && echo 1 || echo 0)" "完整时区名 Asia/Shanghai"
+ck "$([ -f /usr/share/zoneinfo/Asia/Shanghai ] && echo 1 || echo 0)" "zoneinfo 包真在镜像（LuCI 下拉能列完整名）"
+ck "$(grep -rqE 'R103-24H|hour12.*false|timeFormat.*24' /www /usr/lib/lua 2>/dev/null && echo 1 || echo 0)" "24 小时制已下发"
+
+# [5] IPv6 委派 / 管理地址
+IP=$(ip -4 -o addr show dev br-lan 2>/dev/null | sed -n 's/.*inet \([0-9.]*\/[0-9]*\).*/\1/p' | head -1)
+ck "$(case "$IP" in ''|169.254.*) echo 0 ;; *) echo 1 ;; esac)" "管理地址 br-lan=$IP"
+ck "$([ "$(uci -q get network.lan.delegate 2>/dev/null)" = 0 ] && [ "$(uci -q get dhcp.lan.dhcpv6 2>/dev/null)" = disabled ] && echo 1 || echo 0)" "IPv6 前缀委派已关"
+
+# [5.5] R103 · 静态无线基线（编译期烤进 squashfs，不靠开机动作层）
+WCFG=/etc/config/wireless
+ck "$([ -s "$WCFG" ] && echo 1 || echo 0)" "静态 /etc/config/wireless 在（编译期固化）"
+ck "$(grep -q "option htmode 'HE160'" $WCFG 2>/dev/null && grep -q "option channel 'auto'" $WCFG 2>/dev/null && grep -q "option txpower '28'" $WCFG 2>/dev/null && echo 1 || echo 0)" "出厂无线 自动信道/HE160/HE40/28dBm 静态固化"
+ck "$(grep -q "option ssid 'OpenWrt'" $WCFG 2>/dev/null && echo 0 || echo 1)" "出厂 SSID 不再是 OpenWrt"
+LNK=$(ls -1 /etc/rc.d/S* 2>/dev/null | wc -l)
+ck "$([ "$LNK" -ge 14 ] && echo 1 || echo 0)" "rc.d 链接 $LNK 条（>=14 动作层才完整；R99 实机只有 8）"
+# [5.6] R103 · AP 不开 DHCP 服务端 / 无固定 IP / 默认有 241
+ck "$([ "$(uci -q get dhcp.lan.ignore 2>/dev/null)" = 1 ] && echo 1 || echo 0)" "本机 DHCP 服务端 ignore=1（恒关）"
+ck "$(/etc/init.d/dnsmasq enabled 2>/dev/null && echo 0 || echo 1)" "dnsmasq 已 disable（不是只在配置里关）"
+ck "$(/etc/init.d/odhcpd enabled 2>/dev/null && echo 0 || echo 1)" "odhcpd 已 disable"
+LP=$(uci -q get network.lan.proto 2>/dev/null)
+if [ "$P" = ap ]; then
+  ck "$([ "$LP" = dhcp ] && echo 1 || echo 0)" "AP LAN=DHCP 客户端（proto=$LP）"
+  ck "$(uci -q get network.lan.ipaddr 2>/dev/null | grep -q . && echo 0 || echo 1)" "AP 未写死固定 IP"
+  ck "$(grep -q 'FBIP=172.10.10.241' /usr/sbin/nwrt-ap-fallback 2>/dev/null && echo 1 || echo 0)" "AP 无 DHCP 回落常量 .241/22 在"
+  ck "$([ -e /etc/rc.d/S28nwrt-ap-fallback ] && echo 1 || echo 0)" "S28 即时回落自启链接在"
+else
+  ck "$([ "$LP" = static ] && [ "$(uci -q get network.lan.ipaddr 2>/dev/null)" = 172.10.10.241 ] && echo 1 || echo 0)" "WDS 静态 172.10.10.241/22"
+fi
+
+# [6] LED：DTS 真进固件 + 实机颜色 + WiFi 收发黄绿交替
+A=$(cat /proc/device-tree/aliases/led-running 2>/dev/null | tr -d '\000')
+ck "$(case "$A" in *status*) echo 1 ;; *) echo 0 ;; esac)" "DTS led-running → $A（应含 status=绿；含 power 则是旧 DTS→红灯）"
+ck "$([ -x /etc/init.d/nwrt-led-color ] && [ -e /etc/rc.d/S98nwrt-led-color ] && echo 1 || echo 0)" "S98 唯一写手链接在"
+ck "$(grep -q 'LED_GREEN_PS=0,1' /etc/nwrt/led.conf 2>/dev/null && grep -q 'LED_AMBER_PS=1,1' /etc/nwrt/led.conf 2>/dev/null && echo 1 || echo 0)" "实机认色真值 0,1绿 / 1,1红黄 已固化"
+# [6.5] R103 · WiFi 有数据就 LED 闪烁（运行态）
+LM=$(grep -m1 '^LED_TRAFFIC_MODE=' /etc/nwrt/led.conf 2>/dev/null | cut -d= -f2-)
+ck "$([ "$LM" = alternate ] && echo 1 || echo 0)" "LED 流量模式=$LM（alternate=有数据绿↔红黄闪烁 / 空闲绿常亮）"
+ck "$(grep -q 'rescan' /usr/sbin/nwrt-led-traffic 2>/dev/null && echo 1 || echo 0)" "守护多源聚合 + 无线 VAP 晚到自动重扫"
+ck "$(grep -q 'LED_TRAFFIC_HOLD=3' /etc/nwrt/led.conf 2>/dev/null && echo 1 || echo 0)" "有数据至少连闪 3 拍（稀疏计数也看得见）"
+LS=$(cat /etc/nwrt/.r102-led-state 2>/dev/null)
+ck "$(printf '%s' "$LS" | grep -q 'alternate' && echo 1 || echo 0)" "S98 已按 alternate 起守护：$LS"
+TM=$(grep -m1 '^LED_TRAFFIC_MODE=' /etc/nwrt/led.conf 2>/dev/null | cut -d= -f2-)
+ck "$(case "$TM" in alternate|netdev) echo 1 ;; *) echo 0 ;; esac)" "WiFi 收发闪烁模式=$TM（alternate=黄绿交替 / netdev=零常驻）"
+# 固件版本识别 / LED 实况 / nwrt-led-set cycle 指引（换板或换批次时重跑认色）
+echo "  LED 实况: $(/etc/init.d/nwrt-led-color status 2>/dev/null | tr '\n' ' ' | head -c 420)"
+
+echo "===== RESULT: PASS $ok / FAIL $bad ====="
+[ "$REV" = 'VS010-6.18-R104' ] || echo "  🔴 先解决版本标记：当前固件不含 R103 补丁，下面其它 FAIL 都只是连带现象。"
+echo "  换板/换批次认色：nwrt-led-set cycle → nwrt-led-set combo 0,1"
+echo "  详见 nwrt/docs/LED行为.md 与包内 README.md"
+[ "$bad" = 0 ] || exit 1
+exit 0

@@ -1,0 +1,28 @@
+#!/bin/sh /etc/rc.common
+if [ -r /etc/nwrt/log.sh ]; then . /etc/nwrt/log.sh; else nwrt_qlog(){ :; }; fi
+# R68 · START=24：开机按只读 /etc/nwrt/profile 重放（薄壳，核心在 nwrt-apply-mode）
+#   🔴 分固件后没有「模式切换」入口，EXTRA_COMMANDS=switch 已删。
+#   🔴 R68 升级保持：.configured 命中（WEB 升级保留清单带回）时【完全不重写配置】，
+#      apply-mode 内部 KEEP=1 只补结构 + 频段总闸 + 出厂名兜底，配置一字不动。
+#   ★ R78.14：修正「首启配置没注入」——旧版先调 apply-mode（它已写 .configured），
+#      再判 [ ! -f .configured ] → 永远为假 → nwrt-apply-config 首启从不执行；
+#      而 apply-mode 当时硬编码 auto/HE160，user.cfg 的 auto/HE160/HE40 全没进 UCI。
+#      现在 user.cfg 精细参数由 apply-mode 的 KEEP=0 分支一次性全量下发，
+#      S24 只调一次，绝不二次调用（/usr/sbin/nwrt-apply-config 内部又会回调
+#      apply-mode，重复写 wireless 正是 5.4 老仓「注入两次」的同类根因）。
+START=24
+USE_PROCD=0
+start() {
+  FIRST=0
+  if [ ! -f /etc/nwrt/.configured ] && [ -r /etc/nwrt/user.cfg ]; then
+    FIRST=1
+  fi
+  [ -x /usr/sbin/nwrt-apply-mode ] && /usr/sbin/nwrt-apply-mode boot
+  if [ "$FIRST" = 1 ]; then
+    nwrt_qlog nwrt-mode "R78.14 首启：user.cfg 精细参数已由 apply-mode 一次性全量注入（不再二次调用）"
+  else
+    nwrt_qlog nwrt-mode "R68 升级保持：.configured 命中，跳过 apply-config（配置一字不动）"
+  fi
+  # R78.14 开机可读自检：写 /etc/nwrt/boot-report + 一行 WARN 摘要（quiet 也可见）
+  [ -x /usr/sbin/nwrt-boot-check ] && /usr/sbin/nwrt-boot-check
+}

@@ -1,0 +1,135 @@
+#!/bin/sh /etc/rc.common
+# R78.4 日志分级：OK/INFO 默认静默，WARN/FAILED 照常（详见 /etc/nwrt/log.sh）
+if [ -r /etc/nwrt/log.sh ]; then . /etc/nwrt/log.sh; else nwrt_qlog(){ :; }; fi
+# START=18：重建 named main + UBNT 主题 + 按实际目录生成主题下拉 + 清缓存（防 427 / 白屏）
+# R69 起：ubnt/cascade.css 是纯全站主题皮肤（登录页专属段已删）。
+# R63 起：ubnt/cascade.css 自带完整深色样式（@import bootstrap 只作增强）。
+#    覆盖层存在就【无条件】设 mediaurlbase=/luci-static/ubnt —— 不再要求
+#    bootstrap/cascade.css 同时存在、也不再删 mediaurlbase（旧版这两条会让
+#    6.18 ucode 登录页 sysauth.ut 回落到原生 OpenWrt 白底）。
+#    覆盖层真丢了才回退到实际存在的官方目录，绝不指向空气。
+START=18
+USE_PROCD=0
+
+# R109 · UBNT 主题修复（对齐 5.4 老仓 OPNWRT5.4-WDS-AP-RAX3000Q-VS010）
+#   5.4 能进后台、UBNT 皮不丢的原因（实拉老仓逐文件核对）：
+#     · 编译期把整套 view/themes/vs010-ubnt/ + /luci-static/vs010-ubnt/ 复制好，
+#       主题【自带 header.htm】，mediaurlbase 一指就命中，不遍历别的主题。
+#     · vs010-luci-fix 只做 uci 设置 / 清缓存 / 关 HTTPS 重定向，绝不 sed 改任何模板。
+#     · sysauth.htm 是纯 HTML 零模板标签，避开模板变量缺失导致的 500。
+#   6.18 是 ucode LuCI，主题模板是受保护的 *.ut。旧逻辑用 sed 往
+#     /usr/share/ucode/luci/template/themes/*/header.ut 注入 <link>/<script>
+#     → 模板结构损坏 → "Unable to render any theme header template"。
+#   现在：① 从 /rom 原样恢复被旧固件改坏的模板（overlay 遮蔽也修）
+#         ② 原样复制整套到 themes/ubnt/（UBNT 主题自带 header）
+#         ③ *.ut 一律不注入，只对 Lua *.htm 生效
+#         ④ 缺证书关 HTTPS 重定向 + resourcebase 兜底（5.4 同款）
+#         ⑤ 清 ucode 模板编译缓存
+restore_ucode_templates(){
+  TD=/usr/share/ucode/luci/template/themes
+  [ -d "/rom$TD" ] || return 0
+  for d in "/rom$TD"/*; do
+    [ -d "$d" ] || continue
+    t=${d##*/}
+    for f in "$d"/*.ut; do
+      [ -f "$f" ] || continue
+      b=${f##*/}
+      mkdir -p "$TD/$t" 2>/dev/null || true
+      cp -f "$f" "$TD/$t/$b" 2>/dev/null || true
+    done
+  done
+}
+ensure_ubnt_theme(){
+  TD=/usr/share/ucode/luci/template/themes
+  [ -f "$TD/ubnt/header.ut" ] && return 0
+  for d in "/rom$TD"/* "$TD"/*; do
+    [ -f "$d/header.ut" ] || continue
+    mkdir -p "$TD/ubnt" 2>/dev/null || true
+    cp -a "$d"/. "$TD/ubnt/" 2>/dev/null || true
+    nwrt_qlog luci-fix "R109 UBNT 主题自带 header（源 ${d##*/}，模板原样复制不改内容）"
+    return 0
+  done
+  return 0
+}
+
+start() {
+  [ -f /lib/functions.sh ] && . /lib/functions.sh
+  cfg=/etc/config/luci
+  [ -f "$cfg" ] || printf 'config core '"'"'main'"'"'\n' > "$cfg"
+  # 1) 永远保证 named section；匿名 config main 直接重建
+  if ! uci -q get luci.main >/dev/null 2>&1; then
+    uci -q delete luci.@core[0] 2>/dev/null || true
+    uci set luci.main=core
+  fi
+  # 2) mediaurlbase：R63 无条件用 UBNT 覆盖层
+  #   6.18 LuCI 登录页是 ucode 模板 `modules/luci-base/ucode/template/sysauth.ut`，
+  #   它 `{% include('header') %}`，header 按 `luci.main.mediaurlbase` 加载
+  #   `<media>/cascade.css`。R61 及以前的旧判定硬要求 bootstrap/cascade.css
+  #   同时存在，条件不成立就回退甚至删掉 mediaurlbase → 登录页回落到
+  #   原生 OpenWrt / bootstrap 白底，正是用户看到的「高级管理登录界面是 openwrt」。
+  #   R62 放宽了底资源判定但仍保留「删 mediaurlbase」分支；R63 直接去掉：
+  #   ubnt/cascade.css 自带完整深色样式（@import bootstrap 只作底资源增强），
+  #   覆盖层在就无条件设 ubnt，覆盖层真丢了才回退到真实存在的官方目录。
+  theme=ubnt
+  # R78 · overlay 遮蔽兜底：旧配置分区里若把 UBNT 皮肤 whiteout 掉，
+  #   squashfs 本体（/rom）仍在 → 拷回来，登录页就不会回落到原生 OpenWrt 白底。
+  if [ ! -f /www/luci-static/ubnt/cascade.css ] && [ -f /rom/www/luci-static/ubnt/cascade.css ]; then
+    mkdir -p /www/luci-static/ubnt 2>/dev/null || true
+    cp /rom/www/luci-static/ubnt/cascade.css /www/luci-static/ubnt/cascade.css 2>/dev/null || true
+    [ -f /rom/www/luci-static/ubnt/nwrt-traffic.js ] && cp /rom/www/luci-static/ubnt/nwrt-traffic.js /www/luci-static/ubnt/ 2>/dev/null || true
+    nwrt_qlog luci-fix "R78 从 /rom 恢复 UBNT 主题资源（overlay 遮蔽修复）"
+  fi
+  if [ ! -f /www/luci-static/ubnt/cascade.css ]; then
+    theme=bootstrap
+    for d in /www/luci-static/*; do
+      [ -d "$d" ] || continue
+      b=$(basename "$d")
+      case "$b" in bootstrap|openwrt*|material*) theme="$b" ;; esac
+    done
+    logger -t luci-fix "WARN ubnt 覆盖层缺失，回退 $theme（不白屏）"
+  fi
+  uci set luci.main.mediaurlbase="/luci-static/$theme"
+  uci set luci.main.lang='zh_cn'
+  # R109 · 5.4 同款：resourcebase 兜底（ucode 主题按 mediaurlbase 找 CSS）
+  [ -n "$(uci -q get luci.main.resourcebase 2>/dev/null)" ] || \
+    uci set luci.main.resourcebase=/luci-static/resources
+  # 3) R69：系统界面里只注册 UBNT 一套主题（用户口径「只要 ubnt 主题界面」）
+  #    不再按 /www/luci-static/* 枚举出 Bootstrap 等第二套可选皮。
+  #    回退生效时 UBNT 项自动指向真实存在的官方目录，永远不指向空气、不白屏。
+  uci -q delete luci.themes 2>/dev/null || true
+  uci set luci.themes=internal
+  uci set luci.themes.UBNT="/luci-static/$theme"
+  uci commit luci
+  # 4) R98：根路径进自研 WDS/AP 深色界面（/www/index.html 随 files 注入）。
+  #    LuCI 原生后台收进界面右上角「高级设置」，仍是一套登录。
+  uci -q set uhttpd.main.index_page='index.html'
+  uci commit uhttpd
+  # ── R98 · LuCI 登录页 / 后台深色 + 左侧按钮 + 24 小时制 ──────────
+  #   6.18 ucode 的 sysauth.ut 不读 mediaurlbase 的 cascade.css（R69 注释），
+  #   只往 cascade.css 追加样式对登录页无效 → 这里开机自动发现模板并注入
+  #   <link> 与 24h JS；幂等（grep 判重），overlay 重启不会重复插。
+  # R109 · NO_UCODE_TEMPLATE_INJECT：先恢复模板、建 UBNT 独立主题，再只向 Lua *.htm 注入
+  restore_ucode_templates
+  ensure_ubnt_theme
+  if [ -f /www/luci-static/ubnt/r96-dark.css ]; then
+    for t in $(grep -rl '</head>' /usr/lib/lua /usr/share/ucode \
+               /usr/lib/ucode 2>/dev/null | grep -Ei 'sysauth|header' | grep -v '\.ut$'); do
+      grep -q 'r96-dark.css' "$t" || \
+        sed -i 's|</head>|<link rel="stylesheet" href="/luci-static/ubnt/r96-dark.css"></head>|' "$t" 2>/dev/null || true
+      grep -q 'r97-24h' "$t" || \
+        sed -i 's|</head>|<script>/* r97-24h */(function(){function c(t){return t.replace(/(\d{1,2}):(\d{2}):(\d{2})\s*([AaPp])\.?[Mm]\.?/g,function(m,h,mi,s,a){h=+h;if(/p/i.test(a)\&\&h<12)h+=12;if(/a/i.test(a)\&\&h===12)h=0;return (h<10?"0":"")+h+":"+mi+":"+s;});}function w(n){if(n.nodeType===3){var v=n.nodeValue,r=c(v);if(r!==v)n.nodeValue=r;return;}if(n.childNodes)for(var i=0;i<n.childNodes.length;i++)w(n.childNodes[i]);}function go(){w(document.body);}if(document.readyState!=="loading")go();else document.addEventListener("DOMContentLoaded",go);if(window.MutationObserver)new MutationObserver(go).observe(document.documentElement,{childList:true,subtree:true,characterData:true});})();</script></head>|' "$t" 2>/dev/null || true
+    done
+  fi
+  # R109 · 5.4 同款：官方 rootfs 无 crt/key 时 HTTP 80 会被 302 到起不来的 443
+  if [ ! -s /etc/uhttpd.crt ] || [ ! -s /etc/uhttpd.key ]; then
+    uci -q set uhttpd.main.redirect_https=0
+    uci -q delete uhttpd.main.listen_https
+    uci -q commit uhttpd
+  fi
+  rm -f /tmp/luci-indexcache* /tmp/luci-modulecache* /tmp/luci-* 2>/dev/null || true
+  rm -rf /tmp/luci-templatecache* 2>/dev/null || true   # R109 清 ucode 模板编译缓存
+  [ -x /etc/init.d/uhttpd ] && /etc/init.d/uhttpd reload >/dev/null 2>&1 || true
+  # R99：S99 入口守卫再写一次（排在最后，防旧 overlay 覆盖）
+  [ -x /etc/init.d/nwrt-entry-guard ] && /etc/init.d/nwrt-entry-guard start >/dev/null 2>&1 || true
+  nwrt_qlog luci-fix "R99 OK theme=$theme / 入口 index.html / 仿UBNT左侧竖排菜单 / 24h"
+}

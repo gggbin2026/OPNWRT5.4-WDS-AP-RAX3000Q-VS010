@@ -1,0 +1,67 @@
+#!/bin/sh
+# R78.3 · 无线信号只读体检（零常驻 / 零写入 / 零重启 / 零依赖新增包）
+#   解决「说信号差，但 nwrt-wifi-check 只看 phy/BDF、wifi-fullspeed 只看 UCI」的盲区：
+#   这里读【实际】Tx-Power、终端 RSSI、协商速率、噪声、regulatory、DFS/CAC、BDF/caldata。
+#   用法：TTYD / SSH 跑 nwrt-rf-check（也可在「常用设置 → 只读工具」点按钮）
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+PROF=$(cat /etc/nwrt/profile 2>/dev/null || echo '?')
+echo "===== R78.3 射频体检 · profile=$PROF · $(date '+%F %T') ====="
+echo
+
+echo "--- ① 出厂 / 当前 UCI 静态值 ---"
+uci -q show wireless 2>/dev/null | grep -E '\.(band|channel|htmode|country|txpower|disabled|ssid|rssi_|disassoc_low_ack|wds)=' \
+  || echo '  （无 /etc/config/wireless：开机由 S24 生成）'
+echo
+
+echo "--- ② 实际射频（iwinfo：Tx-Power / 信道 / 噪声） ---"
+IFACES=$(ls -1 /sys/class/net 2>/dev/null | grep -E '^(wlan|phy[0-9]+-ap)' || true)
+if [ -z "$IFACES" ]; then
+  echo '  ❌ 无 wlan / phy*-ap 接口（无线没起来 → 先看 nwrt-wifi-check）'
+else
+  for i in $IFACES; do
+    echo "  [$i]"
+    iwinfo "$i" info 2>/dev/null | grep -E 'ESSID|Access Point|Mode|Channel|Tx-Power|Signal|Noise|Bit Rate|HT Mode|Encryption' \
+      | sed 's/^/    /' || echo '    （iwinfo 无输出）'
+    # 实际可用功率表（最后一行通常就是当前档）
+    iwinfo "$i" txpower 2>/dev/null | tail -3 | sed 's/^/    txpower表: /'
+  done
+fi
+echo
+
+echo "--- ③ 已关联客户端 / 回程链路（RSSI 与协商速率） ---"
+for i in $IFACES; do
+  echo "  [$i]"
+  if iw dev "$i" station dump >/dev/null 2>&1; then
+    iw dev "$i" station dump 2>/dev/null \
+      | grep -E '^Station|signal:|tx bitrate:|rx bitrate:|authorized|connected time' \
+      | sed 's/^/    /' | head -40
+  else
+    iw dev "$i" link 2>/dev/null | grep -E 'Connected|SSID|signal:|tx bitrate:|RX:|TX:' | sed 's/^/    /' \
+      || echo '    （无关联 / STA 未连接）'
+  fi
+done
+echo
+
+echo "--- ④ Regulatory / DFS / CAC（ch36 在 CN 属 5150-5350 DFS 段） ---"
+iw reg get 2>/dev/null | grep -E '^global|country|2400|5150|5250|5350|5725|DFS' | head -12 | sed 's/^/  /' \
+  || echo '  （iw reg get 不可用）'
+echo '  dmesg 里 DFS/CAC/雷达/信道切换：'
+dmesg 2>/dev/null | grep -iE 'dfs|cac|radar|channel switch|csa|ath11k.*channel|regulatory' \
+  | tail -12 | sed 's/^/    /' || true
+echo
+
+echo "--- ⑤ BDF / 校准数据（决定功率上限） ---"
+for f in /lib/firmware/ath11k/*/hw1.0/board-2.bin; do
+  [ -f "$f" ] && echo "  $(ls -l "$f" | awk '{print $5" B  "$9}')"
+done
+echo '  caldata / ART 状态（本仓 ART_CALIBRATION=0，用上游通用板级 BDF）：'
+dmesg 2>/dev/null | grep -iE 'caldata|Caldata|board-2|BDF|qmi.*board' | tail -10 | sed 's/^/    /' || true
+echo
+
+echo "--- ⑥ 判读要点 ---"
+echo '  · Tx-Power 明显 < 20 dBm → BDF 的 CTL 表 / CN 法规限值压住了（HE160 段上限低于 149 段）'
+echo '  · 5G 开机 60s 才出现 / 中途跳信道 → CN + 自动信道 + HE160 落在 DFS 段做 CAC，属 R109 出厂口径'
+echo '  · 客户端 RSSI < -85 且反复掉线 → 看 rssi_reject_assoc_rssi / disassoc_low_ack（R78.3 已放宽/关踢）'
+echo '  · WDS 客户端无关联 → 核对 peer_ssid 是否等于主端 ssid5（R78.3 出厂已统一 WDS-Z）'
+echo '  · NSS 卸载流量不进 Linux 计数器，别拿 ip -s link / 端口流量判断信号好坏'
+echo '  · 命令全只读；要改参数在「常用设置」保存并应用，或 nwrt-apply-config'

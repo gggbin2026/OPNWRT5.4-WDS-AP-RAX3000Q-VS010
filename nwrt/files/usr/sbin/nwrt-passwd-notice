@@ -1,0 +1,51 @@
+#!/bin/sh
+# R104-hotfix5 · 出厂默认密码（root / admin）安全提示（用户点名）
+# ① 系统日志：开机写一条 WARN，logread 可见（quiet 分级下 WARN 不收敛）
+# ② 登录 banner：SSH / TTYD / 串口登录时醒目提示（动态增删，改完密码自动撤）
+# ③ 系统界面：Web 主界面 + LuCI 概览页 + nwrt-logs 汇总，附「去修改密码」入口
+# 判定基准：编译期 /etc/shadow 被固化成固定 MD5-crypt hash（见 inject-rootfs.sh
+#   与 etc/init.d/nwrt-passwd），用户改密码后 hash 必变，逐字节比对即可，
+#   无需 crypt 校验、无需额外状态机、无需常驻进程。
+# --check：只输出 0/1 并就地刷新 /etc/nwrt/passwd-notice，不写日志、不改 banner，
+#   供 CGI 首屏 / LuCI 概览页实时调用；状态没变就不写，减少 flash 写入。
+# 幂等：每次开机跑一次；所有提示只在 st=1 时出现，用户改完即自动消失。
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+DEFHASH='$1$nwrt2026$yJQ9zGnXogHBr0F0UY/db.'
+STATE=/etc/nwrt/passwd-notice
+BANNER=/etc/banner
+TAG='安全提示：当前仍是出厂默认密码'
+if [ -r /etc/nwrt/log.sh ]; then . /etc/nwrt/log.sh; else nwrt_qlog(){ :; }; fi
+
+cur=''
+[ -r /etc/shadow ] && cur=$(awk -F: '$1=="root"{print $2;exit}' /etc/shadow 2>/dev/null)
+case "$cur" in
+  ''|'!'|'*'|'x') st=1 ;;   # 空 / 锁定密码比默认密码更危险，同样要提示
+  "$DEFHASH")     st=1 ;;   # 出厂默认 root/admin
+  *)              st=0 ;;   # 用户已修改，所有提示自动关闭
+esac
+mkdir -p /etc/nwrt 2>/dev/null || true
+[ "$(cat "$STATE" 2>/dev/null)" = "$st" ] || printf '%s\n' "$st" > "$STATE" 2>/dev/null || true
+[ -f "$STATE" ] && chmod 644 "$STATE" 2>/dev/null || true
+
+case "${1:-}" in
+  --check) printf '%s\n' "$st"; exit 0 ;;
+esac
+
+# ① 系统日志：WARN 级别，开机一次；不含默认密码时只走 quiet 的 INFO
+if [ "$st" = 1 ]; then
+  logger -t nwrt-passwd "WARN 当前仍是出厂默认密码 root / admin，请立即修改密码：Web「高级设置 → 系统 → 管理权」或 SSH 执行 passwd；未修改前同网段任何人都能用默认密码改配置"
+else
+  nwrt_qlog nwrt-passwd "OK root 密码已修改，默认密码提示自动关闭"
+fi
+
+# ② 登录 banner：先删旧动态行再按需追加，避免重复叠加；只读文件系统时静默跳过
+#    （etc/banner 里另有一行静态兜底提示，不依赖本脚本执行成功）
+if [ -f "$BANNER" ] && [ -w "$BANNER" ]; then
+  grep -vF "$TAG" "$BANNER" > "$BANNER.nwrt-tmp" 2>/dev/null || true
+  [ -f "$BANNER.nwrt-tmp" ] && mv "$BANNER.nwrt-tmp" "$BANNER" 2>/dev/null || true
+  if [ "$st" = 1 ]; then
+    printf '\n⚠ %s root / admin，请立即修改密码（管理权 / passwd），防止他人改配置\n' "$TAG" >> "$BANNER" 2>/dev/null || true
+  fi
+fi
+printf '%s\n' "$st"
+exit 0

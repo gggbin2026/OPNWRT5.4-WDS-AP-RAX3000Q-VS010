@@ -1,0 +1,33 @@
+# 单包双模式：WDS / AP 共用同一套纯二层桥框架
+# 模式差异由 nwrt-apply-mode 运行期只改 wireless，绝不重建 radio
+# 实际端口成员由 bridge-netfix 按 sysfs 动态补齐，这里只定框架
+config interface 'loopback'
+	option device 'lo'
+	option proto 'static'
+	option ipaddr '127.0.0.1'
+	option netmask '255.0.0.0'
+
+config device 'br_lan'
+	option name 'br-lan'
+	option type 'bridge'
+	# R63：STP 全关（用户实测开启后有线特别慢且引发其它问题）
+	option stp '0'
+	option ipv6 '0'
+	# R73：纯二层 WDS/AP 不需要 IGMP snooping / 组播查询器
+	#   开着会让组播帧进 Linux 桥的 snooping 软转路径（NSS 卸载的包本来不进桥），
+	#   白白吃 CPU；关掉后组播按普通二层泛洪，对纯桥最省。
+	option igmp_snooping '0'
+	option multicast_querier '0'
+	# ports 由 bridge-netfix 按 sysfs 动态补齐（必须写在本 device 段，不是 interface 段）
+
+# 下面 ipaddr/netmask 只是出厂默认。用户改过就保存、绝不自动改回：
+#   /etc/nwrt/ipaddr|netmask 覆盖文件 > user.cfg 的 ip|mask > 这里的默认值
+# bridge-netfix(21) 与 nwrt-apply-config(24) 只读覆盖文件，不删不写。
+config interface 'lan'
+	option device 'br-lan'
+	option proto 'static'
+	option ipaddr '172.10.10.241'
+	option netmask '255.255.252.0'
+	option ipv6 '0'
+	# R89 · 关掉 LuCI「委派 IPv6 前缀」：纯二层桥不向下游委派前缀
+	option delegate '0'

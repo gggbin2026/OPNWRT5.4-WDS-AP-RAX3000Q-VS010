@@ -1,0 +1,271 @@
+
+U-Boot 2016.01 (Oct 10 2026 - 00:42:07 +0000)
+
+Model: CUCC VS010 (QCA, IPQ5018-MP02.1)
+Config Name: config@mp02.1
+DRAM:  smem ram ptable found: ver: 1 len: 4
+256 MiB
+NAND:  QPIC controller support serial NAND
+ID = 7f7f11c8
+Vendor = c8
+Device = 11
+Serial Nand Device Found With ID : 0xc8 0x11
+Serial NAND device Manufacturer:F50D1G41LB(2M)
+Device Size:128 MiB, Page size:2048, Spare Size:64, ECC:4-bit
+F50D1G41LB(2M) page=2048+64 blk=64pg total=128MiB
+SF: Unsupported flash IDs: manuf 00, jedec 0000, ext_jedec 0000
+ipq_spi: SPI Flash not found (bus/cs/speed/mode) = (0/0/48000000/0)
+128 MiB
+In:    serial@78AF000
+Out:   serial@78AF000
+Err:   serial@78AF000
+GPIO34: wps
+machid: 8040000
+Hit any key to stop autoboot:  0 
+ubi0: attaching mtd1
+ubi0: scanning is finished
+ubi0: attached mtd1 (name "mtd=0", size 110 MiB)
+ubi0: PEB size: 131072 bytes (128 KiB), LEB size: 126976 bytes
+ubi0: min./max. I/O unit sizes: 2048/2048, sub-page size 2048
+ubi0: VID header offset: 2048 (aligned 2048), data offset: 4096
+ubi0: good PEBs: 880, bad PEBs: 0, corrupted PEBs: 0
+ubi0: user volume: 3, internal volumes: 1, max. volumes count: 128
+ubi0: max/mean erase counter: 1/0, WL threshold: 4096, image sequence number: 815647064
+ubi0: available PEBs: 0, total reserved PEBs: 880, PEBs reserved for bad PEB handling: 20
+Read 0 bytes from volume kernel to 44000000
+No size specified -> Using max size (3555328)
+## Loading kernel from FIT Image at 44000000 ...
+   Using 'config@mp02.1' configuration
+   Trying 'kernel@1' kernel subimage
+     Description:  ARM OpenWrt Linux-5.4-qsdk-11.5.0.5
+     Type:         Kernel Image
+     Compression:  lzma compressed
+     Data Start:   0x440000ec
+     Data Size:    3461997 Bytes = 3.3 MiB
+     Architecture: ARM
+     OS:           Linux
+     Load Address: 0x41208000
+     Entry Point:  0x41208000
+     Hash algo:    crc32
+     Hash value:   1206cd1b
+     Hash algo:    sha1
+     Hash value:   60e5e4eea639521143b8aefa4bf661dd9c46df7d
+   Verifying Hash Integrity ... crc32+ sha1+ OK
+## Loading fdt from FIT Image at 44000000 ...
+   Using 'config@mp02.1' configuration
+   Trying 'fdt@1' fdt subimage
+     Description:  ARM OpenWrt cucc_vs010 device tree blob
+     Type:         Flat Device Tree
+     Compression:  uncompressed
+     Data Start:   0x4434d590
+     Data Size:    41385 Bytes = 40.4 KiB
+     Architecture: ARM
+     Hash algo:    crc32
+     Hash value:   92b1e133
+     Hash algo:    sha1
+     Hash value:   2a0bd3ddbadb5bfaa18f441230623cb2f8c6e0f2
+   Verifying Hash Integrity ... crc32+ sha1+ OK
+   Booting using the fdt blob at 0x4434d590
+   Uncompressing Kernel Image ... OK
+   Loading Device Tree to 4a3f2000, end 4a3ff1a8 ... OK
+Using machid 0x8040000 from environment
+
+Starting kernel ...
+
+[    0.000000] Booting Linux on physical CPU 0x0
+[    0.000000] Linux version 5.4.164 (runner@runnervm986ps) (gcc version 8.4.0 (OpenWrt GCC 8.4.0 r16847-f8282da11e)) #0 SMP PREEMPT Mon Dec 7 05:07:40 2026
+[    0.000000] CPU: ARMv7 Processor [51af8014] revision 4 (ARMv7), cr=10c0383d
+[    0.000000] CPU: div instructions available: patching division code
+[    0.000000] CPU: PIPT / VIPT nonaliasing data cache, VIPT aliasing instruction cache
+[    0.000000] OF: fdt: Machine model: CUCC VS010
+[    0.000000] Memory policy: Data cache writealloc
+[    0.000000] psci: probing for conduit method from DT.
+[    0.000000] psci: PSCIv1.0 detected in firmware.
+[    0.000000] psci: Using standard PSCI v0.2 function IDs
+[    0.000000] psci: MIGRATE_INFO_TYPE not supported.
+[    0.000000] psci: SMC Calling Convention v1.0
+[    0.000000] psci: OSI mode supported.
+[    0.000000] percpu: Embedded 15 pages/cpu s32204 r8192 d21044 u61440
+[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 49344
+[    0.000000] Kernel command line: console=ttyMSM0,115200n8 ubi.mtd=rootfs root=mtd:ubi_rootfs rootfstype=squashfs rootwait ubi.mtd=rootfs root=/dev/ubiblock0_1 swiotlb=1 coherent_pool=2M panic=0
+[    0.000000] Dentry cache hash table entries: 32768 (order: 5, 131072 bytes, linear)
+[    0.000000] Inode-cache hash table entries: 16384 (order: 4, 65536 bytes, linear)
+[    0.000000] mem auto-init: stack:off, heap alloc:off, heap free:off
+[    0.000000] Memory: 186464K/199680K available (6553K kernel code, 246K rwdata, 1996K rodata, 1024K init, 347K bss, 13216K reserved, 0K cma-reserved, 0K highmem)
+[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=2, Nodes=1
+[    0.000000] rcu: Preemptible hierarchical RCU implementation.
+[    0.000000]  Tasks RCU enabled.
+[    0.000000] rcu: RCU calculated value of scheduler-enlistment delay is 10 jiffies.
+[    0.000000] NR_IRQS: 16, nr_irqs: 16, preallocated irqs: 16
+[    0.000000] GICv2m: range[mem 0x0b00a000-0x0b00affc], SPI[448:479]
+[    0.000000] GICv2m: range[mem 0x0b00b000-0x0b00bffc], SPI[480:511]
+[    0.000000] random: get_random_bytes called from start_kernel+0x344/0x4f4 with crng_init=0
+[    0.000000] arch_timer: cp15 and mmio timer(s) running at 24.00MHz (virt/virt).
+[    0.000000] clocksource: arch_sys_counter: mask: 0xffffffffffffff max_cycles: 0x588fe9dc0, max_idle_ns: 440795202592 ns
+[    0.000007] sched_clock: 56 bits at 24MHz, resolution 41ns, wraps every 4398046511097ns
+[    0.000018] Switching to timer-based delay loop, resolution 41ns
+[    0.000351] Calibrating delay loop (skipped), value calculated using timer frequency.. 48.00 BogoMIPS (lpj=240000)
+[    0.000367] pid_max: default: 32768 minimum: 301
+[    0.000520] Mount-cache hash table entries: 1024 (order: 0, 4096 bytes, linear)
+[    0.000536] Mountpoint-cache hash table entries: 1024 (order: 0, 4096 bytes, linear)
+[    0.001437] CPU: Testing write buffer coherency: ok
+[    0.001863] CPU0: thread -1, cpu 0, socket 0, mpidr 80000000
+[    0.002705] Setting up static identity map for 0x41300000 - 0x41300060
+[    0.002887] rcu: Hierarchical SRCU implementation.
+[    0.003384] smp: Bringing up secondary CPUs ...
+[    0.004385] CPU1: thread -1, cpu 1, socket 0, mpidr 80000001
+[    0.004579] smp: Brought up 1 node, 2 CPUs
+[    0.004599] SMP: Total of 2 processors activated (96.00 BogoMIPS).
+[    0.004605] CPU: All CPU(s) started in SVC mode.
+[    0.012840] VFP support v0.3: implementor 51 architecture 3 part 40 variant 3 rev 4
+[    0.013259] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604462750000 ns
+[    0.013287] futex hash table entries: 512 (order: 3, 32768 bytes, linear)
+[    0.013447] pinctrl core: initialized pinctrl subsystem
+[    0.014598] NET: Registered protocol family 16
+[    0.016068] DMA: preallocated 2048 KiB pool for atomic coherent allocations
+[    0.017268] cpuidle: using governor ladder
+[    0.017325] cpuidle: using governor menu
+[    0.017566] NET: Registered protocol family 42
+[    0.017930] hw-breakpoint: found 5 (+1 reserved) breakpoint and 4 watchpoint registers.
+[    0.017944] hw-breakpoint: maximum watchpoint size is 8 bytes.
+[    0.060370] qcom,gcc-ipq5018 1800000.gcc: Registered ipq5018 GCC clocks provider
+[    0.074762] msm_sps_probe: sps:sps is ready
+[    0.103308] pps_core: LinuxPPS API ver. 1 registered
+[    0.103325] pps_core: Software ver. 5.3.6 - Copyright 2005-2007 Rodolfo Giometti <giometti@linux.it>
+[    0.103347] PTP clock support registered
+[    0.104166] Advanced Linux Sound Architecture Driver Initialized.
+[    0.104233] workqueue: max_active 576 requested for napi_workq is out of range, clamping between 1 and 512
+[    0.105462] clocksource: Switched to clocksource arch_sys_counter
+[    0.106302] thermal_sys: Registered thermal governor 'step_wise'
+[    0.106308] thermal_sys: Registered thermal governor 'user_space'
+[    0.107312] NET: Registered protocol family 2
+[    0.107448] IP idents hash table entries: 4096 (order: 3, 32768 bytes, linear)
+[    0.108099] tcp_listen_portaddr_hash hash table entries: 512 (order: 0, 6144 bytes, linear)
+[    0.108145] TCP established hash table entries: 2048 (order: 1, 8192 bytes, linear)
+[    0.108180] TCP bind hash table entries: 2048 (order: 2, 16384 bytes, linear)
+[    0.108221] TCP: Hash tables configured (established 2048 bind 2048)
+[    0.108337] UDP hash table entries: 256 (order: 1, 8192 bytes, linear)
+[    0.108369] UDP-Lite hash table entries: 256 (order: 1, 8192 bytes, linear)
+[    0.108628] NET: Registered protocol family 1
+[    0.108671] PCI: CLS 0 bytes, default 64
+[    0.110206] workingset: timestamp_bits=14 max_order=16 bucket_order=2
+[    0.115880] squashfs: version 4.0 (2009/01/31) Phillip Lougher
+[    0.115894] jffs2: version 2.2 (NAND) (SUMMARY) (LZMA) (RTIME) (CMODE_PRIORITY) (c) 2001-2006 Red Hat, Inc.
+[    0.155092] Key type asymmetric registered
+[    0.155114] Asymmetric key parser 'x509' registered
+[    0.157147] bam-dma-engine 704000.dma: num-channels unspecified in dt
+[    0.157164] bam-dma-engine 704000.dma: num-ees unspecified in dt
+[    0.157958] bam-dma-engine 7884000.dma: qcom,controlled-remotely unspecified
+[    0.158892] bam-dma-engine 7984000.dma: qcom,controlled-remotely unspecified
+[    0.160825] CPU: IPQ5000, SoC Version: 1.1
+[    0.161537] TZ Log : Will warn on Access Violation, as paniconaccessviolation is not set
+[    0.162713] msm_serial 78af000.serial: msm_serial: detected port #0
+[    0.162758] msm_serial 78af000.serial: uartclk = 1843199
+[    0.162823] 78af000.serial: ttyMSM0 at MMIO 0x78af000 (irq = 29, base_baud = 115199) is a MSM
+[    0.162856] msm_serial: console setup on port #0
+[    0.743968] printk: console [ttyMSM0] enabled
+[    0.748996] msm_serial: driver initialized
+[    0.753447] random: fast init done
+[    0.757120] random: crng init done
+[    0.764057] brd: module loaded
+[    0.768732] loop: module loaded
+[    0.770927] nand: device found, Manufacturer ID: 0xc8, Chip ID: 0x11
+[    0.770954] nand: ESMT F50D1G41LB(2M) SPI NAND 1G 1.8V
+[    0.777332] nand: 128 MiB, SLC, erase size: 128 KiB, page size: 2048, OOB size: 64
+[    0.782237] qcom-nandc 79b0000.qpic-nand: cfg0 9a3c08d0 cfg1 8287440 ecc_buf_cfg 203 ecc_bch cfg 42040700 cw_size 528 cw_data 516 strength 4 parity_bytes 12 steps 4
+[    0.796885] 16 fixed-partitions partitions found on MTD device qcom_nand.0
+[    0.804618] Creating 16 MTD partitions on "qcom_nand.0":
+[    0.811374] 0x000000000000-0x000000080000 : "0:SBL1"
+[    0.818159] 0x000000080000-0x000000100000 : "0:MIBIB"
+[    0.823098] 0x000000100000-0x000000140000 : "0:BOOTCONFIG"
+[    0.827829] 0x000000140000-0x000000180000 : "0:BOOTCONFIG1"
+[    0.833135] 0x000000180000-0x000000280000 : "0:QSEE"
+[    0.839357] 0x000000280000-0x000000380000 : "0:QSEE_1"
+[    0.844542] 0x000000380000-0x0000003c0000 : "0:DEVCFG"
+[    0.848948] 0x0000003c0000-0x000000400000 : "0:DEVCFG_1"
+[    0.853882] 0x000000400000-0x000000440000 : "0:CDT"
+[    0.859409] 0x000000440000-0x000000480000 : "0:CDT_1"
+[    0.863980] 0x000000480000-0x000000500000 : "0:APPSBLENV"
+[    0.869460] 0x000000500000-0x000000640000 : "0:APPSBL"
+[    0.875575] 0x000000640000-0x000000780000 : "0:APPSBL_1"
+[    0.880523] 0x000000780000-0x000000880000 : "0:ART"
+[    0.885867] 0x000000880000-0x000000900000 : "0:TRAINING"
+[    0.889895] 0x000000900000-0x000007700000 : "rootfs"
+[    0.991539] mtd: device 15 (rootfs) set to be root filesystem
+[    0.991826] mtdsplit: no squashfs found in "rootfs"
+[    0.997726] libphy: Fixed MDIO Bus: probed
+[    1.221232] qca-mdio 88000.mdio: Could not find phy-reset-gpio
+[    1.221445] libphy: qca_mdio: probed
+[    1.226715] qca-mdio 88000.mdio: qca-mdio driver was registered
+[    1.450047] qca-mdio 90000.mdio: Could not find phy-reset-gpio
+[    1.450276] libphy: qca_mdio: probed
+[    1.457549] qca-mdio 90000.mdio: qca-mdio driver was registered
+[    1.565790] i2c /dev entries driver
+[    1.566628] qcom-tsens 4a9000.thermal-sensor: tsens device is not enabled
+[    1.569852] cpufreq: cpufreq_online: CPU0: Running at unlisted freq: 799999 KHz
+[    1.575170] cpufreq: cpufreq_online: CPU0: Unlisted initial frequency changed to: 800000 KHz
+[    1.583694] sdhci: Secure Digital Host Controller Interface driver
+[    1.590886] sdhci: Copyright(c) Pierre Ossman
+[    1.596829] sdhci-pltfm: SDHCI platform and OF driver helper
+[    1.601669] 
+[    1.601669] Version Rollback Feature Disabled
+[    1.609238] remoteproc remoteproc0: cd00000.remoteproc is available
+[    1.613566] remoteproc remoteproc1: 4ab000.remoteproc_pd1 is available
+[    1.619803] remoteproc remoteproc2: cd00000.remoteproc:remoteproc_pd2 is available
+[    1.625932] coresight-tmc 6048000.tmc: No Q6 ETR memory region specified
+[    1.633049] coresight-tmc 6047000.tmc: failed to get flush cti, defer probe
+[    1.640038] coresight-dynamic-funnel 6041000.funnel: Uses obsolete Coresight DT bindings
+[    1.648975] coresight coresight-etm0: CPU0: ETM v4.0 initialized
+[    1.654800] coresight-etm4x 619c000.etm: CPU0: (null) initialized
+[    1.661341] coresight coresight-etm1: CPU1: ETM v4.0 initialized
+[    1.666831] coresight-etm4x 619d000.etm: CPU1: (null) initialized
+[    1.673121] coresight-stm 6002000.stm: coresight-stm : stm_register_device failed, probing deferred
+[    1.679077] OF: graph: no port node found in /soc/cti@6010000
+[    1.688031] OF: graph: no port node found in /soc/cti@6011000
+[    1.693838] OF: graph: no port node found in /soc/cti@6012000
+[    1.699637] OF: graph: no port node found in /soc/cti@6013000
+[    1.705301] OF: graph: no port node found in /soc/cti@6014000
+[    1.711101] OF: graph: no port node found in /soc/cti@6015000
+[    1.716848] OF: graph: no port node found in /soc/cti@6016000
+[    1.722509] OF: graph: no port node found in /soc/cti@6017000
+[    1.728272] OF: graph: no port node found in /soc/cti@6018000
+[    1.733953] OF: graph: no port node found in /soc/cti@6019000
+[    1.739755] OF: graph: no port node found in /soc/cti@601a000
+[    1.745408] OF: graph: no port node found in /soc/cti@601b000
+[    1.751199] OF: graph: no port node found in /soc/cti@601c000
+[    1.756921] OF: graph: no port node found in /soc/cti@601d000
+[    1.762630] OF: graph: no port node found in /soc/cti@601e000
+[    1.768400] OF: graph: no port node found in /soc/cti@601f000
+[    1.774045] OF: graph: no port node found in /soc/cti@6198000
+[    1.779860] OF: graph: no port node found in /soc/cti@6199000
+[    1.785596] OF: graph: no port node found in /soc/cti@610c000
+[    1.792275] OF: graph: no port node found in /soc/hwevent@6101000
+[    1.796787] coresight-hwevent 6101000.hwevent: No csr data
+[    1.803159] OF: graph: no port node found in /soc/csr@6001000
+[    1.808387] coresight-csr 6001000.csr: CSR initialized: coresight-csr
+[    1.815962] NET: Registered protocol family 10
+[    1.821528] Segment Routing with IPv6
+[    1.824827] NET: Registered protocol family 17
+[    1.828696] Bridge firewalling registered
+[    1.832834] 8021q: 802.1Q VLAN Support v1.8
+[    1.837158] Registering SWP/SWPB emulation handler
+[    1.853838] coresight-tmc 6048000.tmc: No Q6 ETR memory region specified
+[    1.853998] sps_register_bam_device: sps:BAM 0x06064000 is registered
+[    1.860910] coresight coresight-stm: STM32 initialized
+[    1.866385] ubi0: attaching mtd15
+[    2.137621] ubi0: scanning is finished
+[    2.143427] ubi0: attached mtd15 (name "rootfs", size 110 MiB)
+[    2.143452] ubi0: PEB size: 131072 bytes (128 KiB), LEB size: 126976 bytes
+[    2.148204] ubi0: min./max. I/O unit sizes: 2048/2048, sub-page size 2048
+[    2.155000] ubi0: VID header offset: 2048 (aligned 2048), data offset: 4096
+[    2.161887] ubi0: good PEBs: 880, bad PEBs: 0, corrupted PEBs: 0
+[    2.168650] ubi0: user volume: 3, internal volumes: 1, max. volumes count: 128
+[    2.174881] ubi0: max/mean erase counter: 1/0, WL threshold: 4096, image sequence number: 815647064
+[    2.181933] ubi0: available PEBs: 0, total reserved PEBs: 880, PEBs reserved for bad PEB handling: 20
+[    2.190921] ubi: mtd15 is already attached to ubi0
+[    2.190933] ubi0: background thread "ubi_bgt0d" started, PID 84
+[    2.200253] UBI error: cannot attach mtd15
+[    2.200288] hctosys: unable to open rtc device (rtc0)
+[    2.200994] ALSA device list:
+[    2.220034]   No soundcards found.
+[    2.223488] Waiting for root device /dev/ubiblock0_1...

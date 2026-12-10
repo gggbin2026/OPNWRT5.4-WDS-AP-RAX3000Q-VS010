@@ -1,0 +1,273 @@
+#!/bin/sh /etc/rc.common
+# ==========================================================================
+# VS010-6.18-R104 · 三色指示灯「唯一写手」（WDS / AP 通用，开机 S98）
+#
+# ✅ 颜色真值（2026-12-06 用户 cycle 轮播实机确认 + 5.4 老仓 DTS/反编译 FDT 互证）：
+#      power 路 = GPIO31 = 红      status 路 = GPIO33 = 绿
+#      0,1 = 绿（默认）  1,0 = 红  1,1 = 红黄  0,0 = 全灭
+#   组合写法 "<power>,<status>"，1=写 max_brightness，0=写 0（ACTIVE_HIGH）。
+#
+# ✅ 收发闪红黄：绿灯路常亮 trigger=none；红灯路挂 netdev trigger
+#    （tx=1 rx=1 link=0 interval=50）→ 空闲 0,1 绿 / 有包 1,1 红黄，
+#    视觉即「绿 ↔ 红黄」交替，纯内核、零常驻、零 fork。
+#    内核没编 ledtrig-netdev 时自动降级 nwrt-led-traffic 守护（dual 语义），
+#    并打 WARN —— 绝不静默假装生效（R100 注释断言 netdev 内建的教训）。
+#
+# ✅ R103 另把 DTS 的 led-running 改指绿灯 + default-state 亮绿（inject-dts.sh），
+#    从源头修掉官方 diag.sh 点亮红灯的问题；S98 只是运行时双保险。
+#    S99 入口守卫开机最后再兜一次，压住后到的 hotplug / diag 抢写。
+#
+# 🔴 R106-hotfix7 · S98 机型分流（修「按 VS010 两路名字找灯」的错位）
+#   旧 find_led(power|status) 按【名字含 power/status】匹配，只适配 VS010：
+#     VS010      red:power / green:status                    ✅ 恰好命中
+#     RAX3000Q   red:status / green:wan / blue:status      ❌ find_led(status) 先命中 red:status（红）
+#     MR3000D-CI red:status / green:status                 ❌ 同上，绿灯被当成红灯
+#   且 find_led(power) 在另两台找不到 → fallback 到 led_list 第 1 个，随机错配。
+#   修法：按 sysfs 的【颜色标签】自适应，天然等于按机型分流，不读 board_name、
+#   不依赖 GPIO 号、上游换板级也不会错位：
+#     红路 = 名字含 red / power 的第一颗；绿路 = 名字含 green 的第一颗
+#     blue / amber 一律不参与（RAX3000Q 的蓝灯由 clear_all() 保持灭）
+#   三台拓扑：
+#     VS010      2 颗  dual  red:power + green:status        红+绿同亮 = 视觉黄
+#     RAX3000Q   3 颗  rgb   red:status + green:wan (+blue)  红+绿同亮 = 视觉黄
+#     MR3000D-CI 2 颗  dual  red:status + green:status       红+绿同亮 = 视觉黄
+#   combo 真值表 led.conf 不变（0,1 绿 / 1,0 红 / 1,1 黄 / 0,0 灭），
+#   只是「第一位=红路 / 第二位=绿路」在三台都成对，不再串色。
+# ==========================================================================
+START=98
+USE_PROCD=0
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+LD=/sys/class/leds
+CONF=/etc/nwrt/led.conf
+STATE=/etc/nwrt/.r102-led-state
+PIDF=/var/run/nwrt-led-traffic.pid
+TRAFFIC_BIN=/usr/sbin/nwrt-led-traffic
+
+getconf(){ v=$(grep -m1 "^$1=" "$CONF" 2>/dev/null | cut -d= -f2-); printf '%s' "${v:-$2}"; }
+led_list(){
+  for d in "$LD"/*; do
+    [ -d "$d" ] || continue
+    n=${d##*/}
+    case "$n" in ath11k*|*phy*) continue ;; esac
+    printf '%s\n' "$d"
+  done
+}
+find_led(){ # <power|status>  旧口径保留：兼容无 color 标签的内核 / 认色 scan 命令
+  for d in $(led_list); do
+    case "${d##*/}" in *"$1"*) printf '%s' "$d"; return 0 ;; esac
+  done
+  return 1
+}
+# R106-hotfix7 · 颜色标签自适应（三机型分流核心）
+find_red(){   # 红路 = combo 第一位
+  for d in $(led_list); do
+    case "${d##*/}" in *red*|*power*) printf '%s' "$d"; return 0 ;; esac
+  done
+  return 1
+}
+find_green(){ # 绿路 = combo 第二位；blue/amber 一律排除
+  for d in $(led_list); do
+    case "${d##*/}" in *green*) printf '%s' "$d"; return 0 ;; esac
+  done
+  # 退化：内核没拼出 color 标签时，取含 status/wan 但不含 red/blue/amber 的
+  for d in $(led_list); do
+    case "${d##*/}" in
+      *red*|*blue*|*amber*) continue ;;
+      *status*|*wan*) printf '%s' "$d"; return 0 ;;
+    esac
+  done
+  return 1
+}
+led_layout(){ # 仅供 status 自证分流，不参与控制逻辑
+  for d in $(led_list); do
+    case "${d##*/}" in *blue*) printf '%s' 'rgb'; return 0 ;; esac
+  done
+  printf '%s' 'dual'
+}
+pick_leds(){
+  P=$(find_red);   S=$(find_green)
+  # 最后兜底：老口径 + 顺序兜底（无 color 标签 / 只有 :power:status 旧名）
+  [ -n "$P" ] || P=$(find_led power)
+  [ -n "$S" ] || S=$(find_led status)
+  [ -n "$P" ] || P=$(led_list | sed -n '1p')
+  [ -n "$S" ] || S=$(led_list | sed -n '2p')
+  [ -n "$S" ] || S="$P"
+  printf '%s\n%s\n' "$P" "$S"
+}
+max_b(){ mb=255; [ -r "$1/max_brightness" ] && read -r mb < "$1/max_brightness" 2>/dev/null
+  case "$mb" in ''|*[!0-9]*) mb=255 ;; esac; printf '%s' "$mb"; }
+set_raw(){ # <path> <0|1>
+  [ -n "$1" ] && [ -d "$1" ] || return 0
+  echo none > "$1/trigger" 2>/dev/null || true
+  if [ "$2" = 1 ]; then printf '%s\n' "$(max_b "$1")" > "$1/brightness" 2>/dev/null || true
+  else printf '0\n' > "$1/brightness" 2>/dev/null || true; fi
+}
+clear_all(){
+  for d in $(led_list); do
+    echo none > "$d/trigger" 2>/dev/null || true
+    echo 0 > "$d/brightness" 2>/dev/null || true
+  done
+}
+kill_daemon(){
+  [ -f "$PIDF" ] || return 0
+  p=$(cat "$PIDF" 2>/dev/null); [ -n "$p" ] && kill "$p" 2>/dev/null || true
+  rm -f "$PIDF" 2>/dev/null || true
+}
+static_green(){
+  clear_all
+  PS=$(getconf LED_GREEN_PS '0,1'); pv=${PS%%,*}; sv=${PS##*,}
+  case "$pv" in 0|1) ;; *) pv=0 ;; esac
+  case "$sv" in 0|1) ;; *) sv=1 ;; esac
+  P=$(pick_leds | sed -n '1p'); S=$(pick_leds | sed -n '2p')
+  set_raw "$P" "$pv"; set_raw "$S" "$sv"
+  printf '%s\n' "static-green $PS" > "$STATE" 2>/dev/null || true
+}
+has_netdev(){ [ -r "$1/trigger" ] && grep -qw netdev "$1/trigger" 2>/dev/null; }
+pick_traffic_dev(){ # auto: 优先无线 netdev，退 eth1
+  d=$(getconf LED_TRAFFIC_DEV auto)
+  [ "$d" != auto ] && { printf '%s' "$d"; return 0; }
+  # R103：用户要「WiFi 有数据」→ 优先无线 VAP netdev，再退有线桥
+  for n in /sys/class/net/*; do
+    b=${n##*/}
+    case "$b" in phy*-ap*|phy*-sta*|wlan*|wifi*) [ -r "$n/statistics/rx_packets" ] && { printf '%s' "$b"; return 0; } ;; esac
+  done
+  for n in /sys/class/net/*; do
+    b=${n##*/}
+    case "$b" in *ap*|*sta*) [ -r "$n/statistics/rx_packets" ] && { printf '%s' "$b"; return 0; } ;; esac
+  done
+  for c in br-lan eth1; do [ -r "/sys/class/net/$c/statistics/rx_packets" ] && { printf '%s' "$c"; return 0; } ; done
+  printf 'eth1'
+}
+apply_traffic(){
+  MODE=$(getconf LED_TRAFFIC_MODE alternate)
+  [ "$MODE" = off ] && { kill_daemon; static_green; printf 'traffic=off\n' >> "$STATE"; return 0; }
+  P=$(pick_leds | sed -n '1p')   # 红路：流量相位（与绿同亮 = 1,1 红黄）
+  S=$(pick_leds | sed -n '2p')   # 绿路：常亮
+  DEV=$(pick_traffic_dev)
+  kill_daemon
+  # ── R103 默认档 alternate：真·黄绿交替（移植 5.4 的 led_alternate 守护） ──
+  #    5.4 默认 netdev 只闪单灯，必须 touch /etc/vs010/led_alternate 才交替；
+  #    用户要「WiFi 有数据就黄绿闪烁」，这里直接把交替档设为出厂默认。
+  if [ "$MODE" = alternate ] && [ -f "$TRAFFIC_BIN" ]; then
+    static_green
+    NWRT_LED_GREEN="$S" NWRT_LED_RED="$P" NWRT_LED_DEV="$DEV" \
+      NWRT_LED_BUSY="$(getconf LED_TRAFFIC_BUSY 0.2)" \
+      NWRT_LED_IDLE="$(getconf LED_TRAFFIC_IDLE 1)" \
+      NWRT_LED_HOLD="$(getconf LED_TRAFFIC_HOLD 3)" \
+      NWRT_LED_SCAN_EVERY="$(getconf LED_TRAFFIC_SCAN_EVERY 5)" \
+      sh "$TRAFFIC_BIN" >/dev/null 2>&1 &
+    echo $! > "$PIDF" 2>/dev/null || true
+    printf '%s\n' "alternate dev=$DEV pid=$(cat "$PIDF" 2>/dev/null) WiFi有数据→绿↔红黄闪烁 / 空闲绿常亮 / 多源聚合+无线晚到自动重扫" > "$STATE" 2>/dev/null || true
+    return 0
+  fi
+  if has_netdev "$P"; then
+    static_green
+    echo netdev > "$P/trigger" 2>/dev/null || true
+    printf '%s\n' "$DEV" > "$P/device_name" 2>/dev/null || true
+    printf '%s\n' "$(getconf LED_TRAFFIC_INTERVAL 50)" > "$P/interval" 2>/dev/null || true
+    echo 0 > "$P/link" 2>/dev/null || true
+    echo 1 > "$P/tx" 2>/dev/null || true
+    echo 1 > "$P/rx" 2>/dev/null || true
+    printf '%s\n' "netdev dev=$DEV green=$(max_b "$S")" > "$STATE" 2>/dev/null || true
+  elif [ -f "$TRAFFIC_BIN" ]; then
+    static_green
+    # 🔴 必须重定向：常驻进程继承调用方管道会让 init.d 一直等 EOF 挂死
+    NWRT_LED_GREEN="$S" NWRT_LED_RED="$P" NWRT_LED_DEV="$DEV" \
+      NWRT_LED_BUSY="$(getconf LED_TRAFFIC_BUSY 0.2)" \
+      NWRT_LED_IDLE="$(getconf LED_TRAFFIC_IDLE 1)" \
+      NWRT_LED_HOLD="$(getconf LED_TRAFFIC_HOLD 3)" \
+      NWRT_LED_SCAN_EVERY="$(getconf LED_TRAFFIC_SCAN_EVERY 5)" \
+      sh "$TRAFFIC_BIN" >/dev/null 2>&1 &
+    echo $! > "$PIDF" 2>/dev/null || true
+    printf '%s\n' "daemon dev=$DEV pid=$(cat "$PIDF" 2>/dev/null)" > "$STATE" 2>/dev/null || true
+    echo "::warning::R103 内核无 netdev LED trigger → 降级守护（dual 绿↔红黄），非静默跳过"
+    logger -t nwrt-r101 "WARN: 无 netdev trigger，已降级 nwrt-led-traffic 守护" 2>/dev/null || true
+  else
+    static_green
+    echo "::warning::R103 无 netdev trigger 且缺守护脚本 → 仅静态绿，收发闪红黄未启用"
+  fi
+}
+set_color(){
+  case "$1" in green|red|amber|yellow|off) ;;
+    *) echo "用法: nwrt-led-set green|red|amber|off|combo|cycle|scan|traffic|status"; return 1 ;; esac
+  sed -i "s|^LED_COLOR=.*|LED_COLOR=$1|" "$CONF" 2>/dev/null || true
+  clear_all
+  PS=$(getconf "LED_$(case $1 in green) echo GREEN;; red) echo RED;; amber|yellow) echo AMBER;; *) echo OFF;; esac)_PS" '0,1')
+  pv=${PS%%,*}; sv=${PS##*,}
+  P=$(pick_leds | sed -n '1p'); S=$(pick_leds | sed -n '2p')
+  set_raw "$P" "$pv"; set_raw "$S" "$sv"
+  echo "LED_COLOR=$1 → combo $PS 已生效（临时；开机 S98 按 led.conf 恢复 traffic 模式）"
+}
+combo(){
+  case "$1" in [01],[01]) ;; *) echo "用法: nwrt-led-set combo 0,1"; return 1 ;; esac
+  sed -i "s|^LED_GREEN_PS=.*|LED_GREEN_PS=$1|" "$CONF" 2>/dev/null || true
+  sed -i "s|^LED_ACTIVE_LOW=.*|LED_ACTIVE_LOW=0|" "$CONF" 2>/dev/null || true
+  sed -i "s|^LED_COLOR=.*|LED_COLOR=green|" "$CONF" 2>/dev/null || true
+  apply_traffic
+  echo "✅ 绿灯组合固定为 $1（ACTIVE_HIGH 实测值），开机保持，不用重编"
+}
+cycle(){
+  clear_all
+  P=$(pick_leds | sed -n '1p'); S=$(pick_leds | sed -n '2p')
+  echo "=== 认色轮播：每组亮 3 秒（power=$P / status=$S）==="
+  for c in '0,1' '1,0' '1,1' '0,0'; do
+    clear_all; set_raw "$P" "${c%%,*}"; set_raw "$S" "${c##*,}"
+    echo "  >>> combo $c <<<"; sleep 3
+  done
+  echo "=== 结束：nwrt-led-set combo <绿的那组> 固定 ==="
+  apply_traffic
+}
+scan(){
+  for k in power status; do
+    D=$(find_led "$k") || continue
+    clear_all; set_raw "$D" 1
+    echo ">>> 当前只亮 $D （什么颜色？）<<<"; sleep 3
+  done
+  apply_traffic
+}
+traffic_cmd(){
+  case "${1:-status}" in
+    off)    sed -i 's|^LED_TRAFFIC_MODE=.*|LED_TRAFFIC_MODE=off|' "$CONF"; kill_daemon; static_green
+            echo "收发闪红黄已关闭，静态绿" ;;
+    alternate|auto|*) sed -i 's|^LED_TRAFFIC_DEV=.*|LED_TRAFFIC_DEV=auto|' "$CONF"
+            sed -i 's|^LED_TRAFFIC_MODE=.*|LED_TRAFFIC_MODE=alternate|' "$CONF"
+            [ -n "${1:-}" ] && [ "$1" != auto ] && sed -i "s|^LED_TRAFFIC_DEV=.*|LED_TRAFFIC_DEV=$1|" "$CONF"
+            apply_traffic; echo "收发闪红黄已应用：$(cat "$STATE" 2>/dev/null)" ;;
+  esac
+}
+start()   { apply_traffic; }
+stop()    { kill_daemon; static_green; }
+restart() { apply_traffic; }
+status(){
+  echo "===== R103 LED 状态 ====="
+  echo "  patch-rev   : $(cat /etc/nwrt/patch-rev 2>/dev/null || echo '<旧固件无标记>')"
+  echo "  绿/红 combo : $(getconf LED_GREEN_PS '0,1') / $(getconf LED_RED_PS '1,0') / 红黄 $(getconf LED_AMBER_PS '1,1')"
+  echo "  traffic 模式: $(getconf LED_TRAFFIC_MODE alternate)  dev=$(getconf LED_TRAFFIC_DEV auto)"
+  echo "  运行状态    : $(cat "$STATE" 2>/dev/null || echo 'S98 从未执行!')"
+  echo "  S98 链接    : $(ls /etc/rc.d/S98nwrt-led-color 2>/dev/null || echo '缺失 → 开机不执行!')"
+  P=$(pick_leds | sed -n '1p'); S=$(pick_leds | sed -n '2p')
+  echo "  LED 拓扑    : $(led_layout)（R106 按 sysfs 颜色标签自动分流，无 board_name 依赖）"
+  echo "  power 路(红): ${P:-<找不到>}"
+  echo "  status路(绿): ${S:-<找不到>}"
+  for d in $(led_list); do
+    b='?'; t='?'
+    [ -r "$d/brightness" ] && read -r b < "$d/brightness" 2>/dev/null
+    [ -r "$d/trigger" ] && read -r t < "$d/trigger" 2>/dev/null
+    printf '  %-24s brightness=%-4s trigger=%s\n' "${d##*/}" "$b" "$t"
+  done
+}
+case "${1:-start}" in
+  start|restart) start ;;
+  stop)          stop ;;
+  status)        status ;;
+  set)           set_color "$2" ;;
+  combo)         combo "$2" ;;
+  cycle)         cycle ;;
+  scan)          scan ;;
+  traffic)       traffic_cmd "$2" ;;
+  invert)        AL=$(getconf LED_ACTIVE_LOW 0); [ "$AL" = 1 ] && AL=0 || AL=1
+                 sed -i "s|^LED_ACTIVE_LOW=.*|LED_ACTIVE_LOW=$AL|" "$CONF" 2>/dev/null || true
+                 apply_traffic; echo "LED_ACTIVE_LOW=$AL（R103 实机为 0，一般不用改）" ;;
+  *) echo "usage: $0 start|stop|restart|status|set|combo|cycle|scan|traffic|invert" ;;
+esac
+exit 0

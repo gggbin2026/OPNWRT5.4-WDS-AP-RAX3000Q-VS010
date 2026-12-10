@@ -1,0 +1,100 @@
+# R48 · FlyFish 6.18NSS 基线专用 overlay（在 common.seed 之后追加，后者生效）。
+# 基底是上游 .github/ci/ipq50xx/common.config（gen-config.sh 先 cat 进来），
+# 这里只做三件事：① 锁 NSS 12.2 / 256MB LOW；② 只开 1 个机型；
+# ③ 把上游 h3c.config 的日用插件全部关掉，只留三界面 + TTYD + WDS/AP 底座。
+
+# ── ① NSS 版本 / 内存档（256MB  stability 硬条件，来自 256m.config + h3c.config） ──
+# FlyFish README：12.5 在 256MB 板上遇到高重传 WiFi 客户端会占住 NSS 缓冲，
+# 几分钟后有线断流、hostapd 被 OOM 杀掉；12.2-156 无此问题（kuncy7#64）。
+CONFIG_NSS_MEM_PROFILE_LOW=y
+CONFIG_NSS_FIRMWARE_VERSION_12_2=y
+# CONFIG_NSS_MEM_PROFILE_MEDIUM is not set
+# CONFIG_NSS_FIRMWARE_VERSION_12_5 is not set
+
+# ── ② 只编当前 matrix 机型（gen-config.sh 按 D 注入，这里只声明口径） ──
+CONFIG_TARGET_MULTI_PROFILE=y
+CONFIG_TARGET_PER_DEVICE_ROOTFS=y
+
+# ── ③ 底座：LuCI + TTYD + UBNT 底资源（bootstrap 是 @import 底，不是呈现主题） ──
+CONFIG_PACKAGE_luci=y
+CONFIG_PACKAGE_luci-base=y
+CONFIG_PACKAGE_luci-theme-bootstrap=y
+CONFIG_LUCI_LANG_zh_Hans=y
+CONFIG_PACKAGE_ttyd=y
+CONFIG_PACKAGE_luci-app-ttyd=y
+CONFIG_PACKAGE_dropbear=y
+CONFIG_PACKAGE_uhttpd=y
+CONFIG_PACKAGE_apk=y
+# 唯一保留的上游附加包：256MB 防 OOM（README 实测）
+CONFIG_PACKAGE_zram-swap=y
+CONFIG_PACKAGE_kmod-zram=y
+
+# 完整 wpad：WDS 4addr 需要，不能用 wpad-basic-mbedtls。
+# 沿用上游 patch 过的 wpad-mesh-mbedtls（hostapd mesh peering 修复在这棵树里）。
+CONFIG_PACKAGE_wpad-mesh-mbedtls=y
+# CONFIG_PACKAGE_wpad-basic-mbedtls is not set
+# CONFIG_PACKAGE_wpad-mbedtls is not set
+
+# ── ④ 产品标识：固件名 / Release / LuCI 状态页 / openwrt_release 全带 6.18NSS ──
+CONFIG_IMAGEOPT=y
+CONFIG_VERSIONOPT=y
+CONFIG_VERSION_CODE="WDS-AP-UBNT-6.18NSS"
+CONFIG_VERSION_DIST="WDS/AP（仿UBNT）"
+CONFIG_VERSION_HOME_URL="https://github.com/FlyFish-go/H3C-Magic-NSS"
+CONFIG_VERSION_BUG_URL="https://github.com/FlyFish-go/H3C-Magic-NSS/issues"
+CONFIG_VERSION_SUPPORT_URL="https://github.com/FlyFish-go/H3C-Magic-NSS/issues"
+# CONFIG_VERSION_FILENAMES is not set
+# CONFIG_VERSION_CODE_FILENAMES is not set
+
+# ── ⑤ 明确剔除的上游日用插件（用户：「其它没用的插件都可以剔除掉」） ──
+# R48-r2：下面每条 is not set 必须「整行以 is not set 结尾」，
+#   行尾再加 ← 或 # 注释会被 gen-config.sh 的 case 判为普通注释跳过 → 精简不落地。
+# 主题要仿 UBNT，不要 Aurora
+# CONFIG_PACKAGE_luci-theme-aurora is not set
+# LAN/WiFi 默认由本仓 files/ 提供
+# CONFIG_PACKAGE_h3c-magic-defaults is not set
+# NSS 状态由三界面自绘
+# CONFIG_PACKAGE_luci-app-nss is not set
+# 端口流量由三界面自绘
+# CONFIG_PACKAGE_luci-app-h3c-ports is not set
+# 在线更新改用本仓下载页
+# CONFIG_PACKAGE_h3c-update is not set
+# CONFIG_PACKAGE_luci-app-h3c-update is not set
+# CONFIG_PACKAGE_luci-i18n-h3c-update-zh-cn is not set
+# 无 Tailscale / OpenVPN
+# CONFIG_PACKAGE_kmod-tun is not set
+# CONFIG_PACKAGE_sqm-scripts is not set
+# CONFIG_PACKAGE_sqm-scripts-nss is not set
+# CONFIG_PACKAGE_tc-full is not set
+# CONFIG_PACKAGE_kmod-qca-nss-drv-qdisc is not set
+# CONFIG_PACKAGE_kmod-qca-nss-drv-igs is not set
+# 纯二层桥，无拨号
+# CONFIG_PACKAGE_kmod-qca-nss-drv-pppoe is not set
+# CONFIG_PACKAGE_iperf3 is not set
+# CONFIG_PACKAGE_dumpimage is not set
+# CONFIG_PACKAGE_luci-app-upnp is not set
+# CONFIG_PACKAGE_luci-app-ddns is not set
+# CONFIG_PACKAGE_luci-app-wol is not set
+# CONFIG_PACKAGE_luci-app-sqm is not set
+# CONFIG_PACKAGE_luci-proto-wireguard is not set
+# CONFIG_PACKAGE_luci-app-openclash is not set
+# CONFIG_PACKAGE_luci-app-passwall is not set
+# CONFIG_PACKAGE_htop is not set
+# CONFIG_PACKAGE_nano is not set
+# CONFIG_PACKAGE_wpad-basic-mbedtls is not set
+# CONFIG_PACKAGE_kmod-usb3 is not set
+# CONFIG_PACKAGE_e2fsprogs is not set
+# CONFIG_PACKAGE_losetup is not set
+# CONFIG_PACKAGE_kmod-fs-ext4 is not set
+# CONFIG_PACKAGE_uboot-envtools is not set
+# CONFIG_DEVEL is not set
+# CONFIG_CCACHE is not set
+
+# ── ⑥ 不碰的红线（写了会砸掉无线 / 加速 / 启动） ──
+#  · 不写 CONFIG_ATH11K_MEM_PROFILE_256M：上游 DTS 用
+#    qcom,ath11k-fw-memory-mode = <2> 按 RAM 运行期选档（256m.config 注释实证）
+#  · 不覆盖 /lib/firmware/ath11k/*/board-2.bin：由 DEVICE_PACKAGES 的
+#    ipq-wifi-cucc_vs010 / ipq-wifi-cmcc_rax3000q 提供机型专用 BDF
+#  · 不改 11-ath11k-caldata：RAX3000Q 必须原样加载 ART（改 MAC 会 Q6 断言）
+#  · 不动 CONFIG_IPV6（NSS=1 保留构建全局项，网络层由 sysctl/uci 关死）
+#  · 不动内核 NF_*/MAC80211/ATH11K 符号（NSS ECM 依赖）

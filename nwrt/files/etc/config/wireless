@@ -1,0 +1,47 @@
+# VS010-6.18-R109 · 出厂无线基线（编译期静态烤进 squashfs）
+# 对齐 5.4 老仓口径（nwrt/reference/old54/STANDARDS.md 第 33/57 行）：
+#   5G 信道 auto（ACS）+ HE160（160MHz）；2.4G 信道 auto + HE40（40MHz）。
+#   WDS 网桥只用 5G，2.4G radio + iface 双 disabled=1，射频根本不启动。
+# ⚠ CN + auto + HE160 可能落在 DFS 段：开机约 60s CAC 期间 5G 不可见、AP 的 2.4G 先起；
+#   雷达检测会跳信道。这是用户点名要的 5.4 口径，不是故障。
+# 用户改动由 /etc/nwrt/user.cfg + nwrt-apply-config 覆盖，不冲突。
+
+config wifi-device 'radio0'
+        option type 'mac80211'
+        option path 'platform/soc@0/c000000.wifi'
+        option band '2g'
+        option channel 'auto'
+        option htmode 'HE40'
+        option country 'CN'
+        option txpower '28'
+        option disabled '0'
+
+config wifi-iface 'default_radio0'
+        option device 'radio0'
+        option network 'lan'
+        option mode 'ap'
+        option ssid 'AP-WIFI'
+        option encryption 'psk2'
+        option key 'AP123456'
+        option wmm '1'
+        option disabled '0'
+
+config wifi-device 'radio1'
+        option type 'mac80211'
+        option path 'platform/soc@0/b00a040.wifi'
+        option band '5g'
+        option channel 'auto'
+        option htmode 'HE160'
+        option country 'CN'
+        option txpower '28'
+        option disabled '0'
+
+config wifi-iface 'default_radio1'
+        option device 'radio1'
+        option network 'lan'
+        option mode 'ap'
+        option ssid 'AP-WIFI'
+        option encryption 'psk2'
+        option key 'AP123456'
+        option wmm '1'
+        option disabled '0'

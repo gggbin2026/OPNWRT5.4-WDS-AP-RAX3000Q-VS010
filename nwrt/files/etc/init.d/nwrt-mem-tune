@@ -1,0 +1,59 @@
+#!/bin/sh /etc/rc.common
+# R78.4 日志分级：OK/INFO 默认静默，WARN/FAILED 照常（详见 /etc/nwrt/log.sh）
+if [ -r /etc/nwrt/log.sh ]; then . /etc/nwrt/log.sh; else nwrt_qlog(){ :; }; fi
+# R65 · 内存 / IPv6 一次性收敛（START=25，USE_PROCD=0，跑完即退出，零常驻）
+#   不动 NSS 主服务（加速 + ath11k 延迟加载都靠它）、不 rmmod、不 swapoff、不重启。
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+START=25
+USE_PROCD=0
+CONF=/etc/nwrt/mem-tune.conf
+STOP_DIAG=1
+STOP_NSSQOS=0
+[ -r "$CONF" ] && . "$CONF" 2>/dev/null || true
+
+start() {
+  # ① sysctl.d 只覆盖 all/default；新建接口会继承 default，但 DSA/wlan 口
+  #    可能在 sysctl 应用之后才出现 → 这里对已存在的接口逐个再关一遍。
+  for d in /proc/sys/net/ipv6/conf/*; do
+    [ -d "$d" ] || continue
+    for k in disable_ipv6 accept_ra accept_ra_defrtr accept_ra_pinfo autoconf \
+             use_tempaddr accept_redirects router_solicitations forwarding \
+             dad_transmits max_addresses; do
+      [ -w "$d/$k" ] || continue
+      case "$k" in disable_ipv6) v=1 ;; *) v=0 ;; esac
+      printf '%s\n' "$v" > "$d/$k" 2>/dev/null || true
+    done
+  done
+  nwrt_qlog nwrt-mem-tune "OK IPv6 全接口网络层关死（内核符号保留给 NSS/ECM）"
+
+  # ② 上游 nss-tools 自带两个诊断/QoS 常驻（纯 WDS/AP 用不到）：
+  #    nss-wedge-watch 是 while : 无限循环采样守护；nssqos-resolve 是
+  #    procd respawn 常驻（仅当 /etc/config/nssqos 有规则才有意义）。
+  #    默认只停前者；后者由 STOP_NSSQOS=1 显式开启，避免误伤 QoS 标记。
+  if [ "$STOP_DIAG" = 1 ]; then
+    for s in nss-wedge-watch; do
+      [ -x "/etc/init.d/$s" ] || continue
+      /etc/init.d/"$s" stop >/dev/null 2>&1 || true
+      /etc/init.d/"$s" disable >/dev/null 2>&1 || true
+      p=$(pgrep -f "$s" 2>/dev/null | head -1)
+      [ -n "$p" ] && kill "$p" 2>/dev/null || true
+      nwrt_qlog nwrt-mem-tune "OK 停纯诊断常驻 $s（省一个循环进程）"
+    done
+  fi
+  if [ "$STOP_NSSQOS" = 1 ]; then
+    [ -x /etc/init.d/nssqos ] && {
+      /etc/init.d/nssqos stop >/dev/null 2>&1 || true
+      /etc/init.d/nssqos disable >/dev/null 2>&1 || true
+      nwrt_qlog nwrt-mem-tune "OK 按 mem-tune.conf 停 nssqos（QoS 标记将失效）"
+    }
+  fi
+
+  # ③ /tmp 是 tmpfs（占 RAM）：限制日志缓冲，避免长期跑把内存吃进去
+  [ -x /usr/sbin/uci ] && {
+    uci -q set system.@system[0].log_size='64' 2>/dev/null || true
+    uci -q set system.@system[0].log_type='circular' 2>/dev/null || true
+    uci -q commit system 2>/dev/null || true
+  }
+  nwrt_qlog nwrt-mem-tune "OK 一次性完成（0 常驻 / 0 reload / 0 reboot）"
+  return 0
+}

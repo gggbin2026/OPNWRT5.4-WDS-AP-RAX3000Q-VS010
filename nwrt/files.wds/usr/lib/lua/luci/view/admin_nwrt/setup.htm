@@ -1,0 +1,354 @@
+<%+header%>
+<!-- R91 · 三页统一导航条：概览 / 常用设置 / 运行状态 / 系统后台，全站一套登录 -->
+<%
+  local nwdsp = require "luci.dispatcher"
+%>
+<nav class="nw-nav" aria-label="WDS/AP 界面导航">
+  <span class="nw-nav-brand">WDS/AP · UBNT</span>
+  <a class="nw-nav-a" href="<%=nwdsp.build_url('admin','nwrt','overview')%>">📊 概览</a>
+  <a class="nw-nav-a active" href="<%=nwdsp.build_url('admin','nwrt')%>">⚙ 常用设置</a>
+  <a class="nw-nav-a" href="<%=nwdsp.build_url('admin','nwrt','status')%>">📈 运行状态</a>
+  <a class="nw-nav-a" href="<%=nwdsp.build_url('admin')%>">🔧 系统后台</a>
+  <span class="nw-nav-tip">全站一套登录 · 三页互访</span>
+</nav>
+<%
+  local util = require "luci.util"
+  local dsp  = require "luci.dispatcher"
+  local function e(v) return util.pcdata(tostring(v or "")) end
+  local function sel(k, list, cur)
+    local out = {}
+    for _, it in ipairs(list) do
+      local v, t = it[1], it[2]
+      out[#out+1] = string.format('<option value="%s"%s>%s</option>',
+        e(v), (tostring(cur or "") == v) and ' selected="selected"' or "", e(t))
+    end
+    return table.concat(out)
+  end
+  local c = cfg or {}
+  -- R77：首屏流量基线（一次只读快照，3 行；不在设备端轮询）
+  local sys = require "luci.sys"
+  local traw = sys.exec("/usr/sbin/nwrt-status-snapshot --traffic 2>/dev/null")
+  local tv = {}
+  for line in tostring(traw):gmatch("[^\r\n]+") do
+    local k, val = line:match("^([^\t]+)\t(.*)$")
+    if k then tv[k] = val end
+  end
+  local function tg(k) return tv[k] or "0" end
+%>
+<style>
+.nw-hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px;
+  padding:11px 15px;border-radius:12px;border:1px solid rgba(47,123,255,.4);
+  background:linear-gradient(90deg,rgba(47,123,255,.18),rgba(47,123,255,.02))}
+.nw-hd b{font-size:14px} .nw-hd small{color:#8fa3bd;margin-left:auto;font-size:11.5px}
+.nw-tag{display:inline-block;padding:3px 11px;border-radius:999px;font-size:11px;font-weight:700;
+  border:1px solid #2f7bff66;background:#13233d;color:#bcd6ff}
+.nw-tag.ap{border-color:#3ddc9766;background:#132b25;color:#b6f0d5}
+.nw-ok{margin:0 0 12px;padding:9px 13px;border-radius:10px;color:#a9f0cf;
+  background:rgba(61,220,151,.12);border:1px solid rgba(61,220,151,.4);font-size:12.5px}
+.nw-note{color:#8fa3bd;font-size:11.5px;line-height:1.75;margin:6px 0 0}
+.nw-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+.nw-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.nw-btn{flex:1 1 200px;min-width:180px;padding:12px 15px;border-radius:14px;cursor:pointer;
+  text-align:left;font:inherit;border:1px solid rgba(47,123,255,.45);color:#fff;
+  background:linear-gradient(135deg,#2f7bff,#1b56d6);font-weight:700}
+.nw-btn.client{border-color:rgba(61,220,151,.45);background:linear-gradient(135deg,#3ddc97,#159a66)}
+.nw-btn.dim{filter:saturate(.5);opacity:.65}
+.nw-btn.ghost{background:#14223a;border-color:#2b4160;color:#bcd6ff;font-weight:600}
+.nw-out{margin-top:12px;padding:11px 13px;border-radius:10px;background:#0c1726;
+  border:1px solid #2c4262;font:12px/1.6 monospace;color:#c8d8ee;white-space:pre-wrap;
+  max-height:220px;overflow:auto;display:none}
+.nw-sec{margin-top:16px;padding-top:12px;border-top:1px solid #22334b;
+  font-weight:700;font-size:13px;letter-spacing:.3px}
+@media(max-width:700px){.nw-grid{grid-template-columns:1fr}}
+
+/* ── R70 · 未保存标红（静态色块，不用 animation，避免常驻重绘耗 CPU） ── */
+.nw-dirty{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:0 0 12px;
+  padding:11px 14px;border-radius:12px;border:1px solid #ff5c5c;
+  background:rgba(255,70,70,.14);color:#ffd7d7;font-size:12.5px;font-weight:600}
+.nw-dirty[hidden],.nw-lost[hidden],.nw-saved[hidden]{display:none}
+.nw-dirty-dot{width:9px;height:9px;border-radius:50%;background:#ff5c5c;flex:0 0 auto}
+.nw-dirty-hint{font-weight:400;color:#ffb3b3;margin-left:auto}
+.nw-dirty b{color:#fff}
+.nw-lost{margin:0 0 12px;padding:9px 13px;border-radius:10px;border:1px solid #ffc46b;
+  background:rgba(255,180,80,.12);color:#ffd9a0;font-size:12.5px}
+.nw-saved{margin:0 0 12px;padding:9px 13px;border-radius:10px;color:#a9f0cf;
+  background:rgba(61,220,151,.12);border:1px solid rgba(61,220,151,.4);font-size:12.5px}
+.cbi-value.is-dirty .cbi-value-title{color:#ff8f8f !important}
+.cbi-value.is-dirty input,.cbi-value.is-dirty select{
+  border-color:#ff5c5c !important;box-shadow:0 0 0 2px rgba(255,92,92,.18) !important}
+.nw-btn-save.is-dirty{background:linear-gradient(135deg,#d63b3b,#a11f1f) !important;
+  border-color:#ff6b6b !important;color:#fff !important}
+/* R80 · 网口 ping 不通提示（复用标红配色，静态色块、零重绘、零常驻） */
+.nw-ping{margin:0 0 12px;padding:9px 13px;border-radius:10px;border:1px solid #ff5c5c;
+  background:rgba(255,70,70,.14);color:#ffd7d7;font-size:12.5px;font-weight:400}
+.nw-ping b{color:#fff}
+</style>
+
+
+<div class="nw-dirty" id="nwDirty" hidden>
+  <span class="nw-dirty-dot"></span>
+  <b>有未保存的修改</b> · 重启 / 升级 / 离开本页前请先点「保存并应用」，否则修改会丢失。
+  <span class="nw-dirty-hint">改动过的字段已标红</span>
+</div>
+<div class="nw-lost" id="nwLost" hidden>⚠ 上次离开本页时有未保存的修改，页面刷新后已丢弃；请重新修改并点「保存并应用」。</div>
+<div class="nw-ping">🔴 <b>网口 ping 不通？先别当故障</b> · 本机是纯二层桥、<b>不发 DHCP</b>，电脑设「自动获取 IP」拿不到地址，看起来就像不通。请手动设 <code>172.10.10.x / 255.255.252.0</code> 再 ping <code>172.10.10.241</code>；四个 RJ45 平级，插哪个都一样。仍不通：看「运行状态」的 LAN 地址，并在 TTYD 跑 <code>ls /sys/class/net/br-lan/brif/</code> 与 <code>cat /etc/nwrt/boot-report</code>。</div>
+<div class="nw-saved" id="nwSaved" hidden>✓ 已保存并应用 · WEB 升级会原样保留</div>
+
+<div class="cbi-map" data-profile="wds">
+  <h2 name="content">常用设置 · WDS 网桥固件</h2>
+  <% if ok then %><p class="nw-ok"><b>✓ 已保存</b> · 配置已写入并应用；WEB 升级会原样保留。</p><% end %>
+
+  <div class="nw-hd">
+    <span class="nw-tag">WDS 网桥</span><b>固件身份只读，不可切到 AP</b>
+    <small>R69 · UBNT 主题内嵌 · /etc/nwrt/profile</small>
+  </div>
+
+  <div class="nw-traffic" data-nwrt-traffic
+       data-title="WDS 网桥 · 网络流量（MB/s）"
+       data-url="<%=dsp.build_url('admin','nwrt','traffic')%>"
+       data-ts="<%=e(tg('ts'))%>" data-rx="<%=e(tg('rx'))%>" data-tx="<%=e(tg('tx'))%>"></div>
+
+  <div class="nw-sec">① WDS 主 / 客户端</div>
+  <p class="nw-note">AP ⇄ WDS 模式切换已移除（要换模式请刷对应固件）。切到客户端时若管理 IP
+    仍是自动值会联动为 .242，用户自定义 IP 永远不被改回。<code>user.cfg</code> 与
+    <code>.configured</code> 都在升级保留清单里，<b>升级不会把客户端打回主端</b>。</p>
+  <div class="nw-row">
+    <form method="post" action="<%=dsp.build_url('admin','nwrt','role')%>" style="flex:1 1 200px;min-width:180px;margin:0">
+      <input type="hidden" name="role" value="master">
+      <button class="nw-btn<% if role == "client" then %> dim<% end %>" type="submit">
+        ◉ WDS-Z 主端 · 4addr · .241<% if role ~= "client" then %>　✓<% end %></button>
+    </form>
+    <form method="post" action="<%=dsp.build_url('admin','nwrt','role')%>" style="flex:1 1 200px;min-width:180px;margin:0">
+      <input type="hidden" name="role" value="client">
+      <button class="nw-btn client<% if role ~= "client" then %> dim<% end %>" type="submit">
+        ◎ WDS-K 客户端 · 4addr · .242<% if role == "client" then %>　✓<% end %></button>
+    </form>
+  </div>
+
+  <form id="nwForm" method="post" action="<%=dsp.build_url('admin','nwrt','save')%>">
+    <div class="nw-sec">② 本机网络</div>
+    <div class="nw-grid">
+      <div class="cbi-value"><label class="cbi-value-title">管理 IP</label>
+        <div class="cbi-value-field"><input class="cbi-input-text" name="ip" value="<%=e(c.ip)%>"></div></div>
+      <div class="cbi-value"><label class="cbi-value-title">子网掩码</label>
+        <div class="cbi-value-field"><input class="cbi-input-text" name="mask" value="<%=e(c.mask)%>"></div></div>
+      <div class="cbi-value"><label class="cbi-value-title">设备名</label>
+        <div class="cbi-value-field"><input class="cbi-input-text" name="hostname" value="<%=e(c.hostname)%>"></div></div>
+      <div class="cbi-value"><label class="cbi-value-title">NTP 服务器</label>
+        <div class="cbi-value-field"><input class="cbi-input-text" name="ntp" value="<%=e(c.ntp)%>"></div></div>
+      <div class="cbi-value"><label class="cbi-value-title">生成树 STP</label>
+        <div class="cbi-value-field"><input class="cbi-input-text" value="0 / 已硬关" readonly></div></div>
+      <div class="cbi-value"><label class="cbi-value-title">主题</label>
+        <div class="cbi-value-field"><input class="cbi-input-text" value="UBNT（仿 UniFi 深色）· 唯一主题" readonly></div></div>
+    </div>
+
+    <div class="nw-sec">③ 5G 回程射频（主线 HE*，不写 QSDK HT160）</div>
+    <div class="nw-grid">
+      <div class="cbi-value"><label class="cbi-value-title">5G 信道</label>
+        <div class="cbi-value-field"><select class="cbi-input-select" name="ch5g">
+          <%=sel('ch5g', {{'auto','自动'},{'36','36'},{'44','44'},{'52','52'},{'60','60'},{'100','100'},{'149','149'},{'165','165'}}, c.ch5g)%>
+        </select></div></div>
+      <div class="cbi-value"><label class="cbi-value-title">5G 频宽</label>
+        <div class="cbi-value-field"><select class="cbi-input-select" name="htmode">
+          <%=sel('htmode', {{'HE160','HE160 · 160MHz'},{'HE80','HE80 · 80MHz'},{'HE40','HE40 · 40MHz'},{'HE20','HE20 · 20MHz'}}, c.htmode)%>
+        </select></div></div>
+      <div class="cbi-value"><label class="cbi-value-title">发射功率</label>
+        <div class="cbi-value-field"><select class="cbi-input-select" name="txpower">
+          <%=sel('txpower', {{'28','28 dBm · 出厂'},{'auto','自动'},{'20','20 dBm'},{'17','17 dBm'},{'14','14 dBm'}}, c.txpower)%>
+        </select></div></div>
+      <div class="cbi-value"><label class="cbi-value-title">2.4G</label>
+        <div class="cbi-value-field"><input class="cbi-input-text" value="WDS 回程下关闭，不占用射频" readonly></div></div>
+    </div>
+    <p class="nw-note">✅ <b>信号提示（R109 对齐 5.4 老仓口径 · 28 dBm）</b>：出厂 <b>5G 自动信道 + HE160（160MHz）</b>、
+       <b>2.4G 自动信道 + HE40（40MHz）</b>；WDS 2.4G 出厂彻底关，不参与回程。
+       ⚠ CN + 自动信道 + HE160 可能落在 DFS 段：开机约 60 秒 CAC 期间 5G 不可见、AP 的 2.4G 先起；
+       雷达检测会跳信道。这是用户点名要的 5.4 口径，不是故障。
+      实际 Tx-Power = min(板级 BDF 的 CTL 表, CN 法规限值, 这里选的 txpower)；本仓用上游
+      <code>ipq-wifi-*</code> 通用板级 BDF、未装本机 ART 校准，可能低于 5.4 QSDK 实机 24/25 dBm。
+      逐项实测跑 <code>nwrt-rf-check</code>（只读）。</p>
+
+    <div class="nw-sec">④ 桥接 SSID 与密码 · 搜索主端</div>
+    <div class="nw-row" style="margin-bottom:10px">
+      <button class="nw-btn ghost" type="button" id="nwScanBtn" style="flex:0 0 auto;min-width:220px">🔎 搜索周边 WDS 主端</button>
+      <span id="nwScanTip" class="nw-note" style="align-self:center"></span>
+    </div>
+    <div id="nwScanOut" class="nw-out" style="display:none;max-height:210px"></div>
+    <p class="nw-note">主端用 <code>ssid5/key5</code>；客户端用上级主端的
+      <code>peer_ssid/peer_key</code>。BSSID 可留空自动关联。</p>
+    <div class="nw-grid">
+      <div class="cbi-value"><label class="cbi-value-title">主端 SSID</label>
+        <div class="cbi-value-field"><input class="cbi-input-text" name="ssid5" value="<%=e(c.ssid5)%>"></div></div>
+      <div class="cbi-value"><label class="cbi-value-title">主端密码</label>
+        <div class="cbi-value-field"><input class="cbi-input-text" type="password" name="key5" value="<%=e(c.key5)%>"></div></div>
+      <div class="cbi-value"><label class="cbi-value-title">上级 SSID（客户端）</label>
+        <div class="cbi-value-field"><input class="cbi-input-text" name="peer_ssid" value="<%=e(c.peer_ssid)%>"></div></div>
+      <div class="cbi-value"><label class="cbi-value-title">上级密码（客户端）</label>
+        <div class="cbi-value-field"><input class="cbi-input-text" type="password" name="peer_key" value="<%=e(c.peer_key)%>"></div></div>
+      <div class="cbi-value"><label class="cbi-value-title">上级 BSSID（可选）</label>
+        <div class="cbi-value-field"><input class="cbi-input-text" name="peer_bssid" value="<%=e(c.peer_bssid)%>"></div></div>
+    </div>
+
+    <div class="nw-sec">⑤ 接入控制（本机 DHCP 硬禁）</div>
+    <div class="nw-grid">
+      <div class="cbi-value"><label class="cbi-value-title">弱信号拒绝关联阈值 dBm</label>
+        <div class="cbi-value-field"><input class="cbi-input-text" name="rssi_thr" value="<%=e(c.rssi_thr)%>"></div></div>
+      <div class="cbi-value"><label class="cbi-value-title">拒绝后重连等待 s</label>
+        <div class="cbi-value-field"><input class="cbi-input-text" name="rssi_timeout" value="<%=e(c.rssi_timeout)%>"></div></div>
+      <div class="cbi-value"><label class="cbi-value-title">WMM</label>
+        <div class="cbi-value-field"><select class="cbi-input-select" name="wmm">
+          <%=sel('wmm', {{'1','开启'},{'0','关闭（主线忽略）'}}, c.wmm)%></select></div></div>
+      <div class="cbi-value"><label class="cbi-value-title">MU-MIMO</label>
+        <div class="cbi-value-field"><select class="cbi-input-select" name="mu_mimo">
+          <%=sel('mu_mimo', {{'1','开启'},{'0','关闭（无独立 UCI）'}}, c.mu_mimo)%></select></div></div>
+      <div class="cbi-value"><label class="cbi-value-title">本机 DHCP</label>
+        <div class="cbi-value-field"><input class="cbi-input-text" value="关闭 · 透传上级 DHCP" readonly></div></div>
+    </div>
+    <p class="nw-note">⚠ <code>rssi_thr/rssi_timeout</code> 是 6.18 主线
+      <code>rssi_reject_assoc_*</code>（hostapd 原生「拒绝关联」），<b>不是 R41 剔除的那套逻辑</b>；
+      WDS 客户端为 STA 侧，这两项不下发。R41 已剔除的那套常驻看护与主动踢人逻辑，本版未加回。；R78.3 起阈值放宽到 -95、<code>disassoc_low_ack=0</code>，不再因低 ACK 主动断开客户端。</p>
+
+    <div class="cbi-page-actions">
+      <input id="nwSaveBtn" class="cbi-button cbi-button-apply nw-btn-save" type="submit" value="保存并应用">
+    </div>
+  </form>
+
+  <!-- R78.13：只读工具区（射频体检 / 扫描 / 自检 / 满速 / 协议栈 / 日志）整段删除，
+       用户点名「没啥用还占地方」。底层 /usr/sbin/nwrt-* 工具与 controller 端点保留，
+       TTYD / SSH 仍可直接调用；本框留给保存回执，默认不显示、不占地方。 -->
+  <div class="nw-out" id="nwOut" style="display:none"></div>
+</div>
+
+
+<script>
+(function(){
+  var SAVE="<%=dsp.build_url('admin','nwrt','save')%>";
+  var form=document.getElementById('nwForm');
+  var bar=document.getElementById('nwDirty');
+  var lost=document.getElementById('nwLost');
+  var saved=document.getElementById('nwSaved');
+  var btn=document.getElementById('nwSaveBtn');
+  var out=document.getElementById('nwOut');
+  var dirty=false;
+  function show(t){ out.style.display='block'; out.textContent=t; }
+  function markDirty(){
+    if(dirty) return;
+    dirty=true; bar.hidden=false; saved.hidden=true;
+    btn.classList.add('is-dirty');
+    btn.value='● 保存并应用（有未保存修改）';
+    try{ sessionStorage.setItem('nwrt.dirty','1'); }catch(e){}
+  }
+  function clearDirty(){
+    dirty=false; bar.hidden=true;
+    btn.classList.remove('is-dirty'); btn.value='保存并应用';
+    try{ sessionStorage.removeItem('nwrt.dirty'); }catch(e){}
+  }
+  function markField(el){
+    var v=el.closest ? el.closest('.cbi-value') : null;
+    if(v) v.classList.add('is-dirty');
+  }
+  /* 上次离开时没保存 → 明确告知已丢弃，不静默 */
+  try{
+    if(sessionStorage.getItem('nwrt.dirty')==='1') lost.hidden=false;
+    sessionStorage.removeItem('nwrt.dirty');
+  }catch(e){}
+  /* 只在表单上做事件委托：零定时器 / 零轮询 / 零额外请求 / 零常驻 */
+  form.addEventListener('input',function(ev){ markDirty(); markField(ev.target); },false);
+  form.addEventListener('change',function(ev){ markDirty(); markField(ev.target); },false);
+  /* 刷新 / 关闭 / 跳走（含 LuCI「系统 → 重启」）→ 有未保存就拦 */
+  window.addEventListener('beforeunload',function(ev){
+    if(!dirty) return;
+    ev.preventDefault(); ev.returnValue='';
+    try{ sessionStorage.setItem('nwrt.dirty','1'); }catch(e){}
+    return '';
+  });
+  /* 重启 / 升级 / 诊断 / 任何动作与跳转前，先提示保存 */
+  function guard(){
+    if(!dirty) return true;
+    return window.confirm('有未保存的修改！\n\n重启 / 升级 / 执行维护动作或离开本页前，请先点「保存并应用」，\n否则本次修改会丢失。\n\n仍要继续吗？');
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-act]'),function(b){
+    b.addEventListener('click',function(ev){
+      if(!guard()){ ev.preventDefault(); return; }
+      show('执行中…');
+      fetch(b.getAttribute('data-url'),{credentials:'same-origin'})
+        .then(function(r){return r.text();}).then(show)
+        .catch(function(e){show('失败：'+e);});
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('a[href]'),function(a){
+    a.addEventListener('click',function(ev){ if(!guard()) ev.preventDefault(); });
+  });
+/* ── R110 · 搜索主端 → 选用 → 自动带 peer_ssid / peer_bssid / ch5g / htmode ──
+   与自研主界面同口径：扫描只读、密码手填、保存才落盘；当前是主端则自动切客户端。 */
+(function(){
+  var SCAN="<%=dsp.build_url('admin','nwrt','scan')%>";
+  var form=document.getElementById('nwForm');
+  var btn=document.getElementById('nwScanBtn');
+  var tip=document.getElementById('nwScanTip');
+  var out=document.getElementById('nwScanOut');
+  if(!btn||!form) return;
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function setVal(id,v){
+    var e=form.querySelector('[name="'+id+'"]'); if(!e) return;
+    if(e.tagName==='SELECT'){
+      var found=false; for(var i=0;i<e.options.length;i++) if(e.options[i].value===v) found=true;
+      if(!found){var o=document.createElement('option');o.value=v;o.textContent=v;e.add(o)}
+    }
+    e.value=v; e.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+  function pick(a){
+    setVal('peer_ssid',a.ssid||'');
+    setVal('peer_bssid',a.bssid||'');
+    var ch=String(a.channel||'auto'); setVal('ch5g',ch);
+    if(a.htmode) setVal('htmode',a.htmode);
+    /* 主端 → 自动切客户端：只在选用时动态插 hidden，不破坏 ① 的独立角色表单 */
+    if(!form.querySelector('input[name="role"]')){
+      var h=document.createElement('input'); h.type='hidden'; h.name='role'; h.value='client';
+      form.appendChild(h);
+      tip.textContent='已自动切为 WDS 客户端并跟随主端信道 '+ch+'；请填对端密码再点「保存并应用」';
+    } else tip.textContent='已跟随主端信道 '+ch+'；请填对端密码再点「保存并应用」';
+    var k=form.querySelector('[name="peer_key"]'); if(k) k.focus();
+  }
+  btn.addEventListener('click',function(){
+    tip.textContent='扫描中（约 2–5 秒，桥接可能短暂抖动）…'; out.style.display='none'; out.innerHTML='';
+    fetch(SCAN,{credentials:'same-origin',cache:'no-store'})
+      .then(function(r){return r.text()}).then(function(t){
+        var o; try{o=JSON.parse(t)}catch(e){o={ok:0,msg:'扫描返回格式异常'}}
+        if(!o.ok||!o.aps||!o.aps.length){tip.textContent=o.msg||'未搜到主端';return}
+        var h='<table style="width:100%;font-size:12px;border-collapse:collapse">'
+          +'<tr><th>SSID</th><th>信道</th><th>频宽</th><th>信号</th><th></th></tr>';
+        for(var i=0;i<o.aps.length;i++){
+          var a=o.aps[i];
+          h+='<tr><td>'+esc(a.ssid)+'</td><td>'+esc(a.channel)+'</td><td>'
+            +esc(a.htmode||a.width||'—')+'</td><td>'+esc(a.signal)+'</td>'
+            +'<td><button type="button" class="nw-btn ghost" data-i="'+i+'" style="min-width:60px;padding:4px 8px">选用</button></td></tr>';
+        }
+        out.innerHTML=h+'</table>'; out.style.display='block';
+        tip.textContent='点「选用」自动带出对端 SSID / BSSID / 信道；密码需手填后保存';
+        Array.prototype.forEach.call(out.querySelectorAll('button[data-i]'),function(b){
+          b.addEventListener('click',function(){pick(o.aps[+b.dataset.i])});
+        });
+      }).catch(function(e){tip.textContent='扫描失败：'+e});
+  });
+})();
+
+  form.addEventListener('submit',function(ev){
+    ev.preventDefault();
+    fetch(SAVE,{method:'POST',body:new FormData(form),credentials:'same-origin'})
+      .then(function(r){return r.text();})
+      .then(function(t){
+        clearDirty();
+        Array.prototype.forEach.call(form.querySelectorAll('.is-dirty'),
+          function(v){ v.classList.remove('is-dirty'); });
+        saved.hidden=false; show(t);
+      })
+      .catch(function(e){
+        bar.hidden=false;
+        show('保存失败，修改仍未生效（请检查网络后重试）：'+e);
+      });
+  });
+})();
+</script>
+<script src="/luci-static/ubnt/nwrt-traffic.js"></script>
+<%+footer%>

@@ -1,0 +1,108 @@
+#!/bin/sh
+if [ -r /etc/nwrt/log.sh ]; then . /etc/nwrt/log.sh; else nwrt_qlog(){ :; }; fi
+# R76.1 · AP 无上级 DHCP 时的管理地址回落（一次性 / 零常驻 / 绝不写 UCI）
+#
+#   调用：
+#     nwrt-ap-fallback boot    由 /etc/init.d/nwrt-ap-fallback（S28）后台起一次
+#     nwrt-ap-fallback clear   由 /etc/hotplug.d/iface/89-nwrt-ap-fallback 在
+#                              lan ifup / ifupdate 拿到租约后清掉回落地址
+#
+#   🔴 用户点名：局域网内没有 DHCP 服务端时，回落【必须】是 172.10.10.241。
+#      掩码沿用出厂 255.255.252.0（/22）。用内核 `ip addr` 临时加，
+#      不写 /etc/config/network：避免 WEB 升级污染配置、避免和 netifd 状态打架。
+#      上级 DHCP 后来恢复 → hotplug clear 删回落 → 90-nwrt-devname 自动改名。
+#
+#   🔴 只在 AP + lan_proto=dhcp 时动作；WDS / 手动静态一律秒退。
+#      不改无线、不启 dnsmasq、不重启、不新增常驻；跑完即退。
+#   ⚠ 多台 AP 同时接在没有 DHCP 的交换机上，会一起回落到 .241 → 仍会撞。
+#      这是「保证单台能进管理页」的兜底，不是多台免冲突方案；多台请接 DHCP
+#      或逐台在界面改手动静态不同末段。文档如实写明，不假装没问题。
+# NWRT_PATH 只给本地 mock 用；真机不设时仍是标准 PATH
+PATH=${NWRT_PATH:-/usr/sbin:/usr/bin:/sbin:/bin}; export PATH
+R=${NWRT_ROOT:-}
+CFG=$R/etc/nwrt/user.cfg
+FB=$R/etc/nwrt/.ap-fallback
+DEV=br-lan
+FBIP=172.10.10.241
+FBMASK=22                       # 255.255.252.0
+WAIT=${NWRT_FB_WAIT:-3}         # R103：已即时回落，后续只观察 9 秒（mock 可设 0）
+
+# ① 固件身份 / 获取方式：不符合就秒退（只给 AP 做）
+PROF=''
+[ -r "$R/etc/nwrt/profile" ] && read -r PROF < "$R/etc/nwrt/profile"
+[ "$PROF" = ap ] || exit 0
+LANP=''
+if [ -r "$CFG" ]; then
+  while IFS= read -r L; do case "$L" in lan_proto=*) LANP=${L#lan_proto=} ;; esac; done < "$CFG"
+fi
+[ "$LANP" = dhcp ] || exit 0
+command -v ip >/dev/null 2>&1 || exit 0
+
+# ② br-lan 上是否已有真实 IPv4（排除链路本地 169.254 / 回环）
+has_ipv4(){
+  set -- $(ip -4 -o addr show dev "$DEV" 2>/dev/null)
+  while [ $# -gt 0 ]; do
+    if [ "$1" = inet ]; then
+      shift; a=${1%%/*}
+      case "$a" in 169.254.*|127.*) ;; *) return 0 ;; esac
+    fi
+    shift
+  done
+  return 1
+}
+
+# R103 · 只认「真实租约」：回落地址本身不算，否则刚加上就被自己清掉
+has_real_ipv4(){
+  set -- $(ip -4 -o addr show dev "$DEV" 2>/dev/null)
+  while [ $# -gt 0 ]; do
+    if [ "$1" = inet ]; then
+      shift; a=${1%%/*}
+      case "$a" in 169.254.*|127.*|$FBIP) ;; *) return 0 ;; esac
+    fi
+    shift
+  done
+  return 1
+}
+
+set_fallback(){
+  ip addr add "$FBIP/$FBMASK" dev "$DEV" 2>/dev/null || true
+  printf '%s/%s\n' "$FBIP" "$FBMASK" > "$FB" 2>/dev/null || true
+  nwrt_qlog nwrt-ap-fallback "R103 开机即时回落 $FBIP/$FBMASK（仅本机管理用，不写 UCI）"
+  # 让设备名立刻变成 AP-241（hotplug 不会因内核临时地址触发）
+  if [ -x "$R/usr/sbin/nwrt-devname" ]; then DN=$("$R/usr/sbin/nwrt-devname" 2>/dev/null)
+  elif [ -x /usr/sbin/nwrt-devname ]; then DN=$(/usr/sbin/nwrt-devname 2>/dev/null)
+  else DN=; fi
+  if [ -n "$DN" ]; then
+    printf '%s\n' "$DN" > "$R/etc/nwrt/devname" 2>/dev/null || true
+    [ -w /proc/sys/kernel/hostname ] && printf '%s\n' "$DN" > /proc/sys/kernel/hostname 2>/dev/null || true
+  fi
+}
+
+clear_fallback(){
+  [ -f "$FB" ] || return 0
+  ip addr del "$FBIP/$FBMASK" dev "$DEV" 2>/dev/null || true
+  rm -f "$FB" 2>/dev/null || true
+  nwrt_qlog nwrt-ap-fallback "R76.1 上级 DHCP 已恢复，回落 $FBIP/$FBMASK 已移除"
+}
+
+case "${1:-boot}" in
+  clear)
+    clear_fallback
+    exit 0
+    ;;
+  boot)
+    # ── R103 · 即时回落：不等 30 秒，刷完默认就有 172.10.10.241 可进设置页 ──
+    #   有真实租约 → 不动（并清掉旧回落）；没有任何真实 IPv4 → 立刻加 .241/22。
+    #   后续再观察 WAIT 轮：上级 DHCP 后来给租约就自动撤回落（hotplug 也会撤）。
+    if has_real_ipv4; then clear_fallback; exit 0; fi
+    set_fallback
+    i=0
+    while [ "$i" -lt "$WAIT" ]; do
+      if has_real_ipv4; then clear_fallback; exit 0; fi
+      sleep 3 2>/dev/null || true
+      i=$((i+1))
+    done
+    exit 0
+    ;;
+  *) exit 0 ;;
+esac

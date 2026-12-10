@@ -1,0 +1,93 @@
+VS010刷RAX3000Q固件5.4.164后的相关无线无法启动的日志-6.12内核
+
+
+root@ImmortalWrt:/# dmesg | grep -iE 'fw_build_id|WLAN.HK|fw_build_timestamp|boa
+rd_id|board-2|bdf|phyrf|qmi|ath11k|wmi|remoteproc|fatal|radio|wifi' | head -80
+[    1.611658] remoteproc remoteproc0: cd00000.remoteproc is available
+[    1.616008] remoteproc remoteproc1: 4ab000.remoteproc_pd1 is available
+[    1.622225] remoteproc remoteproc2: cd00000.remoteproc:remoteproc_pd2 is available
+[   15.438164] nss_wifi_meshmgr_init_module[1997]:Module Build Id: 11/24/26, 19:39:19 loaded
+[   15.932993] ath11k c000000.wifi: ipq5018 hw1.0
+[   15.933653] remoteproc remoteproc1: powering up 4ab000.remoteproc_pd1
+[   15.963935] remoteproc remoteproc1: Booting fw image IPQ5018/q6_fw.mdt, size 1820
+[   15.964050] remoteproc remoteproc0: powering up cd00000.remoteproc
+[   15.970578] remoteproc remoteproc0: Booting fw image IPQ5018/q6_fw.mdt, size 1820
+[   17.617936] remoteproc remoteproc0: remote processor cd00000.remoteproc is now up
+[   17.710705] ath11k c000000.wifi: chip_id 0x0 chip_family 0x4 board_id 0x24 soc_id 0xffffffff
+[   17.710738] ath11k c000000.wifi: fw_version 0x270206d0 fw_build_timestamp 2022-08-04 13:28 fw_build_id QC_IMAGE_VERSION_STRING=WLAN.HK.2.7.0.1-01744-QCAHKSWPL_SILICONZ-1
+[   17.749321] remoteproc remoteproc1: remote processor 4ab000.remoteproc_pd1 is now up
+[   17.853082] ath11k c000000.wifi: qmi caldata downloaded: type: 2
+[   17.877408] ath11k c000000.wifi: No qcom,pta_num entry in dev-tree.
+[   17.877448] ath11k c000000.wifi: No qcom,coex_mode entry in dev-tree.
+[   17.877647] ath11k soc:wifi1@c000000: qcn6122
+[   17.882582] ath11k c000000.wifi: No qcom,bt-active-time entry in dev-tree.
+[   17.882591] ath11k c000000.wifi: No qcom,bt-priority-time entry in dev-tree.
+[   17.889762] remoteproc remoteproc2: powering up cd00000.remoteproc:remoteproc_pd2
+[   17.894734] ath11k c000000.wifi: No qcom,coex-algo entry in dev-tree.
+[   17.901019] remoteproc remoteproc2: Booting fw image IPQ5018/q6_fw.mdt, size 1820
+[   17.907656] ath11k c000000.wifi: No qcom,pta-priority entry in dev-tree.
+[   17.999096] ath11k soc:wifi1@c000000: qmi ignore invalid mem req type 10
+[   18.048018] remoteproc remoteproc2: remote processor cd00000.remoteproc:remoteproc_pd2 is now up
+[   18.063067] ath11k soc:wifi1@c000000: chip_id 0x0 chip_family 0x4 board_id 0x60 soc_id 0xffffffff
+[   18.063111] ath11k soc:wifi1@c000000: fw_version 0x270206d0 fw_build_timestamp 2022-08-04 13:28 fw_build_id QC_IMAGE_VERSION_STRING=WLAN.HK.2.7.0.1-01744-QCAHKSWPL_SILICONZ-1
+[   18.171222] ath11k c000000.wifi: Direct firmware load for ath11k/IPQ5018/hw1.0/qdss_trace_config.bin failed with error -2
+[   18.171267] ath11k c000000.wifi: Falling back to sysfs fallback for: ath11k/IPQ5018/hw1.0/qdss_trace_config.bin
+[   18.205532] ath11k soc:wifi1@c000000: qmi caldata downloaded: type: 2
+[   18.417486] ath11k soc:wifi1@c000000: Direct firmware load for ath11k/qcn6122/hw1.0/qdss_trace_config.bin failed with error -2
+[   18.417524] ath11k soc:wifi1@c000000: Falling back to sysfs fallback for: ath11k/qcn6122/hw1.0/qdss_trace_config.bin
+[   18.632923] ath11k c000000.wifi: Direct firmware load for qdss_trace_config.bin failed with error -2
+[   18.632960] ath11k c000000.wifi: Falling back to sysfs fallback for: qdss_trace_config.bin
+[   19.033950] ath11k c000000.wifi: qmi failed to load QDSS config: qdss_trace_config.bin
+[   19.033983] ath11k c000000.wifi: Failed to download QDSS config to FW: -12
+[   34.052296] ath11k c000000.wifi: bss color param 0x10000000 set on vdev 0
+[   34.489106] ath11k soc:wifi1@c000000: bss color param 0x9000000 set on vdev 0
+root@ImmortalWrt:/# iw dev 2>/dev/null; wifi status 2>/dev/null | head -30
+phy#1
+        Interface wlan1
+                ifindex 11
+                wdev 0x100000002
+                addr 58:95:d8:13:18:ef
+                ssid ImmortalWrt
+                type AP
+                channel 40 (5200 MHz), width: 80 MHz, center1: 5210 MHz
+                txpower 24.00 dBm
+phy#0
+        Interface wlan0
+                ifindex 12
+                wdev 0x2
+                addr 58:95:d8:13:18:ee
+                ssid ImmortalWrt
+                type AP
+                channel 1 (2412 MHz), width: 20 MHz, center1: 2412 MHz
+                txpower 25.00 dBm
+{
+        "radio0": {
+                "up": true,
+                "pending": false,
+                "autostart": true,
+                "disabled": false,
+                "retry_setup_failed": false,
+                "config": {
+                        "path": "platform/soc/c000000.wifi",
+                        "channel": "1",
+                        "band": "2g",
+                        "htmode": "HE20",
+                        "country": "CN",
+                        "disabled": false
+                },
+                "interfaces": [
+                        {
+                                "section": "default_radio0",
+                                "ifname": "wlan0",
+                                "config": {
+                                        "mode": "ap",
+                                        "ssid": "ImmortalWrt",
+                                        "encryption": "none",
+                                        "network": [
+                                                "lan"
+                                        ],
+                                        "mode": "ap"
+                                },
+                                "vlans": [
+
+root@ImmortalWrt:/# ?=

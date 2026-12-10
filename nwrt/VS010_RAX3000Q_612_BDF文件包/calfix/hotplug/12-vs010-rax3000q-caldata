@@ -1,0 +1,46 @@
+#!/bin/sh
+# 12-vs010-rax3000q-caldata
+# 放在 /etc/hotplug.d/firmware/ 下（编译树 files/etc/hotplug.d/firmware/）
+# 独立于官方 11-ath11k-caldata：官方脚本没有 cucc,vs010 / cmcc,rax3000q 分支，
+# 所以内核请求 cal-ahb-*.bin 时永远拿不到文件 → qmi -12 → 两个 phy 都注册不了。
+# hotplug.d 下按文件名顺序逐个执行，11-* 退出不影响本脚本。
+
+[ -e /lib/firmware/$FIRMWARE ] && exit 0
+
+. /lib/functions/caldata.sh
+
+board=$(board_name)
+
+# ART 分区名在两家机器上大小写可能不同，自动探测
+art="0:ART"
+[ -z "$(find_mtd_chardev "$art" 2>/dev/null)" ] && art="0:art"
+[ -z "$(find_mtd_chardev "$art" 2>/dev/null)" ] && art="art"
+
+case "$FIRMWARE" in
+"ath11k/IPQ5018/hw1.0/cal-ahb-c000000.wifi.bin")
+	case "$board" in
+	cucc,vs010|\
+	cmcc,rax3000q|\
+	cmcc,rax3000qy)
+		caldata_extract "$art" 0x1000 0x20000
+		label_mac=$(mtd_get_mac_binary "$art" 0)
+		[ -n "$label_mac" ] && ath11k_patch_mac $(macaddr_add "$label_mac" 2) 0
+		ath11k_remove_regdomain
+		ath11k_set_macflag
+		;;
+	esac
+	;;
+"ath11k/QCN6122/hw1.0/cal-ahb-b00a040.wifi.bin")
+	case "$board" in
+	cucc,vs010|\
+	cmcc,rax3000q|\
+	cmcc,rax3000qy)
+		caldata_extract "$art" 0x26800 0x20000
+		label_mac=$(mtd_get_mac_binary "$art" 0)
+		[ -n "$label_mac" ] && ath11k_patch_mac $(macaddr_add "$label_mac" 3) 0
+		ath11k_remove_regdomain
+		ath11k_set_macflag
+		;;
+	esac
+	;;
+esac

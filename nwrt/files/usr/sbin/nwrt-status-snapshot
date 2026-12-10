@@ -1,0 +1,108 @@
+#!/bin/sh
+# R71 · 运行状态页「一次性只读快照」
+#   旧 status.htm 每行一次 luci.sys.exec → 打开页面 fork 10 个 shell + 一堆
+#   cat/awk/ls/sed/tr 子进程，点一下 CPU 峰值高、响应慢。
+#   本脚本把 10 项收敛成 **1 次 sys.exec**：尽量用 POSIX sh 内建 read / glob，
+#   不调 awk / ls / sed / tr / cut；NSS fw_version 只读一次（旧版读了两次）。
+#   纯只读、零写入、零常驻、跑完即退；输出 key<TAB>value，每行一项。
+out(){ printf '%s\t%s\n' "$1" "$2"; }
+# ── R77 · 网络流量累计值（零外部命令，全内建 read + POSIX 算术）──────────
+#   只输出 ts / rx / tx 三行；浏览器端用相邻两次差值算 MB/s（不在设备端轮询）。
+#   口径：优先 eth0/eth1（DSA CPU conduit，覆盖进 Linux 的帧且不与 slave 双计）；
+#   两个都不存在才回退遍历 netdev（排除 lo / br-* / ifb* 等虚拟口）。
+#   ⚠ NSS 硬件卸载的报文不进 Linux netdev 统计 → 读数偏低，界面如实标注。
+traffic_lines(){
+  t=''; [ -r /proc/uptime ] && read -r t _ < /proc/uptime
+  [ -n "$t" ] || t=0
+  rx=0; tx=0; n=0
+  for i in eth0 eth1; do
+    for d in rx tx; do
+      f=/sys/class/net/$i/statistics/${d}_bytes
+      [ -r "$f" ] || continue
+      read -r b < "$f" || b=0
+      case "$b" in ''|*[!0-9]*) b=0 ;; esac
+      if [ "$d" = rx ]; then rx=$((rx+b)); else tx=$((tx+b)); fi
+      n=$((n+1))
+    done
+  done
+  if [ "$n" = 0 ]; then
+    for f in /sys/class/net/*/statistics/rx_bytes; do
+      [ -r "$f" ] || continue
+      i=${f%/statistics/rx_bytes}; i=${i##*/}
+      case "$i" in lo|br-*|ifb*|gre*|sit*|dummy*|bond*|veth*|tunl*) continue ;; esac
+      read -r b < "$f" || b=0
+      case "$b" in ''|*[!0-9]*) b=0 ;; esac
+      rx=$((rx+b))
+      txf=${f%rx_bytes}tx_bytes
+      read -r b < "$txf" || b=0
+      case "$b" in ''|*[!0-9]*) b=0 ;; esac
+      tx=$((tx+b))
+    done
+  fi
+  out ts "$t"
+  out rx "$rx"
+  out tx "$tx"
+}
+# --traffic：给前端每 4 秒一次的极轻采样用，只 fork 这一个 sh、只输出 3 行
+case "${1:-}" in --traffic) traffic_lines; exit 0 ;; esac
+# 1) profile / build-date / NSS fw：内建 read，避 cat
+v=''; [ -r /etc/nwrt/profile ] && read -r v < /etc/nwrt/profile; out profile "$v"
+v=''; [ -r /etc/nwrt/build-date ] && read -r v < /etc/nwrt/build-date; out build "$v"
+v=''; [ -r /sys/kernel/debug/qca-nss-drv/fw_version ] && read -r v < /sys/kernel/debug/qca-nss-drv/fw_version; out nssfw "$v"
+# 2) 内核 / 架构 / uptime：各一次外部命令，但都在同一个 shell 里
+kr=$(uname -r 2>/dev/null) || kr=''
+km=$(uname -m 2>/dev/null) || km=''
+out kernel "$kr / $km"
+up=$(uptime 2>/dev/null) || up=''
+out uptime "$up"
+# 3) MemAvailable：内建 while read，避 awk
+MA=''
+while read -r k val unit; do
+  [ "$k" = "MemAvailable:" ] && { MA="$val"; break; }
+done < /proc/meminfo 2>/dev/null
+[ -n "$MA" ] && MA="$MA KB"
+out memavail "$MA"
+# 4) phy / 接口 / rc.d：glob + 内建字符串拼接，避 ls/sed/tr
+phy=''
+for d in /sys/class/ieee80211/*; do
+  [ -e "$d" ] || continue
+  phy="$phy ${d##*/}"
+done
+out phy "${phy# }"
+net=''
+for d in /sys/class/net/*; do
+  [ -e "$d" ] || continue
+  net="$net ${d##*/}"
+done
+out net "${net# }"
+rcd=''
+for f in /etc/rc.d/S*; do
+  [ -e "$f" ] || continue
+  rcd="$rcd ${f##*/}"
+done
+out rcd "${rcd# }"
+# 5) LED 状态：只调一次 init.d（旧版也是一次，但被算在 10 次 fork 里）
+led=$(/etc/init.d/nwrt-led status 2>/dev/null) || led=''
+out led "$led"
+# 6) R76 · 本机 IPv4 与设备名：AP 自动获取后一眼看到自己是 AP-<末段>
+lanip=''
+if command -v ip >/dev/null 2>&1; then
+  set -- $(ip -4 -o addr show dev br-lan 2>/dev/null)
+  while [ $# -gt 0 ]; do
+    if [ "$1" = inet ]; then
+      shift; a=${1%%/*}
+      case "$a" in 127.*|169.254.*) ;; *) lanip=$a; break ;; esac
+    fi
+    shift
+  done
+fi
+out lanip "$lanip"
+dn=''; [ -r /etc/nwrt/devname ] && read -r dn < /etc/nwrt/devname
+[ -n "$dn" ] || { [ -r /proc/sys/kernel/hostname ] && read -r dn < /proc/sys/kernel/hostname; }
+out devname "$dn"
+lanp=''
+if [ -r /etc/nwrt/user.cfg ]; then while IFS= read -r L; do case "$L" in lan_proto=*) lanp=${L#lan_proto=} ;; esac; done < /etc/nwrt/user.cfg; fi
+out lanproto "$lanp"
+# R77：首屏基线（前端拿它和第一次采样算差值，点开页面就能出速率）
+traffic_lines
+exit 0

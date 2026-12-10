@@ -1,0 +1,16 @@
+config system 'main'
+	option hostname 'WDS-Z'
+	option timezone 'CST-8'
+	# R78 完整时区名：编译期已勾 zoneinfo-core + zoneinfo-asia
+	# R90：注释必须独占一行，UCI 不保证行尾井号被忽略（机型目录版已是干净写法）
+	option zonename 'Asia/Shanghai'
+	option log_size '64'
+	option urandom_seed '0'
+
+config timeserver 'ntp'
+	# R98：用户点名要 NTP 客户端 → enabled=1，sysntpd 正常常驻校时。
+	#      纯二层无网关，只能用同 /22 网段的纯 IP（域名解析不了会刷重试日志）。
+	option enabled '1'
+	option enable_server '0'
+	# 纯二层无网关：只能用同 /22 网段的纯 IP；域名解析不了会一直重试刷日志
+	list server '172.10.10.254'

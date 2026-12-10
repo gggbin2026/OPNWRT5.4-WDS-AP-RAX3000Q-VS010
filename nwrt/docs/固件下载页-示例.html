@@ -1,0 +1,166 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>🔴 64位·必刷64位U-Boot · 固件下载页 · WDS/AP（仿UBNT）</title>
+<style>
+:root{--bg:#0e1116;--card:#171c24;--card2:#1d2430;--line:#2b3646;--txt:#e6edf5;--dim:#93a4b8;--blue:#3d9bff;--green:#3ecf8e;--amber:#ffc35a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","WenQuanYi Micro Hei","Microsoft YaHei",sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:26px;margin:0 0 6px}h2{font-size:19px;margin:34px 0 12px;border-left:3px solid var(--blue);padding-left:10px}
+.sub{color:var(--dim);font-size:13px;margin-bottom:22px}
+.kv{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 20px}
+.kv span{background:var(--card2);border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-size:12.5px;color:var(--dim)}
+.kv b{color:var(--txt);font-weight:600}
+.notice{background:#14243a;border:1px solid #26507d;border-radius:10px;padding:14px 18px;margin:16px 0}
+.notice b{color:var(--blue)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.card h3{margin:0 0 4px;font-size:18px}.card .desc{color:var(--dim);font-size:12.5px;margin-bottom:14px}
+.row{border-top:1px solid var(--line);padding:13px 0 3px}
+.row:first-of-type{border-top:0}
+.tag{display:inline-block;font-size:11px;border-radius:4px;padding:2px 7px;margin-right:6px;vertical-align:middle}
+.t-factory{background:#243d63;color:#9ec5ff}.t-sys{background:#1c4436;color:#8ee7bd}.t-other{background:#3a3a3a;color:#ddd}
+a.btn{display:inline-block;background:var(--blue);color:#06101d;text-decoration:none;font-weight:700;border-radius:7px;padding:8px 14px;margin:8px 0 6px;font-size:13.5px}
+a.btn.green{background:var(--green)}
+a.btn:hover{filter:brightness(1.12)}
+.fn{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11.5px;color:var(--dim);word-break:break-all}
+.sha{font-family:ui-monospace,Consolas,monospace;font-size:10.5px;color:#7f93aa;word-break:break-all;margin:2px 0 0}
+.miss{color:var(--amber);font-size:13px;padding:10px 0}
+table{width:100%;border-collapse:collapse;font-size:13.5px}th,td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top}
+th{background:var(--card2);color:var(--dim);font-weight:600}td code{color:#9ec5ff}
+details{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:10px 14px;margin:9px 0}
+
+.critical{background:#3a0d10;border:2px solid #ff4d4f;border-left:10px solid #ff4d4f;border-radius:10px;
+  padding:16px 20px;margin:0 0 20px;color:#ffe3e3;font-size:15px;line-height:1.85;
+  box-shadow:0 0 0 3px rgba(255,77,79,.12),0 6px 22px rgba(255,77,79,.20)}
+.critical .big{display:block;font-size:21px;font-weight:900;letter-spacing:.5px;color:#fff;margin-bottom:8px}
+.critical b{color:#fff}
+.critical code{background:#5a171b;color:#ffd7d7;padding:1px 5px;border-radius:4px;font-size:12.5px}
+.critical a{color:#ffb3b3;font-weight:700}
+@media(max-width:600px){.critical{font-size:13.5px;padding:13px 14px}.critical .big{font-size:17px}}
+
+summary{cursor:pointer;color:var(--blue);font-size:13.5px}
+pre{background:#0a0d12;border:1px solid var(--line);border-radius:7px;padding:11px;overflow:auto;max-height:340px;font:11.5px/1.5 ui-monospace,Consolas,monospace;color:#b9c8d9;white-space:pre-wrap;word-break:break-all}
+.foot{color:var(--dim);font-size:12px;margin-top:34px;border-top:1px solid var(--line);padding-top:16px}
+ul{margin:8px 0 0 18px;padding:0}li{margin:5px 0}
+</style></head><body>
+<!-- 口径声明（R76）：本页是 R36 时代的离线 DEMO，「单包双模式 / 三界面 / .241」均为当时口径；现行是 4 包分固件、主题内嵌、AP 自动获取 --><div class="wrap">
+<div class="critical"><span class="big">🔴 本固件是 64 位（aarch64 / ARM64）· 必须先刷 64 位 U-Boot</span>
+<b>刷固件之前，请到本仓库 <code>最新UBOOT-RAX3000Q-VS010X64/</code> 目录下载对应机型的 64 位 IPQ50XX-Uboot 并先刷入</b>：<br>
+联通 VS010 → <code>VS010/ipq5018_cucc_vs010.mbn</code> + <code>VS010/ipq5018_cucc_vs010-ram.uimg</code>；
+移动 RAX3000Q / QY → <code>RAX3000Q/ipq5018_cmcc_rax3000q.mbn</code> + <code>RAX3000Q/ipq5018_cmcc_rax3000q-ram.uimg</code>；
+刷法见目录内 <code>刷UBOOT教程.doc</code> 与 <code>中国移动 RAX3000Q - IPQ50XX-Uboot.pdf</code>。<br>
+<b>32 位原厂 U-Boot 引导不了 64 位内核</b>：会卡在 <code>Starting kernel ...</code> 不动、亮红灯、或反复回到 U-Boot —— 这不是固件坏了，是引导程序位数不对。<br>
+刷机串口 <b>1.8V 电平</b>（VS010），只有 3.3V 模块必须加电平转换、<b>禁止直连 TX/RX</b>。<br>
+<a href="https://github.com/gggbin2026/gggbin2026-vs010-rax3000q-6.18/tree/main/最新UBOOT-RAX3000Q-VS010X64">→ 打开仓库里的 64 位 U-Boot 目录</a> · <a href="https://github.com/gggbin2026/gggbin2026-vs010-rax3000q-6.18/blob/main/docs/64位U-Boot必读.md">→ 64 位 U-Boot 必读（完整说明）</a></div>
+
+<h1>固件下载页 · WDS / AP（仿 UBNT）</h1>
+<div class="sub">一次编译、两台机器、一个页面找齐 · 仓库 <code>gggbin2026/gggbin2026-vs010-rax3000q-6.18NSS</code> · Run <code>46299000000</code> · 生成 2026-11-29 21:42:07</div>
+<div class="kv"><span>基线 <b>flyfish-6.18-nss</b></span><span>内核 <b>6.18.64</b></span><span>首启默认 <b>wds</b></span><span>源码 commit <b>abcdef1234567890</b></span><span>Release <b>fw-6.18NSS-46299000000-dual</b></span><span>固件 <b>4 个</b></span></div>
+<div class="notice" style="border-color:#7a5b1e;background:#2a2213"><b>⚠ 这是离线示例页（DEMO 数据）</b>：文件名、SHA256、下载链接均为本地自检造的假数据，<b>不是真实固件</b>。真实页面由 CI 的 <code>download-page</code> job 在每次 Run 后生成，链接指向该 Run 的 <code>fw-&lt;run_id&gt;-dual</code> Release。</div>
+<div class="notice"><b>怎么选文件：</b>首次从原厂 / 救砖（U-Boot TTL+TFTP）拿 <code>factory.ubi</code>；已经在 OpenWrt 里升级拿 <code>sysupgrade.bin</code>。两者不是同一个文件，别互串；<b>VS010 刷 VS010、RAX3000Q 刷 RAX3000Q</b>，机型不能混刷。</div>
+<h2>① 两个机型 · 两种用途（共 4 个下载）</h2><div class="grid">
+<div class="card"><h3>移动 RAX3000Q / QY</h3><div class="desc">CMCC RAX3000Q · IPQ5018 · QCA8337 · 固件标识 <code>rax3000q</code></div><div class="kv"><span>内核 <b>6.18.64</b></span><span>基线 <b>flyfish-6.18-nss</b></span><span>产物 <b>2 个</b></span></div><div class="row"><span class="tag t-factory">UBOOT / TTL 首次刷机</span><div class="fn">Nwrt-RAX3000Q-WDS-AP-UBNT-6.18NSS-20261129-081049-squashfs-nand-factory.ubi</div><div class="sub" style="margin:3px 0 0">1011 B · SHA256 <span class="sha">91e480ff8a3e587c1b51219e29deb3135e1c552e106cfded593355d255102fc2</span></div><div style="color:var(--dim);font-size:12px;margin-top:4px">从原厂固件第一次刷、或救砖走 U-Boot TTL + TFTP 用这个。别拿它做系统内升级。</div><a class="btn green" href="#">⬇ 下载 UBOOT / TTL 首次刷机</a></div><div class="row"><span class="tag t-sys">系统内升级</span><div class="fn">Nwrt-RAX3000Q-WDS-AP-UBNT-6.18NSS-20261129-081049-squashfs-nand-sysupgrade.bin</div><div class="sub" style="margin:3px 0 0">1012 B · SHA256 <span class="sha">a702048e53d70fa35a08dbb482211aea036e8c3377fdf92ae025a905fd7240c3</span></div><div style="color:var(--dim);font-size:12px;margin-top:4px">已经在 OpenWrt 里，用 LuCI / sysupgrade 命令升级用这个。别拿它去原厂 Web 刷。</div><a class="btn " href="#">⬇ 下载 系统内升级</a></div></div>
+<div class="card"><h3>联通 VS010</h3><div class="desc">CUCC VS010 · IPQ5018 · QCA8337 · 固件标识 <code>vs010</code></div><div class="kv"><span>内核 <b>6.18.64</b></span><span>基线 <b>flyfish-6.18-nss</b></span><span>产物 <b>2 个</b></span></div><div class="row"><span class="tag t-factory">UBOOT / TTL 首次刷机</span><div class="fn">Nwrt-VS010-WDS-AP-UBNT-6.18NSS-20261129-081049-squashfs-nand-factory.ubi</div><div class="sub" style="margin:3px 0 0">1009 B · SHA256 <span class="sha">3c0fec83ac848088d36d0de295b3a87aa4f6c2d971146d5b7fc644313d510445</span></div><div style="color:var(--dim);font-size:12px;margin-top:4px">从原厂固件第一次刷、或救砖走 U-Boot TTL + TFTP 用这个。别拿它做系统内升级。</div><a class="btn green" href="#">⬇ 下载 UBOOT / TTL 首次刷机</a></div><div class="row"><span class="tag t-sys">系统内升级</span><div class="fn">Nwrt-VS010-WDS-AP-UBNT-6.18NSS-20261129-081049-squashfs-nand-sysupgrade.bin</div><div class="sub" style="margin:3px 0 0">1010 B · SHA256 <span class="sha">fce3f90ef795478fbb6b1586a84b597ae2dc9b55aa9ea5c778075c00c794b62c</span></div><div style="color:var(--dim);font-size:12px;margin-top:4px">已经在 OpenWrt 里，用 LuCI / sysupgrade 命令升级用这个。别拿它去原厂 Web 刷。</div><a class="btn " href="#">⬇ 下载 系统内升级</a></div></div>
+</div>
+<h2>② 插件和设置都一样，只是机型不一样</h2>
+<table><tr><th>项目</th><th>两台是否一致</th><th>说明</th></tr><tr><td>插件清单</td><td>✅ 完全一致</td><td>同一份 <code>config/common.seed</code>：只留 dropbear + TTYD（luci-app-ttyd）+ LuCI 底座/中文 + UBNT 主题；第三方/科学/统计/下载插件全显式 n</td></tr><tr><td>rootfs / 设置 / 页面</td><td>✅ 完全一致</td><td>同一份 <code>files/</code>：三页状态页、WDS/AP 单包双模式、账号 <code>root/admin</code>、管理 IP <code>172.10.10.241/22</code>、防火墙 / IPv6 / 无线侧 DHCP 防护、巡检脚本</td></tr><tr><td>kernel / 基线 / 内核补丁</td><td>✅ 完全一致</td><td>同一次 Run 的同一基线、同一 ref、同一 DS35M1GA 0402 补丁</td></tr><tr><td>板级 DTS / 机型目录</td><td>❌ 唯一差异</td><td><code>board-inject.sh</code> 按机型注入不同 DTS；<code>files.&lt;机型&gt;/etc/config/system</code> 只覆盖 hostname（VS010 / RAX3000Q）</td></tr><tr><td>无线校准数据</td><td>➖ 默认都不引用</td><td>ART 采集了但 <code>ART_CALIBRATION=0</code>，两台都用官方通用 <code>board-2.bin</code></td></tr></table>
+<h2>③ 构建日志（两个 job 已合并成一份）</h2>
+<div class="sub">完整内容在 <a style="color:var(--blue)" href="#">固件构建日志.txt</a>（Release 直链）；下面按机型折叠最后 60 行与关键行。</div>
+<details><summary>机型 rax3000q · nwrt-build-rax3000q.log · 共 43 行</summary>
+<div class="sub" style="margin-top:8px">关键行（最后 25 条）</div><pre>[compile] 机型 rax3000q
+[compile] 首轮成功
+RESULT: PASS</pre>
+<div class="sub">日志尾部（最后 60 行）</div><pre>[compile] 机型 rax3000q
+[compile] 首轮成功
+RESULT: PASS
+line 0
+line 1
+line 2
+line 3
+line 4
+line 5
+line 6
+line 7
+line 8
+line 9
+line 10
+line 11
+line 12
+line 13
+line 14
+line 15
+line 16
+line 17
+line 18
+line 19
+line 20
+line 21
+line 22
+line 23
+line 24
+line 25
+line 26
+line 27
+line 28
+line 29
+line 30
+line 31
+line 32
+line 33
+line 34
+line 35
+line 36
+line 37
+line 38
+line 39</pre></details>
+<details><summary>机型 vs010 · nwrt-build-vs010.log · 共 43 行</summary>
+<div class="sub" style="margin-top:8px">关键行（最后 25 条）</div><pre>[compile] 机型 vs010
+[compile] 首轮成功
+RESULT: PASS</pre>
+<div class="sub">日志尾部（最后 60 行）</div><pre>[compile] 机型 vs010
+[compile] 首轮成功
+RESULT: PASS
+line 0
+line 1
+line 2
+line 3
+line 4
+line 5
+line 6
+line 7
+line 8
+line 9
+line 10
+line 11
+line 12
+line 13
+line 14
+line 15
+line 16
+line 17
+line 18
+line 19
+line 20
+line 21
+line 22
+line 23
+line 24
+line 25
+line 26
+line 27
+line 28
+line 29
+line 30
+line 31
+line 32
+line 33
+line 34
+line 35
+line 36
+line 37
+line 38
+line 39</pre></details>
+<h2>④ 刷机前必读</h2><ul><li>🔴 <b>本固件 64 位 aarch64：必须先刷本仓 <code>最新UBOOT-RAX3000Q-VS010X64/</code> 里对应机型的 64 位 U-Boot</b>；32 位原厂 U-Boot 引导不了（卡 <code>Starting kernel ...</code> / 亮红灯）。</li><li>VS010 串口是 <b>1.8V 电平</b>，只有 3.3V USB-TTL 必须加电平转换，禁止直连。</li><li>首次刷 <b>不要勾「保留配置」</b>：旧 overlay 的 <code>/etc/config/luci</code> 会盖掉编译期 named main → LuCI 427。</li><li>本仓产 <code>...-squashfs-factory.ubi</code> 与 <code>...-squashfs-sysupgrade.bin</code>，<b>没有 .img</b>；原厂 Web 拒 .ubi 就直接 TTL+TFTP。</li><li>建议先单跑 <code>device=vs010</code> TTL 验证能起、射频 probe，再跑 <code>both</code>；RAX3000Q 板级未在 6.12 主线实机验证。</li><li>下载后用 <code>sha256sum -c sha256sums-all.txt</code> 核对，别刷半截包。</li></ul>
+<div class="foot">本页由 <code>scripts/make-download-page.py</code> 在 CI 汇总 job 里生成；两个 build job 的固件与日志合并到同一个 Release（<code>fw-46299000000-dual</code>）。编译链（.config / DTS / 补丁 / 插件 / rootfs）零改动。</div>
+</div><div style="padding:12px;color:#888;font-size:12px">DEMO · R48 展示口径：文件名/基线/内核已按 6.18NSS 更新，SHA256 为演示占位值，非真实产物校验和。</div>
+</body></html>

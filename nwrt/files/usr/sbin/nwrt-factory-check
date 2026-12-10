@@ -1,0 +1,133 @@
+#!/bin/sh
+# R89 · 实机自检：一条命令逐项指出「静态注入 / 自启 / 无线驱动 / 出厂配置 / IPv6 / 主题」哪层断了。
+#   nwrt-factory-check            → 人读版（PASS/FAIL + 修复建议）
+#   nwrt-factory-check --report   → 追加进首启报告的精简版
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+QUIET=0; [ "${1:-}" = --report ] && QUIET=1
+P=0; F=0
+ok(){   if [ "$QUIET" = 1 ]; then echo "  PASS $1"; else printf '  ✅ PASS  %s\n' "$1"; fi; P=$((P+1)); }
+bad(){  if [ "$QUIET" = 1 ]; then echo "  FAIL $1"; else printf '  ❌ FAIL  %s\n' "$1"; fi; F=$((F+1)); }
+has(){  [ -e "$1" ] || [ -e "/rom$1" ]; }
+
+[ "$QUIET" = 1 ] || { echo "===== R89 实机自检 · $(cat /etc/nwrt/build 2>/dev/null || echo '?') ====="; echo; }
+
+# ① 静态注入层（files/ 是否进了 squashfs）
+echo "[1] 静态注入层"
+has /etc/banner                              && ok "/etc/banner 在" || bad "/etc/banner 不在（files/ 整体没进镜像）"
+has /etc/config/luci                         && ok "/etc/config/luci 在" || bad "/etc/config/luci 不在"
+has /www/luci-static/ubnt/cascade.css        && ok "UBNT 主题 CSS 在" || bad "UBNT 主题 CSS 不在"
+has /usr/lib/lua/luci/controller/admin/nwrt.lua && ok "LuCI 控制器在" || bad "LuCI 控制器不在"
+has /usr/lib/lua/luci/view/admin_nwrt/setup.htm  && ok "本模式界面在" || bad "本模式界面不在"
+has /etc/nwrt/user.cfg                       && ok "user.cfg 在" || bad "user.cfg 不在"
+grep -q '4' /etc/nwrt/cfg-rev 2>/dev/null    && ok "cfg-rev=4 在" || bad "cfg-rev 没写进固件"
+
+# ② 自启层（rc.d 链接是否真的有效）
+echo "[2] 自启链接层"
+LINK=$(find /etc/rc.d -maxdepth 1 -name 'S*nwrt*' -o -name 'S18luci-fix' -o -name 'S21bridge-netfix' 2>/dev/null | wc -l)
+BROKEN=0
+for x in /etc/rc.d/S18luci-fix /etc/rc.d/S21bridge-netfix /etc/rc.d/S23nwrt-wifi-bringup \
+         /etc/rc.d/S24nwrt-mode /etc/rc.d/S25nwrt-mem-tune /etc/rc.d/S26nwrt-longrun \
+         /etc/rc.d/S28nwrt-ap-fallback /etc/rc.d/S97nwrt-led /etc/rc.d/S98nwrt-led-color \
+         /etc/rc.d/S99nwrt-entry-guard; do
+  [ -e "$x" ] || BROKEN=$((BROKEN+1))
+done
+[ "$LINK" -ge 8 ] && ok "rc.d nwrt 链接 $LINK 个" || bad "rc.d nwrt 链接只有 $LINK 个（应 ≥8）"
+[ "$BROKEN" = 0 ] && ok "9 个关键链接全部有效" || bad "$BROKEN 个关键链接断链/缺失 → 跑 sh /rom/etc/uci-defaults/99-nwrt-firstboot"
+has /etc/uci-defaults/99-nwrt-firstboot && ok "R89 uci-defaults 兜底在" || bad "R89 uci-defaults 兜底不在（重编才能修）"
+[ -f /etc/nwrt/firstboot-report ] && ok "首启兜底已执行（有报告）" || bad "首启兜底没跑过 → sh /etc/uci-defaults/99-nwrt-firstboot"
+
+# ③ 无线驱动层（#21 与本次实机复现的半残固件根因）
+echo "[3] 无线驱动层"
+KO=$(find /lib/modules -type f \( -name 'ath11k.ko' -o -name 'ath11k.ko.gz' -o -name 'ath11k_ahb.ko' -o -name 'ath11k_ahb.ko.gz' \) 2>/dev/null | head -1)
+[ -n "$KO" ] && ok "ath11k 模块在：$KO" || bad "镜像里没有 ath11k.ko/ath11k_ahb.ko（必须重编，CI 现在会拦）"
+MAC=$(find /lib/modules -type f \( -name 'mac80211.ko*' -o -name 'cfg80211.ko*' \) 2>/dev/null | head -1)
+[ -n "$MAC" ] && ok "mac80211/cfg80211 在" || bad "mac80211/cfg80211 不在"
+for d in IPQ5018/hw1.0 QCN6122/hw1.0; do
+  [ -e "/lib/firmware/ath11k/$d/board-2.bin" ] && ok "BDF $d/board-2.bin 在" || bad "BDF $d/board-2.bin 不在"
+done
+PHY=$(ls -1 /sys/class/ieee80211 2>/dev/null | wc -l)
+[ "$PHY" -ge 2 ] && ok "phy=$PHY（双射频在位）" || bad "phy=$PHY（应 2）→ 跑 /etc/init.d/nwrt-wifi-bringup start 后看 dmesg | grep ath11k"
+lsmod 2>/dev/null | grep -q ath11k && ok "ath11k 已加载" || bad "ath11k 未 modprobe → /etc/init.d/nss start; /etc/init.d/nwrt-wifi-bringup start"
+
+# ④ 出厂配置层
+echo "[4] 出厂配置层"
+RN=$(uci -q show wireless 2>/dev/null | grep -c '^wireless\.radio[01]=' || true)
+[ "$RN" -ge 2 ] && ok "wireless 有 $RN 个 radio" || bad "wireless 只有 $RN 个 radio → /usr/sbin/nwrt-apply-mode boot"
+C=$(uci -q get wireless.radio1.channel 2>/dev/null)
+H=$(uci -q get wireless.radio1.htmode 2>/dev/null)
+T=$(uci -q get wireless.radio1.txpower 2>/dev/null)
+{ [ "$T" = 20 ] || [ "$T" = 28 ]; } && [ "$C" = auto ] && [ "$H" = HE160 ] && ok "5G=自动信道 / HE160 / ${T}dBm" \
+  || bad "5G 实际 ch=$C htmode=$H txpower=$T（应 auto/HE160/20 或 28）"
+[ "$(uci -q get wireless.radio1.disabled 2>/dev/null)" = 0 ] && ok "5G 未被禁用" || bad "5G 仍 disabled=1"
+[ -f /etc/nwrt/boot-report ] && ok "boot-report 在" || bad "boot-report 不在（S24 没跑）"
+# R98：AP 是 lan_proto=dhcp，UCI 里 ipaddr 永远空 → 必须验运行态地址
+IP=$(ip -4 -o addr show dev br-lan 2>/dev/null | sed -n 's/.*inet \([0-9.]*\/[0-9]*\).*/\1/p' | head -1)
+case "$IP" in ''|169.254.*) bad "管理地址缺失/链路本地 ($IP)" ;; *) ok "管理地址 $IP（运行态实测）" ;; esac
+
+# ④.5 R103 · 版本 / 默认界面 / DHCP 服务端 / AP 241
+echo "[4.5] R103 版本与默认界面"
+[ "$(cat /etc/nwrt/patch-rev 2>/dev/null)" = 'VS010-6.18-R104' ] \
+  && ok "patch-rev=R103（本次补丁真进镜像）" || bad "patch-rev 不是 R103 → 刷的不是本包产物"
+grep -q "content=\"$(cat /etc/nwrt/profile 2>/dev/null)\"" /www/index.html 2>/dev/null \
+  && ok "开机默认界面 profile meta 与固件身份一致" || bad "界面 profile meta 不对"
+[ "$(/etc/init.d/dnsmasq enabled 2>/dev/null && echo on || echo off)" = off ] \
+  && ok "dnsmasq 服务端已 disable" || bad "dnsmasq 仍在自启（会抢发地址）"
+[ "$(/etc/init.d/odhcpd enabled 2>/dev/null && echo on || echo off)" = off ] \
+  && ok "odhcpd 服务端已 disable" || bad "odhcpd 仍在自启"
+if [ "$(cat /etc/nwrt/profile 2>/dev/null)" = ap ]; then
+  [ "$(uci -q get network.lan.proto)" = dhcp ] && ok "AP=DHCP 客户端（无固定 IP）" || bad "AP 不是 DHCP 客户端"
+  grep -q 'FBIP=172.10.10.241' /usr/sbin/nwrt-ap-fallback 2>/dev/null \
+    && ok "AP 无 DHCP 即时回落 .241/22 在" || bad "AP 回落脚本缺 .241"
+fi
+
+# ⑤ 主题 / 界面层
+echo "[5] 主题与界面层"
+M=$(uci -q get luci.main.mediaurlbase 2>/dev/null)
+[ "$M" = /luci-static/ubnt ] && ok "主题=UBNT（$M）" || bad "主题不是 UBNT，实际 '$M' → /etc/init.d/luci-fix start"
+I=$(uci -q get uhttpd.main.index_page 2>/dev/null)
+[ "$I" = index.html ] && [ -f /www/index.html ] && ok "根入口自研界面 /" || bad "根入口是 $I（应 index.html）"
+[ "$(uci -q get luci.themes.UBNT 2>/dev/null)" = /luci-static/ubnt ] && ok "主题下拉只 UBNT" || bad "主题注册丢了"
+# R91：概览页 + 三页统一导航条
+has /usr/lib/lua/luci/view/admin_nwrt/overview.htm && ok "R91 概览视图在" || bad "R91 概览视图不在"
+NAVOK=0
+for vw in /usr/lib/lua/luci/view/admin_nwrt/overview.htm \
+          /usr/lib/lua/luci/view/admin_nwrt/setup.htm \
+          /usr/lib/lua/luci/view/admin_nwrt/status.htm ; do
+  grep -qF 'class="nw-nav"' "$vw" 2>/dev/null && NAVOK=$((NAVOK+1))
+done
+[ "$NAVOK" = 3 ] && ok "三页统一导航条齐（$NAVOK/3）" || bad "导航条只 $NAVOK/3 份 → 重新覆盖 R91 包并重编"
+
+# ⑤.5 R103 · WiFi 有数据就 LED 闪烁
+echo "[5.5] R103 WiFi 流量 LED"
+[ "$(grep -m1 '^LED_TRAFFIC_MODE=' /etc/nwrt/led.conf 2>/dev/null | cut -d= -f2-)" = alternate ] \
+  && ok "默认 alternate：有数据绿↔红黄闪烁 / 空闲绿常亮" || bad "LED 流量模式不是 alternate"
+grep -q 'rescan' /usr/sbin/nwrt-led-traffic 2>/dev/null \
+  && ok "守护多源聚合 + 无线 VAP 晚到自动重扫" || bad "LED 守护缺重扫（无线晚到会一直盯有线）"
+[ -e /etc/rc.d/S98nwrt-led-color ] && ok "S98 唯一写手自启链接在" || bad "S98 链接缺失 → 开机不闪"
+
+# ⑥ IPv6 委派（用户点名）
+echo "[6] IPv6 委派"
+DL=$(uci -q get network.lan.delegate 2>/dev/null)
+DV=$(uci -q get dhcp.lan.dhcpv6 2>/dev/null)
+RA=$(uci -q get dhcp.lan.ra 2>/dev/null)
+[ "$DL" = 0 ] && [ "$DV" = disabled ] && [ "$RA" = disabled ] \
+  && ok "委派 IPv6 前缀已关（delegate=0 / dhcpv6=disabled / ra=disabled）" \
+  || bad "IPv6 委派未关：delegate=$DL dhcpv6=$DV ra=$RA → 跑 sh /etc/uci-defaults/99-nwrt-firstboot"
+
+echo
+if [ "$QUIET" = 1 ]; then echo "  RESULT: PASS $P / FAIL $F"; else
+  printf '===== RESULT: PASS %d / FAIL %d =====\n' "$P" "$F"
+  [ "$F" = 0 ] && echo "✅ 全部在位，可以正常用。" || {
+    echo
+    echo "🔴 有 $F 项 FAIL，按顺序处理："
+    echo "  1) 若 [3] 缺 ath11k 模块/BDF → 这是编译产物缺件，必须重编（R89 起 CI 会直接停编，不再发半残固件）。"
+    echo "  2) 若 [2] 链接断/兜底没跑 → sh /etc/uci-defaults/99-nwrt-firstboot 然后 reboot，一次即可。"
+    echo "  3) 若 [4] wireless 空/5G 未启用 → /usr/sbin/nwrt-apply-mode boot && wifi up。"
+    echo "  4) 若 [5] 主题不对 → /etc/init.d/luci-fix start && /etc/init.d/uhttpd reload。"
+    echo "  5) 若 [6] IPv6 委派还在 → 上面第 2 步的 uci-defaults 会关；或手动："
+    echo "     uci -q delete network.lan.ip6assign; uci set network.lan.delegate=0"
+    echo "     uci set dhcp.lan.dhcpv6=disabled; uci set dhcp.lan.ra=disabled; uci commit"
+    echo "  6) 刷前留另一个系统槽；本机不发 DHCP，电脑手动设 172.10.10.x/22。"
+  }
+fi
+exit 0

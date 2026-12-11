@@ -351,9 +351,12 @@ function render(j,L){
   $('portCnt').textContent=ps.length+' 个端口';
   $('portList').innerHTML=ps.length?ps.map(function(p){
     var up=/up|1|unknown/i.test(p.operstate||p.state||'')&&!/down/i.test(p.operstate||'');
-    var sp=p.speed||p.phy_speed||'—';
+    var sp=p.speed||p.phy_speed||0;
+    /* r29.65bn：读不到协商速率时显示来源说明，不显示「0 Mbps / — Mbps」误导 */
+    var st=(sp&&sp!=='-'&&Number(sp)>0)?(esc(sp)+' Mbps · '+esc(p.duplex||'full'))
+            :esc(p.rate_txt||p.note||'协商速率未上报');
     return '<div class="port '+(up?'up':'down')+'"><b>'+esc(p.name||p.dev||p.ifname||'—')+'</b><small>'+
-      (up?esc(sp)+' Mbps · '+esc(p.duplex||'full'):'未连接')+'</small></div>';
+      (up?st:'未连接')+'</small></div>';
   }).join(''):'<div style="color:var(--mut);font-size:12px">网口数据不可用</div>';
   if(window.vs010LinkCard)try{window.vs010LinkCard(j)}catch(e){}
 }

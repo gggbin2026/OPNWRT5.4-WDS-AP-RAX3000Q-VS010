@@ -13,12 +13,28 @@ if command -v swconfig >/dev/null 2>&1; then
       | sed -n 's/.*Found:[[:space:]]*\([^[:space:],]*\).*/\1/p'); do
     _o=$(swconfig dev "$_d" show 2>/dev/null) || continue
     _s=$(printf '%s\n' "$_o" | grep -oE 'speed:[[:space:]]*[0-9]+' | grep -oE '[0-9]+' | sort -n | tail -n 1)
+    # r29.65bn：QSDK ssdk 的 swconfig 常写「link:up speed:1000BaseT full-duplex」
+    # 或直接「1000BaseT」，旧正则只认 speed:<数字>，会漏掉 → 补两种格式。
+    [ -n "$_s" ] || _s=$(printf '%s\n' "$_o" | grep -oE '[0-9]+BaseT[X]?' | grep -oE '[0-9]+' | sort -n | tail -n 1)
     _u=$(printf '%s\n' "$_o" | grep -oE 'duplex:[[:space:]]*(full|half)' | head -n 1 | sed 's/.*://;s/[[:space:]]//g')
+    [ -n "$_u" ] || _u=$(printf '%s\n' "$_o" | grep -oE '(full|half)-duplex' | head -n 1 | sed 's/-duplex//')
     case "$_s" in ''|*[!0-9]*) continue ;; esac
     [ "$_s" -gt 0 ] 2>/dev/null || continue
     PHYS=$_s; PHYDUP=${_u:-full}; PHYDEV=$_d; break
   done
 fi
+
+# ── r29.65bn · 多源速率探测（不编造，逐级取真值）──────────────────────
+# 5.4.164 开源 ath11k + qca-nss-dp：/sys/class/net/ethX/speed 常报 -1 或缺文件。
+# 旧 CGI 只在 5.4.213 闭源栈才读交换芯片 PHY，5.4.164 上整条探测被跳过
+# → 界面「链接速率」列只剩「已连接 / —」。现在无条件按四级取真值：
+#   ① /sys/speed  ② ethtool Speed:  ③ 交换芯片 PHY 全局  ④ 如实标注未上报
+# 全部只读，不写配置、不启停服务、不碰无线、不写死 1000 冒充。
+ethtool_speed(){
+  command -v ethtool >/dev/null 2>&1 || return 0
+  ethtool "$1" 2>/dev/null \
+    | sed -n 's/.*Speed:[[:space:]]*\([0-9][0-9]*\)Mb\/s.*/\1/p' | head -1
+}
 
 LINKS=''
 for d in eth0 eth1 eth2 eth3 lan1 lan2 lan3 lan4 br-lan; do
@@ -45,16 +61,29 @@ for d in eth0 eth1 eth2 eth3 lan1 lan2 lan3 lan4 br-lan; do
   du=$(ethtool "$d" 2>/dev/null | sed -n 's/.*Duplex: *//p' | head -1)
   [ -z "$du" ] && du='unknown'
   src='netdev'; note='netdev ethtool 上报'
+  # ★ r29.65bn ②：ethtool 的 Speed: 1000Mb/s 是 QSDK 固定 GMAC 链路真值，
+  #   /sys 不上报时优先用它，且明确标注来源，不假装是物理口协商值。
+  if [ "$sp" -eq 0 ] 2>/dev/null; then
+    _es=$(ethtool_speed "$d")
+    case "$_es" in ''|*[!0-9]*) ;; *)
+      [ "$_es" -gt 0 ] 2>/dev/null && {
+        sp=$_es; src='ethtool'; note="ethtool $d 上报（Speed: ${_es}Mb/s）"; }
+      ;;
+    esac
+  fi
   if [ "$d" != br-lan ]; then
     if [ "$sp" -eq 0 ] 2>/dev/null || { [ "$sp" -le 10 ] 2>/dev/null && [ "$du" = half ]; }; then
       if [ -n "$PHYS" ]; then sp=$PHYS; du=$PHYDUP; src='phy'
         note="交换芯片 PHY 实测（$PHYDEV / swconfig），非 netdev 上报"
-      else src='none'; note='驱动不上报；链路正常，以吞吐为准'; fi
+      else src='none'; note='netdev / ethtool / 交换芯片均未上报；链路正常，以实测吞吐为准'; fi
     fi
   fi
   [ "$d" = br-lan ] && { du='-'; sp=0; src='bridge'; note='二层桥，速率看成员口'; }
+  # r29.65bn：给前端一个「速率列不空白」的兜底文本（sp=0 时显示，不编造数值）
+  case "$sp" in ''|0|*[!0-9]*) rate_txt='协商速率未上报';;
+    *) rate_txt='' ;; esac
   [ -n "$LINKS" ] && LINKS="$LINKS,"
-  LINKS="$LINKS{\"lan\":\"$(jesc "$LAN_NAME")\",\"if\":\"$(jesc "$d")\",\"speed\":$(num "$sp"),\"duplex\":\"$(jesc "$du")\",\"src\":\"$src\",\"note\":\"$(jesc "$note")\"}"
+  LINKS="$LINKS{\"lan\":\"$(jesc "$LAN_NAME")\",\"if\":\"$(jesc "$d")\",\"speed\":$(num "$sp"),\"duplex\":\"$(jesc "$du")\",\"src\":\"$src\",\"note\":\"$(jesc "$note")\",\"rate_txt\":\"$(jesc "$rate_txt")\"}"
 done
 
 ADMIN_IP=$(uci -q get network.lan.ipaddr 2>/dev/null || echo 172.10.10.241)

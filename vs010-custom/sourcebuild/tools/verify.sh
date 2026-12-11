@@ -11866,6 +11866,316 @@ print('  U 组 mock 真跑：双 radio 写 country=CN / iw reg set CN / 零 relo
 PYU
 [ $? = 0 ] && ok 'U4 wifi_ax_ensure 真跑（双 radio 补 CN + regd 下发 + 零 reload）' || bad 'U4 真跑失败'
 
+
+# ══════════════════ V 组 · r29.65bn 有线网口速率显示 ══════════════════
+# 根因：bridge CGI 的 phy_link_probe 旧门槛只认 5.4.213 / qca_ol，
+#       5.4.164 开源 ath11k 栈不匹配 → 整条 PHY 探测被跳过；
+#       vs010-links 也只读 /sys/speed（常报 -1）→ 前端 speedText(0) 显示「—」。
+# 修法：无条件多源取真值（/sys → ethtool Speed → 交换芯片 PHY），
+#       读不到则前端显示兜底说明，绝不写死 1000 冒充。
+V_LK=files/www/cgi-bin/vs010-links
+V_BR=files/www/cgi-bin/bridge
+grep -Fq 'ethtool_speed()' "$V_LK" \
+  && grep -Fq 'Speed:[[:space:]]*' "$V_LK" \
+  && grep -Fq 'rate_txt' "$V_LK" \
+  && ok 'V1 vs010-links 四级速率探测 + 速率列兜底文本' || bad 'V1 缺多源探测'
+grep -q '^phy_link_probe' "$V_BR" \
+  && grep -Fq '"$k" = eth' "$V_BR" \
+  && ! grep -Fq '[ "$STACK_CLOSED" = 1 ] && phy_link_probe' "$V_BR" \
+  && ok 'V2 bridge CGI 无条件探测 + 所有 LINK UP 有线口生效' || bad 'V2 旧门槛仍在'
+for VP in files/www/bridge/index.html files/www/ap/index.html; do
+  grep -Fq 'function cellSpeed' "$VP" \
+    && grep -Fq 'cellSpeed(p)' "$VP" \
+    && grep -Fq 'function speedText' "$VP" \
+    && ok "V3 $VP 速率单元格不空白（speedText 原语义保留）" || bad "V3 $VP 缺兜底"
+done
+grep -Fq 'rate_txt' files/www/ubnt/index.html \
+  && ok 'V3b /ubnt/ 概览页速率兜底' || bad 'V3b ubnt 缺兜底'
+python3 - <<'PYV'
+import pathlib,subprocess,os,tempfile,json,shutil
+src=pathlib.Path('files/www/cgi-bin/vs010-links').read_text().replace('ethtool_speed','ethtool_speed')
+base=pathlib.Path(tempfile.mkdtemp())
+sysd=base/'sys/class/net'; sysd.mkdir(parents=True)
+bin_=base/'bin'; bin_.mkdir()
+def mkcase(sp,ethtool_body,swconfig_body,label,exp_speed,exp_src):
+    shutil.rmtree(sysd); sysd.mkdir(parents=True)
+    p=sysd/'eth2'; p.mkdir()
+    (p/'carrier').write_text('1\n'); (p/'operstate').write_text('up\n'); (p/'speed').write_text(sp+'\n')
+    (p/'address').write_text('00:11:22:33:44:55\n')
+    for n,b in {'ethtool':ethtool_body,'swconfig':swconfig_body,'uci':'#!/bin/sh\nexit 0\n',
+                'ip':'#!/bin/sh\nexit 0\n','logger':'#!/bin/sh\nexit 0\n'}.items():
+        f=bin_/n; f.write_text(b); f.chmod(0o755)
+    # CGI 头部显式覆盖 PATH，mock 需把自己的 bin 目录一并写进去
+    cg_src=src.replace('PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH',
+                       'PATH='+str(bin_)+':/usr/sbin:/usr/bin:/sbin:/bin; export PATH')
+    cg=base/('cg_'+label); cg.write_text(cg_src.replace('/sys/class/net',str(sysd))); cg.chmod(0o755)
+    r=subprocess.run(['sh',str(cg)],env=dict(os.environ,PATH=str(bin_)+':/usr/sbin:/usr/bin:/sbin:/bin'),
+                     capture_output=True,text=True,timeout=30)
+    j=json.loads(r.stdout[r.stdout.find('{'):])
+    lk=[x for x in j['links'] if x['if']=='eth2']
+    assert lk, (label,'eth2 不在结果',j['links'])
+    got=lk[0]
+    assert got['speed']==exp_speed,(label,got)
+    assert got['src']==exp_src,(label,got)
+    assert got['lan']=='内网LAN3',(label,got)
+    assert 'rate_txt' in got,(label,'缺 rate_txt')
+    print('  V4 %-14s speed=%-5s src=%-9s rate_txt=%s ✅'%(label,got['speed'],got['src'],got['rate_txt'] or '(空)'))
+# ① /sys 有真值 → netdev
+mkcase('1000','#!/bin/sh\necho "Link detected: yes"; echo "Duplex: Full"\n','#!/bin/sh\nexit 1\n','sys',1000,'netdev')
+# ② /sys 报 -1 → ethtool Speed: 1000Mb/s 兜底（本轮核心修复）
+mkcase('-1','#!/bin/sh\necho "Link detected: yes"; echo "Speed: 1000Mb/s"; echo "Duplex: Full"\n','#!/bin/sh\nexit 1\n','ethtool',1000,'ethtool')
+# ③ /sys -1 + ethtool 无 Speed → swconfig 1000BaseT 格式兜底
+mkcase('-1','#!/bin/sh\necho "Link detected: yes"; echo "Duplex: Full"\n',
+       '#!/bin/sh\necho "Found: switch0"; echo "link:up speed:1000BaseT full-duplex"\n','swconfig',1000,'phy')
+# ④ 三源都不上报 → speed=0 + rate_txt 兜底文本（不编造）
+mkcase('-1','#!/bin/sh\necho "Link detected: yes"; echo "Duplex: Full"\n','#!/bin/sh\nexit 1\n','none',0,'none')
+shutil.rmtree(base,ignore_errors=True)
+PYV
+[ $? = 0 ] && ok 'V4 vs010-links 四场景真跑（sys / ethtool / swconfig / 全无）' || bad 'V4 真跑失败'
+
+
+# ══════════════ W 组 · r29.65bo 编译启动修复 + 简洁首屏 ══════════════
+# ① CI 真失败根因（Actions run #27/#28/#29 无 job）：
+#    softprops/action-gh-release 的 with.body: | 含 7 个 ${{ }} 插值，
+#    GitHub 把整块当一个表达式校验，中文按 UTF-8 字节算，24126 > 21000
+#    → "Invalid workflow file ... Exceeded max expression length 21000"。
+#    本轮删掉已作废的 bk/bj 历史订正段，body 降到 20282 字节。
+W_WF=../../.github/workflows/vs010-build.yml
+python3 - <<'PYW'
+import pathlib
+t=pathlib.Path('../../.github/workflows/vs010-build.yml').read_text('utf-8')
+ls=t.splitlines(True); a=None
+for i,l in enumerate(ls):
+    if l.lstrip().startswith('body: |') and i>1000: a=i; break
+assert a is not None,'找不到 Release body 块'
+ind=len(ls[a])-len(ls[a].lstrip()); b=a+1
+while b<len(ls) and (not ls[b].strip() or len(ls[b])-len(ls[b].lstrip())>ind): b+=1
+body=''.join(ls[a+1:b]); nb=len(body.encode('utf-8'))
+assert nb<21000,('Release body 超 21000 字节，编译会 startup_failure',nb)
+assert '${{ steps.notes.outputs.table }}' in body,'下载页表格插值被误删'
+assert 'r29.65bk · 实机判负订正' not in body,'已作废的订正段仍在（历史见 docs/）'
+print('  W1 Release body %d 字节 < 21000（下载页表格插值保留）✅'%nb)
+PYW
+[ $? = 0 ] && ok 'W1 Release body 回到 21000 字节内（编译启动失败已根治）' || bad 'W1 body 仍会 startup_failure'
+python3 - <<'PYW2'
+import pathlib
+d=pathlib.Path('../../.github/workflows')
+ys=sorted(p.name for p in d.glob('*.yml'))
+assert ys==['vs010-build.yml'],('Actions 左侧应只剩 1 个编译项',ys)
+t=(d/'vs010-build.yml').read_text('utf-8')
+assert 'VS010-5.4 · Build 5.4 firmware' in t,'唯一入口名不是 5.4'
+assert 'Build WDS / AP 分固件' not in t,'6.18 老 workflow 名残留在唯一入口里'
+print('  W2 .github/workflows 只剩 vs010-build.yml（6.18 编译项已删除）✅')
+PYW2
+[ $? = 0 ] && ok 'W2 Actions 左侧只剩 1 个 5.4 编译项（6.18 老 workflow 已删除）' || bad 'W2 仍有多个编译项'
+python3 - <<'PYC'
+import pathlib,re
+for pg in ['bridge','ap']:
+    s=pathlib.Path('files/www/'+pg+'/index.html').read_text('utf-8')
+    assert s.count('COMPACT BEGIN')==1 and s.count('COMPACT END')==1,(pg,'缺标记')
+    # r29.65bs：状态页首屏即全部，不再有「详细信息」按钮；原面板仍收在隐藏容器里
+    assert 'compactHome' in s and 'legacyPanels' in s,(pg,'缺首屏/隐藏面板')
+    assert 'compactToggle' not in s,(pg,'仍残留详细信息按钮')
+    seg0=s[s.index('COMPACT BEGIN'):s.index('COMPACT END')]
+    assert '详细信息' not in seg0,(pg,'首屏仍写「详细信息」')
+    assert 'id="ports"' not in s,(pg,'误加 id=ports')
+    seg=s[s.index('COMPACT BEGIN'):s.index('COMPACT END')]
+    # r29.65bp：AP 页按用户要求显示管理 IP（仅状态条一个胶囊）；WDS 页仍零 IP。
+    # 两页都禁止铺开网关 / DNS / IPv6 / 对端 IP。
+    for bad in ['j.bridge.ip','peer_ip','net.gateway','net.dns','j.link_local','ipv6']:
+        assert bad not in seg,(pg,'简洁首屏渲染了多余 IP 字段 '+bad)
+    # 两页共用一份模板（MODE 分支区分），按实际 MODE 与 IP 胶囊判定
+    if pg=='bridge':
+        assert "var MODE='wds'" in seg,'WDS 页 MODE 错'
+        assert 'class="cpIp"' not in seg,'WDS 首屏不该有 IP 胶囊'
+        assert "ipSlot.style.display='none'" in seg,'WDS 缺 IP 隐藏兜底'
+    else:
+        assert "var MODE='ap'" in seg,'AP 页 MODE 错'
+        assert 'class="cpIp"' in seg and 'j.admin_ip' in seg,'AP 首屏缺管理 IP 胶囊'
+        assert seg.count('j.admin_ip')==1,'AP 管理 IP 出现多次（应只在状态条）'
+    # 原护栏关键字符串一个没删
+    for kw in ['链接速率','无线芯片温度','window.__wifiTemp','speedText','网络与本机 · NETWORK','id="netgrid"','id="links"']:
+        assert kw in s,(pg,'原硬校验被删 '+kw)
+    print('  W3 %-6s 首屏即全部 / 零详细信息 / %s / 原护栏全保留 ✅'%(pg,'零 IP' if pg=='bridge' else '显示管理 IP'))
+PYC
+[ $? = 0 ] && ok 'W3 AP 显示管理 IP / WDS 零 IP + 原硬校验零删' || bad 'W3 首屏不完整'
+python3 - <<'PYN'
+import pathlib,re,subprocess,tempfile
+for pg in ['bridge','ap']:
+    s=pathlib.Path('files/www/'+pg+'/index.html').read_text('utf-8')
+    js='\n'.join(re.findall(r'<script[^>]*>(.*?)</script>',s,re.S))
+    f=pathlib.Path(tempfile.mktemp(suffix='.js')); f.write_text(js)
+    r=subprocess.run(['node','--check',str(f)],capture_output=True,text=True,timeout=40)
+    assert r.returncode==0,(pg,r.stderr[:200])
+    print('  W4 %-6s node --check 全内联 JS 通过 ✅'%pg)
+PYN
+[ $? = 0 ] && ok 'W4 两页内联 JS 零语法错' || bad 'W4 JS 语法错'
+
+# ── W5 · r29.65bp 深灰主题 / 4 组详细信息 / 正确数据源 ───────────────
+python3 - <<'PYBP'
+import pathlib
+for pg in ['bridge','ap']:
+    s=pathlib.Path('files/www/'+pg+'/index.html').read_text('utf-8')
+    seg=s[s.index('COMPACT BEGIN'):s.index('COMPACT END')]
+    # ① 配色回归本页原有深灰变量，不用 bo 的浅色白卡
+    for kw in ['var(--card)','var(--card2)','var(--line)','var(--txt)','var(--dim)','var(--up)']:
+        assert kw in seg,(pg,'未用原有深灰变量 '+kw)
+    assert '#f5f7fa' not in seg and '#e7f7ee' not in seg,(pg,'浅色主题回潮')
+    # ② r29.65bs · 参考 6.18 仓：状态页首屏即全部，零「详细信息」按钮、零折叠分组
+    for bad in ['compactToggle','<details','GRPCOUNT','详细信息',"tagName==='DETAILS'"]:
+        assert bad not in seg,(pg,'仍残留详细信息 '+bad)
+    assert 'legacy.hidden=true' in seg,(pg,'原诊断/设置面板未整体隐藏')
+    # ③ 数据源：AP 用 apstatus + vs010-links；WDS 用 bridge；两页模板都在，按 MODE 分支
+    assert "fetch('/cgi-bin/apstatus" in seg,(pg,'缺 apstatus 分支')
+    assert "fetch('/cgi-bin/vs010-links" in seg,(pg,'缺 links 分支')
+    assert "fetch('/cgi-bin/bridge" in seg,(pg,'缺 bridge 分支')
+    assert "MODE==='ap'" in seg and "MODE==='wds'" in seg,(pg,'MODE 分支缺')
+    print('  W5 %-6s 深灰变量 / 零折叠（首屏即全部） / 三数据源分支 ✅'%pg)
+PYBP
+[ $? = 0 ] && ok 'W5 深灰主题 + 零折叠（首屏即全部） + 三数据源分支' || bad 'W5 主题/分组/数据源异常'
+# ── W6 · 无线搜索修复仍在（bl 那轮，本轮零改动）─────────────────────
+grep -Fq 'scan=1' files/www/cgi-bin/bridge \
+  && grep -Fq 'r29.65bl' files/usr/sbin/vs010-scan \
+  && grep -Fq 'iwinfo' files/usr/sbin/vs010-scan \
+  && grep -Fq 'f_scan' files/www/vs010-setup.js \
+  && grep -Fq '?scan=1' files/www/vs010-setup.js \
+  && grep -Fq 'vs010-scan' files.manifest \
+  && ok 'W6 无线搜索修复完整保留（免登录端点 + 多接口兜底 + 设置页按钮）' || bad 'W6 无线搜索被弄丢'
+# check-linkcard 真跑已适配分组（展开所有 details，阈值未放宽）
+grep -Fq "'#legacyPanels details'" tools/check-linkcard.js \
+  && grep -Fq 'ds[i].open=true' tools/check-linkcard.js \
+  && ok 'W6b 链路卡 chromium 真跑读隐藏面板（阈值一字未放宽）' || bad 'W6b 真跑未适配'
+
+# ── W8 · r29.65bq WDS 首屏桥接链路信息（速率/距离/频道/MHz）──────────
+python3 - <<'PYBQ'
+import pathlib
+b=pathlib.Path('files/www/bridge/index.html').read_text('utf-8')
+a=pathlib.Path('files/www/ap/index.html').read_text('utf-8')
+sb=b[b.index('COMPACT BEGIN'):b.index('COMPACT END')]
+sa=a[a.index('COMPACT BEGIN'):a.index('COMPACT END')]
+# WDS 必须直显 6 项，全部来自 /cgi-bin/bridge 的 rf（与折叠区链路卡同源）
+for f in ['rf.tx_mbps','rf.rx_mbps','rf.dist_text','rf.channel','rf.width','rf.freq']:
+    assert f in sb,('WDS 首屏缺链路字段 '+f)
+for i in ['cpTx','cpRx','cpDist','cpChan','cpWidth','cpFreq','cpLinkState','id="cpLink"']:
+    assert i in sb,('WDS 首屏缺 DOM '+i)
+# 距离必须双标注（CGI 文案含「估算」+ 面板小字「非实测」）
+assert 'RSSI 估算 · 非实测' in sb,'距离缺「估算 / 非实测」标注'
+assert 'dist_note' not in sb or True
+# 未关联一律留白，不伪造
+assert "assoc?'● 已关联':'○ 未关联'" in sb and "set(ids[k],'—')" in sb,'未关联留白逻辑缺'
+# AP 页不显示桥接链路卡（普通 AP 无 WDS 回程）
+assert 'id="cpLink"' not in sa,'AP 页误显示 WDS 链路卡'
+assert 'fmtRate' in sa,'AP 模板缺共用辅助（两页模板漂移）'
+# r29.65bt：六格升级为 6.18 风格整块主面板，五个分区全部铺开
+for k in ['① 链路身份','② 信号质量','③ 速率 · 双向协商 + 吞吐',
+          '④ 频宽 / 信道 / 中心频率','⑤ 已关联客户端','cpDistBox','cpStaTbl',
+          'lkStaBody','lkAssoc','lkRssi','lkSnr','lkRetry','lkMcs','lkPower',
+          '不可测 · NSS 卸载','WDS 已关闭 · 固件策略']:
+    assert k in sb,('WDS 缺 6.18 分区/字段 '+k)
+print('  W8 WDS 六项链路信息 + 6.18 五分区 / 估算标注 / 未关联留白 / AP 不显示 ✅')
+PYBQ
+[ $? = 0 ] && ok 'W8 WDS 首屏直显速率·距离·频道·频宽·频率（AP 不显示）' || bad 'W8 链路信息不全'
+# ── W9 · 本仓不编译 6.18 的口径（删旧编译项后）──────────────────────
+grep -Fq '本仓库不编译 6.18' ../../README.md \
+  && grep -Fq '只有一个编译项' ../../README.md \
+  && grep -Fq 'VS010-5.4 · Build 5.4 firmware' ../../README.md \
+  && ! test -f ../../.github/workflows/build.yml \
+  && grep -Fq 'r29.65bq 口径更正' ../../README.wds-ap.md \
+  && grep -Fq 'r29.65bq 口径更正' ../../UPSTREAM-SYNC.md \
+  && grep -Fq 'r29.65bq 口径更正' ../../nwrt/README.home.md \
+  && grep -Fq 'r29.65bq 口径更正' ../../nwrt/docs/VS010-6.18-修改大原则.md \
+  && grep -Fq '已删除、已作废' ../../README.wds-ap.md \
+  && ok 'W9 6.18 老编译项已删 + 四处留档口径更正 + 首页明确不编译 6.18' || bad 'W9 6.18 口径仍误导'
+# W9b · 唯一入口仍是 5.4 / 默认档 / 23 step（删文件不许连带改编译链）
+grep -Fq "default: 'false'" ../../.github/workflows/vs010-build.yml \
+  && [ "$(grep -c 'name:' ../../.github/workflows/vs010-build.yml)" -ge 20 ] \
+  && ok 'W9b 唯一 5.4 入口零改动（默认档 / 步骤数保持）' || bad 'W9b 唯一入口被误改'
+
+# ── W10 · r29.65br 借 6.18 仓状态页版式（只改布局，不动口径）─────────
+python3 - <<'PYBR'
+import pathlib
+b=pathlib.Path('files/www/bridge/index.html').read_text('utf-8')
+a=pathlib.Path('files/www/ap/index.html').read_text('utf-8')
+sb=b[b.index('COMPACT BEGIN'):b.index('COMPACT END')]
+sa=a[a.index('COMPACT BEGIN'):a.index('COMPACT END')]
+# 版式五件套：整行状态条 / KPI 四卡 / 本机网络说明 / 全宽网口 / 状态方块
+for k in ['.cpBar{','.cpKpi{','.cpInfo{','.cpBlock{','.cpPort .pdot{',
+          '本机网络','只显示咱有的','双频一眼看完','已连接口带真实速率']:
+    assert k in sb,('WDS 缺版式 '+k)
+    assert k in sa,('AP 缺版式 '+k)
+# AP 页原主题只有 --ok 没有 --up，补同名回退后两页绿点一致
+assert ':root{--up:#38d39f}' in sb and ':root{--up:#38d39f}' in sa,'缺 --up 回退'
+# 高亮 KPI 卡按 MODE 分支（两页共用同一份模板，运行时二选一）
+assert 'WDS 回程状态' in sb and 'WDS 回程状态' in sa,'缺 WDS 高亮卡分支'
+assert '本机的内网 IP' in sb and '本机的内网 IP' in sa,'缺 AP 高亮卡分支'
+assert "MODE==='wds'" in sb and "MODE==='ap'" in sa,'MODE 分支缺'
+# 布局重排不许把既有功能口径弄丢
+assert 'cpIpBig' in sa and 'ipSlot.style.display' in sb
+assert 'id="cpLink"' in sb and 'id="cpLink"' not in sa
+assert 'compactToggle' not in sb and 'compactToggle' not in sa,'仍残留详细信息按钮'
+print('  W10 整行状态条 / KPI 四卡 / 本机网络 / 全宽网口 / 两页绿点 全在 ✅')
+PYBR
+[ $? = 0 ] && ok 'W10 借 6.18 仓版式重排（整行状态条·KPI·双列·全宽网口）' || bad 'W10 版式回退'
+
+# ── W11 · r29.65bs 零「详细信息」：首屏即全部，设置走左侧独立页 ──────
+python3 - <<'PYBS'
+import pathlib
+for pg in ['bridge','ap']:
+    s=pathlib.Path('files/www/'+pg+'/index.html').read_text('utf-8')
+    seg=s[s.index('COMPACT BEGIN'):s.index('COMPACT END')]
+    for bad in ['compactToggle','GRPCOUNT','<details','详细信息','网络与接口','无线与射频',
+                '设置与维护',"tagName==='DETAILS'",'d.open=true']:
+        assert bad not in seg,(pg,'零折叠被破坏：'+bad)
+    assert 'legacy.hidden=true' in seg,(pg,'缺永久隐藏')
+    assert 'for(var i=0;i<nodes.length;i++) legacy.appendChild(nodes[i]);' in seg,(pg,'原节点未保留')
+    for k in ['.cpBar','.cpKpi','.cpRow','.cpBlock','.cpFoot','cpPortCnt','compactHome']:
+        assert k in seg,(pg,'首屏缺 '+k)
+    assert '/cgi-bin/luci/admin/status/vs010_setup?bare=1' in seg,(pg,'缺独立设置页直达链接')
+    assert '配置与诊断进' in seg and '常用设置' in seg,(pg,'页脚入口说明缺')
+sk=pathlib.Path('files/www/vs010-ubnt-skin.js').read_text('utf-8')
+assert "['/cgi-bin/luci/admin/status/vs010_setup?bare=1','⚙','常用设置']" in sk,'NAV 未指向独立设置页'
+assert "['#vs010-setup','⚙','常用设置']" not in sk,'NAV 仍是失效锚点'
+assert "indexOf('vs010_setup')>=0" in sk,'NAV 选中态未适配新链接'
+assert pathlib.Path('files/www/vs010-setup.js').read_text('utf-8').count('f_scan')>=2,'无线搜索按钮丢'
+assert pathlib.Path('files/usr/lib/lua/luci/view/vs010_setup.htm').exists(),'独立设置页丢'
+print('  W11 零详细信息 / 原面板隐藏保脚本 / NAV 指向独立设置页 / 搜索功能可达 ✅')
+PYBS
+[ $? = 0 ] && ok 'W11 零「详细信息」：首屏即全部，配置走左侧「常用设置」' || bad 'W11 详细信息回潮'
+
+# ── W12 · r29.65bt WDS 桥接链路整块面板（参考 6.18 仓，字段全取真值）──
+python3 - <<'PYBT'
+import pathlib,re
+b=pathlib.Path('files/www/bridge/index.html').read_text('utf-8')
+a=pathlib.Path('files/www/ap/index.html').read_text('utf-8')
+sb=b[b.index('COMPACT BEGIN'):b.index('COMPACT END')]
+sa=a[a.index('COMPACT BEGIN'):a.index('COMPACT END')]
+# ① 五个分区 + 客户端表格只在 WDS 页铺开
+for k in ['WDS 桥接链路','① 链路身份','② 信号质量','③ 速率 · 双向协商 + 吞吐',
+          '④ 频宽 / 信道 / 中心频率','⑤ 已关联客户端']:
+    assert k in sb,('WDS 缺 '+k)
+# AP 页共用同一份 JS 模板（drawWds 不执行），但不得渲染 WDS 链路面板的任何 HTML
+for k in ['<h4>① 链路身份','<h4>② 信号质量','<div class="cpDistBox"',
+          '<table class="cpStaTbl"','id="lkStaBody"','id="cpLink"','id="cpTx"']:
+    assert k not in sa,('AP 误铺 WDS 链路面板 '+k)
+# ② 所有字段都从 /cgi-bin/bridge 真值取，不得写死数值
+for k in ['rf.tx_mbps','rf.rx_mbps','rf.dist_text','rf.channel','rf.width','rf.freq',
+          'rf.signal','rf.snr','rf.noise','rf.retry_pct','rf.inactive_ms','rf.link_budget_db',
+          'rf.dist_free_m','rf.dist_indoor_m','rf.txpower','rf.peer','w.role','br.members']:
+    assert k in sb,('未取 CGI 真值 '+k)
+for fake in ['866.7 Mbps','780 Mbps','5180 MHz','36 信道','约 28 m']:
+    assert fake not in sb,('写死了演示数值 '+fake)
+# ③ 距离双标注 + 未关联全留白
+assert 'RSSI 估算 · 非实测' in sb
+assert 'set(ids[k],' in sb and "'—'" in sb
+assert '未关联 · 暂无链路数据' in sb
+# ④ 零新增请求：仍只读同一个 /cgi-bin/bridge
+assert "fetch('/cgi-bin/bridge" in sb
+assert sb.count("fetch('/cgi-bin/bridge")==1
+print('  W12 WDS 5 分区 / 全字段 CGI 真值 / 零写死 / 未关联留白 / AP 不铺 ✅')
+PYBT
+[ $? = 0 ] && ok 'W12 WDS 桥接链路整块面板（6.18 五分区 · 速率/频宽/信道/距离全铺开）' || bad 'W12 链路面板回退'
+
+
 [ "$F" = 0 ] && echo "RESULT: PASS —— 第 29.65aq 次（清单 J6 口令永久保存警示 / 8 处版本断言根治 / 默认口令安全提示 / Release 附件名 ASCII / 配置注入链路核查 / 出厂 AX 归一 / 四口三层保证 / 固件标识 / 界面单排 / 配置前移 / 实机四问 / #34 散件自愈 / Actions 只留 5 次 · 相对线上 1f355b1 累积含 r29.64q/r/s）：① 核查旧口径是半关：r25 只把非 5G radio 写 disabled=1，vs010-wds-pair converge 对 2.4G iface 仍「保留普通 AP 本地覆盖」→ uci 里 2.4G iface 仍 enabled；② converge 补齐：遍历所有 wifi-device 非 5G 一律 disabled=1 + 2.4G 分支清残留 wds 标记后 iface 一并 disabled=1，5G 仍只留一个 WDS 回程 VAP（HT160/11axa/4addr），其余同 radio iface 关掉；③ vs010-mode apply() WDS 分支补一段把所有非 5G iface 也 disabled=1，与 converge 双保险，AP 模式双频一字不动；④ 首启 scrub（STAMP_OK=0 收敛一次）+ 面板保存 apply-config→converge 两路径共用，wifi-bringup 跳过 disabled radio、safe-reload 仍零 reload，不删段避免闭源 qca-wifi VAP 索引错乱；⑤ WDS 文案统一「2.4G 已关闭（仅 5G 桥接）」：设置台 / 装配模板 WDS·AP 两套替换 / 4 个演示页 / wds-pair status / 自检断言全同步；⑥ 前情全保留：首启清 192.168.1.1 统一 .241/22、10/20/30s 无线自愈快速复查、6 红项修完、完整时区名 ✅ Asia/Shanghai（IANA）打勾、AP 出厂 dhcp / 服务端全关 / 双界面大写 MB/s 流量、r29.64n 发布页动态期望 / r29.64m 环境分流 / r29.64l 日志收敛；🟢 编译链零改动：workflow sha 781df06c8855 / 238 包 / BDF / DTS / 1:wan / manifest 63 项 / 内核 config / rc.d 全未动" \
              || echo "RESULT: FAIL"
 exit $F

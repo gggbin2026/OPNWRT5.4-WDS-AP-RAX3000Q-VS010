@@ -1,4 +1,10 @@
 # VS010-6.18 · 三机型 WDS / AP 分固件
+> 🔴 **r29.65bq 口径更正**：本文件是**另一个 6.18NSS 仓库的 README 副本**，
+> 在本仓属历史只读留档。**当前仓库（`OPNWRT5.4-WDS-AP-RAX3000Q-VS010`）不编译 6.18**，
+> 唯一编译入口是 `.github/workflows/vs010-build.yml`
+> （`VS010-5.4 · Build 5.4 firmware` · Linux 5.4.164 / QSDK 11.5）。
+> 下方「左侧只有这一个入口 / 6.18 内核 / 6.18NSS 产物」等描述**均不适用于本仓**。
+
 
 > 新仓，以后只在这里修复、优化、编译。
 > 上游：[FlyFish-go/H3C-Magic-NSS](https://github.com/FlyFish-go/H3C-Magic-NSS)（OpenWrt 主线 + 内核 6.18 + Qualcomm NSS 卸载），本仓是它的 fork。

@@ -1054,6 +1054,8 @@ jobs:
         body: |
           # WDS/AP（仿UBNT）· 5.4 QSDK 固件 · 三机型 × AP / WDS 六套独立固件
 
+          > 🗂 历史订正 / 实机判负记录见仓库 `vs010-custom/docs/r29.65bk / bl / bm / bn` 对账单；本页只保留本批构建要点。
+
           ## 📄 声明
 
           本文件都来源于网络，编译固件为了自用和娱乐，没有用于商业行为，没有侵权的意思表示。
@@ -1095,61 +1097,6 @@ jobs:
           开机绿灯由 DTS `led-boot` / `led-running` 全指绿灯保证，**与 BDF 档位无关，不丢失**。
           `per-board-5.4` 等三档保留为实验档，试刷 TTL 串口在手边、先抓重启前 30 行。
           刷后 `vs010-bdf-check` 看实际档位、BDF `@493` 与 LED 亮度。
-
-          ## 🔴 r29.65bk · 实机判负订正（默认已回退 `false`）
-
-          **上面 r29.65bj「默认已开启」段落作废。** 2026-12-10 19:50 批次实机 TTL 日志：
-          开机不重启、系统正常进 shell，但 `ath11k soc:wifi1@c000000`（qcn6122 / 5G）
-          在 `ath11k_mac_register` 阶段报
-
-          ```
-          Invalid regulatory domain detected (cfg80211 reg.c:4018 reg_get_max_bandwidth)
-          ath11k regd update failed: -22
-          failed register the radio with mac80211: -22
-          failed to create pdev core: -22
-          ```
-
-          → `ip a` 只有 wlan0（2.4G，且 NO-CARRIER DOWN），**wlan1 根本不存在**，WDS 桥接无从谈起。
-          逐项排除：容器头 / 前 1 KiB / `@493=5/3` / `XOR=0xffff` 全部合法、两路
-          `qmi caldata downloaded: type: 2` 成功、无 `phyrf_bdf` 断言 —— 唯一变化是
-          VS010 专属功率表段。**结论：5.4 的 2022 Q6 固件按整体一致性解析 CTL/regdomain 区，
-          换整段或只缝散点都会让 regulatory domain 非法**，不是 checksum 或单个字段能修的。
-
-          ✅ 本轮默认 = **`false`**：VS010 / RAX3000Q 回到 5.4 已验证共用档（双 radio 全 up、
-          开机绿、桥正常）；MR3000D-CI 仍走 `ported-3000d-5.4`。
-          `oem-vs010-5.4` / `-full` 保留为**只读取证档**，选中只会复现 5G 注册失败。
-
-          信号强度在 5.4 开源 ath11k 上**本轮不修**：先跑零风险先手
-          `iw reg get` → 若 `country 00` 则 `iw reg set CN`，再看 `iw dev wlan1 info` 的
-          实际 txpower（界面 28 dBm 是设定值，实际值受法规域与板级功率表钳制）。
-          想要 6.18 的信号水平须换内核，代价是可用内存从 ~182 MiB 掉到 54 MiB 且高级后台进不去，
-          与本仓库「5.4.164 / 低内存 / 不卡不死机」的原则冲突，故不切。
-
-          开机绿灯、三台各自 DTS、28 dBm 全档下拉、UBNT 三界面、默认密码提示、
-          只留 5 次编译、内核名 + 包名大小 —— **全部保留，不受本次回退影响**。
-
-          ## 📶 r29.65bj · 本轮 VS010 信号档订正（默认已开启）
-
-          🔴 **上面 r29.65az 段落是历史记录，不是本轮默认。** 本轮 `vs010_signal_bdf`
-          默认 = **`oem-vs010-5.4`**：以好固件 factory.bin 的 rootfs 里实机日志实证下载的
-          `IPQ5018/bdwlan.b24`（VS010 专属 0x24 slot）与 `qcn6122/bdwlan.b60` 为功率表源，
-          缝进 5.4 已验证容器（84 B 容器头 + body 前 1 KiB 含 `@493`=5/3 逐字节保持），
-          并重算 body `0xa` 使 16-bit XOR=0xffff。
-          历史判负的 `native`（整份 2.5 裸档）与 `hybrid`（换表未重算校验）各缺一项，
-          本档是第一次「@493 合法 + 校验正确 + 功率表源正确」三者同时成立。
-          `oem-vs010-5.4` = 只缝 1–2 B per-rate 功率散点（最保守）；
-          `oem-vs010-5.4-full` = 整段 `[1024:]` 换表（A/B 对比用）。
-          `false` 一键回退，产物与 `63c8b00` 逐字节一致。
-          RAX3000Q 走原共用档、MR3000D-CI 仍走 `ported-3000d-5.4`，**两台零改动**。
-          接入走独立 `apply-vs010-oem54-bdf.py`，契约锁定的
-          `apply-official-bdf.py` / `vs010-bdf-check` 一字未动。
-
-          🔴 **如实边界**：这是该组合第一次进固件，沙盒不跑真实 make、不实机刷入；
-          2022 年 Q6 `WLAN.HK.2.7.0.1` 是否接受这份功率表段只能这台 TTL 实机定。
-          刷前 **TTL 串口在手边**，开机抓前 30 行；出现 `phyrf_bdf` / `Assertion` /
-          `board data download failed` / 少 radio / 无限重启 → 立刻
-          Actions 重编 `vs010_signal_bdf=false` → `sysupgrade -c` 回退。
-          两个 BDF 脚本都全容错：预检失败自动还原 stable，不会让 CI 判红。
 
           ## 🧩 本轮 BDF 档位（r29.65x · 默认改为 5.4 移植版）
 

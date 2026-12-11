@@ -1,4 +1,10 @@
 # 上游同步与仓库体积 · R86
+> 🔴 **r29.65bq 口径更正**：本文描述的是**已删除的 6.18NSS 老 workflow**
+> （`.github/workflows/build.yml`），属另一条线的历史留档。**本仓库不编译 6.18**，
+> 不出 6.18 固件；唯一编译入口为 `.github/workflows/vs010-build.yml`
+> （`VS010-5.4 · Build 5.4 firmware` · Linux 5.4.164 / QSDK 11.5 / OpenWrt 21.02）。
+> 下文所有「checkout FlyFish 6.18 / build.yml / 6.18NSS 产物」均为历史记录。
+
 
 上游：[FlyFish-go/H3C-Magic-NSS](https://github.com/FlyFish-go/H3C-Magic-NSS) · 分支 `h3c-magic` · 基线记录见 `nwrt/baseline.env` 的 `PIN_FLYFISH_6_18_NSS`。
 

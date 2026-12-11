@@ -14,7 +14,7 @@
     ['/ubnt/','◧','概览'],
     ['/bridge/','⇄','网桥状态'],
     ['/ap/','≋','AP 状态'],
-    ['#vs010-setup','⚙','常用设置'],
+    ['/cgi-bin/luci/admin/status/vs010_setup?bare=1','⚙','常用设置'],
     ['/cgi-bin/luci/','↗','高级后台']
   ];
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){
@@ -24,7 +24,7 @@
   function navHTML(){
     var h='';
     for(var i=0;i<NAV.length;i++){
-      var a=NAV[i], on=(a[0]==='#vs010-setup')?false:((a[0]==='/ubnt/'&&/\/ubnt\//.test(PATH))||
+      var a=NAV[i], on=(a[0].indexOf('vs010_setup')>=0)?false:((a[0]==='/ubnt/'&&/\/ubnt\//.test(PATH))||
         (a[0]==='/bridge/'&&!IS_AP&&!/\/ubnt\//.test(PATH))||(a[0]==='/ap/'&&IS_AP));
       h+='<a href="'+a[0]+'"'+(on?' class="on"':'')+'><b>'+a[1]+'</b>'+a[2]+'</a>';
     }

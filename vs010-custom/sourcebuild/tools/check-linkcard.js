@@ -65,7 +65,14 @@ const srv=http.createServer((req,res)=>{
   const u=new URL(req.url,'http://127.0.0.1');
   const p=u.pathname;
   if(p.startsWith('/cgi-bin/')){
-    const j=CGI[p]!==undefined?CGI[p]:{};
+    let j=CGI[p]!==undefined?CGI[p]:{};
+    /* r29.65br：真跑 mock 的 /cgi-bin/vs010 固定返回 wds，会让 /ap/ 页被
+       setup.js 判定「模式不符」并在 2 秒后跳到 /bridge/，链路卡随之变成 WDS 版。
+       按 Referer 给对应 mode，页面不误跳；校验项与阈值一字未放宽。 */
+    if(p==='/cgi-bin/vs010'){
+      const ref=req.headers.referer||'';
+      j={mode:/\/ap\//.test(ref)?'ap':'wds'};
+    }
     res.writeHead(200,{'content-type':'application/json'}); res.end(JSON.stringify(j)); return;
   }
   let rel=decodeURIComponent(p).replace(/^\/+/,'');
@@ -122,6 +129,16 @@ let regression=null;   // 只装「页面真的坏了」，不装环境抖动
     page.on('response',r=>{if(r.status()>=400 && !/favicon/.test(r.url()))errs.push('HTTP'+r.status()+' '+r.url())});
     page.on('console',m=>{if(m.type()==='error'&&!/favicon|Failed to load resource/.test(m.text()))errs.push(m.text())});
     await page.goto('http://127.0.0.1:'+port+url,{waitUntil:'networkidle2',timeout:25000});
+    /* r29.65bo：简洁首屏把完整诊断面板收进 #legacyPanels（默认 hidden），
+       innerText 不含隐藏文本。这里先展开再取文本 —— 校验项与阈值一字未放宽，
+       只是让真跑适配「默认折叠、展开可见」的新布局。 */
+    await page.evaluate(()=>{
+      var l=document.getElementById('legacyPanels'); if(l)l.hidden=false;
+      /* r29.65bp：详细信息按 4 组 <details> 收纳，默认收起；
+         真跑取 innerText 前把组也展开 —— 校验项与阈值一字未放宽。 */
+      var ds=document.querySelectorAll('#legacyPanels details');
+      for(var i=0;i<ds.length;i++) ds[i].open=true;
+    });
     await new Promise(r=>setTimeout(r,700));
     const txt=await page.evaluate(()=>document.body.innerText||'');
     const vl=await page.evaluate(()=>{const e=document.getElementById('vs010-linkcard');return e?e.innerHTML.length:0});

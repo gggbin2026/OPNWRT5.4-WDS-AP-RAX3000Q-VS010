@@ -331,6 +331,12 @@ function drawLinks(L){
     if(n>=1000) return (n%1000===0 ? (n/1000)+'G' : (n/1000).toFixed(1)+'G');
     return n+'M';
   }
+  /* r29.65bn：speedText 保持原语义（0 → '—'，node 护栏真跑不变），
+     但表格单元格在 0 值时改显示后端给的兜底说明，不再是一片空白。 */
+  function cellSpeed(p){
+    var v=speedText(p.speed);
+    return v==='—'?(p.rate_txt||p.note||'协商速率未上报'):v;
+  }
   var h='<table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="opacity:.65;text-align:left">'+
         /* r29：这一块是「网口状态 / 网口信息」，链接速率只是其中一列 */
         '<th style="padding:6px 8px">内网 LAN</th><th style="padding:6px 8px">接口</th>'+
@@ -342,7 +348,7 @@ function drawLinks(L){
         '<td style="padding:6px 8px"><b>'+esc2(lanName(p,i))+'</b></td>'+
         '<td style="padding:6px 8px;opacity:.8">'+esc2(p.if||'-')+'</td>'+
         '<td style="padding:6px 8px"><span class="portState">● LINK UP</span></td>'+
-        '<td style="padding:6px 8px"><b>'+esc2(speedText(p.speed))+'</b></td>'+
+        '<td style="padding:6px 8px"><b>'+esc2(cellSpeed(p))+'</b></td>'+
         '<td style="padding:6px 8px">'+esc2(p.duplex||'-')+'</td>'+
         '<td style="padding:6px 8px;opacity:.75">'+(p.src==='phy'?'<b>PHY 实测</b>':esc2(p.src||'-'))+'</td></tr>';
   });
@@ -658,5 +664,352 @@ load();setInterval(function(){if(!document.hidden) load();},30000);
 })();
 </script>
 <script src="../vs010-setup.js"></script>
+<script>
+
+
+/* ══════════════ COMPACT BEGIN · r29.65bs 首屏即全部 ══════════════
+   ① 配色沿用本页原有深灰主题（--bg/--card/--card2/--line/--txt/--dim/--up）。
+   ② AP 页：管理 IP 显示在状态条 + 高亮 KPI；数据源 /cgi-bin/apstatus，
+      物理接口取 /cgi-bin/vs010-links。
+   ③ WDS 页：数据源 /cgi-bin/bridge，状态条零 IP，桥接链路六格。
+   ④ 参考 6.18 仓：状态页首屏即全部，不渲染折叠区；原诊断 / 设置面板整体永久隐藏
+      （DOM 保留，原页面脚本照常回读不抛错），设置与无线搜索走左侧「常用设置」独立页。
+   全程只读 CGI，零写入、零配置、零新增包。 */
+(function(){
+  var MODE='ap';
+  function q(s){return document.querySelector(s)}
+  function txt(s){var e=q(s);return e?(e.textContent||'').trim():''}
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function n(v,d){v=parseFloat(String(v==null?'':v).replace(/[^0-9.-]/g,''));return isNaN(v)?(d||0):v}
+  var css=document.createElement('style'); css.textContent=''
+   +':root{--up:#38d39f}'
+   +'#compactHome{background:var(--card);border:1px solid var(--line);border-radius:14px;'
+   +'padding:14px 16px;margin:14px 0 8px;color:var(--txt)}'
+   +'.cpBar{display:flex;gap:16px;align-items:center;flex-wrap:wrap;'
+   +'background:rgba(56,211,159,.11);color:var(--up);border:1px solid rgba(56,211,159,.28);'
+   +'border-radius:10px;padding:9px 15px;font-size:12px;font-weight:650;margin-bottom:11px}'
+   +'.cpBar .cpDot{width:9px;height:9px;border-radius:50%;background:var(--up);'
+   +'box-shadow:0 0 0 4px rgba(56,211,159,.13);flex:0 0 9px}'
+   +'.cpBar span{color:var(--dim);font-weight:500;font-size:11.5px}'
+   +'.cpBar b{color:var(--txt);font-weight:650}'
+   +'.cpBar .cpTail{margin-left:auto;color:var(--dim);font-weight:500;font-size:11px}'
+   +'.cpBar .cpIp{color:var(--txt);background:var(--card2);border:1px solid var(--line);'
+   +'border-radius:999px;padding:3px 11px;font-size:11.5px;font-weight:600}'
+   +'.cpKpi{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:11px}'
+   +'.cpKpi>div{background:var(--card2);border:1px solid var(--line);border-radius:11px;padding:11px 14px}'
+   +'.cpKpi>div.hi{background:rgba(47,123,255,.14);border-color:rgba(47,123,255,.38)}'
+   +'.cpKpi i{font-style:normal;font-size:11px;color:var(--dim);display:block}'
+   +'.cpKpi b{font-size:20px;font-weight:700;letter-spacing:.3px;display:block;margin:5px 0 3px;line-height:1.25}'
+   +'.cpKpi small{font-size:10px;color:var(--dim)}'
+   +'.cpRow{display:grid;grid-template-columns:1.35fr 1fr;gap:10px;margin-bottom:10px}'
+   +'.cpPanel{background:var(--card2);border:1px solid var(--line);border-radius:11px;padding:12px 14px;min-height:116px}'
+   +'.cpPanel h3{font-size:12px;font-weight:650;margin:0 0 9px;color:var(--txt);letter-spacing:.4px;'
+   +'display:flex;align-items:center;gap:9px;flex-wrap:wrap}'
+   +'.cpPanel h3 em{font-style:normal;font-weight:400;font-size:10.5px;color:var(--dim)}'
+   +'.cpPanel h3 .cpRight{margin-left:auto;font-weight:400;font-size:10.5px;color:var(--dim)}'
+   +'.cpKv{display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:5px 0;'
+   +'border-bottom:1px solid var(--line)}.cpKv:last-child{border-bottom:0}'
+   +'.cpKv b{font-weight:650;color:var(--txt)}'
+   +'.cpNoteLine{font-size:10.5px;color:var(--dim);margin-top:8px;line-height:1.6}'
+   +'.cpBand{background:var(--card);border:1px solid var(--line);border-radius:9px;'
+   +'padding:9px 11px;margin-bottom:7px;display:flex;gap:9px;align-items:center;flex-wrap:wrap}'
+   +'.cpBand b{font-size:12px;color:var(--up);font-weight:700}'
+   +'.cpBand span{font-size:11.5px;color:var(--txt);flex:1;min-width:150px}'
+   +'.cpBand i{font-style:normal;font-size:10.5px;color:var(--dim)}'
+   +'.cpBand.off b{color:var(--dim)}'
+   +'.cpInfo{font-size:11.5px;line-height:1.85;color:var(--dim)}'
+   +'.cpInfo .warn{color:#f0b34a}'
+   +'#cpSpark{width:100%;height:44px;display:block;margin-top:2px}'
+   /* r29.65bt · 参考 6.18 仓 WDS 桥接链路页：一整块主面板分 5 区，全部铺开 */
+   +'.cpLink{margin-bottom:10px;min-height:0;border:1px solid rgba(47,123,255,.34)}'
+   +'.cpLink h3{font-size:13px;color:var(--txt);border-bottom:1px solid var(--line);'
+   +'padding-bottom:9px;margin-bottom:10px}'
+   +'.cpLinkState{font-weight:400;font-size:11px;color:var(--up);margin-left:8px}'
+   +'.cpLinkMeta{margin-left:auto;font-weight:400;font-size:10.5px;color:var(--dim)}'
+   +'.cpLinkCols{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:10px}'
+   +'.cpLinkCol{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:9px 12px;min-width:0}'
+   +'.cpLinkCol h4,.cpLink>h4{font-size:11px;font-weight:650;color:var(--up);'
+   +'margin:2px 0 7px;letter-spacing:.4px}'
+   +'.cpLinkCol .cpKv{font-size:11.5px;padding:4px 0}'
+   +'.cpLinkCol .cpKv b{font-size:11.5px;text-align:right;word-break:break-all}'
+   +'.cpDistBox{background:rgba(240,179,74,.10);border:1px solid rgba(240,179,74,.38);'
+   +'border-radius:9px;padding:8px 11px;margin-top:7px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}'
+   +'.cpDistBox i{font-style:normal;font-size:10.5px;color:#f0b34a}'
+   +'.cpDistBox b{font-size:17px;font-weight:700;color:#f0b34a}'
+   +'.cpDistBox small{font-size:9.5px;color:var(--dim);margin-left:auto}'
+   +'.cpWarn{color:#f0b34a!important}'
+   +'.cpStaWrap{overflow-x:auto;margin-bottom:6px}'
+   +'.cpStaTbl{width:100%;border-collapse:collapse;font-size:11px;white-space:nowrap}'
+   +'.cpStaTbl th{color:var(--dim);font-weight:600;text-align:left;padding:5px 8px;'
+   +'border-bottom:1px solid var(--line);background:var(--card)}'
+   +'.cpStaTbl td{color:var(--txt);padding:5px 8px;border-bottom:1px solid var(--line)}'
+   +'.cpStaTbl td:first-child{color:var(--dim)}'
+   +'.cpStaTbl .none{text-align:center;color:var(--dim);padding:9px}'
+   +'.cpLink .cpNoteLine{margin-top:4px}'
+   +'.cpBlock{margin-bottom:10px}'
+   +'.cpPorts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}'
+   +'.cpPort{background:var(--card);border:1px solid var(--line);border-radius:9px;'
+   +'padding:9px 11px;font-size:11.5px;min-width:0}'
+   +'.cpPort .pdot{display:block;width:15px;height:15px;border-radius:4px;'
+   +'border:2px solid var(--dim);margin-bottom:7px}'
+   +'.cpPort.up .pdot{border-color:var(--up);box-shadow:0 0 7px rgba(56,211,159,.35)}'
+   +'.cpPort.down{opacity:.65}'
+   +'.cpPort b{display:block;font-size:12px;color:var(--txt)}.cpPort small{color:var(--dim)}'
+   +'.cpFoot{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:3px}'
+   +'.cpBtn{border:1px solid var(--line);background:var(--card2);color:var(--txt);'
+   +'border-radius:999px;padding:7px 16px;font-size:12px;cursor:pointer;font-weight:600}'
+   +'.cpBtn:hover{background:#243248}'
+   +'.cpNote{font-size:11px;color:var(--dim);margin-left:auto}'
+   +'.cpNote .cpSetLink{color:var(--up);text-decoration:none;border:1px solid var(--line);'
+   +'border-radius:999px;padding:2px 10px;margin-left:4px;font-size:10.5px}'
+   +'.cpNote .cpSetLink:hover{background:var(--card2)}'
+   +'@media(max-width:760px){.cpKpi{grid-template-columns:repeat(2,1fr)}'
+   +'.cpRow{grid-template-columns:1fr}.cpLinkCols{grid-template-columns:1fr}'
+   +'.cpPorts{grid-template-columns:repeat(2,1fr)}#compactHome{padding:12px}}';
+  document.head.appendChild(css);
+
+  var first=document.querySelector('h2'); if(!first) return;
+  var host=first.parentNode;
+  var compact=document.createElement('div'); compact.id='compactHome';
+  var legacy=document.createElement('div'); legacy.id='legacyPanels'; legacy.hidden=true;
+  var nodes=[],cur=first;
+  while(cur){nodes.push(cur);cur=cur.nextSibling}
+  host.insertBefore(compact,first); host.insertBefore(legacy,first);
+  for(var i=0;i<nodes.length;i++) legacy.appendChild(nodes[i]);
+
+  /* r29.65bs · 原诊断 / 设置面板整体留在 #legacyPanels 且永久 hidden：
+     ① 视觉上就是首屏这一屏；② 原页面脚本照常回读 / 渲染（DOM 在，不会抛 null）；
+     ③ 设置、无线搜索、诊断统一走左侧导航「常用设置」独立页（skin.js NAV 已指向）。 */
+  legacy.hidden=true;
+
+  compact.innerHTML=''
+   +'<div class="cpBar" id="cpStatus"><i class="cpDot"></i><b>网络正常</b>'
+   +'<span>设备 <b id="cpDev">—</b></span>'
+   +'<span id="cpClients">客户端 —</span>'
+   +'<span id="cpUptime">运行 —</span>'
+   +'<span id="cpClock">—</span>'
+   +'<span class="cpTail">纯二层 · 本机不发 DHCP 服务端</span>'
+   +'<span class="cpIp" id="cpIp"></span></div>'
+   +'<div class="cpKpi">'
+   + (MODE==='wds'
+      ? '<div class="hi"><i>WDS 回程状态</i><b id="cpMode">—</b><small>5.8G · 160MHz · 2.4G 关闭</small></div>'
+      : '<div class="hi"><i>本机的内网 IP（br-lan）</i><b id="cpIpBig">—</b><small>实时回读 · 带来源标注</small></div>')
+   +'<div><i>可用内存</i><b id="cpMem">—</b><small>实时回读 · 不伪造</small></div>'
+   +'<div><i>NSS 加速状态</i><b id="cpAccel">—</b><small>二层桥 · 只读上报</small></div>'
+   +'<div><i>在线客户端</i><b id="cpCnt">—</b><small>台 · 已关联终端</small></div>'
+   +'</div>'
+
+   +'<div class="cpRow">'
+   +'<div class="cpPanel"><h3>实时流量 <em>每 6 秒只读采样 · 不画历史曲线</em></h3>'
+   +'<svg id="cpSpark" viewBox="0 0 300 50" preserveAspectRatio="none">'
+   +'<polyline id="cpLine" fill="none" stroke="#f0b34a" stroke-width="2" points=""/>'
+   +'<polyline id="cpLine2" fill="none" stroke="#3ddc97" stroke-width="2" points=""/></svg>'
+   +'<div class="cpKv"><span>↓ 下行 / ↑ 上行</span><b><span id="cpDown">—</span> / <span id="cpUp">—</span></b></div>'
+   +'<div class="cpKv"><span>当前总速率</span><b id="cpTotal">—</b></div>'
+   +'<div class="cpNoteLine">口径：NSS 卸载后读数偏低，仅作趋势参考。</div></div>'
+   +'<div class="cpPanel"><h3>路由器状态 <em>实时回读</em></h3>'
+   +'<div class="cpKv"><span>CPU</span><b id="cpCpu">—</b></div>'
+   +'<div class="cpKv"><span>CPU 温度</span><b id="cpTemp">—</b></div>'
+   +'<div class="cpKv"><span>运行</span><b id="cpRun">—</b></div>'
+   +'<div class="cpKv"><span>刷新</span><b>10 秒 · 只读</b></div></div>'
+   +'</div>'
+   +'<div class="cpRow">'
+   +'<div class="cpPanel"><h3>无线网络 <em>双频一眼看完</em></h3>'
+   +'<div class="cpBand"><b>5G</b><span id="cp5g">—</span><i>已启用</i></div>'
+   +'<div class="cpBand'+(MODE==='wds'?' off':'')+'"><b>2.4G</b><span id="cp24g">—</span><i>'
+   +(MODE==='wds'?'已关闭':'已启用')+'</i></div>'
+   +'<div class="cpKv"><span>关联终端</span><b id="cpSta">—</b></div></div>'
+   +'<div class="cpPanel"><h3>本机网络 <em>只显示咱有的</em></h3>'
+   +'<div class="cpInfo">'
+   +'上方高亮卡 · br-lan 实时内网 IP（仅 AP 显示）<br>'
+   +(MODE==='wds'?'WDS：主端 / 客户端由固件固化，不铺开三层信息<br>'
+                   :'AP：上级 DHCP 租约 / 无租约回落 .241<br>')
+   +'<span class="warn">无公网 IP / 网关 / DNS / NAT 类型</span><br>'
+   +'不显示 · 不伪造'
+   +'</div></div>'
+   +'</div>'
+   +'<div class="cpPanel cpBlock"><h3>物理接口 <em>已连接口带真实速率 / 双工</em>'
+   +'<span class="cpRight" id="cpPortCnt"></span></h3>'
+   +'<div class="cpPorts" id="compactPorts"><div class="cpPort down"><b>读取中…</b></div></div>'
+   +'<div class="cpNoteLine">纯二层桥：四个 RJ45 平级；本机不发 DHCP，电脑需手动设 172.10.10.x / 255.255.252.0。</div></div>'
+   +'<div class="cpFoot"><span class="cpNote">只读状态页 · 10 秒自动刷新 · 配置与诊断进 '
+   +'<a class="cpSetLink" href="/cgi-bin/luci/admin/status/vs010_setup?bare=1">⚙ 常用设置</a></span></div>';
+
+  function set(id,v){var e=q('#'+id);if(e)e.textContent=v}
+  function fmtRate(v,alt){
+    v=Number(v)||0;
+    if(v>0) return (v%1?v.toFixed(1):v.toFixed(0))+' Mbps';
+    return alt||'—';
+  }
+  var upHist=[],dnHist=[];
+  function spark(){
+    function pts(a){var m=Math.max.apply(null,a.concat([1])),o=[];
+      for(var i=0;i<a.length;i++){var x=300*(i/39),y=48-44*(a[i]/m);o.push(x.toFixed(1)+','+y.toFixed(1))}
+      return o.join(' ')}
+    var e1=q('#cpLine'),e2=q('#cpLine2');
+    if(e1)e1.setAttribute('points',pts(dnHist));
+    if(e2)e2.setAttribute('points',pts(upHist));
+  }
+  function drawPorts(list){
+    /* list: [{idx:0..3, up:bool, text:string}] */
+    var names=['LAN1','LAN2','LAN3','LAN4'],h='',upn=0;
+    for(var i=0;i<4;i++){
+      var p=list[i]||{up:false,text:''};
+      if(p.up)upn++;
+      h+='<div class="cpPort '+(p.up?'up':'down')+'"><i class="pdot"></i><b>'+names[i]+'</b><small>'
+        +(p.up?esc(p.text||'已连接'):'未连接')+'</small></div>';
+    }
+    var box=q('#compactPorts'); if(box)box.innerHTML=h;
+    set('cpPortCnt',upn+' / 4 已连接');
+  }
+  function fmtSp(sp){
+    sp=Number(sp)||0;
+    if(sp<=0) return '';
+    return (sp>=1000?((sp%1000===0)?(sp/1000)+'G':(sp/1000).toFixed(1)+'G'):sp+'M');
+  }
+  function portsFromLinks(j){
+    var out=[{up:false},{up:false},{up:false},{up:false}];
+    var a=(j&&j.links)||[];
+    for(var i=0;i<a.length;i++){
+      var x=a[i],nm=x.lan||x.if||'',m=nm.match(/([1-4])/);
+      var idx=m?(parseInt(m[1],10)-1):-1; if(idx<0||idx>3)continue;
+      var sp=fmtSp(x.speed);
+      out[idx]={up:true,text:sp?(sp+' · '+(x.src||'')):(x.rate_txt||x.note||'已连接')};
+    }
+    return out;
+  }
+  function portsFromBridge(j){
+    var out=[{up:false},{up:false},{up:false},{up:false}];
+    var a=(j&&j.ports)||[];
+    for(var i=0;i<a.length;i++){
+      var x=a[i]; if(x.kind!=='eth')continue;
+      var m=String(x.name||'').match(/eth([0-3])/),idx=m?parseInt(m[1],10):-1;
+      if(idx<0||idx>3)continue;
+      if(x.link!=='up')continue;
+      var sp=fmtSp(x.speed);
+      out[idx]={up:true,text:sp?(sp+' · '+(x.speed_src==='phy'?'PHY':'netdev'))
+                              :(x.speed_note||'已连接')};
+    }
+    return out;
+  }
+  function common(j,sys){
+    var st=(j.stations||j.clients||[]),cnt=st.length;
+    set('cpClients',cnt+' 台在线客户端'); set('cpCnt',cnt); set('cpSta',cnt+' 台');
+    var up=j.uptime||'—';
+    set('cpUptime','运行 '+up); set('cpRun',up);
+    set('cpDown',txt('#rateDown')||'—'); set('cpUp',txt('#rateUp')||'—');
+    set('cpTotal',txt('#rateTotal')||'—');
+    set('cpCpu',sys.cpu||txt('#gaLoad')||'—');
+    set('cpMem',sys.mem||txt('#gaMemFree')||'—');
+    set('cpTemp',sys.temp||txt('#gaTemp')||'—');
+    set('cpDev',j.host||j.model||(MODE==='wds'?((j.wds&&j.wds.ssid)||'WDS-Z'):'AP')||'—');
+    set('cpClock',j.time||new Date().toLocaleString('zh-CN',{hour12:false}));
+    set('cpAccel',(j.accel&&j.accel.state)||'未上报');
+    dnHist.push(n(txt('#rateDown'))); upHist.push(n(txt('#rateUp')));
+    if(dnHist.length>40)dnHist.shift(); if(upHist.length>40)upHist.shift();
+    spark();
+  }
+  function drawWds(j){
+    if(!j)return;
+    common(j,{});
+    var ipSlot=q('#cpIp'); if(ipSlot)ipSlot.style.display='none';
+    var assoc=String(j.wds&&j.wds.associated)==='1';
+    set('cpMode',assoc?'已关联':'未关联');
+    var rf=j.rf||{},ch=rf.channel?('信道 '+rf.channel):'',w=rf.width?(' · '+rf.width):'';
+    set('cp5g',((j.wds&&j.wds.ssid)||'WDS-Z')+w+(ch?' · '+ch:''));
+    set('cp24g','已关闭（仅 5G 桥接）');
+    /* r29.65bt · 参考 6.18 仓「WDS 桥接链路」整块面板：5 个分区全部铺开在首屏。
+       全部取自 /cgi-bin/bridge 的 wds / rf / bridge / stations 真值，零新增请求；
+       距离带「估算 · 非实测」双标注，未关联一律留白不伪造。 */
+    set('cpLinkState',assoc?'● 已关联':'○ 未关联');
+    if(assoc){
+      var w=j.wds||{},br=j.bridge||{},st=j.stations||j.clients||[];
+      /* ① 链路身份 */
+      set('lkAssoc',(w.mode||'4addr')+' · 已建立');
+      set('lkRole',(w.role||'—')+' / '+(w.role_mode||w.mode||'—'));
+      set('lkIf',(w.ssid||'WDS-Z')+' · '+(rf.iface||w.iface||'—'));
+      set('lkPeer',rf.peer||w.peer_mac||'—');
+      set('lkBr',(br.name||'br-lan')+(br.members?' · '+br.members:''));
+      set('lkStaCnt',st.length+' 台');
+      /* ② 信号质量 + 距离 */
+      set('lkRssi',rf.has_signal?((rf.signal!=null?rf.signal:'—')+' / '+(rf.signal_avg!=null?rf.signal_avg:'—')+' dBm'):'—');
+      set('lkSnr',rf.has_signal?((rf.snr||0)+' dB'):'—');
+      set('lkNoise',rf.noise?((rf.noise)+' dBm'):'—（驱动未上报）');
+      set('lkRetry',n(rf.retry_pct,0)+'% / '+(rf.failed||0));
+      set('lkIdle',((n(rf.inactive_ms,-1)>=0)?n(rf.inactive_ms,-1)+' ms':'—')+' / '+(rf.link_budget_db?rf.link_budget_db+' dB':'—'));
+      set('cpDist',rf.dist_text||'—');
+      /* ③ 速率 · 双向协商 + 吞吐 */
+      set('cpTx',fmtRate(rf.tx_mbps,rf.tx_bitrate));
+      set('cpRx',fmtRate(rf.rx_mbps,rf.rx_bitrate));
+      set('lkMcs',(rf.width||'—')+(rf.mcs?' · '+rf.mcs:''));
+      /* ④ 频宽 / 信道 / 中心频率 */
+      set('cpChan',rf.channel?(rf.channel+' 信道'):'—');
+      set('cpWidth',rf.width||'—');
+      set('cpFreq',rf.freq?(rf.freq+' MHz'):'—');
+      set('lkPower',(rf.txpower?(rf.txpower+' dBm 配置'):'—')+(rf.txpower_hw?' · 硬件 '+rf.txpower_hw+' dBm':''));
+      /* ⑤ 已关联客户端 · 逐个列出 */
+      var body=q('#lkStaBody');
+      if(body){
+        var h='';
+        if(!st.length) h='<tr><td class="none" colspan="7">未读取到对端 station（NSS offload 下 AP 端可能为空）</td></tr>';
+        else for(var si=0;si<st.length;si++){
+          var x=st[si];
+          h+='<tr><td>'+(si+1)+'</td><td>'+esc(x.mac||'—')+'</td><td>'+esc(x.label||'WDS 对端')+'</td>'
+            +'<td>'+(x.rssi!=null?x.rssi+' dBm':'—')+'</td>'
+            +'<td>'+esc(x.level||'—')+'</td>'
+            +'<td>'+(x.pct!=null?x.pct+'%':'—')+'</td>'
+            +'<td>'+esc(x.state||'已关联')+'</td></tr>';
+        }
+        body.innerHTML=h;
+      }
+      var note=q('#lkNote');
+      if(note) note.textContent='口径：实测 iw / iwinfo + 邻居表；距离按 RSSI 路径损耗模型估算（自由空间 ≤ '
+        +(rf.dist_free_m||'—')+' m · 室内 ≥ '+(rf.dist_indoor_m||'—')
+        +' m），非实测；调试以 RSSI / SNR / 协商速率为准。';
+    }else{
+      var ids=['cpTx','cpRx','cpDist','cpChan','cpWidth','cpFreq',
+               'lkAssoc','lkRole','lkIf','lkPeer','lkBr','lkStaCnt',
+               'lkRssi','lkSnr','lkNoise','lkRetry','lkIdle','lkMcs','lkPower'];
+      for(var k=0;k<ids.length;k++) set(ids[k],'—');
+      var body0=q('#lkStaBody');
+      if(body0)body0.innerHTML='<tr><td class="none" colspan="7">未关联 · 暂无链路数据</td></tr>';
+      var note0=q('#lkNote'); if(note0)note0.textContent='未关联：所有链路字段留白，不伪造。';
+    }
+    drawPorts(portsFromBridge(j));
+  }
+  function drawAp(j){
+    if(!j)return;
+    var s=j.sys||{};
+    common(j,{cpu:(s.cpu_usage_pct!=null?(s.cpu_usage_pct+'%'):''),
+              mem:s.mem_avail||'',temp:(s.temp_has&&s.temp_c!=null)?(s.temp_c+' °C'):''});
+    /* 仅 AP：管理 IP 显示在状态条 */
+    var ip=j.admin_ip||'';
+    var slot=q('#cpIp');
+    if(slot){ if(ip){slot.textContent='管理 IP '+ip;slot.style.display='inline-block'}else slot.style.display='none' }
+    set('cpIpBig',ip||'—');
+    set('cpMode','AP 模式');
+    set('cp5g','AP_5G · 160 MHz');
+    set('cp24g','AP_2.4G · 开启');
+    /* 物理接口另取 vs010-links（AP 页原数据源） */
+    fetch('/cgi-bin/vs010-links?_='+Date.now(),{cache:'no-store',credentials:'same-origin'})
+      .then(function(r){return r.json()}).then(function(l){drawPorts(portsFromLinks(l))})
+      .catch(function(){drawPorts([])});
+  }
+  function refresh(){
+    if(MODE==='ap'){
+      fetch('/cgi-bin/apstatus?_='+Date.now(),{cache:'no-store',credentials:'same-origin'})
+        .then(function(r){return r.json()}).then(drawAp).catch(function(){drawAp(null)});
+    }else{
+      fetch('/cgi-bin/bridge?_='+Date.now(),{cache:'no-store',credentials:'same-origin'})
+        .then(function(r){return r.json()}).then(drawWds).catch(function(){drawWds(null)});
+    }
+  }
+  refresh(); setInterval(refresh,10000);
+})();
+/* ══════════════ COMPACT END ══════════════ */
+
+
+</script>
 </body>
 </html>

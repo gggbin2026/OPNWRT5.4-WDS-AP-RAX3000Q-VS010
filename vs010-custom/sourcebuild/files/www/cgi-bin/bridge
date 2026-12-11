@@ -189,9 +189,26 @@ phy_link_probe() {
         PHY_SRC="交换芯片 PHY 实测（$_d / swconfig），非 netdev ethtool 上报"
         return 0
     done
+    # r29.65bn：swconfig 无输出时，退而用 ethtool 的 Speed: 1000Mb/s
+    # （QSDK GMAC 固定链路真值）；仍读不到就保持「未上报」，绝不写死 1000。
+    if command -v ethtool >/dev/null 2>&1; then
+      for _i in eth0 eth1 eth2 eth3; do
+        [ -d "/sys/class/net/$_i" ] || continue
+        _es=$(ethtool "$_i" 2>/dev/null \
+          | sed -n 's/.*Speed:[[:space:]]*\([0-9][0-9]*\)Mb\/s.*/\1/p' | head -1)
+        case "$_es" in ''|*[!0-9]*) continue ;; esac
+        [ "$_es" -gt 0 ] 2>/dev/null || continue
+        PHY_SPEED=$_es; PHY_DUPLEX='full'
+        PHY_SRC="ethtool $_i 上报（Speed: ${_es}Mb/s），非 netdev /sys 上报"
+        return 0
+      done
+    fi
     return 0
 }
-[ "$STACK_CLOSED" = 1 ] && phy_link_probe
+# ★ r29.65bn：5.4.164 不匹配旧 STACK_CLOSED（只认 5.4.213 / qca_ol），
+#   导致整条 PHY 探测被跳过 → 界面有线口只剩「已连接」没有速率。
+#   改为无条件探测，由「实际读到的真值」决定是否显示，与内核版本解耦。
+phy_link_probe
 
 # 用跨请求缓存算两次刷新间的平均吞吐，不 sleep、不阻塞 CGI
 port_rate() {
@@ -306,7 +323,8 @@ for n in $PORTS; do
         tx_h=$(human "$tx"); rx_h=$(human "$rx")
         # 闭源 NSS 栈把固定链路误报成 10M/Half 或 -1：判为「未上报」
         speed_note=''; speed_src=''; rate=$(port_rate "$n")
-        if [ "$link" = up ] && [ "$STACK_CLOSED" = 1 ]; then
+        # r29.65bn：对所有 LINK UP 的有线口生效（不再限定闭源 5.4.213 栈）
+        if [ "$link" = up ] && [ "$k" = eth ]; then
             if [ "$speed" = '-' ] || { [ "$speed" -le 10 ] 2>/dev/null && [ "$duplex" = half ]; }; then
                 if [ -n "$PHY_SPEED" ]; then
                     # 真值来自交换芯片 PHY，不再显示「10M/半双工」也不空着

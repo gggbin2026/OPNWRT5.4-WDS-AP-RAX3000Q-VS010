@@ -522,14 +522,14 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/ap/index.html",
-      "sha256": "3cb855714c78dbd633618cdbc6d55e557f24b20d572bafb40b306671bd642b71",
-      "bytes": 45001,
+      "sha256": "f321444dc80f5ccc454ac81ca4d78639f730e45990fa8f31a4b9c9e1de8fcb98",
+      "bytes": 65853,
       "group": "ui"
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/bridge/index.html",
-      "sha256": "f92b9d7407f83af834b5382d25d385bcb0f427a6953d1f1e4d0b4c1f29fb774d",
-      "bytes": 46852,
+      "sha256": "9cdcbf5dade41ddfed138bb541b00e4ada2a529d7e6d2d277969f63ea31c9b65",
+      "bytes": 70932,
       "group": "ui"
     },
     {
@@ -540,8 +540,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/cgi-bin/bridge",
-      "sha256": "ce56cd9922fa6cf98ba0d48c4767222262a5f829178f0647dcaad72a37251fa3",
-      "bytes": 40727,
+      "sha256": "a206308f93f4f23d6c2e30b2bb0c7ca3a7917e8128a43d197f25b162ed59914f",
+      "bytes": 41771,
       "group": "ui"
     },
     {
@@ -552,8 +552,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/cgi-bin/vs010-links",
-      "sha256": "bb95deb3d0042e628e3c70a762a6a68ad2c0889cc4763ede66e6e73ee9a07835",
-      "bytes": 7189,
+      "sha256": "ce8897db213cc8d10acfe03fa86add61c127d97af81d100cdb9204798319f2cc",
+      "bytes": 9092,
       "group": "ui"
     },
     {
@@ -570,8 +570,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/ubnt/index.html",
-      "sha256": "e6ee2886f532630d750ce657cad991d6dd5bd544cd600ffca2fa3c8f7f61ad0f",
-      "bytes": 24032,
+      "sha256": "7145f3a12c69a128902360af35fd519885ace024e344bf00f10c9600962dea78",
+      "bytes": 24241,
       "group": "ui"
     },
     {
@@ -588,8 +588,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/vs010-ubnt-skin.js",
-      "sha256": "d2ff0e5e964f16ae450254e5b601105aa7186dacf01f01b43674fd6edaf0801d",
-      "bytes": 8467,
+      "sha256": "d4d10975349a29e9b333bc2fabc2cac757dd5c4b627619f884848c2a6384a7ad",
+      "bytes": 8509,
       "group": "ui"
     },
     {
@@ -762,8 +762,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/tools/check-linkcard.js",
-      "sha256": "b8408e2cc3d158ab0ec24d1d524b8cc5053f5543b03346b2a10909790a39ca6d",
-      "bytes": 8619,
+      "sha256": "b5f1e6ac146cf23b937adc7a4e29584f31fac53ac8f7af28a26ff5735ac67a92",
+      "bytes": 9712,
       "group": "ui"
     },
     {

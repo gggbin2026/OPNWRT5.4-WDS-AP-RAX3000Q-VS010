@@ -1,4 +1,8 @@
 # WDS-AP 5.4 · VS010 / RAX3000Q
+> 🔴 r29.65bq 口径：本仓**不编译 6.18**，唯一编译入口为
+> `.github/workflows/vs010-build.yml`（`VS010-5.4 · Build 5.4 firmware` · Linux 5.4.164 / QSDK 11.5）。
+> 仓库内 `nwrt/`、`UPSTREAM-SYNC.md`、`VS010-6.18-*` 均为另一条线的历史只读留档。
+
 
 > **内核口径（唯一）**：`Linux 5.4.164` · QSDK 11.5 · ipq50xx · IPQ5018 · 32-bit arm · 开源 ath11k。
 > 仓库里出现的 `5.4.213` 一律指历史 OEM「好固件」的闭源 qca-wifi 栈留档，是**另一条线**，不是本固件（r29.65j 写死）。

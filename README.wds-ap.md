@@ -1,4 +1,11 @@
 # WDS / AP 分固件定制层（本仓 = 上游源码树 fork）
+> 🔴 **r29.65bq 口径更正**：本文件、[`nwrt/`](nwrt/) 与
+> [`UPSTREAM-SYNC.md`](UPSTREAM-SYNC.md) 都是**另一条 6.18NSS 线的历史只读留档**，
+> 描述的是**已删除**的旧 workflow `build.yml`。**本仓库不编译 6.18**，
+> 唯一编译入口是 `.github/workflows/vs010-build.yml`
+> （`VS010-5.4 · Build 5.4 firmware` · Linux 5.4.164 / QSDK 11.5）。
+> 下方「编译入口 / 上游 6.18 / 6 包产物」等段落**全部作废**，仅作历史留档，勿照着操作。
+
 
 本仓库是 [FlyFish-go/H3C-Magic-NSS](https://github.com/FlyFish-go/H3C-Magic-NSS) 的
 完整源码树 fork（OpenWrt main / 内核 6.18 / Qualcomm NSS 卸载），**上游 README 见
@@ -7,8 +14,9 @@
 - 定制层全部在 **[`nwrt/`](nwrt/)** 命名空间：界面、设置、脚本、配置、U-Boot/BDF 资料、日志。
   与上游 11,340 个文件**零路径冲突**，所以可以直接 `git merge upstream/h3c-magic`
   跟进内核、驱动、DTS、NSS 修复。
-- 编译入口：**Actions → `Build WDS / AP 分固件（本仓定制 · 6.18NSS）` → Run workflow**
-  （`device=both` / `profile=both`）。`workflow_dispatch`，push 不触发编译。
+- ~~编译入口：Actions → `Build WDS / AP 分固件（本仓定制 · 6.18NSS）`~~ 🔴 **已删除、已作废**。
+  本仓唯一编译入口：**Actions → `VS010-5.4 · Build 5.4 firmware` → Run workflow**
+  （`.github/workflows/vs010-build.yml`，`device=all` / `variant=both`；`workflow_dispatch`，push 不触发编译）。
 - 产物：**3 机型 × 2 用途 = 6 个固件包**（VS010/RAX3000Q/MR3000D-CI × WDS/AP），
   每包 `factory.ubi` + `sysupgrade.bin`，附一个下载页 + 合并构建日志。
 

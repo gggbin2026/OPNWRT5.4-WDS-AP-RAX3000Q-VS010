@@ -3460,20 +3460,35 @@ root_keep={'README.md','README-VS010.md','README_EN.md','README.wds-ap.md',
   'VS010-5.4-r29.65aw-配置设置界面清单.md','VS010-5.4-r29.65ax-发射功率28dBm与不回退.md',
   'VS010-5.4-r29.65ax-配置设置界面清单.md','VS010-5.4-r29.65bc-上传核查与SSID保存对账单.md',
   'VS010-54-需求配置界面基准清单.md','VS010-6.18-R104-需求配置界面基准清单.md'}
-root_docs=sorted(x.name for x in ROOT.glob('*.md'))
+# ★ r29.65cc · CI 桥接软链兼容（#32 编译失败根治）
+#   workflow 的「Bridge vs010-custom to build root」会在仓库根给 vs010-custom/*
+#   建同名软链，其中 6 份是 .md。r29.65by 白名单当时只按本地裸树写，
+#   ROOT.glob('*.md') 把软链也算进去 → 6 个 build 全判「根目录又堆散件」，
+#   并传染 r29.31/r29.33/r29.34/r29.65b 多段。
+#   修法：白名单只统计【真实文件】；软链单独按桥接白名单校验合法性，
+#   既放行编译期桥接，又不给「用软链绕过防膨胀」留后门。
+bridge_allow={'CHANGELOG.md','STANDARDS.md','VS010-5.4-修复日志.md',
+  'VS010-r29-使用说明.md','VS010-从好机器导出BDF.md','README-r29.64f.md'}
+root_md=sorted(x for x in ROOT.glob('*.md'))
+root_links=sorted(x.name for x in root_md if x.is_symlink())
+root_docs=sorted(x.name for x in root_md if not x.is_symlink())
+bad_links=[n for n in root_links if n not in bridge_allow or
+           not (ROOT/n).resolve().is_relative_to((ROOT/'vs010-custom').resolve())]
+assert not bad_links, '根目录出现非法 md 软链（疑似绕过白名单）：'+', '.join(bad_links)
 root_scatter=[n for n in root_docs if n not in root_keep and re.search(r'(核验|报告|说明|日志|清单|对账单|判读)',n)]
 if root_scatter:
     dest=pathlib.Path('/tmp/vs010-scatter'); dest.mkdir(parents=True,exist_ok=True)
     for n in root_scatter:
         q=ROOT/n
-        if q.is_file():
+        if q.is_file() and not q.is_symlink():
             tgt=dest/n
             if tgt.exists(): tgt.unlink()
             shutil.move(str(q),str(tgt))
     print('  NOTE 自动清理 %d 份根目录散件到 /tmp/vs010-scatter：%s' % (len(root_scatter), ', '.join(root_scatter)))
-left_root=[n for n in sorted(x.name for x in ROOT.glob('*.md')) if n not in root_keep]
+left_root=[n for n in root_docs if n not in root_keep]
 assert not left_root, '根目录又堆散件：'+', '.join(left_root)
 assert len(root_docs)<=len(root_keep), '根目录 md 超白名单上限'
+if root_links: print('  CI 桥接软链 %d 份（%s）已按合法名单放行，不计入根白名单'%(len(root_links),', '.join(root_links)))
 by=R/'VS010-5.4-修复日志.md'
 assert 'r29.65by · 根目录专项报告合并索引' in by.read_text(), '唯一汇总入口缺 r29.65by 合并索引'
 arc2=R/'docs/archive/r29.65at-bx'

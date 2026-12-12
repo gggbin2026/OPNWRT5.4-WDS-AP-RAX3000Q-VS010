@@ -86,8 +86,15 @@ def check(root, quiet=False):
     ck(not extra, 'docs 顶层又堆散件（按三件套归位）：' + ', '.join(extra))
     ck(not [n for n in tops if ROUND_NEW.match(n)],
        '禁止按轮次新建清单/报告，请覆盖更新 配置优化清单.md')
-    # ③ 根目录白名单
-    roots = sorted(p.name for p in root.glob('*.md'))
+    # ③ 根目录白名单（r29.65cc：排除 CI「Bridge」桥接软链，但要验软链合法）
+    root_md = sorted(root.glob('*.md'))
+    roots = sorted(x.name for x in root_md if not x.is_symlink())
+    links = sorted(x.name for x in root_md if x.is_symlink())
+    bridge_allow = {'CHANGELOG.md', 'STANDARDS.md', 'VS010-5.4-修复日志.md',
+                    'VS010-r29-使用说明.md', 'VS010-从好机器导出BDF.md', 'README-r29.64f.md'}
+    ck(not [n for n in links if n not in bridge_allow or
+            not (root / n).resolve().is_relative_to((root / 'vs010-custom').resolve())],
+       '根目录出现非法 md 软链（疑似绕过白名单）')
     ck(len(roots) <= len(ROOT_KEEP), '根目录 md 超白名单：%d > %d' % (len(roots), len(ROOT_KEEP)))
     ck(not [n for n in roots if n not in ROOT_KEEP], '根目录出现白名单外散件')
     # ④ 归档数量 + 索引 sha 逐项
@@ -154,6 +161,12 @@ def negative(root):
         b = check(base)
         out.append(('docs 顶层注回散件', any('docs 顶层又堆散件' in x for x in b)))
         (base / 'vs010-custom/docs/r29.65cz-新修复对账单.md').unlink()
+        # ①b 非法 md 软链试图绕过根目录白名单
+        ev = base / 'r29.65cc-伪装核验报告.md'
+        (base / 'vs010-custom/docs/核验汇总.md').is_file() and ev.symlink_to('vs010-custom/docs/核验汇总.md')
+        b = check(base)
+        out.append(('非法 md 软链绕过白名单', any('非法 md 软链' in x for x in b)))
+        ev.unlink(missing_ok=True)
         # ② 按轮次新建清单
         (base / 'vs010-custom/docs/r29.65cb-配置优化清单.md').write_text('# 轮次清单\n', 'utf-8')
         b = check(base)

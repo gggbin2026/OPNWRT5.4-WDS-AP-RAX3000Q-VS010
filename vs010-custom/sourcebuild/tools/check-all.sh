@@ -25,4 +25,6 @@ python3 tools/verify-ssid-save.py            || { echo "🔴 R 组（SSID 手动
 python3 tools/verify-boot-fix.py             || { echo "🔴 S 组（实机五症修复）未过"; exit 1; }
 # ★ r29.65by · 日志合并护栏（归档 sha / 索引 / 根目录白名单 / 负例）
 python3 tools/verify-log-merge.py      || { echo "🔴 日志合并护栏未过"; exit 1; }
+# ★ r29.65ca · 文档卫生护栏（唯一活清单 / 三件套 / 归档 sha / 4 个负例）
+python3 tools/verify-doc-hygiene.py || { echo "🔴 文档卫生护栏未过"; exit 1; }
 echo "══ 迁移后完整性核验完成：配置 / 界面 / 主题 / 设置 / DTS / ART / BDF / K·L 组 全在 ══"

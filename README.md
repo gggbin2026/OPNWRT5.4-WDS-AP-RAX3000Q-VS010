@@ -180,6 +180,7 @@ DTS / BDF / Device 定义 / caldata 共 **23 份已按 commit 锁定入库**，
 
 - 📖 唯一权威日志：[`VS010-定制总日志.md`](VS010-定制总日志.md)（配置全貌、网口布局、逐版本时间线、刷机与边界）
 - 🗂️ 合并索引：[`VS010-5.4-修复日志.md`](vs010-custom/VS010-5.4-修复日志.md)（唯一汇总入口；r29.65by 起 11 份根目录专项报告原文归档在 `vs010-custom/docs/archive/r29.65at-bx/`，根目录不再堆散件）
+- 📋 配置优化清单（唯一活清单，每轮覆盖更新）：[`配置优化清单.md`](vs010-custom/docs/配置优化清单.md)；以后修复优化按其中「交付规矩」执行，不再按轮次新增日志/报告
 - 🧭 定制层入口：[`README-VS010.md`](README-VS010.md)、迁移说明 [`VS010-迁移说明.md`](VS010-迁移说明.md)
 - 📝 变更与规范：[`CHANGELOG.md`](vs010-custom/CHANGELOG.md)、[`STANDARDS.md`](vs010-custom/STANDARDS.md)、[`VS010-5.4-修复日志.md`](vs010-custom/VS010-5.4-修复日志.md)、[`VS010-r29-使用说明.md`](vs010-custom/VS010-r29-使用说明.md)
 - ✅ 自检：`cd vs010-custom/sourcebuild && sh tools/verify.sh`

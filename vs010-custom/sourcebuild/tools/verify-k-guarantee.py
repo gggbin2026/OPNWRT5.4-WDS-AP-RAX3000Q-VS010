@@ -143,9 +143,15 @@ for k in ["'native-vs010-5.4'", "'hybrid-vs010-5.4'", "'per-board-5.4'", '--sign
     ck(k in A,'M3 注入脚本缺 '+k)
 ck('ported-vs010-5.4' not in A and '5.4-line-ported' not in A,'M2 注入脚本仍引用 6.x 档')
 W=(R/'.github/workflows/vs010-build.yml').read_text(encoding='utf-8')
+# ★ r29.65bx 同步：r29.65bk 实机判负后 vs010_signal_bdf 的 options 已订正为
+#   false / oem-vs010-5.4 / oem-vs010-5.4-full（native/hybrid/per-board 三档
+#   是 r29.65aw~az 的旧口径，刷入 per-board-5.4 实机无限重启，不得回灌）。
+#   护栏守住的是「默认稳定档 + 调用 fallback 也稳定 + 零 6.x」的实质约束。
 for k in ['vs010_signal_bdf',"default: 'false'",
-          "options: ['false', 'native-vs010-5.4', 'hybrid-vs010-5.4', 'per-board-5.4']",'--signal-boost','零 6.x']:
+          "options: ['false', 'oem-vs010-5.4', 'oem-vs010-5.4-full']",'--signal-boost','零 6.x']:
     ck(k in W,'M3 workflow 缺 '+k)
+ck("github.event.inputs.vs010_signal_bdf || 'false'" in W,'M3 调用 fallback 仍落判负实验档')
+ck("default: 'per-board-5.4'" not in W and "default: 'oem-vs010-5.4'" not in W,'M3 判负档被设成默认')
 ck(W.count("default: 'ported-3000d-5.4'")==1,'M7 默认档被改')
 ck(W.count("github.event.inputs.board_bdf || 'ported-3000d-5.4'")==2,'M7 旧断言锚点被破')
 ck("options: ['stable', 'official-3000d', 'official-all', 'ported-3000d-5.4']" in W,'M7 旧 options 被改')

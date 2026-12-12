@@ -352,11 +352,12 @@ function render(j,L){
   $('portList').innerHTML=ps.length?ps.map(function(p){
     var up=/up|1|unknown/i.test(p.operstate||p.state||'')&&!/down/i.test(p.operstate||'');
     var sp=p.speed||p.phy_speed||0;
-    /* r29.65bn：读不到协商速率时显示来源说明，不显示「0 Mbps / — Mbps」误导 */
-    var st=(sp&&sp!=='-'&&Number(sp)>0)?(esc(sp)+' Mbps · '+esc(p.duplex||'full'))
-            :esc(p.rate_txt||p.note||'协商速率未上报');
-    return '<div class="port '+(up?'up':'down')+'"><b>'+esc(p.name||p.dev||p.ifname||'—')+'</b><small>'+
-      (up?st:'未连接')+'</small></div>';
+    /* ★ r29.65cg：与 /ap/ /bridge/ 首屏同口径 —— 1G / 100M / 已连接；
+      后端 rate_txt / note 只作 title 诊断提示，长文案不进网口卡。 */
+    var sv=(sp&&sp!=='-'&&Number(sp)>0)?Number(sp):0;
+    var st=sv?(sv>=1000?(sv%1000===0?(sv/1000)+'G':(sv/1000).toFixed(1)+'G'):sv+'M'):'已连接';
+    return '<div class="port '+(up?'up':'down')+'" title="'+esc(p.rate_txt||p.note||'')+'"><b>'+
+      esc(p.name||p.dev||p.ifname||'—')+'</b><small>'+(up?esc(st):'未连接')+'</small></div>';
   }).join(''):'<div style="color:var(--mut);font-size:12px">网口数据不可用</div>';
   if(window.vs010LinkCard)try{window.vs010LinkCard(j)}catch(e){}
 }

@@ -9,8 +9,11 @@ r29.65ce · 实机五症回归护栏（只读 / 不联网；check-all.sh 挂载�
 
 不改任何业务文件、不写缓存；结论只进唯一活配置优化清单与汇总入口索引。
 """
+import json
+import os
 import pathlib
 import re
+import subprocess
 import shutil
 import sys
 import tempfile
@@ -80,7 +83,7 @@ for nm, s in [('vs010-links', LK), ('portstat', PS), ('bridge', CG)]:
 # ── ⑤ r29.65cf：AP/WDS 一并修复（出厂基线 / 界面胶囊 / 网口标题 / 串口） ──
 PB = text(S/'tools/apply-per-board-runtime.py')
 TUNE = text(S/'variant/variant-tune.py')
-ck('wireless.factory' in PB and 'd2_enabled' in PB, '编译期出厂无线基线未落地')
+ck('wireless.factory' in PB and '只保留【数值口径】' in PB, '编译期出厂无线基线未落地')
 ck("hw5=11axa" in PB and "ht5=HT160" in PB and "country=CN" in PB and "txpower=28" in PB,
    '基线口径偏离 6.18 仓（CN / AX / 160 / 28）')
 ck('factory_ensure(){' in MODE and 'factory_ensure   #' in MODE, 'vs010-mode 缺基线归一')
@@ -100,6 +103,71 @@ ck('kill -HUP 1' not in MODE_EXEC, 'kill -HUP 1 回潮（TTL 卡死根因）')
 ck('开机纯绿档' in text(F/'usr/sbin/vs010-led-apply'), '开机绿灯档被删')
 ck('led_green_ensure' in TICK, 'tick 绿灯复查被删')
 
+# ── ⑥ r29.65cg：上传核验后深扫出的残余错误（一并修复 + 回归锁） ──
+UB = text(F/'www/ubnt/index.html')
+ck('d2_enabled' not in PB and 'key5=WDS123456' not in PB and '只保留【数值口径】' in PB,
+   '编译期基线又塞回重复/冲突字段（AP 读到 WDS 密码）')
+ck('WANT=auto' in MODE and 'wireless.$x.txpower=$WANT' in MODE and 'TXU=$(sed' in MODE,
+   'factory_ensure 功率真源（user.cfg）被删，28 选了却 24 会复现')
+ck("NGET=$(grep -c" in MODE and '::ask(console|first)' in MODE and "awk '/^ttyMSM0.*askfirst/" in MODE,
+   '串口真幂等被删（基类 ::askconsole 会与补写的 askfirst 抢 RX）')
+ck("title=\"'+esc(p.rate_txt||p.note||''" in UB and "'已连接'" in UB and 'sv>=1000' in UB,
+   '/ubnt/ 系统界面网口卡长文案回潮')
+for k in PG:
+    ck("return v==='—'?'已连接':v;" in PG[k] and "title=\"'+esc2(p.rate_txt||p.note||'')+'" in PG[k],
+       '%s 旧表长文案回潮（口径应只作 title）' % k)
+
+# 真跑 A：factory_ensure 功率归一（FAKE uci 直接复用 verify.sh 的模拟器）
+_rx = 'FAKE=r' + chr(39)*3 + '(.*?)' + chr(39)*3 + '\n'
+_fake = re.findall(_rx, text(S/'tools/verify.sh'), re.S)[-1]
+_body = re.search(r'factory_ensure\(\)\{.*?\n\}', MODE, re.S).group(0)
+with tempfile.TemporaryDirectory() as _td:
+    _T = pathlib.Path(_td); _B = _T/'bin'; _B.mkdir()
+    (_B/'uci').write_text(_fake, 'utf-8'); (_B/'uci').chmod(0o755)
+    _E = _T/'root/etc'; (_E/'vs010').mkdir(parents=True); (_E/'config').mkdir(parents=True)
+    (_E/'config/wireless').write_text('# mock\n', 'utf-8')
+    (_E/'vs010/wireless.factory').write_text(
+        'variant=ap\nhw5=11axa\nht5=HT160\nhw2=11axg\nht2=HT40\ncountry=CN\ntxpower=28\n', 'utf-8')
+    _st = _T/'s.json'
+    def run_pow(cfg, val='24'):
+        json.dump({'wireless.radio0':'@wifi-device','wireless.radio0.hwmode':'11axg',
+                   'wireless.radio1':'@wifi-device','wireless.radio1.hwmode':'11axa',
+                   'wireless.radio1.txpower':val}, open(_st,'w'))
+        (_E/'vs010/user.cfg').write_text(cfg, 'utf-8')
+        code = 'log(){ :; };\n' + _body.replace('/etc/', str(_E)+'/') + '\nfactory_ensure\n'
+        f = _T/'p.sh'; f.write_text(code, 'utf-8')
+        r = subprocess.run(['sh',str(f)], env=dict(os.environ, PATH=str(_B)+':'+os.environ['PATH'],
+                           UCISTATE=str(_st)), capture_output=True, text=True, timeout=30)
+        assert r.returncode==0, ('factory_ensure 真跑失败', r.stderr[-300:])
+        return json.load(open(_st))
+    d = run_pow('')
+    ck(d.get('wireless.radio1.txpower')=='28' and d.get('wireless.radio0.txpower')=='28',
+       '真跑：detect 残留 24dBm 没被拉回 28（用户实机症状）')
+    d = run_pow('txpower=20\n')
+    ck(d.get('wireless.radio1.txpower')=='20', '真跑：用户显式 20dBm 被基线覆盖（违反不回退原则）')
+    d = run_pow('txpower=auto\n')
+    ck('wireless.radio1.txpower' not in d, '真跑：用户 auto 未删 option')
+
+# 真跑 B：串口归一（双 askfirst 去重 / 基类 askconsole 不补第二条）
+_ser = re.search(r'  if \[ -f /etc/inittab \]; then\n    NGET=.*?\n  fi\n', MODE, re.S).group(0)
+with tempfile.TemporaryDirectory() as _td:
+    _T = pathlib.Path(_td); _ini = _T/'inittab'
+    def run_ser(lines):
+        _ini.write_text('\n'.join(lines)+'\n','utf-8')
+        code = 'log(){ :; };\n' + _ser.replace('/tmp/', str(_T)+'/').replace('/etc/inittab', str(_ini)) + '\n'
+        f = _T/'s.sh'; f.write_text(code,'utf-8')
+        r = subprocess.run(['sh',str(f)],capture_output=True,text=True,timeout=20)
+        assert r.returncode==0, ('串口归一真跑失败',r.stderr[-200:])
+        return [x for x in _ini.read_text('utf-8').splitlines() if 'askfirst' in x or 'askconsole' in x]
+    a = run_ser(['::sysinit:/etc/init.d/rcS S boot',
+                 'ttyMSM0::askfirst:/bin/ash --login','ttyMSM0::askfirst:/bin/ash --login'])
+    ck(len([x for x in a if 'ttyMSM0' in x])==1, '真跑：重复 askfirst 没去重（会抢 RX）')
+    b = run_ser(['::sysinit:/etc/init.d/rcS S boot','::askconsole:/usr/bin/login'])
+    ck(not any('ttyMSM0' in x for x in b), '真跑：基类 askconsole 存在时又补了第二条 getty')
+    c = run_ser(['::sysinit:/etc/init.d/rcS S boot'])
+    ck(len([x for x in c if 'ttyMSM0' in x])==1, '真跑：一条 console 都没有时没补上')
+ck('kill -HUP 1' not in _ser, '串口归一里又出现 kill -HUP 1（打断 askfirst）')
+
 # ── 负例真跑：把任一修复注回旧态，护栏必须能拦 ──
 def probe():
     out = []
@@ -113,6 +181,8 @@ def probe():
         (T / 'files/www/cgi-bin').mkdir(parents=True)
         (T / 'files/www/bridge').mkdir(parents=True)
         (T / 'files/www/ap').mkdir(parents=True)
+        (T / 'files/www/ubnt').mkdir(parents=True)
+        (T / 'tools').mkdir()
         def w(rel, s):
             q = T / rel
             q.write_text(s, 'utf-8')
@@ -126,6 +196,9 @@ def probe():
         m2 = w('files/etc/init.d/vs010-mode', MODE.replace('factory_ensure(){', '#'))
         t2 = w('files/usr/sbin/vs010-tick2', TICK.replace('wireless.$_r.country', 'wireless.$_r.region'))
         b2 = w('variant/variant-tune.py', TUNE.replace('◧ 系统界面</a>', '◧ 系统界面（仿UBNT）</a>'))
+        m3 = w('files/etc/init.d/vs010-mode2', MODE.replace('wireless.$x.txpower=$WANT', 'wireless.$x.txpower=$txpower'))
+        u2 = w('files/www/ubnt/index2.html', UB.replace("'已连接'", "'协商速率未上报'"))
+        pb2 = w('tools/apply-per-board-runtime2.py', PB.replace('只保留【数值口径】', '字段全保留')+'\nd2_enabled=1\n')
         out.append(('模板注回 <%--', not text(h).startswith('<!--')))
         out.append(('门户注回第 6 项', len(re.findall(r'<a[^>]*data-k=', text(p))) > len(nav)))
         out.append(('bringup 退回单 phy', '[ "$phy" -ge 2 ] && break' not in text(b)))
@@ -135,6 +208,9 @@ def probe():
         out.append(('摘掉出厂基线归一', 'factory_ensure(){' not in text(m2)))
         out.append(('tick 摘掉 CN 复查', 'wireless.$_r.country' not in text(t2)))
         out.append(('胶囊注回长文', '◧ 系统界面</a>' not in text(b2)))
+        out.append(('功率真源注回漂移', 'wireless.$x.txpower=$WANT' not in text(m3)))
+        out.append(('ubnt 长文案回潮', "'已连接'" not in text(u2)))
+        out.append(('基线重复字段回潮', 'd2_enabled=1' in text(pb2) and '只保留【数值口径】' not in text(pb2)))
     for name, hit in out:
         ck(hit, '负例未被识别：' + name)
     return out

@@ -789,13 +789,32 @@ apply(){
   uci -q set dropbear.@dropbear[0].PasswordAuth=on
   uci -q set dropbear.@dropbear[0].RootPasswordAuth=on
 
-  # ── ★ r29.65ce 串口归一份：只保证 ttyMSM0 有且仅有一条 askfirst ──
-  #   旧版「缺了才补」后 kill -HUP 1 会重载 inittab、打断正在等待 Enter 的
-  #   askfirst console（实机「刷机后 TTL 输入不了」）；且多条 askfirst 会抢 RX。
-  #   现在只在【一条都没有】时静默补写，绝不 HUP procd、不改已激活的 console。
-  if [ -f /etc/inittab ] && ! grep -q '^ttyMSM0.*askfirst' /etc/inittab 2>/dev/null; then
-    printf '\nttyMSM0::askfirst:/bin/ash --login\n' >> /etc/inittab
-    log '已补串口 getty ttyMSM0（不 HUP procd）'
+  # ── ★ r29.65cg 串口归一份：同一 UART 上【有且仅有一条】console getty ──
+  #   r29.65ce 去掉了 kill -HUP 1（它会重载 inittab、打断正在等 Enter 的 askfirst，
+  #   实机「TTL 输入不了」），但补写判据只看 '^ttyMSM0.*askfirst'：
+  #   若基类 inittab 是 ::askconsole:/usr/bin/login（/dev/console 同样落在 ttyMSM0），
+  #   再补一条 ttyMSM0::askfirst 就成了【两个进程抢同一 RX】→ 回车被吞、输入卡死；
+  #   反复追加也会留下多条 askfirst。这里做真幂等：重复去重、已有 askconsole 不补、
+  #   全无才补一条；🔴 全程绝不 HUP procd，不打断本轮正在运行的 console。
+  if [ -f /etc/inittab ]; then
+    NGET=$(grep -c '^ttyMSM0.*askfirst' /etc/inittab 2>/dev/null || echo 0)
+    case "$NGET" in
+      ''|*[!0-9]*) NGET=0 ;;
+    esac
+    if [ "$NGET" -gt 1 ]; then
+      T_INI=/tmp/.vs010-inittab.$$
+      awk '/^ttyMSM0.*askfirst/{n++; if(n>1) next} {print}' /etc/inittab > "$T_INI" 2>/dev/null \
+        && cat "$T_INI" > /etc/inittab 2>/dev/null || true
+      rm -f "$T_INI"
+      log "串口 getty 去重：ttyMSM0 $NGET→1 条（不 HUP procd）"
+    elif [ "$NGET" -eq 0 ]; then
+      if grep -qE '^[^#]*::ask(console|first)' /etc/inittab 2>/dev/null; then
+        :   # 基类 console（::askconsole / ::askfirst）已激活，绝不补第二条抢 RX
+      else
+        printf '\nttyMSM0::askfirst:/bin/ash --login\n' >> /etc/inittab
+        log '已补串口 getty ttyMSM0（不 HUP procd）'
+      fi
+    fi
   fi
 
   # ── NTP：纯客户端，5 分钟循环；内网时间源优先 + 公网 IP 兜底 ──
@@ -958,6 +977,16 @@ apply(){
 factory_ensure(){
   [ -f /etc/vs010/wireless.factory ] || return 0
   . /etc/vs010/wireless.factory
+  # ★ r29.65cg：txpower 真源 = /etc/vs010/user.cfg（与 apply_radio / tick tx_check 同口径）。
+  #   用户显式 1–30 → 一律保留；auto → 删 option 交驱动；空 / 非法 → 用基线 28。
+  #   🔴 旧版只在「空 / 0」时补 28：detect 或法规域把 28 压成 24 后永远拉不回，
+  #      实机「选的是 28dB 实际 24dB」就卡在这里。数值不一致即写回，零 reload。
+  TXU=$(sed -n 's/^txpower=//p' /etc/vs010/user.cfg 2>/dev/null | head -n 1 | tr -d ' \r')
+  case "$TXU" in
+    auto) WANT=auto ;;
+    ''|0|*[!0-9]*) WANT=$txpower ;;
+    *) [ "$TXU" -ge 1 ] && [ "$TXU" -le 30 ] && WANT=$TXU || WANT=$txpower ;;
+  esac
   FIX=0
   for x in $(uci show wireless 2>/dev/null \
              | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
@@ -968,12 +997,15 @@ factory_ensure(){
     [ "$(uci -q get "wireless.$x.hwmode" 2>/dev/null)" = "$HW" ] || { uci -q set "wireless.$x.hwmode=$HW"; FIX=1; }
     [ "$(uci -q get "wireless.$x.htmode" 2>/dev/null)" = "$HT" ] || { uci -q set "wireless.$x.htmode=$HT"; FIX=1; }
     [ "$(uci -q get "wireless.$x.country" 2>/dev/null)" = "$country" ] || { uci -q set "wireless.$x.country=$country"; FIX=1; }
-    case "$(uci -q get "wireless.$x.txpower" 2>/dev/null)" in
-      ''|0) uci -q set "wireless.$x.txpower=$txpower"; FIX=1 ;;
+    case "$WANT" in
+      auto) [ -n "$(uci -q get "wireless.$x.txpower" 2>/dev/null)" ] \
+              && { uci -q delete "wireless.$x.txpower"; FIX=1; } ;;
+      *) [ "$(uci -q get "wireless.$x.txpower" 2>/dev/null)" = "$WANT" ] \
+           || { uci -q set "wireless.$x.txpower=$WANT"; FIX=1; } ;;
     esac
   done
   [ "$FIX" = 1 ] && uci -q commit wireless 2>/dev/null || true
-  log "factory_ensure 归一 variant=$variant / 5G=$hw5+$ht5 / 2.4G=$hw2+$ht2 / $country / ${txpower}dBm（fix=$FIX）"
+  log "factory_ensure 归一 variant=$variant / 5G=$hw5+$ht5 / 2.4G=$hw2+$ht2 / $country / ${WANT}dBm（真源 user.cfg / fix=$FIX）"
 }
 
 # ★ r29.65bu · phy 后窗口的无线收敛重放（唯一真源：复用 set_ap_ssid / wds-pair converge）

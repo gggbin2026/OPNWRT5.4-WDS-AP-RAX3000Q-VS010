@@ -84,6 +84,9 @@ WF = F/'etc/vs010/wireless.factory'
 WF.parent.mkdir(parents=True, exist_ok=True)
 WF.write_text("""# VS010-5.4 r29.65cf · 出厂无线基线（编译期按 variant 固化，运行期只补 uci option）
 # 口径对齐 6.18 仓出厂 wireless（files.ap / files.wds）：CN / 28 dBm / 5G 160MHz / 2.4G 40MHz
+# ★ r29.65cg：只保留【数值口径】。SSID / 密码 / 2.4G 开关 / 信道由 set_ap_ssid、
+#   wds-pair converge、auto_channel 各自单一真源负责；旧基线里还塞了 WDS 密码、
+#   SSID 与 2.4G 开关等 0 消费字段（AP 版甚至读到一串 WDS 密码），属配置重复，已删。
 variant={v}
 hw5=11axa
 ht5=HT160
@@ -91,16 +94,9 @@ hw2=11axg
 ht2=HT40
 country=CN
 txpower=28
-channel=auto
-d2_enabled={d2}
-ssid5={s5}
-key5=WDS123456
-ssid2=AP-2.4G
-key2=AP123456
-""".format(v=variant, d2=('0' if variant=='wds' else '1'),
-           s5=('WDS-Z' if variant=='wds' else 'AP-5G')), encoding='utf-8')
+""".format(v=variant), encoding='utf-8')
 os.chmod(WF, 0o644)
-print('  [per-board] 出厂无线基线 variant=%s（2.4G %s）'%(variant,'关' if variant=='wds' else '开'))
+print('  [per-board] 出厂无线基线 variant=%s（纯数值口径 / 零重复配置）'%variant)
 
 # ③ 一次性 prime 脚本 + S97 自启链接（执行完即退出，不常驻、不占 CPU/内存）
 init = F/'etc/init.d/vs010-caldata-prime'

@@ -400,11 +400,12 @@ function drawLinks(L){
     if(n>=1000) return (n%1000===0 ? (n/1000)+'G' : (n/1000).toFixed(1)+'G');
     return n+'M';
   }
-  /* r29.65bn：speedText 保持原语义（0 → '—'，node 护栏真跑不变），
-     但表格单元格在 0 值时改显示后端给的兜底说明，不再是一片空白。 */
+  /* r29.65bn：speedText 保持原语义（0 → '—'，node 护栏真跑不变）。
+     ★ r29.65cg：三套界面口径统一 —— 0 值只显示「已连接」，
+      后端 rate_txt / note 的长口径说明改挂 title 提示，不铺在首屏。 */
   function cellSpeed(p){
     var v=speedText(p.speed);
-    return v==='—'?(p.rate_txt||p.note||'协商速率未上报'):v;
+    return v==='—'?'已连接':v;
   }
   var h='<table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="opacity:.65;text-align:left">'+
         /* r29：这一块是「网口状态 / 网口信息」，链接速率只是其中一列 */
@@ -417,7 +418,7 @@ function drawLinks(L){
         '<td style="padding:6px 8px"><b>'+esc2(lanName(p,i))+'</b></td>'+
         '<td style="padding:6px 8px;opacity:.8">'+esc2(p.if||'-')+'</td>'+
         '<td style="padding:6px 8px"><span class="portState">● LINK UP</span></td>'+
-        '<td style="padding:6px 8px"><b>'+esc2(cellSpeed(p))+'</b></td>'+
+        '<td title="'+esc2(p.rate_txt||p.note||'')+'" style="padding:6px 8px"><b>'+esc2(cellSpeed(p))+'</b></td>'+
         '<td style="padding:6px 8px">'+esc2(p.duplex||'-')+'</td>'+
         '<td style="padding:6px 8px;opacity:.75">'+(p.src==='phy'?'<b>PHY 实测</b>':esc2(p.src||'-'))+'</td></tr>';
   });

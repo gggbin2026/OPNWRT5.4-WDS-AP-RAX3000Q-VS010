@@ -264,8 +264,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/etc/init.d/vs010-mode",
-      "sha256": "a0f1a8fffb7752ba1b73bea37aef05de6a34b799ad0258d9ef477378d16b225b",
-      "bytes": 63364,
+      "sha256": "60c1febc28ce7727c232e14ccf00ca83350465c365e48fca18eb3e8358d9e8d2",
+      "bytes": 65182,
       "group": "settings"
     },
     {
@@ -522,14 +522,14 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/ap/index.html",
-      "sha256": "d2e5872ec214ed7a442418f26f2238b2e718fc12adaf4b0444afeac45e090f06",
-      "bytes": 65741,
+      "sha256": "dd851437d9239abd14ac24e766e9218f7ebcab1c04693b95ed35f6d69cf6b165",
+      "bytes": 65825,
       "group": "ui"
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/bridge/index.html",
-      "sha256": "80703c07ceefd79fbc774a430e818183c906102f60585176f84c6e0421569302",
-      "bytes": 70820,
+      "sha256": "6305ae2593573edae72ceb9bcb85821aed87c2d84458fa8d214a950b36a544e3",
+      "bytes": 70904,
       "group": "ui"
     },
     {
@@ -570,8 +570,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/ubnt/index.html",
-      "sha256": "7145f3a12c69a128902360af35fd519885ace024e344bf00f10c9600962dea78",
-      "bytes": 24241,
+      "sha256": "4cb1d200caefdff8dd339ecda3d805bd9376f23654655bf79f46a03e1652d831",
+      "bytes": 24362,
       "group": "ui"
     },
     {

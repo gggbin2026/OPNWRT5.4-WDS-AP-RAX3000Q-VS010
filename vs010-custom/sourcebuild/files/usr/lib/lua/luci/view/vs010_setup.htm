@@ -1,6 +1,6 @@
-<%-- r29.65bd：从 UBNT / 网桥页点进来走 ?bare=1 → 裸页，不再「LuCI 框架里又套
+<!-- r29.65bd：从 UBNT / 网桥页点进来走 ?bare=1 → 裸页，不再「LuCI 框架里又套
     一整套自定义 UI」的画中画。admin 树 sysauth 由 dispatcher 保证，裸页同样要登录。
-    直接访问 /cgi-bin/luci/admin/status/vs010_setup?bare=1（无 bare）仍保留原 LuCI 框架版。 --%>
+    直接访问 /cgi-bin/luci/admin/status/vs010_setup?bare=1（无 bare）仍保留原 LuCI 框架版。 -->
 <% if bare then %><!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>常用设置 · VS010-5.4</title>

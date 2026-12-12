@@ -35,14 +35,18 @@ per_port_rates(){
   command -v swconfig >/dev/null 2>&1 || return 0
   for _d in $(swconfig list 2>/dev/null \
       | sed -n 's/.*Found:[[:space:]]*\([^[:space:],]*\).*/\1/p'); do
-    for _n in 0 1 2 3 4 5 6 7; do
+    # ★ r29.65ce：只扫 4 个实际 RJ45（port 1~4），排除 CPU/GMAC 固定 1000 口，
+    #   否则「所有 up 口同速」永远不成立 → 100M 对端永远显示不真实。
+    for _n in 1 2 3 4; do
       _o=$(swconfig dev "$_d" port "$_n" show 2>/dev/null) || continue
-      # 没有 port:N 标记 → 是全局 show 输出（或 mock），不能当逐口值
-      printf '%s\n' "$_o" | grep -qE "port:[[:space:]]*$_n([^0-9]|\$)" || continue
-      printf '%s\n' "$_o" | grep -qiE 'link:[[:space:]]*up' || continue
-      _s=$(printf '%s\n' "$_o" | grep -oE '[0-9]+BaseT[X]?' | grep -oE '[0-9]+' | head -n 1)
-      [ -n "$_s" ] || _s=$(printf '%s\n' "$_o" \
-          | grep -oE 'speed:[[:space:]]*[0-9]+' | grep -oE '[0-9]+' | head -n 1)
+      # 显式 port N 子命令 + 输出必须带本口标记（port:N 或 Port N:）；
+      # 挡住「swconfig 不支持 port 子命令、回落全局 show」的误判（V4 ③ / Z3 护栏）。
+      printf '%s\n' "$_o" | grep -qE "port:[[:space:]]*$_n([^0-9]|\$)|Port[[:space:]]+$_n:" || continue
+      printf '%s\n' "$_o" | grep -qiE 'link:[[:space:]]*up|link[[:space:]]+is[[:space:]]+up' || continue
+      # 速率格式放宽：100BaseT / speed:100 / 100M full-duplex / 100Mb/s 全认
+      _s=$(printf '%s\n' "$_o" \
+          | grep -oiE '[0-9]+BaseT[X]?|speed:[[:space:]]*[0-9]+|[0-9]+M([[:space:]]|full|-)' \
+          | grep -oE '[0-9]+' | head -n 1)
       case "$_s" in ''|*[!0-9]*) continue ;; esac
       [ "$_s" -gt 0 ] 2>/dev/null || continue
       printf '%s %s\n' "$_n" "$_s"

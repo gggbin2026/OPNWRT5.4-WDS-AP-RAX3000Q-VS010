@@ -12152,7 +12152,7 @@ sb=b[b.index('COMPACT BEGIN'):b.index('COMPACT END')]
 sa=a[a.index('COMPACT BEGIN'):a.index('COMPACT END')]
 # 版式五件套：整行状态条 / KPI 四卡 / 本机网络说明 / 全宽网口 / 状态方块
 for k in ['.cpBar{','.cpKpi{','.cpInfo{','.cpBlock{','.cpPort .pdot{',
-          '本机网络','只显示咱有的','双频一眼看完','已连接口带真实速率']:
+          '本机网络','只显示咱有的','双频一眼看完','<h3>物理接口 <em>速率</em>']:
     assert k in sb,('WDS 缺版式 '+k)
     assert k in sa,('AP 缺版式 '+k)
 # AP 页原主题只有 --ok 没有 --up，补同名回退后两页绿点一致

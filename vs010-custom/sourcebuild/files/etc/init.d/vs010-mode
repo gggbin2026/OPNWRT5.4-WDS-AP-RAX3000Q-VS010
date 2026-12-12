@@ -1,6 +1,7 @@
 #!/bin/sh /etc/rc.common
 # 5.4 融合固件 · 首启业务配置（幂等；只做 uci 增量，绝不重建 radio/iface）
-# 官方 board.d/uci-defaults 生成 network/wireless 之后才跑（# ★ r29.65bu：供 vs010-wifi-bringup 在「phy 已注册 / wifi-detect 已落盘」窗口重放。
+# 官方 board.d/uci-defaults 生成 network/wireless 之后才跑。
+# ★ r29.65bu：供 vs010-wifi-bringup 在「phy 已注册 / wifi-detect 已落盘」窗口重放。
 #   根因：apply() 跑在 S99(~9s)，而 QSDK wifi-detect 要等 ath11k phy(~16.6s) 才生成
 #   /etc/config/wireless；且 apply() 里 wifi_single_5g / converge 受
 #   STAMP_OK + /etc/vs010/finalized 双重门禁（uci-defaults 已写 finalized）→ 永远不跑。
@@ -8,7 +9,6 @@
 #   / radio 未激活，wlan0/wlan1 存在却 DOWN、无 master。此 action 绕过 stamp，
 #   只重放无线收敛，不碰网络/密码/DHCP/防火墙，幂等可重复调用。
 EXTRA_COMMANDS="wireless_replay"
-START=99）。
 START=99
 PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
 STAMP=/etc/vs010/applied
@@ -154,7 +154,7 @@ fix_login(){
   #   🔴 只加提示，r29.63「每次开机归一 admin」口径与显式保留开关一字不改。
   if [ "$cur" = "$PW_HASH" ]; then
     log '⚠ 安全提示：root 仍为出厂默认口令 admin，请立即修改，避免他人用默认口令改动配置'
-    printf '%s\n' '⚠ [VS010 安全提示] root 仍为出厂默认口令 admin，请立即修改：LuCI 系统→管理权 或 SSH 执行 touch /etc/vs010/keep_password && passwd root' > /dev/console 2>/dev/null || true
+    [ -f /tmp/.vs010-pw-notice ] || { : > /tmp/.vs010-pw-notice 2>/dev/null; printf '%s\n' '[VS010] default root/admin -> please change password' > /dev/console 2>/dev/null || true; }
     return 0   # 已是 admin，无需重写（避免每次 copy-up）
   fi
   T=/tmp/.vs010-shadow.$$
@@ -170,7 +170,7 @@ fix_login(){
   if [ "$now" = "$PW_HASH" ]; then
     log 'root/admin 已写入 shadow（SSH/LuCI/串口同密）'
     log '⚠ 安全提示：root 仍为出厂默认口令 admin，请立即修改，避免他人用默认口令改动配置'
-    printf '%s\n' '⚠ [VS010 安全提示] root 仍为出厂默认口令 admin，请立即修改：LuCI 系统→管理权 或 SSH 执行 touch /etc/vs010/keep_password && passwd root' > /dev/console 2>/dev/null || true
+    [ -f /tmp/.vs010-pw-notice ] || { : > /tmp/.vs010-pw-notice 2>/dev/null; printf '%s\n' '[VS010] default root/admin -> please change password' > /dev/console 2>/dev/null || true; }
   else
     log 'shadow 写入未生效（overlay 不可写？可串口 passwd root）'
   fi
@@ -789,11 +789,13 @@ apply(){
   uci -q set dropbear.@dropbear[0].PasswordAuth=on
   uci -q set dropbear.@dropbear[0].RootPasswordAuth=on
 
-  # ── ★ 串口：官方 inittab 已有 ttyMSM0::askfirst，缺了才补（写 overlay）──
-  if ! grep -q '^ttyMSM0' /etc/inittab 2>/dev/null; then
+  # ── ★ r29.65ce 串口归一份：只保证 ttyMSM0 有且仅有一条 askfirst ──
+  #   旧版「缺了才补」后 kill -HUP 1 会重载 inittab、打断正在等待 Enter 的
+  #   askfirst console（实机「刷机后 TTL 输入不了」）；且多条 askfirst 会抢 RX。
+  #   现在只在【一条都没有】时静默补写，绝不 HUP procd、不改已激活的 console。
+  if [ -f /etc/inittab ] && ! grep -q '^ttyMSM0.*askfirst' /etc/inittab 2>/dev/null; then
     printf '\nttyMSM0::askfirst:/bin/ash --login\n' >> /etc/inittab
-    kill -HUP 1 2>/dev/null || true
-    log '已补串口 getty ttyMSM0'
+    log '已补串口 getty ttyMSM0（不 HUP procd）'
   fi
 
   # ── NTP：纯客户端，5 分钟循环；内网时间源优先 + 公网 IP 兜底 ──
@@ -948,10 +950,37 @@ apply(){
   log "就绪 mode=$MODE ip=$(uci -q get network.lan.ipaddr)/$(uci -q get network.lan.netmask) stp=$(uci -q get network.lan.stp) build=$BID"
 }
 
+# ★ r29.65cf · 出厂基线归一（读编译期固化的数值，只补已存在段的 option）
+#   实机 AP：LuCI 显示「N / 20 MHz / 国家 00 / 传输功率 24 dBm」，5G 起来、
+#   2.4G 未启用 —— 是 wifi-detect 把出厂值覆盖成 11ng/HT20/无 country/20dBm。
+#   这里不重建段（type/path 由 detect 按机型生成），只把基线值补回去，
+#   与 ax_normalize / auto_channel / set_ap_ssid 同口径，零 reload、零驱动触碰。
+factory_ensure(){
+  [ -f /etc/vs010/wireless.factory ] || return 0
+  . /etc/vs010/wireless.factory
+  FIX=0
+  for x in $(uci show wireless 2>/dev/null \
+             | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+    case "$(uci -q get "wireless.$x.hwmode" 2>/dev/null | tr 'A-Z' 'a-z')" in
+      *axa*|*ac*|*a) HW=$hw5; HT=$ht5 ;;
+      *)             HW=$hw2; HT=$ht2 ;;
+    esac
+    [ "$(uci -q get "wireless.$x.hwmode" 2>/dev/null)" = "$HW" ] || { uci -q set "wireless.$x.hwmode=$HW"; FIX=1; }
+    [ "$(uci -q get "wireless.$x.htmode" 2>/dev/null)" = "$HT" ] || { uci -q set "wireless.$x.htmode=$HT"; FIX=1; }
+    [ "$(uci -q get "wireless.$x.country" 2>/dev/null)" = "$country" ] || { uci -q set "wireless.$x.country=$country"; FIX=1; }
+    case "$(uci -q get "wireless.$x.txpower" 2>/dev/null)" in
+      ''|0) uci -q set "wireless.$x.txpower=$txpower"; FIX=1 ;;
+    esac
+  done
+  [ "$FIX" = 1 ] && uci -q commit wireless 2>/dev/null || true
+  log "factory_ensure 归一 variant=$variant / 5G=$hw5+$ht5 / 2.4G=$hw2+$ht2 / $country / ${txpower}dBm（fix=$FIX）"
+}
+
 # ★ r29.65bu · phy 后窗口的无线收敛重放（唯一真源：复用 set_ap_ssid / wds-pair converge）
 #   绝不 reload / down / reconf；只写 uci。由 vs010-wifi-bringup 在 ubus up 之前调用。
 wireless_replay(){
   [ -f /etc/config/wireless ] || { log 'wireless_replay：wireless 未生成，跳过'; return 0; }
+  factory_ensure   # ★ r29.65cf：detect 覆盖后先把出厂数值口径补回
   M=$(cat /etc/vs010/mode 2>/dev/null || echo wds)
   case "$M" in ap|wds) ;; *) M=wds ;; esac
   # 找 5G radio（hwmode 结尾 a/ac/axa），与 apply()/wds-pair 同口径
@@ -978,6 +1007,26 @@ wireless_replay(){
   # iface 收敛：AP 走 set_ap_ssid（含双频独立 SSID / 密码 / 单 VAP）；
   # WDS 走 wds-pair converge（含 4addr / WDS-Z / 2.4G 全关），失败再兜底开 5G iface。
   if [ "$M" = ap ]; then
+    # ★ r29.65cf：AP 双频必达。wifi-detect 可能只生成 1 个 wifi-iface 挂在 5G，
+    #   2.4G radio 没有 VAP → 实机「无线 2.4G 没有启用」。这里按 radio 补一个
+    #   disabled=0 的 iface（同 WDS 的 vs010_5g 兜底，不删段、不动 VAP 索引）。
+    for R in $(uci show wireless 2>/dev/null \
+               | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+      [ "$(uci -q get "wireless.$R.disabled" 2>/dev/null)" = 1 ] && continue
+      HAS=''
+      for sec in $(uci show wireless 2>/dev/null \
+                   | sed -n 's/^wireless\.\([^.=]*\)=wifi-iface$/\1/p'); do
+        [ "$(uci -q get "wireless.$sec.device" 2>/dev/null)" = "$R" ] && { HAS=$sec; break; }
+      done
+      [ -n "$HAS" ] && continue
+      N="vs010_${R}_ap"
+      uci -q set "wireless.$N=wifi-iface"
+      uci -q set "wireless.$N.device=$R"
+      uci -q set "wireless.$N.network=lan"
+      uci -q set "wireless.$N.mode=ap"
+      uci -q set "wireless.$N.disabled=0"
+      log "wireless_replay：AP $R 缺 VAP，补建 $N（零 reload）"
+    done
     set_ap_ssid
   else
     if [ -x /usr/sbin/vs010-wds-pair ]; then

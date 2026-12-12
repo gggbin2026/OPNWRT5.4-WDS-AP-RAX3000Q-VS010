@@ -116,18 +116,28 @@ start(){
 	: > "$STAMP" 2>/dev/null || true
 	(
 		n=0; phy=0
-		while [ "$n" -lt 40 ]; do
+		# ★ r29.65ce：等【两路 phy】再收敛。旧版只等 1 路 → qcn6122 第二路 phy
+		#   晚注册（实机 17.79s）又触发一次 10-wifi-detect，把刚写好的 uci 覆盖回
+		#   SSID=OpenWrt / disabled=1，正是「无线还是没启动」的实机根因。
+		while [ "$n" -lt 25 ]; do
 			phy=0
 			for q in /sys/class/ieee80211/phy*; do [ -e "$q" ] && phy=$((phy+1)); done
-			[ "$phy" -ge 1 ] && break
+			[ "$phy" -ge 2 ] && break
 			sleep 1; n=$((n+1))
 		done
 		[ "$phy" -ge 1 ] || {
-			logger -t vs010-wifi-bringup '40s 内没有 ieee80211 phy，跳过（查 dmesg / caldata / BDF）'
+			logger -t vs010-wifi-bringup '25s 内没有 ieee80211 phy，跳过（查 dmesg / caldata / BDF）'
 			exit 0
 		}
-		# 等 10-wifi-detect 把 radio 段写进 /etc/config/wireless
+		# 等 10-wifi-detect 把 radio 段写进 /etc/config/wireless，且文件不再被改写
 		sleep 3
+		_w=/etc/config/wireless; _stab=0; _last=''
+		while [ "$_stab" -lt 2 ] && [ "$_stab" -lt 8 ]; do
+		  _now=$(cat /proc/uptime 2>/dev/null | awk '{print $1}')
+		  _m=$(ls -l --full-time "$_w" 2>/dev/null | awk '{print $6" "$7}')
+		  [ "$_m" = "$_last" ] && _stab=$((_stab+1)) || { _stab=0; _last=$_m; }
+		  sleep 1
+		done
 		# ★ r29.65bd：wifi-detect 已落盘，这里再归一一次 AX（修 N / 20MHz）
 		wifi_ax_ensure
 		# ★★ r29.65bu：把 wifi-iface 收敛也放到这个唯一窗口 ★★
@@ -142,6 +152,12 @@ start(){
 		    || /etc/init.d/vs010-mode wireless_replay >/dev/null 2>&1 || true
 		fi
 		logger -t vs010-wifi-bringup 'r29.65bu phy 后窗口：wifi-iface 收敛已重放（SSID / disabled / 2.4G）' 2>/dev/null || true
+		# ★ r29.65ce 真根因补洞：uci 改对了，但 netifd 只在 netifd 启动 / 整桥 reload
+		#   时读 /etc/config/wireless；phy 晚于 netifd，detect 生成的 radio 从未进内存。
+		#   整桥 reload 会 flap br-lan 并 Destroyed NSS VIF（历史实机红线），
+		#   这里只让【network.wireless 对象】单独重读，不碰 network/桥/驱动/BDF；
+		#   老 netifd 不支持该方法时静默跳过，绝不降级到整桥重载。
+		ubus call network.wireless reload >/dev/null 2>&1 || true
 		# 6.18 做法：清 LuCI 菜单缓存，避免登录页在 radio 写入前缓存
 		rm -f /tmp/luci-indexcache.* /tmp/luci-indexcache.*.json 2>/dev/null || true
 		# ★ r29.60 VS010_NO_NET_RELOAD：绝不调用 network 重载。

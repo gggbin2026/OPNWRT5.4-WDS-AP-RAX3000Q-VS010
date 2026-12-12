@@ -77,18 +77,16 @@
 <div id="app">
  <nav id="nav">
   <h1>WDS/AP（仿UBNT）</h1><div class="sub" id="dev">设备运行中</div>
-  <a class="on" data-k="overview">▤ 运行概览（门户）</a>
+  <a data-k="overview" style="display:none">▤ 运行概览（门户）</a>
   <div class="grp">本固件 · 单排导航</div>
-  <a data-k="plain" id="navPlain">▤ AP / 网桥状态页（本模式默认界面）</a>
+  <a class="on" data-k="plain" id="navPlain">▤ 状态（普通界面）</a>
   <a data-k="system" id="navSystem">◧ 系统界面（仿UBNT）</a>
-  <a data-k="wireless">≋ 无线参数</a>
-  <a data-k="network">⇄ 网络参数</a>
-  <a data-k="wds" id="navWds">⇆ WDS 主 / 客户端</a>
-  <a data-k="systemcfg">⚙ 系统与 LED</a>
+  <a data-k="systemcfg">⚙ 常用设置</a>
   <a data-k="upgrade">⬆ 固件升级</a>
+  <a data-k="wds" id="navWds" style="display:none">⇆ WDS 主 / 客户端</a>
   <a class="ext" href="/cgi-bin/luci/" target="_top" title="整页打开独立的 UBNT 主题系统后台，不与本门户共用 iframe">↗ 高级后台（独立界面）</a>
   <a class="auth" id="authBtn" href="/cgi-bin/luci/" target="_top">🔑 登录 LuCI</a>
-  <div class="foot" id="foot">只输 IP → 自动进本模式 AP / 网桥状态页<br>本门户 = /portal.html 或 ?portal=1（左手边菜单）<br>系统界面 / 高级后台 = 仿 UBNT 左侧菜单主题<br>点导航才建 iframe，一次只开一个 · 快且稳<br>模式由固件固化 · 无 AP⇄WDS 切换</div>
+  <div class="foot" id="foot">只输 IP → 自动进本模式状态页<br>一次只开一个设置页 · 模式由固件固化</div>
  </nav>
  <main id="main">
   <div class="hd"><span class="dot"></span><h2 id="title">运行概览</h2>
@@ -139,7 +137,7 @@
       $('tag').className='tag'+(V.mode==='ap'?'':' wds');
       $('ver').textContent=(j.build||'').slice(-19)||'5.4 QSDK';
       $('dev').textContent=(j.model||'VS010')+' · '+V.mode.toUpperCase();
-      $('navPlain').textContent=V.mode==='ap'?'≋ AP 普通界面':'⇄ 网桥普通界面';
+      $('navPlain').textContent=V.mode==='ap'?'≋ AP 状态':'⇄ 网桥状态';
       $('navWds').style.display=V.mode==='wds'?'flex':'none';
       if(cur==='overview') overview(j);
     }).catch(function(){

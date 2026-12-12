@@ -325,13 +325,11 @@ BAR = '''
  font:12px/1.5 -apple-system,'WenQuanYi Micro Hei',sans-serif;position:relative;z-index:20">
  <b style="color:#8ab4ff;font-size:11px;letter-spacing:.5px">{FULL}</b>
  <a href="{HERE}" style="color:#cfe0ff;text-decoration:none;padding:4px 10px;border-radius:999px;
-   background:rgba(138,180,255,.12);border:1px solid rgba(138,180,255,.3)">▤ 普通界面（状态·设置）</a>
+   background:rgba(138,180,255,.12);border:1px solid rgba(138,180,255,.3)">▤ 状态</a>
  <a href="/ubnt/" target="_top" style="color:#cfe0ff;text-decoration:none;padding:4px 10px;border-radius:999px;
-   background:rgba(138,180,255,.12);border:1px solid rgba(138,180,255,.3)">◧ 系统界面（仿UBNT）</a>
+   background:rgba(138,180,255,.12);border:1px solid rgba(138,180,255,.3)">◧ 系统界面</a>
  <a id="vs010-auth" href="/cgi-bin/luci/" target="_top" style="color:#86efac;text-decoration:none;padding:4px 10px;
-   border-radius:999px;background:rgba(74,222,128,.12);border:1px solid rgba(74,222,128,.3)">🔑 登录 LuCI / 高级后台</a>
- <span id="vs010-authstate" style="opacity:.6;font-size:11px">未登录 · 只读</span>
- <span style="opacity:.45;font-size:10px;margin-left:auto">模式已固化：{MODE}</span>
+   border-radius:999px;background:rgba(74,222,128,.12);border:1px solid rgba(74,222,128,.3)">🔑 登录 LuCI</a>
 </div>
 <script>
 (function(){{

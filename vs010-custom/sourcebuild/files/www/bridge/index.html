@@ -978,10 +978,10 @@ load(1);
    +'不显示 · 不伪造'
    +'</div></div>'
    +'</div>'
-   +'<div class="cpPanel cpBlock"><h3>物理接口 <em>已连接口带真实速率 / 双工</em>'
+   +'<div class="cpPanel cpBlock"><h3>物理接口 <em>速率</em>'
    +'<span class="cpRight" id="cpPortCnt"></span></h3>'
    +'<div class="cpPorts" id="compactPorts"><div class="cpPort down"><b>读取中…</b></div></div>'
-   +'<div class="cpNoteLine">纯二层桥：四个 RJ45 平级；本机不发 DHCP，电脑需手动设 172.10.10.x / 255.255.252.0。</div></div>'
+   +'<div class="cpNoteLine">四个 RJ45 平级 · 本机不发 DHCP</div></div>'
    +'<div class="cpFoot"><span class="cpNote">只读状态页 · 10 秒自动刷新 · 配置与诊断进 '
    +'<a class="cpSetLink" href="/cgi-bin/luci/admin/status/vs010_setup?bare=1">⚙ 常用设置</a></span></div>';
 
@@ -1024,7 +1024,7 @@ load(1);
       var x=a[i],nm=x.lan||x.if||'',m=nm.match(/([1-4])/);
       var idx=m?(parseInt(m[1],10)-1):-1; if(idx<0||idx>3)continue;
       var sp=fmtSp(x.speed);
-      out[idx]={up:true,text:sp?(sp+' · '+(x.src||'')):(x.rate_txt||x.note||'已连接')};
+      out[idx]={up:true,text:sp?sp:'已连接'};   /* r29.65ce 只显示实际速率，不铺口径文字 */
     }
     return out;
   }
@@ -1037,8 +1037,7 @@ load(1);
       if(idx<0||idx>3)continue;
       if(x.link!=='up')continue;
       var sp=fmtSp(x.speed);
-      out[idx]={up:true,text:sp?(sp+' · '+(x.speed_src==='phy'?'PHY':'netdev'))
-                              :(x.speed_note||'已连接')};
+      out[idx]={up:true,text:sp?sp:'已连接'};   /* r29.65ce 只显示实际速率，不铺口径文字 */
     }
     return out;
   }

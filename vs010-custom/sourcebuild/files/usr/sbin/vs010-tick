@@ -310,6 +310,61 @@ sync_ntp || true
 snoop_once
 dhcp_fallback || true        # ★ r29.64r：无 DHCP 时开机即有 172.10.10.241 回落
 wlan_bridge_heal || true     # ★ r29.64r：首启就把已建但未入桥的 VAP 挂回 br-lan
+wireless_state_heal || true  # ★ r29.65ce：首轮复查出厂默认态
+# ★ r29.65ce · 无线收敛幂等复查（补 detect 晚覆盖 + netifd 未重读的最后一层）
+#   实机：10-wifi-detect 在第二路 phy 注册后又重建 /etc/config/wireless，
+#   bringup 的单窗口收敛被覆盖回 SSID=OpenWrt / disabled=1，而 60s tick
+#   原来只归一 AX（ax_check），从不复查 enabled / SSID → 无线永远起不来。
+#   这里只在【出厂默认态】动作：重放 wireless_replay（纯 uci）→ 让
+#   network.wireless 对象单独重读 → 逐 radio up → 纯二层挂桥；
+#   收敛后零动作，不新增常驻、不 reload 整桥、不碰驱动 / BDF / ART。
+wireless_state_heal(){
+  [ -f /etc/config/wireless ] || return 0
+  _bad=0
+  _m=$(cat /etc/vs010/mode 2>/dev/null || echo wds)
+  for _r in $(uci -q show wireless 2>/dev/null \
+              | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+    _hw=$(uci -q get "wireless.$_r.hwmode" 2>/dev/null | tr 'A-Z' 'a-z')
+    case "$_hw" in
+      *axa*|*ac*|*a)
+        [ "$(uci -q get "wireless.$_r.disabled" 2>/dev/null)" = 1 ] && _bad=1 ;;
+      *)
+        # ★ r29.65cf：AP 实机 2.4G 未启用；WDS 关 2.4G 是固件口径，不判坏
+        [ "$_m" = ap ] && [ "$(uci -q get "wireless.$_r.disabled" 2>/dev/null)" = 1 ] && _bad=1 ;;
+    esac
+    # N(11ng/11na) / 国家 00 / 功率空 → 出厂归一被 detect 冲掉（AX / CN / 28 拉回）
+    case "$_hw" in *axa*|*axg*|*ac*) : ;; *) _bad=1 ;; esac
+    [ "$(uci -q get "wireless.$_r.country" 2>/dev/null)" = CN ] || _bad=1
+    case "$(uci -q get "wireless.$_r.txpower" 2>/dev/null)" in ''|0) _bad=1 ;; esac
+    # 已启用 radio 至少一个 enabled iface（AP 双频必达）
+    [ "$(uci -q get "wireless.$_r.disabled" 2>/dev/null)" = 1 ] && continue
+    _has=0
+    for _i in $(uci -q show wireless 2>/dev/null \
+                | sed -n 's/^wireless\.\([^.=]*\)=wifi-iface$/\1/p'); do
+      [ "$(uci -q get "wireless.$_i.device" 2>/dev/null)" = "$_r" ] \
+        && [ "$(uci -q get "wireless.$_i.disabled" 2>/dev/null)" != 1 ] && { _has=1; break; }
+    done
+    [ "$_has" = 1 ] || _bad=1
+  done
+  for _i in $(uci -q show wireless 2>/dev/null \
+              | sed -n 's/^wireless\.\([^.=]*\)=wifi-iface$/\1/p'); do
+    [ "$(uci -q get "wireless.$_i.ssid" 2>/dev/null)" = OpenWrt ] && _bad=1
+  done
+  [ "$_bad" = 1 ] || return 0
+  if [ -x /etc/init.d/vs010-mode ]; then
+    VS010_DIRECT_CALL=1 sh /etc/init.d/vs010-mode >/dev/null 2>&1 || true
+  fi
+  ubus call network.wireless reload >/dev/null 2>&1 || true
+  for _r in $(uci -q show wireless 2>/dev/null \
+              | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+    [ "$(uci -q get "wireless.$_r.disabled" 2>/dev/null)" = 1 ] && continue
+    ubus call network.wireless up "{\"device\":\"$_r\"}" >/dev/null 2>&1 || true
+  done
+  sleep 2
+  wlan_bridge_heal || true
+  log '[wlan] r29.65cf 出厂态复查：收敛已重放 + VAP 挂桥（零 reload / 零驱动触碰）'
+}
+
 lan4_check || true            # ★ r29.65g：四口全通首轮兜底（纯二层）
 port_link_heal || true        # ★ r29.65bd：首轮也巡检一次桥成员
 led_traffic_enabled && wifi_led_rebind || true   # ★ r29.65bv：纯绿默认跳过，显式档才重绑
@@ -318,12 +373,14 @@ led_green_ensure || true      # ★ r29.65bv：首轮兜底一次开机绿灯
 #   首轮 0s 巡检会扑空；补 10/20/30s 三次快速复查，把自愈空窗从 60s 缩到 10s。
 #   纯二层、幂等、零驱动触碰，不影响后面 60s 主循环与回落节奏。
 for _ in 1 2 3; do sleep 10 || sleep 10; wlan_bridge_heal || true; done
+wireless_state_heal || true   # ★ r29.65ce：30s 快速复查后再查一次
 T=0
 while :; do
   sleep 60 || sleep 60
   T=$((T+1))
   dhcp_fallback
   wlan_bridge_heal           # ★ r29.64r：每 60s 幂等巡检，VAP 掉了就挂回桥
+  wireless_state_heal         # ★ r29.65ce：每 60s 幂等复查，收敛后零动作
   port_link_heal             # ★ r29.65bd：每 60s 幂等巡检桥成员链路（第二口不通兜底）
   led_traffic_enabled && wifi_led_rebind   # ★ r29.65bv：纯绿默认跳过
   led_green_ensure           # ★ r29.65bv：每 60s 幂等复查开机绿灯

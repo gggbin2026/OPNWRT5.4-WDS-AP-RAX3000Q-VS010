@@ -1,4 +1,4 @@
-6e42eb7b79589b3f08f34d5e5e35f36804ced5c24ccb993de251e335ffc0fd19  .github/workflows/vs010-build.yml
+7fc17e952defadd8e543f063cde1d1de3ab1cf849e4646a408de754729528424  .github/workflows/vs010-build.yml
 a23f45f9dffcbab89e623acdb1addb7c18c4f61229edc974c33141b1fb3d7779  README-VS010.md
 c82cd6e65c40de833da4b6468f247b6cac3d6c6be7a4617358fad830b673c69c  vs010-custom/docs/archive/r29.65at-bx/VS010-5.4-r29.65aw-三机型专用DTS-BDF与开机绿灯.md
 7258dcbdc8f27e29df07a854a86ed77fd7132a93177a16d798a488afb42946e3  VS010-5.4-r29.65aw-串口日志判读.md
@@ -16,7 +16,7 @@ e4c2f0e72c543a20d067d21749865826857daca585fe5b3d9014cecea1bc25b0  vs010-custom/r
 b6035d593d47fdd1c6edd638425d23e3ab61fb4060d60d7048979d363ad68251  vs010-custom/reference/boards/vs010/5.4-native/vs010-native.ipq5018
 f9eacb6f9e76f21bba2f2951c1c2ffced98c2a0cfa2f062e1212cfbe6883902d  vs010-custom/reference/boards/vs010/5.4-native/vs010-native.qcn6122
 9bd3ac964191c1badb0ad82fb469faae4bfc8478265a1c0668075077b44830cf  vs010-custom/reference/upstream/user-logs/AP-开机完整-20261208.txt
-88e39a3f189fd5b6ac11429f67d4bf0de51595f75c0cd7064eb6b62333bd30b6  vs010-custom/sourcebuild/MIGRATION-CONTRACT.json
+f93db341ecace1d1ada6dc7708ef73775015bfcfb0e9da2eecdae413e684856d  vs010-custom/sourcebuild/MIGRATION-CONTRACT.json
 707bb6d02ed95b3b0f710e2139f3e5781ca1b9afe23f1d2ab260830cff75e808  vs010-custom/sourcebuild/diy-part1.sh
 a1b5814f45d32f236161218ae67e89fadd456437948392c9d668ec4017d0149e  vs010-custom/sourcebuild/diy-part2.sh
 0736caeda78df705f262fbb0ad749c52ba022fa5aa6fa8f909fee7295c254340  vs010-custom/sourcebuild/release/BUILD-ID-规范.md
@@ -27,13 +27,13 @@ b2d798bb67385a322c0bacf51b0f71790bcbe46a4b845ff5372a237440614836  vs010-custom/s
 c3a43d98c62f8ae2224ce6cd164abd675add90c0b4acd12ddc4aa93cd1b56974  vs010-custom/sourcebuild/target/ipq50xx/ipq5000-rax3000q.dts
 ded761beab7b5a1652b0509ecddbe3e84bfe52e95955f906bd32569359e4fe33  vs010-custom/sourcebuild/target/ipq50xx/ipq5000-vs010.dts
 f33ff2306ef949e981abc8669f3c26be4250a12b14ddff1d1a82a0d2d235cd4f  vs010-custom/sourcebuild/tools/apply-official-bdf.py
-d2526b2cdb74fba61182ea88c35bfa650775dd1cf2247352978e0d0204c809d3  vs010-custom/sourcebuild/tools/apply-per-board-runtime.py
-5e38cc7afeb2627b13b0e415c7802bffe88d32a3f3a1c43b99315d62509d114d  vs010-custom/sourcebuild/tools/check-all.sh
+b78ff199b406fe33ea44aca3cfd77424e975134011865a06665403099a4a2caf  vs010-custom/sourcebuild/tools/apply-per-board-runtime.py
+60db657df505c84a744ada97d1dc216d468529ad27a132262527245b30996125  vs010-custom/sourcebuild/tools/check-all.sh
 d93d91b5fe639c6a607290b6f7b9576ec1e04d1bc6c4e89a9caf3cb2d2c886d6  vs010-custom/sourcebuild/tools/verify-k-guarantee.py
 74123d1226ef08097d70e6464b57bdc93daf01bcf3471f35e72fad4b799ea708  vs010-custom/sourcebuild/tools/verify-led-runtime.py
 275e95cb9d1dc496ab3eb333b5d79227905468d84784bf42a8ad412724c929a1  vs010-custom/sourcebuild/tools/verify-per-board-assets.py
 55031afa503ba489ce04f6b9fb9478e7bec26981391ad02013dbdc6b44aab9b7  vs010-custom/sourcebuild/tools/verify-per-board-default.py
-263f205912b89785fc267e36be86958feb31a4c1783aa3722f60d86aaa7d9c5e  vs010-custom/sourcebuild/tools/verify.sh
+d896484f85c73dfd05a532d3ca1ecb36a62c0f05340128214bb5d25cdb06a308  vs010-custom/sourcebuild/tools/verify.sh
 b2dd11f55ea38f528b2082d784d1ebe94d2cffb6a773932de532b6517458b75e  vs010-custom/sourcebuild/tools/vs010-bdf-check
 a157656321aefc474645d2d09e2a7662a9fb559330e555b24c28bcf4c01003c7  VS010-5.4-r29.65ax-发射功率28dBm与不回退.md
 2dde0daff546e92d378d4509abb02e8e591aedc7b36a87930533c4b3325fd639  VS010-5.4-r29.65ax-配置设置界面清单.md

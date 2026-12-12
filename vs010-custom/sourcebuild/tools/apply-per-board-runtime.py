@@ -48,16 +48,16 @@ if [ -z "${FIRMWARE:-}" ]; then
     FIRMWARE="$_fw" sh "$0" >/dev/null 2>&1 || true
   done
   logger -t vs010-caldata '[prime] 本机 ART caldata 预生成完成（r29.65aw）' 2>/dev/null || true
-  printf '%s\\n' '[VS010] ART caldata prime 完成' > /dev/console 2>/dev/null || true
+  printf '%s\\n' '[VS010] caldata prime ok' > /dev/console 2>/dev/null || true
   exit 0
 fi
 
 [ -n "$FIRMWARE" ] || exit 1""", 1)
     # 1c 失败/成功日志都写 syslog + 串口，用户能一眼判断「ART 有没有加载」
     s = s.replace('logger -t vs010-caldata "ART $art @$OFF 读取失败（$FIRMWARE）" 2>/dev/null || true; exit 1; }',
-                  'logger -t vs010-caldata "🔴 ART 未加载：$art @$OFF 读取失败（$FIRMWARE）→ 无线会走 minimal performance，信号差" 2>/dev/null || true; printf "%s\\n" "[VS010] 🔴 ART 未加载，信号可能偏弱，请查 logread | grep vs010-caldata" > /dev/console 2>/dev/null || true; exit 1; }', 1)
+                  'logger -t vs010-caldata "🔴 ART 未加载：$art @$OFF 读取失败（$FIRMWARE）→ 无线会走 minimal performance，信号差" 2>/dev/null || true; printf "%s\\n" "[VS010] ART missing: check logread" > /dev/console 2>/dev/null || true; exit 1; }', 1)
     s = s.replace('logger -t vs010-caldata "r29.58: 本机 ART $art @$OFF → $OUT（raw，无 MAC patch）" 2>/dev/null || true',
-                  'logger -t vs010-caldata "r29.65aw [per-board] ✅ 本机 ART $art @$OFF → $OUT（$FIRMWARE / $(wc -c < "$OUT") B / raw 无 MAC patch）" 2>/dev/null || true\nprintf "%s\\n" "[VS010] ✅ ART 已加载：$art @$OFF → $FIRMWARE" > /dev/console 2>/dev/null || true', 1)
+                  'logger -t vs010-caldata "r29.65aw [per-board] ✅ 本机 ART $art @$OFF → $OUT（$FIRMWARE / $(wc -c < "$OUT") B / raw 无 MAC patch）" 2>/dev/null || true\nprintf "%s\\n" "[VS010] ART ok: $FIRMWARE" > /dev/console 2>/dev/null || true', 1)
     HOT.write_text(s, encoding='utf-8')
     assert s.count('caldata_extract "$art"') == 1, 'ART 提取调用被破坏'
     assert '"caldata.bin"|"ath11k/IPQ5018/hw1.0/caldata.bin"' in s, 'FIRMWARE 匹配被破坏'
@@ -71,6 +71,36 @@ patch('usr/sbin/vs010-led-apply', [
 patch('usr/sbin/vs010-tick', [
     ('${VS010_LED_YELLOW:-pwr}', "${VS010_LED_YELLOW:-'%s'}" % YELLOW),
 ])
+
+# ④ r29.65cf · 出厂无线基线（参考 6.18 仓「出厂即 CN / AX / 160 / 28」口径）
+#    6.18 仓把完整 /etc/config/wireless 静态烤进 squashfs；5.4 这条线由
+#    diy-part2 安全网禁止 files/etc/config/wireless（QSDK wifi-detect 要按机型
+#    生成 type/path），所以这里只把【数值口径】按 variant 固化成一份基线，
+#    运行期 factory_ensure() 只补已存在段的 option，绝不重建 radio / iface。
+VFILE = F/'etc/vs010/variant'
+variant = VFILE.read_text(encoding='utf-8').strip() if VFILE.is_file() else 'wds'
+if variant not in ('ap','wds'): variant='wds'
+WF = F/'etc/vs010/wireless.factory'
+WF.parent.mkdir(parents=True, exist_ok=True)
+WF.write_text("""# VS010-5.4 r29.65cf · 出厂无线基线（编译期按 variant 固化，运行期只补 uci option）
+# 口径对齐 6.18 仓出厂 wireless（files.ap / files.wds）：CN / 28 dBm / 5G 160MHz / 2.4G 40MHz
+variant={v}
+hw5=11axa
+ht5=HT160
+hw2=11axg
+ht2=HT40
+country=CN
+txpower=28
+channel=auto
+d2_enabled={d2}
+ssid5={s5}
+key5=WDS123456
+ssid2=AP-2.4G
+key2=AP123456
+""".format(v=variant, d2=('0' if variant=='wds' else '1'),
+           s5=('WDS-Z' if variant=='wds' else 'AP-5G')), encoding='utf-8')
+os.chmod(WF, 0o644)
+print('  [per-board] 出厂无线基线 variant=%s（2.4G %s）'%(variant,'关' if variant=='wds' else '开'))
 
 # ③ 一次性 prime 脚本 + S97 自启链接（执行完即退出，不常驻、不占 CPU/内存）
 init = F/'etc/init.d/vs010-caldata-prime'

@@ -221,13 +221,14 @@ pp_rates() {
     [ -x "$_sw" ] || return 0
     for _d in $("$_sw" list 2>/dev/null \
         | sed -n 's/.*Found:[[:space:]]*\([^[:space:],]*\).*/\1/p'); do
-        for _n in 0 1 2 3 4 5 6 7; do
+        # ★ r29.65ce：只扫 4 个实际 RJ45（port 1~4）+ 放宽标记/速率格式
+        for _n in 1 2 3 4; do
             _o=$("$_sw" dev "$_d" port "$_n" show 2>/dev/null) || continue
-            printf '%s\n' "$_o" | grep -qE "port:[[:space:]]*$_n([^0-9]|$)" || continue
-            printf '%s\n' "$_o" | grep -qiE 'link:[[:space:]]*up' || continue
-            _s=$(printf '%s\n' "$_o" | grep -oE '[0-9]+BaseT[X]?' | grep -oE '[0-9]+' | head -n 1)
-            [ -n "$_s" ] || _s=$(printf '%s\n' "$_o" \
-                | grep -oE 'speed:[[:space:]]*[0-9]+' | grep -oE '[0-9]+' | head -n 1)
+            printf '%s\n' "$_o" | grep -qE "port:[[:space:]]*$_n([^0-9]|$)|Port[[:space:]]+$_n:" || continue
+            printf '%s\n' "$_o" | grep -qiE 'link:[[:space:]]*up|link[[:space:]]+is[[:space:]]+up' || continue
+            _s=$(printf '%s\n' "$_o" \
+                | grep -oiE '[0-9]+BaseT[X]?|speed:[[:space:]]*[0-9]+|[0-9]+M([[:space:]]|full|-)' \
+                | grep -oE '[0-9]+' | head -n 1)
             case "$_s" in ''|*[!0-9]*) continue ;; esac
             [ "$_s" -gt 0 ] 2>/dev/null || continue
             printf '%s\n' "$_s"

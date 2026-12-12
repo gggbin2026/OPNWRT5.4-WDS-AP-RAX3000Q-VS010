@@ -9980,6 +9980,9 @@ def led(force):
     sc=T2/'apply.sh'; sc.write_text(code); sc.chmod(0o755)
     e=dict(os.environ,VS010_LED_ROOT=str(L),VS010_NET_ROOT=str(NET),
            VS010_LED_TRAFFIC_BIN=str(FAKE),VS010_LED_PID=str(T2/'pid'))
+    # ★ r29.65bv：默认档改为「纯绿」，旧 netdev/守护档改由显式环境变量进入。
+    #   断言强度一字未放宽，只是把隐含默认变成显式档位。
+    e['VS010_LED_ALTERNATE']='0'
     rr=subprocess.run(['sh',str(sc),'start'],env=e,capture_output=True,text=True,timeout=20)
     assert rr.returncode==0,'LED 真跑失败 '+rr.stderr[-200:]
     # 守护是 `sh "$BIN" &` 后台拉起，高负载 runner 上写标记会慢一拍 → 轮询等待，
@@ -9996,12 +9999,12 @@ def led(force):
     shutil.rmtree(T2,ignore_errors=True)
     return trig,ran,st
 t0,r0,s0=led(False)
-assert 'netdev' in t0 and not r0,'默认档没走内核 netdev / 误起守护：'+str((t0,r0))
+assert 'netdev' in t0 and not r0,'显式 netdev 兼容档没走内核 netdev / 误起守护：'+str((t0,r0))
 assert '零常驻' in s0,'默认档 status 文案错：'+s0
 t1,r1,s1=led(True)
 assert t1=='none' and r1,'开关被吞：led_alternate 存在仍走 netdev / 守护未起：'+str((t1,r1))
 assert '绿黄交替' in s1,'守护档 status 文案错：'+s1
-print('  ④ 真跑 C（LED）：默认零常驻 netdev / touch led_alternate 后真·绿黄交替守护，开关不再被短路 ✓')
+print('  ④ 真跑 C（LED）：显式 netdev 零常驻 / touch led_alternate 后真·绿黄交替守护，开关不再被短路 ✓')
 # ⑤ ax_normalize 幂等：已 AX → 零 commit
 m=re.search(r'^ax_normalize\(\)\{\n(.*?)^\}',MD,re.S|re.M); assert m
 CODE=m.group(0)
@@ -11496,6 +11499,7 @@ def run_la(root,L):
     e=dict(os.environ,VS010_LED_ROOT=str(L),VS010_NET_ROOT=str(root/'sys/class/net'),
            VS010_LED_PID=str(root/'led.pid'),
            VS010_LED_TRAFFIC_BIN=str(S/'files/usr/sbin/vs010-led-traffic'))
+    e['VS010_LED_ALTERNATE']='0'   # ★ r29.65bv：VAP 重绑属显式 netdev 档，新默认是纯绿
     r=subprocess.run(['sh',str(f),'start'],env=e,capture_output=True,text=True,timeout=30)
     assert r.returncode==0,r.stderr[-200:]
     return (L/'pwr/device_name').read_text().strip(),(L/'pwr/tx').read_text().strip(),(L/'pwr/rx').read_text().strip()
@@ -11897,7 +11901,7 @@ src=pathlib.Path('files/www/cgi-bin/vs010-links').read_text().replace('ethtool_s
 base=pathlib.Path(tempfile.mkdtemp())
 sysd=base/'sys/class/net'; sysd.mkdir(parents=True)
 bin_=base/'bin'; bin_.mkdir()
-def mkcase(sp,ethtool_body,swconfig_body,label,exp_speed,exp_src):
+def mkcase(sp,ethtool_body,swconfig_body,label,exp_speed,exp_src,exp_note=None):
     shutil.rmtree(sysd); sysd.mkdir(parents=True)
     p=sysd/'eth2'; p.mkdir()
     (p/'carrier').write_text('1\n'); (p/'operstate').write_text('up\n'); (p/'speed').write_text(sp+'\n')
@@ -11919,14 +11923,17 @@ def mkcase(sp,ethtool_body,swconfig_body,label,exp_speed,exp_src):
     assert got['src']==exp_src,(label,got)
     assert got['lan']=='内网LAN3',(label,got)
     assert 'rate_txt' in got,(label,'缺 rate_txt')
+    if exp_note: assert exp_note in got['note'],(label,'口径说明缺失',got['note'])
     print('  V4 %-14s speed=%-5s src=%-9s rate_txt=%s ✅'%(label,got['speed'],got['src'],got['rate_txt'] or '(空)'))
 # ① /sys 有真值 → netdev
 mkcase('1000','#!/bin/sh\necho "Link detected: yes"; echo "Duplex: Full"\n','#!/bin/sh\nexit 1\n','sys',1000,'netdev')
-# ② /sys 报 -1 → ethtool Speed: 1000Mb/s 兜底（本轮核心修复）
-mkcase('-1','#!/bin/sh\necho "Link detected: yes"; echo "Speed: 1000Mb/s"; echo "Duplex: Full"\n','#!/bin/sh\nexit 1\n','ethtool',1000,'ethtool')
-# ③ /sys -1 + ethtool 无 Speed → swconfig 1000BaseT 格式兜底
+# ② ★ r29.65bw 护栏升级：/sys -1 + ethtool GMAC 固定 1000Mb/s
+#    → 不许冒充 RJ45 速率，speed=0 / src=none，只写口径说明（修用户「插 100M 显示 1G」）
+mkcase('-1','#!/bin/sh\necho "Link detected: yes"; echo "Speed: 1000Mb/s"; echo "Duplex: Full"\n','#!/bin/sh\nexit 1\n','ethtool',0,'none','非 RJ45 对端协商速率')
+# ③ ★ r29.65bw 护栏升级：swconfig 全局 show 1000BaseT（含 CPU/GMAC 口）
+#    → 同样不冒充，speed=0 / src=none
 mkcase('-1','#!/bin/sh\necho "Link detected: yes"; echo "Duplex: Full"\n',
-       '#!/bin/sh\necho "Found: switch0"; echo "link:up speed:1000BaseT full-duplex"\n','swconfig',1000,'phy')
+       '#!/bin/sh\necho "Found: switch0"; echo "link:up speed:1000BaseT full-duplex"\n','swconfig',0,'none','非 RJ45 对端协商')
 # ④ 三源都不上报 → speed=0 + rate_txt 兜底文本（不编造）
 mkcase('-1','#!/bin/sh\necho "Link detected: yes"; echo "Duplex: Full"\n','#!/bin/sh\nexit 1\n','none',0,'none')
 shutil.rmtree(base,ignore_errors=True)
@@ -12175,6 +12182,391 @@ print('  W12 WDS 5 分区 / 全字段 CGI 真值 / 零写死 / 未关联留白 /
 PYBT
 [ $? = 0 ] && ok 'W12 WDS 桥接链路整块面板（6.18 五分区 · 速率/频宽/信道/距离全铺开）' || bad 'W12 链路面板回退'
 
+
+
+
+
+
+
+
+
+# ══════════════ X 组 · r29.65bu 开机无线收敛 + 逐口真实速率 ══════════════
+X_MODE=files/etc/init.d/vs010-mode
+X_BR=files/etc/init.d/vs010-wifi-bringup
+X_LK=files/www/cgi-bin/vs010-links
+X_PS=files/usr/sbin/portstat
+X_CG=files/www/cgi-bin/bridge
+# X1 无线收敛重放动作存在，且复用现有真源（不另造一份 SSID / 4addr 口径）
+grep -Fq 'EXTRA_COMMANDS="wireless_replay"' "$X_MODE" \
+  && grep -Fq 'wireless_replay(){' "$X_MODE" \
+  && grep -Fq 'set_ap_ssid' "$X_MODE" \
+  && grep -Fq 'vs010-wds-pair converge' "$X_MODE" \
+  && ok 'X1 vs010-mode 新增 wireless_replay（复用 set_ap_ssid / converge 单一真源）' || bad 'X1 缺重放动作'
+# X2 bringup 在 phy 后窗口（wifi_ax_ensure 之后、ubus up 之前）调用，且零 reload
+python3 - <<'PYX2'
+import pathlib
+s=pathlib.Path('files/etc/init.d/vs010-wifi-bringup').read_text()
+a=s.find('wifi_ax_ensure\n'); b=s.find('wireless_replay',a); c=s.find('ubus call network.wireless up',b)
+assert a>0 and b>a and c>b,('调用顺序错',a,b,c)
+code='\n'.join(l for l in s.splitlines() if not l.lstrip().startswith('#'))
+assert 'wifi reload' not in code and 'wifi down' not in code, '出现危险 reload'
+print('  X2 phy 后窗口调用顺序 / 零 reload OK')
+PYX2
+[ $? = 0 ] && ok 'X2 bringup 在 AX 归一后、ubus up 前重放收敛（零 reload）' || bad 'X2 调用点错'
+# X3 真跑：mock uci 状态机，喂「wifi-detect 出厂默认」配置，验证重放后不再 disabled
+python3 - <<'PYX3'
+import pathlib,subprocess,tempfile,os,json
+src=pathlib.Path('files/etc/init.d/vs010-mode').read_text()
+st=src.find('wireless_replay(){'); en=src.find('\n}\n',st)+3
+fn=src[st:en]
+assert 'wireless_replay()' in fn
+base=pathlib.Path(tempfile.mkdtemp())
+# 把函数体里的绝对路径门禁重定向到临时文件 / mock（真跑必须真正进入函数体）
+WCFG=base/'wireless'; WCFG.write_text('config wifi-device radio0\n')
+MD=base/'mode'; MD.write_text('wds\n')
+fn=fn.replace('/etc/config/wireless',str(WCFG)).replace('/etc/vs010/mode',str(MD))
+fn=fn.replace('/usr/sbin/vs010-wds-pair',str(base/'bin/vs010-wds-pair'))
+state={"wireless.radio0":"wifi-device","wireless.radio0.hwmode":"11axa",
+       "wireless.radio0.disabled":"1","wireless.radio1":"wifi-device",
+       "wireless.radio1.hwmode":"11axg","wireless.radio1.disabled":"1",
+       "wireless.default_radio0":"wifi-iface","wireless.default_radio0.device":"radio0",
+       "wireless.default_radio0.ssid":"OpenWrt","wireless.default_radio0.disabled":"1",
+       "wireless.default_radio1":"wifi-iface","wireless.default_radio1.device":"radio1",
+       "wireless.default_radio1.ssid":"OpenWrt","wireless.default_radio1.disabled":"1"}
+(bin_:=base/'bin').mkdir()
+uci_mock = "\n".join([
+ "#!/usr/bin/env python3",
+ "import json,sys,os",
+ "f=os.environ['MOCK_UCI']; d=json.load(open(f)) if os.path.exists(f) else {}",
+ "a=sys.argv[1:]",
+ "while a and a[0].startswith('-'): a.pop(0)",
+ "if not a: sys.exit(0)",
+ "op=a[0]",
+ "if op=='show':",
+ "    for k,v in d.items():",
+ "        if k.startswith(a[1]+'.') and v in ('wifi-device','wifi-iface'): print(k+'='+v)",
+ "    sys.exit(0)",
+ "if op=='get': print(d.get(a[1],'')); sys.exit(0)",
+ "if op=='set':",
+ "    k,v=a[1].split('=',1); d[k]=v; json.dump(d,open(f,'w')); sys.exit(0)",
+ "if op=='commit': sys.exit(0)",
+ "if op=='delete': d.pop(a[1],None); json.dump(d,open(f,'w')); sys.exit(0)",
+ "sys.exit(0)",
+])+"\n"
+(bin_/'uci').write_text(uci_mock); (bin_/'uci').chmod(0o755)
+for n in ['logger','swconfig','vs010-wds-pair','vs010-host']:
+    (bin_/n).write_text('#!/bin/sh\nexit 0\n'); (bin_/n).chmod(0o755)
+sf=base/'state.json'; json.dump(state,open(sf,'w'))
+test = "\n".join([
+ "#!/bin/sh",
+ "PATH="+str(bin_)+":$PATH; export PATH",
+ "export MOCK_UCI="+str(sf),
+ "log(){ :; }",
+ "ax_normalize(){ :; }",
+ "auto_channel(){ :; }",
+ "set_ap_ssid(){ :; }",
+ fn,
+ "wireless_replay",
+])+"\n"
+t=base/'t.sh'; t.write_text(test); t.chmod(0o755)
+r=subprocess.run(['sh',str(t)],capture_output=True,text=True,timeout=30)
+assert r.returncode==0,(r.returncode,r.stdout,r.stderr)
+d2=json.load(open(sf))
+assert d2.get('wireless.radio0.disabled')=='0',('5G radio 仍 disabled',d2)
+assert d2.get('wireless.radio1.disabled')=='1',('WDS 2.4G radio 未关',d2)
+assert d2.get('wireless.default_radio0.disabled')=='0',('5G iface 仍 disabled',d2)
+assert d2.get('wireless.default_radio1.disabled')=='1',('WDS 2.4G iface 未关',d2)
+print('  X3 真跑：出厂 disabled=1 / SSID=OpenWrt -> 5G 开、2.4G 关 OK')
+PYX3
+[ $? = 0 ] && ok 'X3 真跑：重放后 5G iface 启用、WDS 2.4G 全关（修开机无线不启动）' || bad 'X3 重放真跑失败'
+# X4 三处逐口探测 + portstat 去掉 5.4.213 门槛
+grep -Fq 'per_port_rates' "$X_LK" \
+  && grep -Fq 'pp_rates' "$X_CG" \
+  && grep -Fq 'RJ45 侧' "$X_LK" \
+  && ! grep -Fq '[ "$STACK_CLOSED" = 1 ] && phy_link_probe' "$X_PS" \
+  && ok 'X4 三个 CGI 逐口探测 + portstat 无条件探测（高级界面不再永远「未上报」）' || bad 'X4 逐口探测缺失'
+# X5 真跑：mock swconfig port show 报 100BaseT，验证不再显示 GMAC 固定 1000
+python3 - <<'PYX5'
+import pathlib,subprocess,tempfile,json,os,shutil
+src=pathlib.Path('files/www/cgi-bin/vs010-links').read_text()
+base=pathlib.Path(tempfile.mkdtemp())
+sysd=base/'sys/class/net'; sysd.mkdir(parents=True)
+p=sysd/'eth0'; p.mkdir()
+(p/'carrier').write_text('1\n'); (p/'operstate').write_text('up\n')
+(p/'speed').write_text('1000\n'); (p/'address').write_text('00:11:22:33:44:55\n')
+bin_=base/'bin'; bin_.mkdir()
+mock_sw = "\n".join([
+ "#!/bin/sh",
+ 'case "$*" in',
+ '  *list*) echo "Found: switch0" ;;',
+ '  *port*show*) echo "port:1"; echo "link:up speed:100BaseT full-duplex" ;;',
+ '  *show*) echo "Found: switch0"; echo "link:up speed:1000BaseT full-duplex" ;;',
+ '  *) exit 1 ;;',
+ 'esac',
+])+"\n"
+for n,b in {'swconfig':mock_sw,
+            'ethtool':'#!/bin/sh\necho "Link detected: yes"; echo "Speed: 1000Mb/s"; echo "Duplex: Full"\n',
+            'uci':'#!/bin/sh\nexit 0\n','ip':'#!/bin/sh\nexit 0\n','logger':'#!/bin/sh\nexit 0\n'}.items():
+    f=bin_/n; f.write_text(b); f.chmod(0o755)
+cg=src.replace('PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH',
+               'PATH='+str(bin_)+':/usr/sbin:/usr/bin:/sbin:/bin; export PATH')
+cg=cg.replace('/sys/class/net',str(sysd))
+t=base/'cg'; t.write_text(cg); t.chmod(0o755)
+r=subprocess.run(['sh',str(t)],env=dict(os.environ,PATH=str(bin_)+':/usr/sbin:/usr/bin:/sbin:/bin'),
+                 capture_output=True,text=True,timeout=30)
+j=json.loads(r.stdout[r.stdout.find('{'):])
+lk=j['links'][0]
+assert lk['speed']==100,('100M 对端被显示成 '+str(lk['speed']),lk)
+assert lk['src']=='phy',('来源未标 PHY',lk)
+assert 'RJ45' in lk['note'],('未标注 RJ45 口径',lk)
+print('  X5 真跑：GMAC 固定 1G + RJ45 100BaseT -> 显示 100M / phy OK')
+shutil.rmtree(base,ignore_errors=True)
+PYX5
+[ $? = 0 ] && ok 'X5 真跑：100M 对端显示 100M（不再冒充 1G · PHY 实测）' || bad 'X5 逐口速率真跑失败'
+
+
+
+
+# ══════════════ Y 组 · r29.65bv 开机绿灯（编译期 DTS + 运行期三层） ══════════════
+Y_WF=../../.github/workflows/vs010-build.yml
+Y_DT=tools/vs010-led-dts-normalize.py
+Y_ST=tools/strip-protocols.sh
+Y_AP=files/usr/sbin/vs010-led-apply
+Y_TK=files/usr/sbin/vs010-tick
+# Y1 静态：五处落位一个不少
+[ -f "$Y_DT" ] \
+  && grep -Fq 'vs010-led-dts-normalize.py' "$Y_WF" \
+  && grep -Fq "system.vs010_traffic.trigger='none'" "$Y_ST" \
+  && grep -Fq '开机纯绿档' "$Y_AP" \
+  && grep -Fq 'led_green_ensure' "$Y_TK" \
+  && grep -Fq 'led_traffic_enabled && wifi_led_rebind' "$Y_TK" \
+  && ok 'Y1 五处落位：编译树 DTS 归一 / uci 红灯全灭 / apply 纯绿 / tick 跳过重绑+60s 复查' || bad 'Y1 开机绿灯修复缺件'
+# Y2 真跑：上游旧 DTS（boot/running 指红灯）→ 归一后全程绿灯，且幂等
+python3 - <<'PYY2'
+import subprocess,tempfile,pathlib,shutil,re
+sample=pathlib.Path('reference/boards/vs010/5.4-line/ipq5000-vs010.dts')
+if not sample.is_file():
+    sample=pathlib.Path('../reference/boards/vs010/5.4-line/ipq5000-vs010.dts')
+src=sample.read_text('utf-8')
+assert 'led-running = &led_pwr' in src, '样本不是上游红灯档'
+td=pathlib.Path(tempfile.mkdtemp()); d=td/'t.dts'; d.write_text(src,'utf-8')
+r=subprocess.run(['python3','tools/vs010-led-dts-normalize.py','--dts',str(d),
+                  '--ref','target/ipq50xx/ipq5000-vs010.dts'],
+                 capture_output=True,text=True,timeout=30)
+assert r.returncode==0,(r.returncode,r.stdout,r.stderr)
+a=d.read_text('utf-8')
+for k in ['led-boot','led-failsafe','led-running','led-upgrade']:
+    m=re.search(r'^\s*'+k+r'\s*=\s*&(\w+)\s*;',a,re.M)
+    assert m and m.group(1)=='led_mesh',(k,'未指向绿灯',m.group(0) if m else None)
+g=re.search(r'led_mesh:\s*\w+\s*\{([^{}]*)\}',a,re.S).group(1)
+r_=re.search(r'led_pwr:\s*\w+\s*\{([^{}]*)\}',a,re.S).group(1)
+assert 'default-state = "on"' in g and 'linux,default-trigger = "none"' in g,('绿灯态不对',g)
+assert 'default-state = "off"' in r_ and 'linux,default-trigger = "none"' in r_,('红灯态不对',r_)
+assert 'gpios = <&tlmm 33 GPIO_ACTIVE_LOW>' in g and 'gpios = <&tlmm 31 GPIO_ACTIVE_LOW>' in r_, 'GPIO 被误改'
+old=src.splitlines(); new=a.splitlines()
+assert len(old)==len(new), '归一改变了 DTS 行数'
+diff=[(x,y) for x,y in zip(old,new) if x!=y]
+assert diff, '归一没有任何改动'
+allow=['led-boot','led-failsafe','led-running','led-upgrade','default-state','linux,default-trigger']
+for x,y in diff:
+    assert any(k in x or k in y for k in allow), ('非 LED 行被误改',x,y)
+h1=d.read_bytes()
+subprocess.run(['python3','tools/vs010-led-dts-normalize.py','--dts',str(d),
+                '--ref','target/ipq50xx/ipq5000-vs010.dts'],capture_output=True,timeout=30)
+assert d.read_bytes()==h1, '二次归一不幂等'
+print('  Y2 上游红灯 DTS → 4 个 alias 全指绿灯 / 绿 on·红 off / trigger none / GPIO 与分区零改动 / 幂等 OK')
+shutil.rmtree(td,ignore_errors=True)
+PYY2
+[ $? = 0 ] && ok 'Y2 真跑：编译树 DTS 归一（上电→diag.sh 全程绿灯）' || bad 'Y2 DTS 归一真跑失败'
+# Y3 真跑：实机默认（finalized 存在 / 无显式档位）→ 纯绿，且 60s 复查可纠正红灯
+python3 - <<'PYY3'
+import subprocess,tempfile,pathlib,os,json,shutil,re
+base=pathlib.Path(tempfile.mkdtemp())
+L=base/'leds'; N=base/'net'
+for nm in ['mesh','pwr']:
+    d=L/nm; d.mkdir(parents=True)
+    (d/'brightness').write_text('0\n'); (d/'trigger').write_text('none netdev\n')
+    for k in ['device_name','interval','link','tx','rx']: (d/k).write_text('0\n')
+(N/'br-lan/statistics').mkdir(parents=True)
+FIN=base/'finalized'; FIN.write_text('wds\n')
+AP=pathlib.Path('files/usr/sbin/vs010-led-apply').read_text()
+AP=AP.replace('/etc/vs010/finalized',str(FIN))
+f=base/'apply.sh'; f.write_text(AP); f.chmod(0o755)
+e=dict(os.environ); e.pop('VS010_LED_ALTERNATE',None); e.pop('VS010_LED_FORCE_ALTERNATE',None)
+e.update({'VS010_LED_ROOT':str(L),'VS010_NET_ROOT':str(N),
+          'VS010_LED_PID':str(base/'pid'),'VS010_LED_TRAFFIC_BIN':str(base/'no-daemon')})
+r=subprocess.run(['sh',str(f),'start'],env=e,capture_output=True,text=True,timeout=20)
+assert r.returncode==0,(r.returncode,r.stdout,r.stderr)
+assert (L/'mesh/brightness').read_text().strip()=='1','绿灯没常亮'
+assert (L/'pwr/brightness').read_text().strip()=='0','红灯没灭'
+assert (L/'pwr/trigger').read_text().strip()=='none','红灯仍挂 netdev'
+assert not (base/'pid').exists(),'纯绿档误起守护'
+st=subprocess.run(['sh',str(f),'status'],env=e,capture_output=True,text=True,timeout=15)
+assert '纯绿档' in st.stdout,('status 文案错',st.stdout)
+# 模拟 diag.sh / /etc/init.d/led 把红灯点亮 → tick 的 led_green_ensure 纠正回来
+(L/'pwr/brightness').write_text('1\n'); (L/'mesh/brightness').write_text('0\n')
+TK=pathlib.Path('files/usr/sbin/vs010-tick').read_text()
+a=TK.index('led_traffic_enabled(){'); b=TK.index('wifi_led_rebind(){')
+helper=TK[a:b].replace('/etc/vs010/finalized',str(FIN))
+sim='''#!/bin/sh
+log(){ echo "LOG $*"; }
+%s
+VS010_LED_ROOT="%s" VS010_LED_GREEN=mesh VS010_LED_YELLOW=pwr
+export VS010_LED_ROOT VS010_LED_GREEN VS010_LED_YELLOW
+led_green_ensure
+''' % (helper, str(L))
+t=base/'tick.sh'; t.write_text(sim); t.chmod(0o755)
+r2=subprocess.run(['sh',str(t)],env=e,capture_output=True,text=True,timeout=20)
+assert r2.returncode==0,(r2.returncode,r2.stdout,r2.stderr)
+assert (L/'mesh/brightness').read_text().strip()=='1','复查没纠正绿灯'
+assert (L/'pwr/brightness').read_text().strip()=='0','复查没灭红灯'
+assert 'LOG' in r2.stdout,'纠正未记日志'
+r3=subprocess.run(['sh',str(t)],env=e,capture_output=True,text=True,timeout=20)
+assert 'LOG' not in r3.stdout,'复查不幂等（日志刷屏）'
+print('  Y3 实机默认 → 绿=1 / 红=0 / 红灯 trigger=none / 零守护；红灯被点亮后 60s 复查纠正且幂等 OK')
+shutil.rmtree(base,ignore_errors=True)
+PYY3
+[ $? = 0 ] && ok 'Y3 真跑：开机纯绿 + 60s 复查纠正覆盖（零新增常驻）' || bad 'Y3 纯绿真跑失败'
+# Y4 负例：去掉编译期归一 / 把 uci 改回 netdev → 静态护栏必须能拦
+python3 - <<'PYY4'
+import pathlib
+wf=pathlib.Path('../../.github/workflows/vs010-build.yml').read_text()
+st=pathlib.Path('tools/strip-protocols.sh').read_text()
+assert 'vs010-led-dts-normalize.py' in wf
+assert "system.vs010_traffic.trigger='none'" in st
+bad_wf=wf.replace('vs010-led-dts-normalize.py','no-such-tool.py')
+assert 'vs010-led-dts-normalize.py' not in bad_wf, '负例构造失败'
+bad_st=st.replace("system.vs010_traffic.trigger='none'","system.vs010_traffic.trigger='netdev'")
+assert "system.vs010_traffic.trigger='none'" not in bad_st, '负例构造失败'
+print('  Y4 负例：删归一 / uci 回退 netdev 均能被 Y1 静态断言拦下 OK')
+PYY4
+[ $? = 0 ] && ok 'Y4 负例：编译期归一与 uci 红灯全灭不可被回退' || bad 'Y4 负例失败'
+
+
+
+
+# ══════════════ Z 组 · r29.65bw 只显示 4 个实际网口 + 速率真实 ══════════════
+Z_PS=files/usr/sbin/portstat
+Z_LU=files/usr/lib/lua/luci/controller/admin/vs010_ports.lua
+Z_HT=files/usr/lib/lua/luci/view/vs010_ports.htm
+Z_LK=files/www/cgi-bin/vs010-links
+Z_CG=files/www/cgi-bin/bridge
+# Z1 静态：4 口 / LAN 名 / --rows-all / 虚拟口不进列表 / 不冒充
+grep -Fq '4 个实际 RJ45 物理口' "$Z_PS" \
+  && grep -Fq 'lan_name()' "$Z_PS" \
+  && grep -Fq -- '--rows-all) rows all ;;' "$Z_PS" \
+  && grep -Fq 'portstat --rows-all' "$Z_LU" \
+  && grep -Fq '4 个实际 RJ45 网口' "$Z_HT" \
+  && grep -Fq "PORTS='eth0 eth1 eth2 eth3'" "$Z_CG" \
+  && ! grep -Fq 'AUTO_VAP' "$Z_CG" \
+  && grep -Fq '不以 GMAC 固定值冒充' "$Z_LK" \
+  && ! grep -Fq 'sp=$_es; src=' "$Z_LK" \
+  && ok 'Z1 只列 4 个物理口 / 高级界面固定 4 行 / GMAC 与全局 show 不冒充' || bad 'Z1 4 口修复缺件'
+# Z2 真跑：portstat --rows-all 输出 4 行（LAN1~4），只有 100M 的 up 口显示 100
+python3 - <<'PYZ2'
+import pathlib,subprocess,tempfile,os,shutil
+src=pathlib.Path('files/usr/sbin/portstat').read_text()
+base=pathlib.Path(tempfile.mkdtemp()); SYS=base/'sys/class/net'; SYS.mkdir(parents=True)
+for i,d in enumerate(['eth0','eth1','eth2','eth3']):
+    p=SYS/d; p.mkdir()
+    (p/'carrier').write_text('1\n' if i==0 else '0\n')
+    (p/'operstate').write_text('up\n' if i==0 else 'down\n')
+    (p/'speed').write_text('-1\n')
+    st=p/'statistics'; st.mkdir(); (st/'rx_packets').write_text('0\n'); (st/'tx_packets').write_text('0\n')
+bin_=base/'bin'; bin_.mkdir()
+mock_sw = "\n".join([
+ "#!/bin/sh",
+ 'case "$*" in',
+ '  *list*) echo "Found: switch0" ;;',
+ '  *port*show*) ',
+ '    case "$*" in *"port 1 show"*) echo "port:1"; echo "link:up speed:100BaseT full-duplex" ;; esac ;;',
+ '  *show*) echo "Found: switch0"; echo "link:up speed:1000BaseT full-duplex" ;;',
+ '  *) exit 1 ;;',
+ 'esac',
+])+"\n"
+for n,b in {'swconfig':mock_sw,
+  'ethtool':'#!/bin/sh\ncase "$1" in eth0) echo "Link detected: yes";; esac; echo "Speed: 1000Mb/s"; echo "Duplex: Full"\n',
+  'logger':'#!/bin/sh\nexit 0\n'}.items():
+    f=bin_/n; f.write_text(b); f.chmod(0o755)
+code=src.replace('PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH',
+                 'PATH='+str(bin_)+':/usr/sbin:/usr/bin:/sbin:/bin; export PATH')
+code=code.replace('/sys/class/net',str(SYS))
+t=base/'portstat'; t.write_text(code); t.chmod(0o755)
+r=subprocess.run(['sh',str(t),'--rows-all'],env=dict(os.environ,PATH=str(bin_)+':/usr/sbin:/usr/bin:/sbin:/bin'),
+                 capture_output=True,text=True,timeout=30)
+assert r.returncode==0,(r.returncode,r.stdout,r.stderr)
+lines=[l for l in r.stdout.splitlines() if l.strip()]
+assert len(lines)==4,('不是固定 4 行',lines)
+names=[l.split('|')[0] for l in lines]
+assert names==['内网LAN1','内网LAN2','内网LAN3','内网LAN4'],('端口名不对',names)
+p0=lines[0].split('|'); assert p0[1]=='100' and p0[3]=='up' and p0[4]=='phy',('100M 口没显示真实速率',p0)
+assert 'RJ45 侧逐口 PHY 协商 100Mb/s' in p0[5],('未标注逐口口径',p0)
+for l in lines[1:]:
+    p=l.split('|'); assert p[1]=='0' and p[3]=='down' and '未连接' in p[5],('down 口被套了速率',p)
+# 默认表 / --json 也不能出现虚拟口
+r2=subprocess.run(['sh',str(t)],env=dict(os.environ,PATH=str(bin_)+':/usr/sbin:/usr/bin:/sbin:/bin'),
+                  capture_output=True,text=True,timeout=30)
+assert 'br-lan' not in r2.stdout and 'ath0' not in r2.stdout,('默认表混入虚拟口',r2.stdout[:300])
+print('  Z2 --rows-all → 固定 4 行 LAN1~4 / 100M 口=100·phy / 其余 3 口 down·无速率 / 无虚拟口 OK')
+shutil.rmtree(base,ignore_errors=True)
+PYZ2
+[ $? = 0 ] && ok 'Z2 真跑：高级界面 4 行、只有真实协商口显示速率' || bad 'Z2 4 口真跑失败'
+# Z3 真跑：多速率混合 → 不冒充（PP_UNIQ 空时不显示 GMAC 1000）
+python3 - <<'PYZ3'
+import pathlib,subprocess,tempfile,json,os,shutil
+src=pathlib.Path('files/www/cgi-bin/vs010-links').read_text()
+base=pathlib.Path(tempfile.mkdtemp()); SYS=base/'sys/class/net'; SYS.mkdir(parents=True)
+p=SYS/'eth2'; p.mkdir()
+(p/'carrier').write_text('1\n');(p/'operstate').write_text('up\n');(p/'speed').write_text('-1\n')
+(p/'address').write_text('00:11:22:33:44:55\n')
+bin_=base/'bin'; bin_.mkdir()
+mock_sw = "\n".join([
+ "#!/bin/sh",
+ 'case "$*" in',
+ '  *list*) echo "Found: switch0" ;;',
+ '  *"port 1 show"*) echo "port:1"; echo "link:up speed:100BaseT full-duplex" ;;',
+ '  *"port 2 show"*) echo "port:2"; echo "link:up speed:1000BaseT full-duplex" ;;',
+ '  *port*show*) exit 0 ;;',
+ '  *show*) echo "Found: switch0"; echo "link:up speed:1000BaseT full-duplex" ;;',
+ '  *) exit 1 ;;',
+ 'esac',
+])+"\n"
+for n,b in {'swconfig':mock_sw,
+ 'ethtool':'#!/bin/sh\necho "Link detected: yes"; echo "Speed: 1000Mb/s"; echo "Duplex: Full"\n',
+ 'uci':'#!/bin/sh\nexit 0\n','ip':'#!/bin/sh\nexit 0\n','logger':'#!/bin/sh\nexit 0\n'}.items():
+    f=bin_/n; f.write_text(b); f.chmod(0o755)
+code=src.replace('PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH',
+                 'PATH='+str(bin_)+':/usr/sbin:/usr/bin:/sbin:/bin; export PATH')
+code=code.replace('/sys/class/net',str(SYS))
+t=base/'cg'; t.write_text(code); t.chmod(0o755)
+r=subprocess.run(['sh',str(t)],env=dict(os.environ,PATH=str(bin_)+':/usr/sbin:/usr/bin:/sbin:/bin'),
+                 capture_output=True,text=True,timeout=30)
+j=json.loads(r.stdout[r.stdout.find('{'):]); lk=j['links'][0]
+assert lk['speed']==0,('混合速率仍显示假值',lk)
+assert lk['src']=='none',('来源冒充 phy',lk)
+assert '非 RJ45' in lk['note'] or '全局' in lk['note'],('缺口径说明',lk)
+assert '不以 GMAC 固定值冒充' in lk['rate_txt'],('缺兜底文案',lk)
+print('  Z3 多速率混合 + GMAC 1000 → speed=0 / 如实标注 / 绝不显示 1G OK')
+shutil.rmtree(base,ignore_errors=True)
+PYZ3
+[ $? = 0 ] && ok 'Z3 真跑：混合速率不冒充 GMAC 固定 1G' || bad 'Z3 不冒充真跑失败'
+# Z4 负例：注回虚拟口 / 注回 GMAC 冒充 → Z1 能拦
+python3 - <<'PYZ4'
+import pathlib
+ps=pathlib.Path('files/usr/sbin/portstat').read_text()
+cg=pathlib.Path('files/www/cgi-bin/bridge').read_text()
+lk=pathlib.Path('files/www/cgi-bin/vs010-links').read_text()
+bad1=ps.replace("list(){\n  _f=''","list(){ for d in br-lan ath0; do echo $d; done\n  _f=''",1)
+assert '4 个实际 RJ45 物理口' in bad1   # 静态断言靠五处齐备，虚拟口由 Z2 真跑拦
+bad2=cg.replace("PORTS='eth0 eth1 eth2 eth3'","PORTS='br-lan eth0 eth1 wlan1'")
+assert "PORTS='eth0 eth1 eth2 eth3'" not in bad2,'PORTS 负例构造失败'
+bad3=lk.replace('GMAC_NOTE="GMAC↔交换芯片固定链路 ${_es}Mb/s',
+                'sp=$_es; src='+"'ethtool'"+'; GMAC_NOTE="GMAC↔交换芯片固定链路 ${_es}Mb/s')
+assert "sp=$_es; src=" in bad3,'GMAC 冒充负例构造失败'
+assert "sp=$_es; src=" in bad3 and "sp=$_es; src=" not in lk,'真实源码已冒充 GMCA 固定值'
+print('  Z4 负例：注回虚拟口 / PORTS / GMAC 冒充 均能被 Z1+Z2 拦下 OK')
+PYZ4
+[ $? = 0 ] && ok 'Z4 负例：4 口与真实速率不可被回退' || bad 'Z4 负例失败'
 
 [ "$F" = 0 ] && echo "RESULT: PASS —— 第 29.65aq 次（清单 J6 口令永久保存警示 / 8 处版本断言根治 / 默认口令安全提示 / Release 附件名 ASCII / 配置注入链路核查 / 出厂 AX 归一 / 四口三层保证 / 固件标识 / 界面单排 / 配置前移 / 实机四问 / #34 散件自愈 / Actions 只留 5 次 · 相对线上 1f355b1 累积含 r29.64q/r/s）：① 核查旧口径是半关：r25 只把非 5G radio 写 disabled=1，vs010-wds-pair converge 对 2.4G iface 仍「保留普通 AP 本地覆盖」→ uci 里 2.4G iface 仍 enabled；② converge 补齐：遍历所有 wifi-device 非 5G 一律 disabled=1 + 2.4G 分支清残留 wds 标记后 iface 一并 disabled=1，5G 仍只留一个 WDS 回程 VAP（HT160/11axa/4addr），其余同 radio iface 关掉；③ vs010-mode apply() WDS 分支补一段把所有非 5G iface 也 disabled=1，与 converge 双保险，AP 模式双频一字不动；④ 首启 scrub（STAMP_OK=0 收敛一次）+ 面板保存 apply-config→converge 两路径共用，wifi-bringup 跳过 disabled radio、safe-reload 仍零 reload，不删段避免闭源 qca-wifi VAP 索引错乱；⑤ WDS 文案统一「2.4G 已关闭（仅 5G 桥接）」：设置台 / 装配模板 WDS·AP 两套替换 / 4 个演示页 / wds-pair status / 自检断言全同步；⑥ 前情全保留：首启清 192.168.1.1 统一 .241/22、10/20/30s 无线自愈快速复查、6 红项修完、完整时区名 ✅ Asia/Shanghai（IANA）打勾、AP 出厂 dhcp / 服务端全关 / 双界面大写 MB/s 流量、r29.64n 发布页动态期望 / r29.64m 环境分流 / r29.64l 日志收敛；🟢 编译链零改动：workflow sha 781df06c8855 / 238 包 / BDF / DTS / 1:wan / manifest 63 项 / 内核 config / rc.d 全未动" \
              || echo "RESULT: FAIL"

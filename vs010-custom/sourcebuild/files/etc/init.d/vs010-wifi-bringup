@@ -130,6 +130,18 @@ start(){
 		sleep 3
 		# ★ r29.65bd：wifi-detect 已落盘，这里再归一一次 AX（修 N / 20MHz）
 		wifi_ax_ensure
+		# ★★ r29.65bu：把 wifi-iface 收敛也放到这个唯一窗口 ★★
+		#   旧版 apply() 在 S99(~9s) 跑，此时 /etc/config/wireless 还没被
+		#   wifi-detect(phy ~16.6s) 生成；且 wifi_single_5g / converge 受
+		#   STAMP_OK + /etc/vs010/finalized 双门禁 → 永远不执行。
+		#   于是出厂 wireless 停在默认值：SSID=OpenWrt / iface disabled=1 /
+		#   radio 未激活，wlan0/wlan1 存在却 DOWN、无 master（用户实机实证）。
+		#   现在等 phy + wifi-detect 落盘后，重放一次纯无线收敛（零 reload）。
+		if [ -x /etc/init.d/vs010-mode ]; then
+		  VS010_DIRECT_CALL=1 sh /etc/init.d/vs010-mode >/dev/null 2>&1 \
+		    || /etc/init.d/vs010-mode wireless_replay >/dev/null 2>&1 || true
+		fi
+		logger -t vs010-wifi-bringup 'r29.65bu phy 后窗口：wifi-iface 收敛已重放（SSID / disabled / 2.4G）' 2>/dev/null || true
 		# 6.18 做法：清 LuCI 菜单缓存，避免登录页在 radio 写入前缓存
 		rm -f /tmp/luci-indexcache.* /tmp/luci-indexcache.*.json 2>/dev/null || true
 		# ★ r29.60 VS010_NO_NET_RELOAD：绝不调用 network 重载。

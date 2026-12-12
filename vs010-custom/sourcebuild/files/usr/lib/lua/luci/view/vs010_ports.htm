@@ -23,7 +23,7 @@
 <% if mode == "wds" then %><a class="vs010Back" href="/bridge/">← 返回网桥状态页</a><% else %><a class="vs010Back" href="/ap/">← 返回 AP 状态页</a><% end %>
 <div class="cbi-section">
   <p class="cbi-section-descr">
-    <%:历史 OEM 5.4.213 闭源栈（本线唯一内核为 5.4.164 开源 ath11k）的 netdev 不上报协商速率（显示 -1 / 10M 不代表真慢）。本页读取交换芯片 PHY 实测值，未上报时如实标注，不写死假速率。%>
+    <%:历史 OEM 5.4.213 闭源栈（本线唯一内核为 5.4.164 开源 ath11k）的 netdev 不上报协商速率（显示 -1 / 10M 不代表真慢）。本页固定显示本机 4 个实际 RJ45 网口（含未连接），不列桥 / 无线虚拟口；速率只采信交换芯片逐口 PHY 协商值，未上报时如实标注，不写死假速率、不以 GMAC 固定链路冒充。%>
   </p>
   <% if #rows == 0 then %>
   <p><em><%:当前未检测到已插网线的网口。%></em></p>

@@ -241,10 +241,15 @@ uci -q set system.vs010_green.default='1'
 uci -q set system.vs010_traffic=led
 uci -q set system.vs010_traffic.name='WIFI/LAN 活动·黄'
 uci -q set system.vs010_traffic.sysfs='pwr'
-uci -q set system.vs010_traffic.trigger='netdev'
+# ★★ r29.65bv：默认【纯绿】——红灯不挂 netdev、不参与闪烁 ★★
+#   旧档 system.vs010_traffic.trigger='netdev' + mode='tx rx' 会让 OpenWrt
+#   /etc/init.d/led 在开机时把 pwr(GPIO31 红) 挂上 br-lan 流量触发，
+#   开机只要有 ARP/广播红/黄灯就亮 → 用户实机「开机不是绿色」。
+#   现在事件段仍登记（LuCI 系统→LED 配置可见），但 trigger=none + default=0，
+#   红灯常灭；要「有流量闪」显式执行：
+#     touch /etc/vs010/led_traffic && /etc/init.d/vs010-led restart
+uci -q set system.vs010_traffic.trigger='none'
 uci -q set system.vs010_traffic.dev='br-lan'
-# ★ r29.65bd：mode 去掉 link —— br-lan/eth0 恒 link up，link=1 会让 pwr(红)
-#   灯【常亮】，实测开机整段红灯。只保留 tx rx：绿灯常亮，红/黄仅在真有流量时闪。
 uci -q set system.vs010_traffic.mode='tx rx'
 uci -q set system.vs010_traffic.default='0'
 uci -q commit system

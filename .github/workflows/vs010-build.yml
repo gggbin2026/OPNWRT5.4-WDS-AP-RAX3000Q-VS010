@@ -529,6 +529,15 @@ jobs:
         echo "[date] 固件内写入编译时间 $BUILD_HUMAN / 批次 $BUILD_STAMP"
         echo "[files] $D/$V 注入 $N 文件（仓库两套界面都在，固件按 variant 只装一套 + 门户首屏）；常驻仅 vs010-tick"
 
+        # ★ r29.65bv · 开机绿灯根因修复：把 LED 归一真正写进【编译树 DTS】。
+        #   此前 r29.63 / r29.65aw 只改了 sourcebuild/target/ 的留档，workflow
+        #   从未复制到 openwrt/target/linux/... → 编译用的仍是上游
+        #   led-boot / led-running = &led_pwr（GPIO31 红灯），diag.sh 从 preinit
+        #   起就点红灯，S99 运行期脚本再修也晚。只归一 LED 相关行，不整份替换。
+        python3 sourcebuild/tools/vs010-led-dts-normalize.py \
+          --dts openwrt/target/linux/ipq50xx/dts/ipq5000-vs010.dts \
+          --ref sourcebuild/target/ipq50xx/ipq5000-vs010.dts
+
           # ★ r29.17：UBNT 做成【独立主题】。LuCI dispatcher 按 mediaurlbase 的
           #   basename 找 view/themes/<name>/header.htm；旧版只放了 CSS overlay，
           #   没有 themes/vs010-ubnt/ 模板 → 后台会找不到 header 直接报错。

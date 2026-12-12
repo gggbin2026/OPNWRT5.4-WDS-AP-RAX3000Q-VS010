@@ -84,7 +84,7 @@ wsd_ifaces(){
 }
 
 SYSFS=/sys/class/net
-PORTS='br-lan eth0 eth1 wlan1'
+PORTS='eth0 eth1 eth2 eth3'
 WDS_IF=auto
 
 # ── r29.41 低内存档：重查询 30s 文件缓存 ───────────────────────────────
@@ -209,6 +209,37 @@ phy_link_probe() {
 #   导致整条 PHY 探测被跳过 → 界面有线口只剩「已连接」没有速率。
 #   改为无条件探测，由「实际读到的真值」决定是否显示，与内核版本解耦。
 phy_link_probe
+pp_init
+
+# ── r29.65bu · 逐口 RJ45 协商速率（修「插 100M 显示 1G」）────────────────
+#   phy_link_probe 取全局 show 的 speed 最大值，混着 CPU/GMAC 口固定 1000BaseT，
+#   再叠加 ethtool 的 GMAC 固定链路 1000Mb/s → 100M 对端也被显示成 1G。
+#   这里逐 port 查 port N show，只采信带 port:N 标记且 link:up 的段；
+#   所有 up 口同速才应用，混合速率如实不覆盖。只读，不写死任何数值。
+pp_rates() {
+    _sw=$(command -v swconfig 2>/dev/null); [ -z "$_sw" ] && _sw=/sbin/swconfig
+    [ -x "$_sw" ] || return 0
+    for _d in $("$_sw" list 2>/dev/null \
+        | sed -n 's/.*Found:[[:space:]]*\([^[:space:],]*\).*/\1/p'); do
+        for _n in 0 1 2 3 4 5 6 7; do
+            _o=$("$_sw" dev "$_d" port "$_n" show 2>/dev/null) || continue
+            printf '%s\n' "$_o" | grep -qE "port:[[:space:]]*$_n([^0-9]|$)" || continue
+            printf '%s\n' "$_o" | grep -qiE 'link:[[:space:]]*up' || continue
+            _s=$(printf '%s\n' "$_o" | grep -oE '[0-9]+BaseT[X]?' | grep -oE '[0-9]+' | head -n 1)
+            [ -n "$_s" ] || _s=$(printf '%s\n' "$_o" \
+                | grep -oE 'speed:[[:space:]]*[0-9]+' | grep -oE '[0-9]+' | head -n 1)
+            case "$_s" in ''|*[!0-9]*) continue ;; esac
+            [ "$_s" -gt 0 ] 2>/dev/null || continue
+            printf '%s\n' "$_s"
+        done
+    done
+}
+PP_UNIQ=''
+pp_init(){
+    _u=$(pp_rates 2>/dev/null | sort -u)
+    [ "$(printf '%s\n' "$_u" | grep -c '[0-9]' 2>/dev/null || echo 0)" = 1 ] \
+      && PP_UNIQ=$(printf '%s\n' "$_u" | grep -oE '[0-9]+' | head -n 1) || PP_UNIQ=''
+}
 
 # 用跨请求缓存算两次刷新间的平均吞吐，不 sleep、不阻塞 CGI
 port_rate() {
@@ -291,11 +322,7 @@ BR_MEMBERS=''
 # ★ 第 46 次实机纠错：配置里写死的 wlan1 在官方 5.4.213 上不存在，
 #   真实 VAP 是 ath0/ath1。这里去掉不存在的 wlan1、自动补上实际 VAP，
 #   否则页面会显示一张「接口未注册」灰卡并漏掉两个无线口。
-case " $PORTS " in *' wlan1 '*) PORTS=$(echo "$PORTS" | sed 's/ wlan1 / /g;s/^ *//;s/ *$//') ;; esac
-AUTO_VAP=$(ls "$SYSFS" 2>/dev/null | grep -E '^(ath|wlan)[0-9]' | sort -u | tr '\n' ' ')
-for v in $AUTO_VAP; do
-  case " $PORTS " in *" $v "*) ;; *) PORTS="$PORTS $v" ;; esac
-done
+# ★ r29.65bw：PORTS 恒定 4 个实际 RJ45 物理口，不再追加 br-lan / wlan* / ath* 虚拟口。
 PORTS=$(echo "$PORTS" | tr ' ' '\n' | grep -v '^$' | awk '!seen[$0]++' | tr '\n' ' ')
 # kinds: bridge / eth / wifi
 port_kind() {
@@ -326,10 +353,16 @@ for n in $PORTS; do
         # r29.65bn：对所有 LINK UP 的有线口生效（不再限定闭源 5.4.213 栈）
         if [ "$link" = up ] && [ "$k" = eth ]; then
             if [ "$speed" = '-' ] || { [ "$speed" -le 10 ] 2>/dev/null && [ "$duplex" = half ]; }; then
-                if [ -n "$PHY_SPEED" ]; then
-                    # 真值来自交换芯片 PHY，不再显示「10M/半双工」也不空着
-                    speed="$PHY_SPEED"; duplex="$PHY_DUPLEX"
-                    speed_note="$PHY_SRC"; speed_src='phy'
+                if [ -n "$PP_UNIQ" ]; then
+                    # ★ r29.65bu：逐口 RJ45 协商值优先于 GMAC 固定值
+                    speed="$PP_UNIQ"; duplex='full'
+                    speed_note="RJ45 侧逐口 PHY 协商 ${PP_UNIQ}Mb/s（swconfig port show，非 GMAC 固定链路）"
+                    speed_src='phy'
+                elif [ -n "$PHY_SPEED" ]; then
+                    # ★ r29.65bw：全局 show 最大值 / ethtool GMAC 固定链路不冒充
+                    #   RJ45 协商速率；读不到逐口真值就如实标注「未上报」。
+                    speed='-'; duplex='未上报'; speed_src='none'
+                    speed_note="仅读到 GMAC↔交换芯片固定链路 ${PHY_SPEED}Mb/s（非 RJ45 对端协商，不显示为网口速率）"
                 else
                     speed_note='NSS 固定链路：驱动不上报协商速率，实际链路正常'
                     speed='-'; duplex='未上报'

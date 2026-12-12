@@ -264,8 +264,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/etc/init.d/vs010-mode",
-      "sha256": "443ebd08a3931d2698e5e52c05c2f853e0f6a3f45860753c34913f374017411a",
-      "bytes": 56905,
+      "sha256": "fad55df6624fcb342e904214e6bff9952489c564147eebd649df0c441a062fa9",
+      "bytes": 60421,
       "group": "settings"
     },
     {
@@ -294,8 +294,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/etc/init.d/vs010-wifi-bringup",
-      "sha256": "1735c978f7dc5b92e39215ff7dbb29c33dccf96936dc18e19717e25a9ad5614b",
-      "bytes": 9281,
+      "sha256": "26227cd97e253e86156e5b0fbfdfd421bd4b6b26e3770be37d79a393c281e78e",
+      "bytes": 10164,
       "group": "settings"
     },
     {
@@ -354,8 +354,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/usr/lib/lua/luci/controller/admin/vs010_ports.lua",
-      "sha256": "daed7154e1b25412c2527c2c13b00dd36e2db1f6f0f7a209485c75cc04b3215e",
-      "bytes": 1207,
+      "sha256": "eab22edf75bfa0f26e834a4ba36b6efb1b0585700e4c80cfcdee66081df61e4c",
+      "bytes": 1307,
       "group": "ui"
     },
     {
@@ -390,8 +390,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_ports.htm",
-      "sha256": "ad226a8c99afd58920a5cd187d0d7eb44a504a7aa4369a3c083147bd1a90853b",
-      "bytes": 2910,
+      "sha256": "2b91871fe99ef02e835b129e93a0ad920f60cc37c4b08c1d61f2857093a78339",
+      "bytes": 3051,
       "group": "ui"
     },
     {
@@ -432,8 +432,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/usr/sbin/portstat",
-      "sha256": "0d6cf72ec621b6100b2f8fb69684700206e1b986e1bcda3d48e0b4fb48c4f2d0",
-      "bytes": 4630,
+      "sha256": "7f6ca9f7b9fb8ca62ebba19a4dce8b60388e8a3b631519cd4451f7835589ed40",
+      "bytes": 7648,
       "group": "settings"
     },
     {
@@ -450,8 +450,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/usr/sbin/vs010-led-apply",
-      "sha256": "430789b97d382964a997619018a8475e0e5295f43c34b2deae4c305788249408",
-      "bytes": 8609,
+      "sha256": "b058092005d026c6940b7e5fe20de860c8ffed8cf2b79bdc7aa3adb504e06fd4",
+      "bytes": 9966,
       "group": "settings"
     },
     {
@@ -492,8 +492,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/usr/sbin/vs010-tick",
-      "sha256": "63c31e40eb570d50138660e4bf7e217b486572d38e2c0c9e726faec9f8f93bf4",
-      "bytes": 16628,
+      "sha256": "7e244920531a39e566d1f4a85f2e13804a68d637d7d2c6c6858e068a0e93e586",
+      "bytes": 17999,
       "group": "settings"
     },
     {
@@ -540,8 +540,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/cgi-bin/bridge",
-      "sha256": "a206308f93f4f23d6c2e30b2bb0c7ca3a7917e8128a43d197f25b162ed59914f",
-      "bytes": 41771,
+      "sha256": "310143dabce0b995986f679c91633ffae8be3f1a05f8b559d008926e1be91412",
+      "bytes": 43780,
       "group": "ui"
     },
     {
@@ -552,8 +552,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/cgi-bin/vs010-links",
-      "sha256": "ce8897db213cc8d10acfe03fa86add61c127d97af81d100cdb9204798319f2cc",
-      "bytes": 9092,
+      "sha256": "dc262d448a6716469982e8ebd54c4039ce5cf402ee8b290a570559488b11099c",
+      "bytes": 11820,
       "group": "ui"
     },
     {
@@ -888,8 +888,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/tools/strip-protocols.sh",
-      "sha256": "0783c6f2109a166ade6852b8717611df3fb14ca2d8d5bc0d10fc5e11296be349",
-      "bytes": 14351,
+      "sha256": "6ce1e4cc4c19cf8453aa877d2e22d769cded9430385eaa17db5890e904de63ab",
+      "bytes": 14706,
       "group": "tools"
     },
     {

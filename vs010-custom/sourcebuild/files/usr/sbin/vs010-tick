@@ -70,6 +70,34 @@ snoop_once(){
 #   指向已消失的接口 → WIFI 传数据灯不闪。这里首轮 + 每 60s 幂等检查并重绑，
 #   🔴 只写 leds sysfs 属性：零 reload / 零 wifi 命令 / 零驱动触碰 / 零新增 fork，
 #   日志只在绑定真变化时才写一条，不刷屏。无线接口全无时静默不动（保持 br-lan）。
+# ★ r29.65bv：默认纯绿时不再把红灯 netdev 重绑到无线 VAP。
+#   只作用于【调用点】，wifi_led_rebind() 函数体一字未动（护栏真跑不变）。
+led_traffic_enabled(){
+  [ -f /etc/vs010/led_traffic ] && return 0
+  [ -f /etc/vs010/led_alternate ] && return 0
+  [ -n "${VS010_LED_ALTERNATE:-}" ] && return 0
+  return 1
+}
+
+# ★ r29.65bv：60s 幂等复查，防 diag.sh / /etc/init.d/led / 用户手改覆盖。
+#   只在亮度偏离时纠正，零日志刷屏；复用已有常驻，零新增进程。
+led_green_ensure(){
+  [ -f /etc/vs010/finalized ] || return 0
+  led_traffic_enabled && return 0
+  G=${VS010_LED_ROOT:-/sys/class/leds}/${VS010_LED_GREEN:-mesh}
+  R=${VS010_LED_ROOT:-/sys/class/leds}/${VS010_LED_YELLOW:-pwr}
+  [ -w "$G/brightness" ] && [ -w "$R/brightness" ] || return 0
+  if [ "$(cat "$G/brightness" 2>/dev/null)" != 1 ] \
+     || [ "$(cat "$R/brightness" 2>/dev/null)" != 0 ]; then
+    printf 'none\n' > "$G/trigger" 2>/dev/null || true
+    printf 'none\n' > "$R/trigger" 2>/dev/null || true
+    printf '1\n' > "$G/brightness" 2>/dev/null || true
+    printf '0\n' > "$R/brightness" 2>/dev/null || true
+    log "[led] 开机绿灯复查：已纠正为绿常亮 / 红灭"
+  fi
+  return 0
+}
+
 wifi_led_rebind(){
   L=${VS010_LED_ROOT:-/sys/class/leds}/${VS010_LED_YELLOW:-pwr}
   N=${VS010_LED_NET:-/sys/class/net}
@@ -284,7 +312,8 @@ dhcp_fallback || true        # ★ r29.64r：无 DHCP 时开机即有 172.10.10.
 wlan_bridge_heal || true     # ★ r29.64r：首启就把已建但未入桥的 VAP 挂回 br-lan
 lan4_check || true            # ★ r29.65g：四口全通首轮兜底（纯二层）
 port_link_heal || true        # ★ r29.65bd：首轮也巡检一次桥成员
-wifi_led_rebind || true       # ★ r29.65am：首轮也重绑一次流量灯（VAP 晚建由 60s 巡检补）
+led_traffic_enabled && wifi_led_rebind || true   # ★ r29.65bv：纯绿默认跳过，显式档才重绑
+led_green_ensure || true      # ★ r29.65bv：首轮兜底一次开机绿灯
 # ★ r29.64s：实机串口 VAP 常在开机 39s 才 Created a NSS virtual interface，
 #   首轮 0s 巡检会扑空；补 10/20/30s 三次快速复查，把自愈空窗从 60s 缩到 10s。
 #   纯二层、幂等、零驱动触碰，不影响后面 60s 主循环与回落节奏。
@@ -296,7 +325,8 @@ while :; do
   dhcp_fallback
   wlan_bridge_heal           # ★ r29.64r：每 60s 幂等巡检，VAP 掉了就挂回桥
   port_link_heal             # ★ r29.65bd：每 60s 幂等巡检桥成员链路（第二口不通兜底）
-  wifi_led_rebind            # ★ r29.65am：VAP 重建后把流量灯重绑到无线（零 reload）
+  led_traffic_enabled && wifi_led_rebind   # ★ r29.65bv：纯绿默认跳过
+  led_green_ensure           # ★ r29.65bv：每 60s 幂等复查开机绿灯
   lan4_check                 # ★ r29.65g：每 60s 幂等巡检 eth0 在桥（已入桥零动作）
   [ $((T % 2))  = 0 ] && { wds_once; snoop_once; }   # 120s（低内存档）
   [ $((T % 5))  = 0 ] && { sync_ntp || true; tx_check; ax_check; }   # 300s（+ 功率 / AX 兜底）

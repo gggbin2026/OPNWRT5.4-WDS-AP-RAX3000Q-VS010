@@ -1,6 +1,14 @@
 #!/bin/sh /etc/rc.common
 # 5.4 融合固件 · 首启业务配置（幂等；只做 uci 增量，绝不重建 radio/iface）
-# 官方 board.d/uci-defaults 生成 network/wireless 之后才跑（START=99）。
+# 官方 board.d/uci-defaults 生成 network/wireless 之后才跑（# ★ r29.65bu：供 vs010-wifi-bringup 在「phy 已注册 / wifi-detect 已落盘」窗口重放。
+#   根因：apply() 跑在 S99(~9s)，而 QSDK wifi-detect 要等 ath11k phy(~16.6s) 才生成
+#   /etc/config/wireless；且 apply() 里 wifi_single_5g / converge 受
+#   STAMP_OK + /etc/vs010/finalized 双重门禁（uci-defaults 已写 finalized）→ 永远不跑。
+#   结果出厂 wireless 停在 wifi-detect 默认值：SSID=OpenWrt / wifi-iface disabled=1
+#   / radio 未激活，wlan0/wlan1 存在却 DOWN、无 master。此 action 绕过 stamp，
+#   只重放无线收敛，不碰网络/密码/DHCP/防火墙，幂等可重复调用。
+EXTRA_COMMANDS="wireless_replay"
+START=99）。
 START=99
 PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
 STAMP=/etc/vs010/applied
@@ -940,5 +948,65 @@ apply(){
   log "就绪 mode=$MODE ip=$(uci -q get network.lan.ipaddr)/$(uci -q get network.lan.netmask) stp=$(uci -q get network.lan.stp) build=$BID"
 }
 
+# ★ r29.65bu · phy 后窗口的无线收敛重放（唯一真源：复用 set_ap_ssid / wds-pair converge）
+#   绝不 reload / down / reconf；只写 uci。由 vs010-wifi-bringup 在 ubus up 之前调用。
+wireless_replay(){
+  [ -f /etc/config/wireless ] || { log 'wireless_replay：wireless 未生成，跳过'; return 0; }
+  M=$(cat /etc/vs010/mode 2>/dev/null || echo wds)
+  case "$M" in ap|wds) ;; *) M=wds ;; esac
+  # 找 5G radio（hwmode 结尾 a/ac/axa），与 apply()/wds-pair 同口径
+  R5=''
+  for x in $(uci show wireless 2>/dev/null \
+             | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+    case "$(uci -q get "wireless.$x.hwmode" 2>/dev/null | tr 'A-Z' 'a-z')" in
+      *axa*|*ac*|*a) R5=$x; break ;;
+    esac
+  done
+  [ -n "$R5" ] || R5=wifi1
+  # radio 开关：WDS 只留 5G；AP 双频全开
+  for x in $(uci show wireless 2>/dev/null \
+             | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+    if [ "$M" = wds ] && [ "$x" != "$R5" ]; then
+      uci -q set "wireless.$x.disabled=1"
+    else
+      uci -q set "wireless.$x.disabled=0"
+    fi
+  done
+  # 归一射频参数（与开机同口径，幂等）
+  ax_normalize
+  auto_channel
+  # iface 收敛：AP 走 set_ap_ssid（含双频独立 SSID / 密码 / 单 VAP）；
+  # WDS 走 wds-pair converge（含 4addr / WDS-Z / 2.4G 全关），失败再兜底开 5G iface。
+  if [ "$M" = ap ]; then
+    set_ap_ssid
+  else
+    if [ -x /usr/sbin/vs010-wds-pair ]; then
+      /usr/sbin/vs010-wds-pair converge >/dev/null 2>&1 \
+        || log 'wireless_replay：converge 未就绪，走 5G iface 兜底'
+    fi
+    # 兜底：5G 上至少留一个 enabled iface，2.4G iface 全关（绝不新建 radio）
+    p=''
+    for sec in $(uci show wireless 2>/dev/null \
+                 | sed -n 's/^wireless\.\([^.=]*\)=wifi-iface$/\1/p'); do
+      dev=$(uci -q get "wireless.$sec.device" 2>/dev/null || echo '')
+      if [ "$dev" = "$R5" ]; then
+        if [ -z "$p" ]; then p=$sec
+          uci -q set "wireless.$sec.disabled=0"
+          uci -q set "wireless.$sec.network=lan"
+          [ -n "$(uci -q get "wireless.$sec.ssid" 2>/dev/null)" ] \
+            || uci -q set "wireless.$sec.ssid=WDS-Z"
+        else uci -q set "wireless.$sec.disabled=1"; fi
+      else uci -q set "wireless.$sec.disabled=1"; fi
+    done
+  fi
+  uci -q commit wireless 2>/dev/null || true
+  log "wireless_replay 完成 mode=$M / 5G=$R5（phy 后窗口 / 零 reload / 零新建 radio）"
+}
+
 start(){ scrub; apply; }
 boot(){ scrub; apply; }
+
+# ★ r29.65bu 双保险：/etc/rc.common 不同版本对 EXTRA_COMMANDS 的支持不一致，
+#   若它不认自定义 action，bringup 用 `sh 本脚本` 直接调也能进同一个函数。
+#   sh 直接执行时 shebang 只是注释、上面全是函数/变量定义，不会触发 start()。
+[ "${VS010_DIRECT_CALL:-0}" = 1 ] && { wireless_replay; exit 0; }

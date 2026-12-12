@@ -24,6 +24,42 @@ if command -v swconfig >/dev/null 2>&1; then
   done
 fi
 
+# ── r29.65bu · RJ45 侧【逐口】协商速率（修「插 100M 显示 1G」）────────────
+#   旧实现取 swconfig dev X show 全局输出里 speed 的最大值，那里面混着
+#   CPU/GMAC 口固定的 1000BaseT；再叠加 ethtool 的 Speed:1000Mb/s（QSDK
+#   GMAC↔交换芯片固定链路，不等于 RJ45 对端协商），于是 100M 对端也显示 1G。
+#   现在逐 port 查 swconfig dev X port N show，只采信明确带 port:N 标记且
+#   link:up 的段；所有 up 口速率一致才应用，混合速率则如实不覆盖。
+#   输出格式：每行 "port号 速率"，供调用方聚合；全程只读。
+per_port_rates(){
+  command -v swconfig >/dev/null 2>&1 || return 0
+  for _d in $(swconfig list 2>/dev/null \
+      | sed -n 's/.*Found:[[:space:]]*\([^[:space:],]*\).*/\1/p'); do
+    for _n in 0 1 2 3 4 5 6 7; do
+      _o=$(swconfig dev "$_d" port "$_n" show 2>/dev/null) || continue
+      # 没有 port:N 标记 → 是全局 show 输出（或 mock），不能当逐口值
+      printf '%s\n' "$_o" | grep -qE "port:[[:space:]]*$_n([^0-9]|\$)" || continue
+      printf '%s\n' "$_o" | grep -qiE 'link:[[:space:]]*up' || continue
+      _s=$(printf '%s\n' "$_o" | grep -oE '[0-9]+BaseT[X]?' | grep -oE '[0-9]+' | head -n 1)
+      [ -n "$_s" ] || _s=$(printf '%s\n' "$_o" \
+          | grep -oE 'speed:[[:space:]]*[0-9]+' | grep -oE '[0-9]+' | head -n 1)
+      case "$_s" in ''|*[!0-9]*) continue ;; esac
+      [ "$_s" -gt 0 ] 2>/dev/null || continue
+      printf '%s %s\n' "$_n" "$_s"
+    done
+  done
+}
+# 聚合：所有 up 口同速 → 返回该值；混合或无 → 返回空（调用方保留原值）
+PP_UNIQ=''
+pp_aggregate(){
+  _all=$(per_port_rates 2>/dev/null | awk '{print $2}' | sort -u)
+  _n=$(printf '%s\n' "$_all" | grep -c '[0-9]' 2>/dev/null || echo 0)
+  case "$_n" in
+    1) PP_UNIQ=$(printf '%s\n' "$_all" | grep -oE '[0-9]+' | head -n 1) ;;
+    *) PP_UNIQ='' ;;
+  esac
+}
+
 # ── r29.65bn · 多源速率探测（不编造，逐级取真值）──────────────────────
 # 5.4.164 开源 ath11k + qca-nss-dp：/sys/class/net/ethX/speed 常报 -1 或缺文件。
 # 旧 CGI 只在 5.4.213 闭源栈才读交换芯片 PHY，5.4.164 上整条探测被跳过
@@ -36,6 +72,7 @@ ethtool_speed(){
     | sed -n 's/.*Speed:[[:space:]]*\([0-9][0-9]*\)Mb\/s.*/\1/p' | head -1
 }
 
+pp_aggregate
 LINKS=''
 for d in eth0 eth1 eth2 eth3 lan1 lan2 lan3 lan4 br-lan; do
   [ -d "/sys/class/net/$d" ] || continue
@@ -60,27 +97,35 @@ for d in eth0 eth1 eth2 eth3 lan1 lan2 lan3 lan4 br-lan; do
   case "$sp" in ''|*[!0-9]*|'-1') sp=0 ;; esac
   du=$(ethtool "$d" 2>/dev/null | sed -n 's/.*Duplex: *//p' | head -1)
   [ -z "$du" ] && du='unknown'
-  src='netdev'; note='netdev ethtool 上报'
+  src='netdev'; note='netdev ethtool 上报'; GMAC_NOTE=''
   # ★ r29.65bn ②：ethtool 的 Speed: 1000Mb/s 是 QSDK 固定 GMAC 链路真值，
   #   /sys 不上报时优先用它，且明确标注来源，不假装是物理口协商值。
   if [ "$sp" -eq 0 ] 2>/dev/null; then
     _es=$(ethtool_speed "$d")
     case "$_es" in ''|*[!0-9]*) ;; *)
+      # ★ r29.65bw：ethtool Speed 是 GMAC↔交换芯片固定链路，不是 RJ45 协商，
+      #   绝不写进 speed（否则 100M 对端被显示成 1G），只作口径说明。
       [ "$_es" -gt 0 ] 2>/dev/null && {
-        sp=$_es; src='ethtool'; note="ethtool $d 上报（Speed: ${_es}Mb/s）"; }
+        src='none'; GMAC_NOTE="GMAC↔交换芯片固定链路 ${_es}Mb/s（非 RJ45 对端协商速率，不显示为网口速率）"; note="$GMAC_NOTE"; }
       ;;
     esac
   fi
   if [ "$d" != br-lan ]; then
     if [ "$sp" -eq 0 ] 2>/dev/null || { [ "$sp" -le 10 ] 2>/dev/null && [ "$du" = half ]; }; then
-      if [ -n "$PHYS" ]; then sp=$PHYS; du=$PHYDUP; src='phy'
-        note="交换芯片 PHY 实测（$PHYDEV / swconfig），非 netdev 上报"
-      else src='none'; note='netdev / ethtool / 交换芯片均未上报；链路正常，以实测吞吐为准'; fi
+      # ★ r29.65bw：全局 swconfig show 的最大值混着 CPU/GMAC 口，不冒充 RJ45 速率
+      if [ -n "$PHYS" ]; then
+        src='none'; note="仅读到交换芯片全局 ${PHYS}Mb/s（含 CPU/GMAC 固定链路，非 RJ45 对端协商，不显示为网口速率）"
+      else src='none'; note="${GMAC_NOTE:-netdev / ethtool / 交换芯片均未上报 RJ45 协商速率；链路正常，以实测吞吐为准}"; fi
     fi
   fi
   [ "$d" = br-lan ] && { du='-'; sp=0; src='bridge'; note='二层桥，速率看成员口'; }
+  # ★ r29.65bu：逐口 RJ45 协商值优先覆盖 GMAC 固定值（修 100M 显示 1G）
+  if [ "$d" != br-lan ] && [ -n "$PP_UNIQ" ]; then
+    sp=$PP_UNIQ; src='phy'; du='full'
+    note="RJ45 侧逐口 PHY 协商 ${PP_UNIQ}Mb/s（swconfig port show，非 GMAC 固定链路）"
+  fi
   # r29.65bn：给前端一个「速率列不空白」的兜底文本（sp=0 时显示，不编造数值）
-  case "$sp" in ''|0|*[!0-9]*) rate_txt='协商速率未上报';;
+  case "$sp" in ''|0|*[!0-9]*) rate_txt='协商速率未上报（不以 GMAC 固定值冒充）';;
     *) rate_txt='' ;; esac
   [ -n "$LINKS" ] && LINKS="$LINKS,"
   LINKS="$LINKS{\"lan\":\"$(jesc "$LAN_NAME")\",\"if\":\"$(jesc "$d")\",\"speed\":$(num "$sp"),\"duplex\":\"$(jesc "$du")\",\"src\":\"$src\",\"note\":\"$(jesc "$note")\",\"rate_txt\":\"$(jesc "$rate_txt")\"}"

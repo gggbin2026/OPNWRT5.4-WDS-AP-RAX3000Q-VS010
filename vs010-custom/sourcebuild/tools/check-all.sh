@@ -31,5 +31,7 @@ python3 tools/verify-log-merge.py      || { echo "🔴 日志合并护栏未过"
 # r29.65cb：verify.sh 有 3 处 `python3 -m py_compile` 做语法真跑，会落 __pycache__；
 # 这些是自检瞬时产物、不属于仓库资产，文档卫生断言前先清掉本地缓存（不动业务文件）。
 find "$R" -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
+# ★ r29.65cd · workflow 续行注释护栏（#33 六个 build exit 127 的根治）
+python3 tools/verify-workflow-continuation.py || { echo "🔴 workflow 续行护栏未过"; exit 1; }
 python3 tools/verify-doc-hygiene.py || { echo "🔴 文档卫生护栏未过"; exit 1; }
 echo "══ 迁移后完整性核验完成：配置 / 界面 / 主题 / 设置 / DTS / ART / BDF / K·L 组 全在 ══"

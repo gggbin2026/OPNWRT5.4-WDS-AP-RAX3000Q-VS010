@@ -693,10 +693,13 @@ jobs:
           --signal-boost 'false'
         # ★ r29.65bj：VS010 信号档由独立脚本接入，不动契约锁定的 apply-official-bdf.py。
         #   该脚本只替换 VS010 两份 BDF；3000Q / 3000D 保持上面 board_bdf 的结果。
+        # ★ r29.65bx 核验修复：fallback 必须是稳定档 false。
+        #   旧值 'oem-vs010-5.4' 是 r29.65bk 实机判负档（Invalid regulatory domain /
+        #   wlan1 不存在 / WDS 无法桥接）；input 缺失或 API 触发时会误落实验档。
+        # ★ r29.65cd：注释必须整段放在命令【之前】。旧写法把它插在 `\` 续行中间，
+        #   shell 把首个注释行吞进 python3 那行，后续 `--profile` 变成独立命令 →
+        #   exit 127（#33 六个 build 全挂在 step 17）。护栏 verify-workflow-continuation.py 硬卡。
         python3 "$GITHUB_WORKSPACE/sourcebuild/tools/apply-vs010-oem54-bdf.py" "$GITHUB_WORKSPACE/openwrt" \
-          # ★ r29.65bx 核验修复：fallback 必须是稳定档 false。
-          #   旧值 'oem-vs010-5.4' 是 r29.65bk 实机判负档（Invalid regulatory domain /
-          #   wlan1 不存在 / WDS 无法桥接）；input 缺失或 API 触发时会误落实验档。
           --profile '${{ github.event.inputs.vs010_signal_bdf || 'false' }}' \
           --boards "$GITHUB_WORKSPACE/vs010-custom/reference/boards" \
           --marker /tmp/vs010-bdf-mode.txt

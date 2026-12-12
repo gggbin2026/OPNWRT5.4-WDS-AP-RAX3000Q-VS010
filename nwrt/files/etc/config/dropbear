@@ -1,6 +1,0 @@
-config dropbear 'main'
-	option enable '1'
-	option Port '22'
-	option PasswordAuth 'on'
-	option RootPasswordAuth 'on'
-	option Interface ''

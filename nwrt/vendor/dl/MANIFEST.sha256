@@ -1,4 +1,0 @@
-# VS010-6.18-R104 · 本仓离线源码包清单（sha256  文件名）
-# 生成：sh nwrt/scripts/ci/make-vendor-dl-manifest.sh
-# 编译期由 nwrt/scripts/ci/stage-vendor-dl.sh 校验后 cp 进 openwrt/dl/
-b55bf7204543c7ba87876e84788239b0e47ad62434c5b0d1169526cde36a9daa  ath11k-legacy-firmware-2024-03-14~795809c7.tar.zst

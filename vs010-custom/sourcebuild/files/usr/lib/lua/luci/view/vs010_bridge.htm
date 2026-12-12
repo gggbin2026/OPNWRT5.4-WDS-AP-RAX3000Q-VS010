@@ -1,0 +1,26 @@
+<%+header%>
+<style>
+.vs010Back{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:999px;
+ background:linear-gradient(90deg,#1677d2,#7a5cf0);color:#fff;text-decoration:none;
+ font-size:13px;font-weight:700;box-shadow:0 2px 8px rgba(20,60,120,.22);margin:2px 8px 10px 0}
+.vs010Back:hover{filter:brightness(1.12)}
+.vs010Back.ghost{background:#eaf1fa;color:#15518f;box-shadow:none}
+  .vs010Nav{display:flex;flex-wrap:wrap;gap:7px;margin:2px 0 12px}
+  .vs010Nav a{display:inline-flex;align-items:center;gap:5px;padding:6px 13px;border-radius:999px;
+   background:#eaf1fa;color:#15518f;text-decoration:none;font-size:12px;font-weight:700;white-space:nowrap}
+  .vs010Nav a:hover{background:#1677d2;color:#fff}
+  .vs010Nav a.ghost{background:#eef7f0;color:#166534}
+</style>
+<div class="vs010Nav">
+  <a href="/ubnt/">◧ UBNT 概览</a>
+  <a href="/bridge/">⇄ 网桥状态</a>
+  <a href="/ap/">≋ AP 状态</a>
+  <a href="/cgi-bin/luci/admin/status/vs010_setup?bare=1">⚙ 常用设置</a>
+  <a href="/cgi-bin/luci/">↗ OpenWrt / LuCI</a>
+  <a class="ghost" href="/cgi-bin/luci/admin/logout">🔑 已登录 · 退出</a>
+</div>
+<a class="vs010Back" href="/bridge/">← 返回网桥状态页（独立界面）</a>网桥状态（WDS 主 / 客户端）</h2>
+<div class="cbi-section-descr">下方为旧版丰富状态页，速率、无线、NTP、对端发现都在这里；10 秒自动刷新。</div>
+<iframe src="/bridge/" title="网桥状态" style="width:100%;min-height:76vh;border:0;background:#fff"></iframe>
+<div class="cbi-section-descr">LuCI 左侧一级菜单「← 返回网桥/AP 状态」也可一键回独立界面；也可单独打开：<a href="/bridge/">/bridge/</a> ｜ <a href="/cgi-bin/luci/admin/status/vs010_console">WDS / Snooping 控制台</a></div>
+<%+footer%>

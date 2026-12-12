@@ -1,0 +1,436 @@
+#!/bin/sh
+# r26：网桥 / AP 界面「常用设置」的唯一后台联动入口。
+# 🔴 只被 LuCI admin 树下的受 sysauth 保护端点调用（vs010_setup.lua），
+#    绝不注册裸 CGI；未登录时 dispatcher 直接 302 到登录页，配置写不进来。
+# 🔴 稳定性红线（STANDARDS.md）：绝不重建 radio / 绝不 wifi down / 绝不重启机器 /
+#    绝不新增常驻进程；配置写 /etc/vs010/user.cfg，开机脚本每次读它，重启不丢。
+# 🔴 WPA-PSK 按 OpenWrt 惯例明文存 UCI（hostapd 驱动需要），加密的是访问入口。
+PATH=${VS010_PATH:-/usr/sbin:/usr/bin:/sbin:/bin}; export PATH
+D=${VS010_DIR:-/etc/vs010}; CFG=$D/user.cfg
+mkdir -p "$D" 2>/dev/null || true
+log(){ logger -t vs010-apply-config "$*" 2>/dev/null || true; }
+jesc(){ printf '%s' "${1:-}" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | tr -d '\n\r\t'; }
+
+cfg_get(){
+  [ -f "$CFG" ] || { printf ''; return; }
+  sed -n "s/^$1=//p" "$CFG" 2>/dev/null | head -n 1
+}
+
+# ★ r29.62 HOST_AUTO：设备名不入库、不手改，只由「工作模式 + WDS 角色」推导。
+#   与 /usr/sbin/vs010-host 完全同口径（后者是运行期写 /proc 与 uci 的唯一真源）。
+auto_host(){
+  m=${1:-$MODE}; r=${2:-$ROLE}
+  case "$m" in
+    # ★ r29.64o：AP 名跟 IP 末段（租约 192.168.1.37 → AP-37；回落 → AP-241）
+    ap) S=$(ip -4 -o addr show br-lan scope global 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | grep -v '^169\\.254\\.' | head -1)
+        [ -z "$S" ] && S=172.10.10.241
+        printf 'AP-%s' "${S##*.}" ;;
+    *)  case "$r" in sta) printf 'WDS-K' ;; *) printf 'WDS-Z' ;; esac ;;
+  esac
+}
+
+# 字段安全校验：中文/空格允许；禁引号/反斜杠/$/反引号/shell 元字符/控制符
+safe(){
+  v=${1:-}
+  case "$v" in
+    *'"'*|*'\'*|*'$'*|*'`'*|*';'*|*'|'*|*'&'*|*'<'*|*'>'*) return 1 ;;
+  esac
+  printf '%s' "$v" | LC_ALL=C grep -q '[[:cntrl:]]' && return 1
+  return 0
+}
+len_ok(){ n=$(printf '%s' "${1:-}" | wc -c); [ "$n" -le "$2" ] 2>/dev/null || return 1; [ "$n" -ge "${3:-0}" ] 2>/dev/null || return 1; return 0; }
+bssid_ok(){ printf '%s' "${1:-}" | grep -qE '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$'; }
+num_ok(){
+  case "${1:-}" in ''|*[!0-9]*) return 1 ;; esac
+  [ "$1" -ge "$2" ] 2>/dev/null && [ "$1" -le "$3" ] 2>/dev/null
+}
+ch24_ok(){ v=${1:-}; [ "$v" = auto ] && return 0; num_ok "$v" 1 14; }
+ch5_ok(){
+  v=${1:-}; [ "$v" = auto ] && return 0
+  case "$v" in 36|40|44|48|52|56|60|64|100|104|108|112|116|120|124|128|132|136|140|144|149|153|157|161|165) return 0 ;; esac
+  return 1
+}
+rssi_ok(){ case "${1:-}" in -[0-9][0-9]|-[0-9][0-9][0-9]) n=${1#-}; num_ok "$n" 30 100; return $? ;; *) return 1 ;; esac; }
+
+MODE=$(cat "$D/mode" 2>/dev/null || cat /etc/firmware_mode 2>/dev/null || echo wds)
+case "$MODE" in ap) MODE=ap ;; *) MODE=wds ;; esac
+ROLE=$(cat "$D/role" 2>/dev/null || echo ap)
+case "$ROLE" in sta) ROLE=sta ;; *) ROLE=ap ;; esac
+
+get_json(){
+  ip=$(uci -q get network.lan.ipaddr 2>/dev/null || echo 172.10.10.241)
+  # ★ r29.64o：AP 自动获取时 uci.ipaddr 只是回落值，界面必须显示真实租约地址
+  RIP=$(ip -4 -o addr show br-lan scope global 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | grep -v '^169\\.254\\.' | head -1)
+  [ -n "$RIP" ] && ip=$RIP
+  printf '{"ok":1,"mode":"%s","role":"%s","ip":"%s",' "$(jesc "$MODE")" "$(jesc "$ROLE")" "$(jesc "$ip")"
+  for k in ap_ssid ap_key ap2_ssid ap2_key ap5_ssid ap5_key \
+           wds_ssid wds_key peer_ssid peer_key peer_bssid \
+           ch5g ch24g htmode ht24 txpower wmm mumimo weak_rssi weak_timeout \
+           mgmt_ip mgmt_mask mgmt_proto hostname stp igmp_snooping ntp_server ntp_interval theme dhcp_enabled dhcp_start dhcp_limit dhcp_leasetime; do
+    # ★ r29.65ax：从未保存过（user.cfg 空）也回显出厂 28 dBm，界面不出现空值 / 20
+    if [ "$k" = txpower ]; then
+      _tx=$(cfg_get txpower); case "$_tx" in ''|0) _tx=28 ;; esac
+      printf '"txpower":"%s",' "$(jesc "$_tx")"; continue
+    fi
+    # ★ r29.61 STP_PERMANENT_OFF：对外只读 0，不暴露可开启值
+    [ "$k" = stp ] && { printf '"stp":"0",'; continue; }
+    # ★ r29.64i IGMP_PERMANENT_OFF：对外只读 0，不暴露可开启值
+    [ "$k" = igmp_snooping ] && { printf '"igmp_snooping":"0",'; continue; }
+    # ★ r29.62 HOST_AUTO：只读返回自动设备名，不读 user.cfg 里的旧值
+    [ "$k" = hostname ] && { printf '"hostname":"%s",' "$(auto_host)"; continue; }
+    printf '"%s":"%s",' "$k" "$(jesc "$(cfg_get "$k")")"
+  done
+  APDEF=AP   # r29.62：AP 模式出厂 SSID = AP
+  printf '"defaults":{"ap_ssid":"%s","ap_key":"AP123456","wds_ssid":"WDS-Z","wds_key":"WDS123456","ch5g":"auto","ch24g":"auto","htmode":"HT160","ht24":"HT40","txpower":"28","wmm":"1","mumimo":"1","weak_rssi":"-70","weak_timeout":"10","mgmt_ip":"%s","mgmt_mask":"255.255.252.0","mgmt_proto":"dhcp","stp":"0","ntp_interval":"300","theme":"ubnt","dhcp_enabled":"0","dhcp_start":"172.10.10.50","dhcp_limit":"200","dhcp_leasetime":"12h"},' "$APDEF" "$(uci -q get network.lan.ipaddr 2>/dev/null || echo 172.10.10.241)"
+  printf '"auth":"luci-admin-sysauth","note":"配置经 LuCI 会话鉴权；WPA 明文存 UCI（驱动需要），重启从 user.cfg 联动重建"}\n'
+}
+
+# ★ r29.65ax · 发射功率【单一应用点】：面板保存后立即写 uci，用户值不回退。
+#   真源 = /etc/vs010/user.cfg 的 txpower；空 / 0 / 非法 → 28 dBm 出厂默认；
+#   auto = 用户显式「恢复驱动默认」→ 删 uci option（QSDK 走 20 dBm），不偷改回 28。
+#   🔴 只 set 既有 wifi-device，绝不重建 radio / 绝不 wifi down / 不新增进程。
+#   🔴 与 vs010-mode / vs010-tick / cgi-bin/bridge 同一套取值口径。
+apply_txpower(){
+  TX=$(cfg_get txpower)
+  case "$TX" in
+    auto) TX=auto ;;
+    ''|0|*[!0-9]*) TX=28 ;;
+    *) [ "$TX" -ge 1 ] && [ "$TX" -le 30 ] || TX=28 ;;
+  esac
+  for x in $(uci show wireless 2>/dev/null \
+            | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+    case "$TX" in auto) uci -q delete "wireless.$x.txpower" ;;
+                 *) uci -q set "wireless.$x.txpower=$TX" ;; esac
+  done
+  uci -q commit wireless 2>/dev/null || true
+  log "发射功率已应用 $TX dBm（user.cfg 为真源；保存即生效，重启 / 重载不回退）"
+}
+
+apply_cfg(){
+  IN=${1:-}
+  [ -s "$IN" ] || { printf '{"ok":0,"msg":"缺字段文件"}\n'; exit 1; }
+  for k in ap_ssid ap_key ap2_ssid ap2_key ap5_ssid ap5_key \
+           wds_ssid wds_key peer_ssid peer_key peer_bssid \
+           ch5g ch24g htmode ht24 txpower wmm mumimo weak_rssi weak_timeout \
+           mgmt_ip mgmt_mask mgmt_proto hostname stp igmp_snooping ntp_server ntp_interval theme dhcp_enabled dhcp_start dhcp_limit dhcp_leasetime role mode; do
+    eval "V_$k=''"
+  done
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in ''|'#'*) continue ;; esac
+    k=${line%%=*}; v=${line#*=}
+    case "$k" in
+      ap_ssid|ap_key|ap2_ssid|ap2_key|ap5_ssid|ap5_key|wds_ssid|wds_key|peer_ssid|peer_key|peer_bssid|\
+      ch5g|ch24g|htmode|ht24|txpower|wmm|mumimo|weak_rssi|weak_timeout|\
+      mgmt_ip|mgmt_mask|mgmt_proto|hostname|stp|igmp_snooping|ntp_server|ntp_interval|theme|dhcp_enabled|dhcp_start|dhcp_limit|dhcp_leasetime|role|mode) ;;
+      *) continue ;;
+    esac
+    safe "$v" || { printf '{"ok":0,"msg":"字段 %s 含非法字符"}\n' "$k"; exit 1; }
+    case "$k" in
+      ap_ssid)    len_ok "$v" 32 0 || { printf '{"ok":0,"msg":"AP SSID 最长 32 字节"}\n'; exit 1; }; V_ap_ssid=$v ;;
+      ap_key)     len_ok "$v" 63 0 || { printf '{"ok":0,"msg":"AP 密码须 8–63 字节"}\n'; exit 1; }
+                  [ -z "$v" ] || [ "$(printf '%s' "$v" | wc -c)" -ge 8 ] || { printf '{"ok":0,"msg":"AP 密码须 8–63 字节"}\n'; exit 1; }; V_ap_key=$v ;;
+      wds_ssid)   len_ok "$v" 32 0 || { printf '{"ok":0,"msg":"WDS 主端 SSID 最长 32 字节"}\n'; exit 1; }; V_wds_ssid=$v ;;
+      wds_key)    len_ok "$v" 63 0 || { printf '{"ok":0,"msg":"WDS 密码须 8–63 字节"}\n'; exit 1; }
+                  [ -z "$v" ] || [ "$(printf '%s' "$v" | wc -c)" -ge 8 ] || { printf '{"ok":0,"msg":"WDS 密码须 8–63 字节"}\n'; exit 1; }; V_wds_key=$v ;;
+      peer_ssid)  len_ok "$v" 32 0 || { printf '{"ok":0,"msg":"桥接目标 SSID 最长 32 字节"}\n'; exit 1; }; V_peer_ssid=$v ;;
+      peer_key)   len_ok "$v" 63 0 || { printf '{"ok":0,"msg":"桥接目标密码须 8–63 字节"}\n'; exit 1; }
+                  [ -z "$v" ] || [ "$(printf '%s' "$v" | wc -c)" -ge 8 ] || { printf '{"ok":0,"msg":"桥接目标密码须 8–63 字节"}\n'; exit 1; }; V_peer_key=$v ;;
+      peer_bssid) [ -z "$v" ] || bssid_ok "$v" || { printf '{"ok":0,"msg":"主端 BSSID 须为 aa:bb:cc:dd:ee:ff"}\n'; exit 1; }; V_peer_bssid=$v ;;
+      ch5g)       [ -z "$v" ] || ch5_ok "$v" || { printf '{"ok":0,"msg":"5G 信道须 auto 或 36/40/…/165"}\n'; exit 1; }; V_ch5g=$v ;;
+      ch24g)      [ -z "$v" ] || ch24_ok "$v" || { printf '{"ok":0,"msg":"2.4G 信道须 auto 或 1–14"}\n'; exit 1; }; V_ch24g=$v ;;
+      weak_rssi)  [ -z "$v" ] || rssi_ok "$v" || { printf '{"ok":0,"msg":"信号剔除值须 -100…‑30 dBm"}\n'; exit 1; }; V_weak_rssi=$v ;;
+      weak_timeout) [ -z "$v" ] || num_ok "$v" 1 60 || { printf '{"ok":0,"msg":"最低连接保持时间须 1–60 秒"}\n'; exit 1; }; V_weak_timeout=$v ;;
+      role)       case "$v" in ''|ap|sta) V_role=$v ;; *) printf '{"ok":0,"msg":"角色只能是 ap/sta"}\n'; exit 1 ;; esac ;;
+      mode)       case "$v" in ''|wds|ap) V_mode=$v ;; *) printf '{"ok":0,"msg":"工作模式只能是 wds/ap"}\n'; exit 1 ;; esac ;;
+      ap2_ssid|ap5_ssid) len_ok "$v" 32 0 || { printf '{"ok":0,"msg":"%s 最长 32 字节"}\n' "$k"; exit 1; }
+                  case "$k" in ap2_ssid) V_ap2_ssid=$v ;; *) V_ap5_ssid=$v ;; esac ;;
+      ap2_key|ap5_key)  len_ok "$v" 63 0 || { printf '{"ok":0,"msg":"%s 须 8–63 字节"}\n' "$k"; exit 1; }
+                  [ -z "$v" ] || [ "$(printf '%s' "$v" | wc -c)" -ge 8 ] || { printf '{"ok":0,"msg":"%s 须 8–63 字节"}\n' "$k"; exit 1; }
+                  case "$k" in ap2_key) V_ap2_key=$v ;; *) V_ap5_key=$v ;; esac ;;
+      # ★ r28：只放行该源码线已验证的 QSDK qcawifi.sh 约定值。HE160/HE80/VHT80
+      #   是 mac80211 标准写法，但本线用 11axa + HT160 表示 HE160；写 HE160 会挂 5G。
+      # ★ r28→r29.11：htmode 只管 5.8G。HT160 是 QSDK qcawifi.sh 的 HE160 别名
+      #   （vs010-wds-pair 同款，已验证）；写 HE160 会让 5G 起不来。默认 HT160=160MHz 满速。
+      htmode)     case "$v" in ''|HT160|HT80|HT40) V_htmode=$v ;; *) printf '{"ok":0,"msg":"5.8G 频宽只支持 HT160/HT80/HT40（QSDK 约定；HE160 请用 HT160，HT20 请用 2.4G 的 ht24 字段）"}\n'; exit 1 ;; esac ;;
+      # ★ r29.11：ht24 只管 2.4G。HT40 = QSDK 的 20/40MHz 共存（20MHz 客户端照样能关联），
+      #   HT20 = 强制仅 20MHz。2.4G 绝不接受 HT160/HT80（写了 radio 起不来）。
+      ht24)       case "$v" in ''|HT40|HT20) V_ht24=$v ;; *) printf '{"ok":0,"msg":"2.4G 频宽只支持 HT40（20/40 共存）/HT20（仅 20MHz），不支持 80/160MHz"}\n'; exit 1 ;; esac ;;
+      txpower)    [ -z "$v" ] || [ "$v" = auto ] || num_ok "$v" 1 30 || { printf '{"ok":0,"msg":"发射功率须 1–30 dBm 或 auto（出厂默认 28 dBm；保存立即生效，重启 / 重载不会被自动改回）"}\n'; exit 1; }; V_txpower=$v ;;
+      wmm|mumimo|stp|igmp_snooping) case "$v" in ''|0|1) ;; *) printf '{"ok":0,"msg":"%s 只能是 0/1"}\n' "$k"; exit 1 ;; esac
+                  # ★ r29.61 STP_PERMANENT_OFF：stp=1 也归一为 0，绝不开生成树
+                  # ★ r29.64i IGMP_PERMANENT_OFF：igmp_snooping=1 也归一为 0
+                  case "$k" in wmm) V_wmm=$v ;; mumimo) V_mumimo=$v ;; igmp_snooping) V_igmp_snooping=0 ;; *) V_stp=0 ;; esac ;;
+      mgmt_proto) case "$v" in ''|dhcp|static) V_mgmt_proto=$v ;; *) printf '{"ok":0,"msg":"IP 获取方式只能是 dhcp/static"}\n'; exit 1 ;; esac ;;
+      mgmt_ip)    [ -z "$v" ] || printf '%s' "$v" | grep -qE '^([0-9]{1,3}\.){3}[0-9]{1,3}$' || { printf '{"ok":0,"msg":"管理 IP 格式不对"}\n'; exit 1; }; V_mgmt_ip=$v ;;
+      mgmt_mask)  [ -z "$v" ] || printf '%s' "$v" | grep -qE '^([0-9]{1,3}\.){3}[0-9]{1,3}$' || { printf '{"ok":0,"msg":"子网掩码格式不对"}\n'; exit 1; }; V_mgmt_mask=$v ;;
+      hostname)   len_ok "$v" 32 0 || { printf '{"ok":0,"msg":"设备名最长 32 字节"}\n'; exit 1; }
+                  case "$v" in *[!A-Za-z0-9_-]*) printf '{"ok":0,"msg":"设备名只允许字母数字-_"}\n'; exit 1 ;; esac; V_hostname=$v ;;
+      ntp_server) len_ok "$v" 128 0 || { printf '{"ok":0,"msg":"NTP 服务器过长"}\n'; exit 1; }; V_ntp_server=$v ;;
+      ntp_interval) [ -z "$v" ] || num_ok "$v" 60 3600 || { printf '{"ok":0,"msg":"NTP 间隔须 60–3600 秒"}\n'; exit 1; }; V_ntp_interval=$v ;;
+      # ★ r29.13：新增 ubnt（LuCI 后台 UBNT 皮）；argon243 在这条源码线里
+      #   Argon 目录本身就是 v2.4.3，映射到同一目录（旧版指向不存在的 argon2 会花屏）
+      theme)      case "$v" in ''|ubnt) V_theme=$v ;; *) printf '{"ok":0,"msg":"主题只能是 ubnt（Argon 包未编入）"}\n'; exit 1 ;; esac ;;
+        dhcp_enabled) case "$v" in ''|0|1) V_dhcp_enabled=$v ;; *) printf '{"ok":0,"msg":"DHCP 开关只能是 0/1"}\n'; exit 1 ;; esac ;;
+        dhcp_start)   [ -z "$v" ] || printf '%s' "$v" | grep -qE '^([0-9]{1,3}\.){3}[0-9]{1,3}$' || { printf '{"ok":0,"msg":"地址池起始 IP 格式不对"}\n'; exit 1; }; V_dhcp_start=$v ;;
+        dhcp_limit)   [ -z "$v" ] || num_ok "$v" 1 253 || { printf '{"ok":0,"msg":"地址池数量须 1–253"}\n'; exit 1; }; V_dhcp_limit=$v ;;
+        dhcp_leasetime) if [ -n "$v" ]; then
+            case "$v" in
+              1m|5m|10m|30m|1h|2h|6h|12h|24h|infinite) ;;
+              *) num_ok "$v" 60 604800 || { printf '{"ok":0,"msg":"租期须 1m…24h 或 60–604800 秒"}\n'; exit 1; } ;;
+            esac; fi; V_dhcp_leasetime=$v ;;
+    esac
+  done < "$IN"
+  rm -f "$IN" 2>/dev/null || true
+  # ★ r29.62 HOST_AUTO：忽略面板传来的 hostname，一律按本次提交的 mode/role 推导。
+  #   V_mode/V_role 为空时沿用开机读到的 MODE/ROLE，切模式 / 切角色都能立刻跟上。
+  AH=$(auto_host "${V_mode:-$MODE}" "${V_role:-$ROLE}")
+  V_hostname=$AH
+
+  # ── ① 原子写持久化配置（开机脚本读它，重启不丢）──
+  T=$CFG.tmp
+  : > "$T" 2>/dev/null || { printf '{"ok":0,"msg":"overlay 不可写，无法保存"}\n'; exit 1; }
+  chmod 600 "$T" 2>/dev/null || true
+  for k in ap_ssid ap_key ap2_ssid ap2_key ap5_ssid ap5_key \
+           wds_ssid wds_key peer_ssid peer_key peer_bssid \
+           ch5g ch24g htmode ht24 txpower wmm mumimo weak_rssi weak_timeout \
+           mgmt_ip mgmt_mask mgmt_proto hostname stp igmp_snooping ntp_server ntp_interval theme dhcp_enabled dhcp_start dhcp_limit dhcp_leasetime; do
+    eval "v=\$V_$k"
+    # ★ r29.61 STP_PERMANENT_OFF：user.cfg 里也恒 0，旧值 / 旧前端传 1 都不落盘
+    [ "$k" = stp ] && v=0
+    # ★ r29.64i IGMP_PERMANENT_OFF：user.cfg 里也恒 0
+    [ "$k" = igmp_snooping ] && v=0
+    # ★ r29.62 HOST_AUTO：user.cfg 里只落自动设备名，杜绝旧值把主机名钉死
+    [ "$k" = hostname ] && v=$AH
+    if [ "$k" = mgmt_proto ]; then
+      # 空值 = 保持原值；从未保存过则按固件模式给出厂默认（AP=dhcp / WDS=static）
+      [ -z "$v" ] && v=$(cfg_get mgmt_proto)
+      [ -z "$v" ] && { [ "$MODE" = ap ] && v=dhcp || v=static; }
+    fi
+    if [ "$k" = mgmt_ip ]; then
+      # ★ r29.27：管理 IP 是唯一允许「显式清空」的字段。
+      #   空 / 出厂 .241 / .242 = 恢复「跟随角色自动」，绝不回读 user.cfg 旧值；
+      #   其它值 = 用户真改过，原样保存（r29.18：改了就归用户，切角色都不动）。
+      case "$v" in ''|172.10.10.241|172.10.10.242) v='' ;; esac
+    else
+      [ -z "$v" ] && v=$(cfg_get "$k")   # 其余字段空值 = 保持原值，避免只改一项时清空
+    fi
+    printf '%s=%s\n' "$k" "$v" >> "$T"
+  done
+  mv -f "$T" "$CFG" 2>/dev/null || { printf '{"ok":0,"msg":"保存失败"}\n'; exit 1; }
+  # 弱信号两份存量脚本读的文件，同步写（不在 user.cfg 里重复存）
+  [ -n "$V_weak_rssi" ]    && printf '%s\n' "$V_weak_rssi"    > "$D/weak.rssi" 2>/dev/null || true
+  [ -n "$V_weak_timeout" ] && printf '%s\n' "$V_weak_timeout" > "$D/weak.timeout" 2>/dev/null || true
+  log "user.cfg 已更新（mode=$MODE role=$ROLE txpower=$(cfg_get txpower) mgmt_ip=$V_mgmt_ip mgmt_mask=$V_mgmt_mask ch5g=$V_ch5g ch24g=$V_ch24g htmode=$V_htmode ht24=$V_ht24 weak=$V_weak_rssi/$V_weak_timeout）"
+
+  MODE_SWITCHED=0
+  # ── ② 工作模式切换：写 overlay 的 mode + 清 stamp + 重跑首启配置（不重启机器）──
+  # ★ r29.64：AP / WDS 已拆成两套固件，不再允许界面切模式。
+  #   旧固件（无 variant 文件）整段跳过，r26 mock 真跑的模式切换仍有效。
+  VAR64=$(cat "$D/variant" 2>/dev/null || echo '')
+  if [ -n "$VAR64" ] && [ -n "$V_mode" ] && [ "$V_mode" != "$VAR64" ]; then
+    printf '{"ok":0,"msg":"本固件已固化为 %s 模式；AP/WDS 请刷对应固件，不再提供切换"}\n' "$VAR64"
+    exit 1
+  fi
+  if [ -n "$V_mode" ] && [ "$V_mode" != "$MODE" ]; then
+    printf '%s\n' "$V_mode" > "$D/mode" 2>/dev/null || { printf '{"ok":0,"msg":"模式文件不可写"}\n'; exit 1; }
+    rm -f "$D/applied" "$D/wds.applied" "$D/wds.pending" 2>/dev/null || true
+    [ -x /etc/init.d/vs010-mode ] && sh /etc/init.d/vs010-mode start >/dev/null 2>&1 || true
+    # ★ r27：菜单按 /etc/vs010/mode 注册，LuCI 会缓存 index → 必须清缓存 + reload uhttpd，
+    #   否则切完模式主题菜单还是旧的那套（页面靠 mode 守卫能对，但菜单不会自动换）。
+    rm -rf /tmp/luci-indexcache /tmp/luci-modulecache \
+           /var/luci-indexcache /var/luci-modulecache 2>/dev/null || true
+    [ -x /etc/init.d/uhttpd ] && /etc/init.d/uhttpd reload >/dev/null 2>&1 || true
+    MODE=$V_mode; MODE_SWITCHED=1
+    log "工作模式切换 → $MODE（scrub+apply 重跑，一次安全重载（仅 netifd 重读））"
+  fi
+
+  ROLE_CHANGED=0
+  # ── ③ 角色切换（复用已验证的 vs010-role：set-role + IP + DHCP 兜底）──
+  if [ "$MODE" = wds ] && [ -n "$V_role" ] && [ "$V_role" != "$ROLE" ]; then
+    case "$V_role" in
+      ap)  /usr/sbin/vs010-role master >/dev/null 2>&1 || true ;;
+      sta) /usr/sbin/vs010-role client >/dev/null 2>&1 || true ;;
+    esac
+    ROLE=$V_role; ROLE_CHANGED=1
+    log "角色切换 → $ROLE（主 .241 / 客 .242）"
+  fi
+
+  # ── ④ 无线联动：只改既有 iface，绝不重建 radio / 绝不 wifi down ──
+  # ★ r29.65ax：功率与 SSID / 信道一样，保存后立刻落 uci（AP / WDS 两条分支共用），
+  #   不再等 5 分钟 tick 或下次开机；用户改成任何 1–30 值都以 user.cfg 为准。
+  apply_txpower
+  if [ "$ROLE_CHANGED" = 1 ] && [ "$MODE" = wds ]; then
+    :   # vs010-role → wds-pair set-role → apply() 已 converge + reload 一次
+  elif [ "$MODE" = wds ]; then
+    # ★ r29.65bb：扫码选用主端后，保存瞬间就跟随一次（ch5g 保持 auto 时）
+    /usr/sbin/vs010-wds-pair follow >/dev/null 2>&1 || true
+    /usr/sbin/vs010-wds-pair converge >/dev/null 2>&1 || true
+    sh /usr/sbin/vs010-wifi-safe-reload.sh apply >/dev/null 2>&1 || true
+  elif [ "$MODE_SWITCHED" = 0 ]; then
+    # AP 模式：按 radio 分组，每个 radio 只留一个 enabled VAP（与 set_ap_ssid 同口径）
+    AS=$(cfg_get ap_ssid); AK=$(cfg_get ap_key)
+    [ -n "$AS" ] || AS=$(cat "$D/ap.ssid" 2>/dev/null || echo AP)
+    [ -n "$AK" ] || AK=AP123456
+    # ★ r29.65bc：独立双频 SSID / 密码在【保存瞬间】也要生效。
+    #   旧版这里把所有 iface 一律写 $AS，与开机 set_ap_ssid 的分频逻辑不一致 →
+    #   用户改 ap2_ssid / ap5_ssid 后 uci 仍广播统一名，直到重启才恢复。
+    A2=$(cfg_get ap2_ssid); A5=$(cfg_get ap5_ssid)
+    K2=$(cfg_get ap2_key);  K5=$(cfg_get ap5_key)
+    W=$(cat "$D/weak.rssi" 2>/dev/null || echo -70)
+    T=$(cat "$D/weak.timeout" 2>/dev/null || echo 10)
+    seen=''
+    for sec in $(uci show wireless 2>/dev/null \
+                 | sed -n 's/^wireless\.\([^.=]*\)=wifi-iface$/\1/p'); do
+      [ -n "$sec" ] || continue
+      dev=$(uci -q get "wireless.$sec.device" 2>/dev/null || echo '')
+      case " $seen " in
+        *" $dev "*) uci -q set "wireless.$sec.disabled=1"; continue ;;
+      esac
+      seen="$seen $dev"
+      # ★ r29.65bc：按 radio hwmode 分流，与 set_ap_ssid 完全同口径
+      #   （5G 结尾 a/ac/axa → ap5_ssid；2.4G → ap2_ssid；留空回落统一值）。
+      _ss=$AS; _kk=$AK
+      case "$(uci -q get "wireless.$dev.hwmode" 2>/dev/null | tr 'A-Z' 'a-z')" in
+        *axa*|*ac*|*a) [ -n "$A5" ] && _ss=$A5; [ -n "$K5" ] && _kk=$K5 ;;
+        *)              [ -n "$A2" ] && _ss=$A2; [ -n "$K2" ] && _kk=$K2 ;;
+      esac
+      uci -q set "wireless.$sec.ssid=$_ss"
+      uci -q set "wireless.$sec.encryption=psk2+ccmp"
+      uci -q set "wireless.$sec.key=$_kk"
+      uci -q set "wireless.$sec.network=lan"
+      uci -q set "wireless.$sec.db_rssi_thr=$W"
+      uci -q set "wireless.$sec.db_timeout=$T"
+      uci -q set "wireless.$sec.disabled=0"
+    done
+    uci -q commit wireless 2>/dev/null || true
+    printf '%s\n' "$AS" > "$D/ap.ssid" 2>/dev/null || true
+    # ★ 信道内联应用（不重跑整个 vs010-mode，避免 rc.common 二次分派）
+    C5=$(cfg_get ch5g); [ -n "$C5" ] || C5=auto
+    C2=$(cfg_get ch24g); [ -n "$C2" ] || C2=auto
+    # ★ r29.11：5.8G 默认 160MHz（HT160）；2.4G 默认 HT40 = 20/40MHz 共存
+    H5=$(cfg_get htmode); [ -n "$H5" ] || H5=HT160
+    H2=$(cfg_get ht24);   [ -n "$H2" ] || H2=HT40
+    for x in $(uci show wireless 2>/dev/null \
+              | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+      hw=$(uci -q get "wireless.$x.hwmode" 2>/dev/null | tr 'A-Z' 'a-z')
+      case "$hw" in
+        *axa*|*ac*|*a) uci -q set "wireless.$x.channel=$C5"
+                          case "$H5" in HT160|HT80|HT40) uci -q set "wireless.$x.htmode=$H5" ;; esac ;;
+        *)              uci -q set "wireless.$x.channel=$C2"
+                          case "$H2" in HT40|HT20) uci -q set "wireless.$x.htmode=$H2" ;; esac ;;
+      esac
+    done
+    uci -q commit wireless 2>/dev/null || true
+    sh /usr/sbin/vs010-wifi-safe-reload.sh apply >/dev/null 2>&1 || true
+    log "AP SSID 联动应用 $AS / 弱信号 $W dBm / $T 秒"
+  fi
+  # ── ⑤ 网络 / 系统 / 主题联动（同一入口，不新增常驻进程）──
+  NET_CHANGED=0
+  MI=$(cfg_get mgmt_ip); MM=$(cfg_get mgmt_mask)
+  # ★ r29.27：出厂值与空值都不算自定义，必须继续跟随角色自动切换
+  case "$MI" in ''|172.10.10.241|172.10.10.242) MI='' ;; esac
+  # ★ r29.18：面板显式保存管理地址 → 同步写 /etc/vs010/ipaddr|netmask。
+  #   vs010-mode 的 apply() 与 vs010-role 都以 user.cfg 为唯一真源，
+  #   这两个文件只供旧脚本/状态页读，避免双源不一致导致切模式被打回默认。
+  [ -n "$MI" ] && printf '%s\n' "$MI" > "$D/ipaddr" 2>/dev/null || true
+  [ -n "$MM" ] && printf '%s\n' "$MM" > "$D/netmask" 2>/dev/null || true
+  MP=$(cfg_get mgmt_proto); [ -z "$MP" ] && { [ "$MODE" = ap ] && MP=dhcp || MP=static; }
+  # ★ r29.64p：AP 切回「手动」必须把 proto 设回 static，否则一直停在 dhcp。
+  if [ "$MODE" = ap ] && [ "$MP" = static ]; then
+    uci -q set network.lan.proto=static; uci -q commit network
+  fi
+  if [ -n "$MI" ] && [ "$MP" != dhcp ] && [ "$MI" != "$(uci -q get network.lan.ipaddr 2>/dev/null)" ]; then
+    uci -q set network.lan.proto=static; uci -q set network.lan.ipaddr="$MI"
+    [ -n "$MM" ] && uci -q set network.lan.netmask="$MM"
+    uci -q commit network; NET_CHANGED=1
+  elif [ -n "$MM" ] && [ "$MM" != "$(uci -q get network.lan.netmask 2>/dev/null)" ]; then
+    uci -q set network.lan.netmask="$MM"; uci -q commit network; NET_CHANGED=1
+  fi
+  # ★ r29.64o：AP 选「自动获取」→ proto=dhcp；只落 UCI，不 reload / 不碰无线。
+  if [ "$MODE" = ap ] && [ "$MP" = dhcp ]; then
+    uci -q set network.lan.proto=dhcp
+    # ★ r29.64p：回落地址恒 172.10.10.241（覆盖之前手动设过的其它地址），
+    #   掩码仍允许用户改（作为回落掩码）；user.cfg 里的手动值保留，切回手动即恢复。
+    uci -q set network.lan.ipaddr=172.10.10.241
+    uci -q delete network.lan.gateway 2>/dev/null || true
+    uci -q delete network.lan.dns 2>/dev/null || true
+    uci -q commit network; NET_CHANGED=1
+    log '[IP] AP 自动获取（DHCP 客户端）；无 DHCP 回落固定 172.10.10.241'
+  fi
+  # ★ r29.61 STP_PERMANENT_OFF：无论面板 / 旧 user.cfg / 手工 uci 传什么，恒 0。
+  uci -q set network.lan.stp=0; uci -q commit network
+  # ★ r29.64i IGMP_PERMANENT_OFF：同款，面板 / user.cfg / 手工 uci 一律压回 0。
+  uci -q set network.lan.igmp_snooping=0; uci -q commit network
+  # ★ r29.62 HOST_AUTO：面板保存后仍写自动名，再让 vs010-host 收口（唯一真源）。
+  HN=$AH
+  uci -q set system.@system[0].hostname="$HN"; uci -q commit system
+  printf '%s\n' "$HN" > /proc/sys/kernel/hostname 2>/dev/null || true
+  printf '%s\n' "$HN" > /etc/hostname 2>/dev/null || true
+  [ -x /usr/sbin/vs010-host ] && /usr/sbin/vs010-host >/dev/null 2>&1 || true
+  log "设备名随模式自动 = $HN（mode=$MODE role=$ROLE，面板不可手改）"
+  NS=$(cfg_get ntp_server); NI=$(cfg_get ntp_interval)
+  if [ -n "$NS" ]; then uci -q delete system.ntp.server 2>/dev/null
+    uci -q add_list "system.ntp.server=$NS"; uci -q commit system; fi
+  [ -n "$NI" ] && { uci -q set ntp-sync.main.interval="$NI"; uci -q commit ntp-sync; } || true
+  TH=$(cfg_get theme)
+  if [ -n "$TH" ]; then
+    # ★ r29.16：面板显式保存过主题 → 留下标记，S18 之后才尊重选择（切 Argon 不被打回）
+    #   🔴 用脚本已有的 $D（= ${VS010_DIR:-/etc/vs010}），绝不硬编码 /etc/vs010：
+    #   自检 mock 靠 VS010_DIR 指到临时目录，硬编码会在只读 /etc 上破坏真跑。
+    : > "$D/theme.chosen" 2>/dev/null || true
+    case "$TH" in
+      *)         B=/luci-static/vs010-ubnt ;;  # ★ r29.17 唯一主题：独立 UBNT
+    esac
+    uci -q set luci.main.mediaurlbase="$B"; uci -q commit luci
+    rm -rf /tmp/luci-indexcache /tmp/luci-modulecache \
+           /var/luci-indexcache /var/luci-modulecache 2>/dev/null || true
+    [ -x /etc/init.d/uhttpd ] && /etc/init.d/uhttpd reload >/dev/null 2>&1 || true
+  fi
+    # ── ⑤-b r29.64p：本机 DHCP 服务端全模式永久关闭 ──
+    #   r29.7 的「AP 可选服务端 / 地址池 / 租期」按用户要求整体移除：
+    #   一个局域网多台 AP 时，任何一台发地址都会和上级 DHCP 冲突。
+    #   user.cfg 里 dhcp_enabled/start/limit/leasetime 仍保留字段兼容旧表单，
+    #   但后端恒 ignore=1、永不 enable dnsmasq；DHCP 客户端（自动获取）不受影响。
+    uci -q get dhcp.lan >/dev/null 2>&1 || uci -q set dhcp.lan=dhcp
+    uci -q set dhcp.lan.ignore='1'
+    uci -q delete dhcp.lan.start 2>/dev/null || true
+    uci -q delete dhcp.lan.limit 2>/dev/null || true
+    uci -q delete dhcp.lan.leasetime 2>/dev/null || true
+    uci -q set dhcp.lan.dhcpv6='off'; uci -q set dhcp.lan.ra='off'; uci -q set dhcp.lan.ndp='off'
+    uci -q commit dhcp 2>/dev/null || true
+    [ -x /etc/init.d/dnsmasq ] && { /etc/init.d/dnsmasq stop >/dev/null 2>&1 || true
+                                    /etc/init.d/dnsmasq disable >/dev/null 2>&1 || true; }
+    [ -x /etc/init.d/odhcpd ] && { /etc/init.d/odhcpd stop >/dev/null 2>&1 || true
+                                   /etc/init.d/odhcpd disable >/dev/null 2>&1 || true; }
+    log '本机 DHCP 服务端全模式永久关闭（AP、WDS 均不发地址）'
+
+  # ★ r29.60 VS010_NO_NET_RELOAD：绝不重载网络（会 flap br-lan、拆掉 NSS VIF）。
+  #   管理地址等改动只落 UCI，下次启动由 netifd 一次性生效。
+  [ "$NET_CHANGED" = 1 ] && log '[net] 配置已落 UCI；本轮不 reload（保护无线虚拟接口）' || true
+
+  # 模式切换时 vs010-mode start 里不含 reload，这里补唯一一次
+  [ "$MODE_SWITCHED" = 1 ] && sh /usr/sbin/vs010-wifi-safe-reload.sh apply >/dev/null 2>&1 || true
+
+  ip=$(uci -q get network.lan.ipaddr 2>/dev/null || echo 172.10.10.241)
+  msg='已保存并联动写入后台：user.cfg + wireless + network/system/luci + dhcp，开机脚本重读，重启不丢失'
+  # r29.41：把守卫结论带回页面，用户能看见「为什么改了没立刻生效」
+  GUARD_OUT=$(sh /usr/sbin/vs010-wifi-safe-reload.sh probe 2>/dev/null || true)
+  case "$GUARD_OUT" in SKIP:*) msg="$msg　🛡 射频未就绪，已跳过安全重载（${GUARD_OUT#SKIP:}）；配置已保存，修好 BDF 后重启一次生效" ;; esac
+  [ "$MODE_SWITCHED" = 1 ] && msg="$msg　🔴 已切到 $MODE 模式：菜单缓存已清、uhttpd 已 reload，2 秒后自动打开对应界面"
+  [ "$NET_CHANGED" = 1 ] && msg="$msg　🔴 管理地址已改并写入配置；为避免拆掉无线虚拟接口，本轮不重载，下次启动生效"
+  if [ "$ROLE_CHANGED" = 1 ]; then
+    if [ -n "$MI" ]; then
+      msg="$msg　🔒 自定义管理地址 $ip 保持不变（未跟随角色）"
+    else
+      msg="$msg　🔴 管理地址已随角色自动切到 $ip，3 秒后网络重载，请改用新地址重新打开"
+    fi
+  fi
+  printf '{"ok":1,"msg":"%s","mode":"%s","role":"%s","ip":"%s","reload":1}\n' \
+    "$(jesc "$msg")" "$(jesc "$MODE")" "$(jesc "$ROLE")" "$(jesc "$ip")"
+}
+
+case "${1:-get}" in
+  get)      get_json ;;
+  apply)    apply_cfg "${2:-}" ;;
+  *)        printf '{"ok":0,"msg":"用法: vs010-apply-config get | apply <字段文件>"}\n'; exit 1 ;;
+esac

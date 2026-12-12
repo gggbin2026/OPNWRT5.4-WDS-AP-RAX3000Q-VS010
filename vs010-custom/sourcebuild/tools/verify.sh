@@ -3449,6 +3449,36 @@ for n in legacy:
 v=pathlib.Path('tools/verify.sh').read_text()
 assert "../docs/archive/编译失败核验-46158686724.md" in v, 'verify 仍引用未归档路径'
 assert 'r29.31' in (R/'CHANGELOG.md').read_text() and '三十六、' in (R/'STANDARDS.md').read_text(), '规范文档未同步'
+# ★ r29.65by · 修复护栏真空区：此前自愈只覆盖 vs010-custom/*.md（R='..'），
+#   仓库根目录 27 份 md 里堆了 11 份版本专项报告，护栏一条都管不到。
+#   11 份已合并归档到 vs010-custom/docs/archive/r29.65at-bx/（原文逐字节），
+#   索引在唯一汇总入口；这里补根目录白名单 + 同口径自愈，杜绝再堆散件。
+ROOT=pathlib.Path('../..')   # cwd=sourcebuild → 仓库根
+root_keep={'README.md','README-VS010.md','README_EN.md','README.wds-ap.md',
+  'UPSTREAM-SYNC.md','VS010-定制总日志.md','VS010-迁移说明.md','增量包说明.md',
+  'VS010-5.4-r29.65aw-串口日志判读.md','VS010-5.4-r29.65aw-信号回归根因与修复.md',
+  'VS010-5.4-r29.65aw-配置设置界面清单.md','VS010-5.4-r29.65ax-发射功率28dBm与不回退.md',
+  'VS010-5.4-r29.65ax-配置设置界面清单.md','VS010-5.4-r29.65bc-上传核查与SSID保存对账单.md',
+  'VS010-54-需求配置界面基准清单.md','VS010-6.18-R104-需求配置界面基准清单.md'}
+root_docs=sorted(x.name for x in ROOT.glob('*.md'))
+root_scatter=[n for n in root_docs if n not in root_keep and re.search(r'(核验|报告|说明|日志|清单|对账单|判读)',n)]
+if root_scatter:
+    dest=pathlib.Path('/tmp/vs010-scatter'); dest.mkdir(parents=True,exist_ok=True)
+    for n in root_scatter:
+        q=ROOT/n
+        if q.is_file():
+            tgt=dest/n
+            if tgt.exists(): tgt.unlink()
+            shutil.move(str(q),str(tgt))
+    print('  NOTE 自动清理 %d 份根目录散件到 /tmp/vs010-scatter：%s' % (len(root_scatter), ', '.join(root_scatter)))
+left_root=[n for n in sorted(x.name for x in ROOT.glob('*.md')) if n not in root_keep]
+assert not left_root, '根目录又堆散件：'+', '.join(left_root)
+assert len(root_docs)<=len(root_keep), '根目录 md 超白名单上限'
+by=R/'VS010-5.4-修复日志.md'
+assert 'r29.65by · 根目录专项报告合并索引' in by.read_text(), '唯一汇总入口缺 r29.65by 合并索引'
+arc2=R/'docs/archive/r29.65at-bx'
+assert arc2.is_dir() and len(list(arc2.glob('*.md')))==11, 'r29.65by 归档不完整（应 11 份原文）'
+print('  r29.65by：根目录白名单 16 份 / 归档 11 份 / 合并索引在位 / 防膨胀护栏补齐 OK')
 print('  日志：12 份原文归档 + 唯一汇总入口 + 顶层散落 ≤1 + 引用同步 OK')
 PYR31
 [ $? = 0 ] && ok 'r29.31 vendor 化 / 日志合并 / 防膨胀护栏齐备' || bad 'r29.31 静态缺项'

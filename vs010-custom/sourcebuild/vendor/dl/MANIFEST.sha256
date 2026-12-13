@@ -1,5 +1,0 @@
-# sourcebuild/vendor/dl/ 离线槽校验（r29.37）
-# 格式：sha256  文件名
-a21d845ee16922e768bea041dd6264b95ee35c92f7a1bf5b0e3e8f44f362fbd9  backports-20210222-5.4-qsdk-11.5.0.5.tar.xz
-# 来源：用户放入 3000Q-VS010-固件/ 的同名包，按「备份目录只读、不参与装配」原则复制到本槽。
-# 线上文件 6,859,276 B；完整 xz -t + tar -tJf 通过，2813 条目，顶层 backports-20210222-5.4-qsdk-11.5.0.5/。

@@ -56,10 +56,12 @@ def bad_of(wf_text, asset, dasset, tool_text, dtool_text):
         ck("default: '" in seg, key + ' 无默认值（用户得手动选）')
         for opt in opts: ck("'" + opt + "'" in seg or opt in seg, key + ' 缺档位 ' + opt)
 
-    # ② 三路调用 fallback 全稳定
-    for key in ['vs010_signal_bdf', 'vs010_candidate_bdf', 'mr3000d_signal_bdf']:
+    # ② 判负档 fallback 稳定；VS010 默认固定为出厂 MTD19 板数据档（r29.65cm）
+    for key in ['vs010_signal_bdf', 'mr3000d_signal_bdf']:
         ck("github.event.inputs." + key + " || 'false'" in wf_text, key + ' 调用 fallback 非稳定档')
-    ck(wf_text.count("|| 'false'") >= 3, '稳定 fallback 数量不足')
+    ck("github.event.inputs.vs010_candidate_bdf || 'mtd19-clamp'" in wf_text,
+       'VS010 默认档不是 mtd19-clamp（出厂 MTD19 板数据档）')
+    ck(wf_text.count("|| 'false'") >= 2, '稳定 fallback 数量不足')
     ck("default: 'per-board-5.4'" not in wf_text and "default: 'oem-vs010-5.4'" not in wf_text,
        '实机判负档被设成默认')
     ck("options: ['false', 'oem-vs010-5.4'" not in wf_text, '判负档 options 回灌')
@@ -130,8 +132,10 @@ def negative():
         for p in DASSET.iterdir():
             if p.is_file(): shutil.copyfile(p, DA / p.name)
         cases = [
-            ('VS010 fallback 漂到实验档', wf.replace("github.event.inputs.vs010_candidate_bdf || 'false'",
-                                                  "github.event.inputs.vs010_candidate_bdf || 'mtd19-clamp'")),
+            ('VS010 默认档漂回 false', wf.replace("github.event.inputs.vs010_candidate_bdf || 'mtd19-clamp'",
+                                              "github.event.inputs.vs010_candidate_bdf || 'false'")),
+            ('VS010 默认档漂到判负档', wf.replace("github.event.inputs.vs010_candidate_bdf || 'mtd19-clamp'",
+                                              "github.event.inputs.vs010_candidate_bdf || 'oem-vs010-5.4'")),
             ('3000D fallback 漂到实验档', wf.replace("github.event.inputs.mr3000d_signal_bdf || 'false'",
                                                    "github.event.inputs.mr3000d_signal_bdf || 'native-5.4'")),
             ('判负档输入回到表单', wf.replace('      board_bdf:',
@@ -173,6 +177,15 @@ def negative():
                         r.returncode == 0 and (T / 'marker').read_text() == 'stable\n' and
                         not list((T / 'openwrt/package/firmware/ipq-wifi').iterdir())))
     with tempfile.TemporaryDirectory() as td:
+        T = pathlib.Path(td); fw = T / 'openwrt/package/firmware/ipq-wifi'; fw.mkdir(parents=True)
+        r = subprocess.run([sys.executable, str(TOOL), str(T / 'openwrt'),
+                            '--profile', 'mtd19-clamp', '--boards', str(ASSET),
+                            '--marker', str(T / 'marker')], capture_output=True, text=True)
+        out.append(('VS010 mtd19-clamp 落位真跑',
+                    r.returncode == 0 and (T / 'marker').read_text() == 'candidate-mtd19-clamp\n' and
+                    (fw / 'board-cucc_vs010.ipq5018').read_bytes() == (ASSET / 'board-cucc_vs010.ipq5018.mtd19-clamp').read_bytes() and
+                    (fw / 'board-cucc_vs010.qcn6122').read_bytes() == (ASSET / 'board-cucc_vs010.qcn6122.mtd19-clamp').read_bytes()))
+    with tempfile.TemporaryDirectory() as td:
         T = pathlib.Path(td); (T / 'openwrt/package/firmware/ipq-wifi').mkdir(parents=True)
         r = subprocess.run([sys.executable, str(DTOOL), str(T / 'openwrt'),
                             '--profile', 'native-5.4', '--boards', str(DASSET),
@@ -193,7 +206,7 @@ def main():
             if not ok: bad.append('护栏用例未通过：' + name)
             word = '通过 ✅' if any(k in name for k in ('放行', '真跑', '预检')) else '已拦 ✅'
             print('  用例 %-30s → %s' % (name, word if ok else '未通过 🔴'))
-        print('  表单 3 项 / 三路稳定 fallback / step17 顺序+容错 / 8+2 档 sha 全绿')
+        print('  表单 3 项 / 出厂 MTD19 默认档 / step17 顺序+容错 / 8+2 档 sha 全绿')
     sys.exit(1 if bad else 0)
 
 

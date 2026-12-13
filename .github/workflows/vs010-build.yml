@@ -720,16 +720,19 @@ jobs:
         # ★ r29.65cj：候选档 A/B 接入（r29.65ch 重新研究的 8 份整份自洽档）。
         #   注释整段放在命令之前，续行符后不插注释，防 #33 的 exit 127 回潮。
         #   false 零动作；选档时只替换 VS010 两份 BDF，marker 写 candidate-<档>。
-        # ★ r29.65cm：默认档固定为 mtd19-clamp —— VS010 出厂 mtd19 wifi_fw 卷里的
-        #   本机板级数据（2.7 容器头不动、@493 钳回 5/3、0xa 重算），全默认即生效。
-        #   回退：把本行 fallback 改回 'false' 重编，产物立刻回到 5.4 已验证共用档。
+        # ★ r29.65cp：出厂 MTD19 档实机判负，默认档回退为稳定档 false。
+        #   #41 实机：qmi caldata downloaded 后 0.135s，Q6 抛 phyrf_bdf.c:6245
+        #   Assertion axis_value == ANTENNACHAIN_AXIS_Z failed（wlan_platform/wlan1），
+        #   触发 SSR → ath11k core.c:1313 BUG_ON → Kernel panic → 自动重启循环。
+        #   根因是 MTD19 body 的 0K 天线链轴结构区与 16K 大片结构，不是 @493 单字节。
+        #   全默认即 5.4 已验证共用档（不重启）；8 份候选档仅作取证保留。
         # ★ r29.65cl：候选档脚本/资产若未落位，打 warning 跳过，绝不 exit 2 毁整轮编译。
         #   护栏 verify-candidate-bdf.py 仍逐份锁定 8 档 sha，资产完整性由自检保证。
         CAND="$GITHUB_WORKSPACE/sourcebuild/tools/apply-candidate-bdf.py"
         CAND_BR="$GITHUB_WORKSPACE/vs010-custom/reference/boards/vs010/candidates-r29.65ch"
         if [ -f "$CAND" ] && [ -d "$CAND_BR" ]; then
           python3 "$CAND" "$GITHUB_WORKSPACE/openwrt" \
-            --profile '${{ github.event.inputs.vs010_candidate_bdf || 'mtd19-clamp' }}' \
+            --profile '${{ github.event.inputs.vs010_candidate_bdf || 'false' }}' \
             --boards "$CAND_BR" \
             --marker /tmp/vs010-bdf-mode.txt
         else

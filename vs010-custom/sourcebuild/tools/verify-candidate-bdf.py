@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-r29.65cj / r29.65ck / r29.65cl · 信号候选档接入护栏（只读 / 不联网 / 不改文件；check-all.sh 挂载）
+r29.65cj / r29.65ck / r29.65cl / r29.65cp · 信号候选档接入护栏（只读 / 不联网 / 不改文件；check-all.sh 挂载）
 
 r29.65cj：r29.65ch 重新研究出的 8 份整份 100% 自洽 VS010 板级 BDF 做成编译期可选档。
 r29.65ck：补齐 MR3000D-CI 单独档（不共用 3000Q 文件修无线），2 份 3000D 本机 ART 功率表档。
@@ -16,6 +16,10 @@ r29.65cl：修 Actions #36（6 build 全在 step17 exit 2，根因 = 13 个候�
   ④ 续行符后不跟注释（与 verify-workflow-continuation.py 同口径，防 #33 exit 127）
   ⑤ 两路脚本存在且 false 档零动作（mock 真跑）；8+2 份候选档 sha 与 MANIFEST 逐份一致
   ⑥ 负例真跑：fallback 漂移 / 输入回灌表单 / 删容错 / 路径指错 / sha 被改 / 合法态放行
+
+r29.65cp：#41 实机判负回退。出厂 MTD19 整份替身档让 2022 Q6 抛 phyrf_bdf.c:6245
+          天线链轴断言 → SSR → kernel panic → 自动重启；默认档改回 false（三路全稳定），
+          并加「默认档不得是任何整份替身档」断言，防止再漂回判负档。
 """
 import hashlib, json, pathlib, re, shutil, struct, subprocess, sys, tempfile
 
@@ -56,12 +60,13 @@ def bad_of(wf_text, asset, dasset, tool_text, dtool_text):
         ck("default: '" in seg, key + ' 无默认值（用户得手动选）')
         for opt in opts: ck("'" + opt + "'" in seg or opt in seg, key + ' 缺档位 ' + opt)
 
-    # ② 判负档 fallback 稳定；VS010 默认固定为出厂 MTD19 板数据档（r29.65cm）
-    for key in ['vs010_signal_bdf', 'mr3000d_signal_bdf']:
+    # ② 三路调用 fallback 全稳定（r29.65cp：出厂 MTD19 档实机判负，默认档回退）
+    for key in ['vs010_signal_bdf', 'vs010_candidate_bdf', 'mr3000d_signal_bdf']:
         ck("github.event.inputs." + key + " || 'false'" in wf_text, key + ' 调用 fallback 非稳定档')
-    ck("github.event.inputs.vs010_candidate_bdf || 'mtd19-clamp'" in wf_text,
-       'VS010 默认档不是 mtd19-clamp（出厂 MTD19 板数据档）')
-    ck(wf_text.count("|| 'false'") >= 2, '稳定 fallback 数量不足')
+    ck(wf_text.count("|| 'false'") >= 3, '稳定 fallback 数量不足')
+    ck("github.event.inputs.vs010_candidate_bdf || 'mtd19-clamp'" not in wf_text and
+       "github.event.inputs.vs010_candidate_bdf || 'rootfs-clamp'" not in wf_text,
+       '默认档又被设成整份替身档（#41 phyrf_bdf.c:6245 实机判负）')
     ck("default: 'per-board-5.4'" not in wf_text and "default: 'oem-vs010-5.4'" not in wf_text,
        '实机判负档被设成默认')
     ck("options: ['false', 'oem-vs010-5.4'" not in wf_text, '判负档 options 回灌')
@@ -132,10 +137,10 @@ def negative():
         for p in DASSET.iterdir():
             if p.is_file(): shutil.copyfile(p, DA / p.name)
         cases = [
-            ('VS010 默认档漂回 false', wf.replace("github.event.inputs.vs010_candidate_bdf || 'mtd19-clamp'",
-                                              "github.event.inputs.vs010_candidate_bdf || 'false'")),
-            ('VS010 默认档漂到判负档', wf.replace("github.event.inputs.vs010_candidate_bdf || 'mtd19-clamp'",
-                                              "github.event.inputs.vs010_candidate_bdf || 'oem-vs010-5.4'")),
+            ('VS010 默认档漂到 MTD19 判负档', wf.replace("github.event.inputs.vs010_candidate_bdf || 'false'",
+                                                    "github.event.inputs.vs010_candidate_bdf || 'mtd19-clamp'")),
+            ('VS010 默认档漂到 rootfs 判负档', wf.replace("github.event.inputs.vs010_candidate_bdf || 'false'",
+                                                     "github.event.inputs.vs010_candidate_bdf || 'rootfs-clamp'")),
             ('3000D fallback 漂到实验档', wf.replace("github.event.inputs.mr3000d_signal_bdf || 'false'",
                                                    "github.event.inputs.mr3000d_signal_bdf || 'native-5.4'")),
             ('判负档输入回到表单', wf.replace('      board_bdf:',
@@ -181,7 +186,7 @@ def negative():
         r = subprocess.run([sys.executable, str(TOOL), str(T / 'openwrt'),
                             '--profile', 'mtd19-clamp', '--boards', str(ASSET),
                             '--marker', str(T / 'marker')], capture_output=True, text=True)
-        out.append(('VS010 mtd19-clamp 落位真跑',
+        out.append(('VS010 mtd19-clamp 落位真跑（仅取证，非默认）',
                     r.returncode == 0 and (T / 'marker').read_text() == 'candidate-mtd19-clamp\n' and
                     (fw / 'board-cucc_vs010.ipq5018').read_bytes() == (ASSET / 'board-cucc_vs010.ipq5018.mtd19-clamp').read_bytes() and
                     (fw / 'board-cucc_vs010.qcn6122').read_bytes() == (ASSET / 'board-cucc_vs010.qcn6122.mtd19-clamp').read_bytes()))
@@ -206,7 +211,7 @@ def main():
             if not ok: bad.append('护栏用例未通过：' + name)
             word = '通过 ✅' if any(k in name for k in ('放行', '真跑', '预检')) else '已拦 ✅'
             print('  用例 %-30s → %s' % (name, word if ok else '未通过 🔴'))
-        print('  表单 3 项 / 出厂 MTD19 默认档 / step17 顺序+容错 / 8+2 档 sha 全绿')
+        print('  表单 3 项 / 三路稳定 fallback（#41 判负回退）/ step17 顺序+容错 / 8+2 档 sha 全绿')
     sys.exit(1 if bad else 0)
 
 

@@ -35,5 +35,7 @@ find "$R" -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
 # ★ r29.65ce · 实机五症回归护栏（TTL / 界面 / 网口 / LED 模板 / 无线收敛）
 python3 tools/verify-r29.65ce.py || { echo "🔴 r29.65ce 实机修复回潮"; exit 1; }
 python3 tools/verify-workflow-continuation.py || { echo "🔴 workflow 续行护栏未过"; exit 1; }
+# ★ r29.65cp · 候选档接入护栏（默认档三路稳定 / 禁止整份替身档回灌 / 8+2 档 sha）
+python3 tools/verify-candidate-bdf.py || { echo "🔴 候选档接入护栏未过"; exit 1; }
 python3 tools/verify-doc-hygiene.py || { echo "🔴 文档卫生护栏未过"; exit 1; }
 echo "══ 迁移后完整性核验完成：配置 / 界面 / 主题 / 设置 / DTS / ART / BDF / K·L 组 全在 ══"

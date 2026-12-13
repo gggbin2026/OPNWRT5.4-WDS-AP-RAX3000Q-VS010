@@ -51,6 +51,18 @@ on:
         default: 'false'
         type: choice
         options: ['false', 'oem-vs010-5.4', 'oem-vs010-5.4-full']
+      vs010_candidate_bdf:
+        description: 'r29.65cj 候选档 A/B（默认 false = 产物逐字节不变）。整份 100% 自洽 VS010 板级数据，仅替换 VS010 两份 BDF；选档后 vs010_signal_bdf 保持 false。一次一档、TTL 在手、异常立刻回 false 重编'
+        required: false
+        default: 'false'
+        type: choice
+        options: ['false', 'mtd19-clamp', 'mtd19-native', 'rootfs-clamp', 'rootfs-native']
+      mr3000d_signal_bdf:
+        description: '🔴 r29.65ck 3000D-CI 单独档（默认 false = 沿用默认 ported-3000d-5.4 专属移植档，绝不共用 3000Q）。native-5.4 = 3000D 本机 0:ART 功率表段 + 3000Q 合法结构区、@493=5/3、checksum 已重算；只替换 3000D 两份 BDF。TTL 在手、异常回 false'
+        required: false
+        default: 'false'
+        type: choice
+        options: ['false', 'native-5.4']
 
 permissions:
   contents: write
@@ -741,6 +753,20 @@ jobs:
         python3 "$GITHUB_WORKSPACE/sourcebuild/tools/apply-vs010-oem54-bdf.py" "$GITHUB_WORKSPACE/openwrt" \
           --profile '${{ github.event.inputs.vs010_signal_bdf || 'false' }}' \
           --boards "$GITHUB_WORKSPACE/vs010-custom/reference/boards" \
+          --marker /tmp/vs010-bdf-mode.txt
+        # ★ r29.65cj：候选档 A/B 接入（r29.65ch 重新研究的 8 份整份自洽档）。
+        #   注释整段放在命令之前，续行符后不插注释，防 #33 的 exit 127 回潮。
+        #   false 零动作；选档时只替换 VS010 两份 BDF，marker 写 candidate-<档>。
+        python3 "$GITHUB_WORKSPACE/sourcebuild/tools/apply-candidate-bdf.py" "$GITHUB_WORKSPACE/openwrt" \
+          --profile '${{ github.event.inputs.vs010_candidate_bdf || 'false' }}' \
+          --boards "$GITHUB_WORKSPACE/vs010-custom/reference/boards/vs010/candidates-r29.65ch" \
+          --marker /tmp/vs010-bdf-mode.txt
+        # ★ r29.65ck：3000D-CI 单独档（不共用 3000Q 文件来修无线）。
+        #   独立脚本、只动 3000D 两份；注释整段在命令之前，续行符后不插注释。
+        #   false 零动作；native-5.4 时 marker 写 mr3000d-native-5.4。
+        python3 "$GITHUB_WORKSPACE/sourcebuild/tools/apply-mr3000d-bdf.py" "$GITHUB_WORKSPACE/openwrt" \
+          --profile '${{ github.event.inputs.mr3000d_signal_bdf || 'false' }}' \
+          --boards "$GITHUB_WORKSPACE/vs010-custom/reference/boards/mr3000d-ci/candidates-r29.65ck" \
           --marker /tmp/vs010-bdf-mode.txt
         MODE_TXT=$(cat /tmp/vs010-bdf-mode.txt 2>/dev/null || echo stable)
         mkdir -p "$GITHUB_WORKSPACE/openwrt/files/etc/vs010" "$GITHUB_WORKSPACE/openwrt/files/usr/sbin"

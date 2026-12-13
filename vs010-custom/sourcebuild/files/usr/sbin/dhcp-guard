@@ -1,0 +1,34 @@
+#!/bin/sh
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+# DHCP / 无线 Snooping：默认 monitor（只记录，不阻断、不重启），不依赖 ebtables
+STATE=/etc/vs010/snooping.state
+log(){ logger -t dhcp-guard "$*" 2>/dev/null || true; }
+scan(){
+  # r29.64w：与 vs010-tick 同口径 —— 有界扫描 + 日志降频 + ebtables -C 幂等。
+  # 旧版 loop 每轮 -A 会无限追加规则，跑几天内核规则表吃内存、每包变慢。
+  scan_round=${scan_round:-0}; scan_round=$((scan_round+1))
+  n=$(logread 2>/dev/null | tail -n 512 | grep -ci 'DHCP.*OFFER.*from' 2>/dev/null | head -1)
+  [ -n "$n" ] || n=0
+  printf 'last_scan=%s illegal_offers=%s\n' "$(date +%H:%M:%S)" "$n" > "$STATE"
+  if [ "$n" != "0" ] && { [ "$scan_round" -le 2 ] || [ $((scan_round % 30)) = 0 ]; }; then
+    log "监测到 $n 条可疑 DHCP OFFER（第 $scan_round 轮，monitor 未阻断）"
+  fi
+  if [ "$(uci -q get dhcp-guard.main.mode 2>/dev/null)" = block ] && command -v ebtables >/dev/null 2>&1; then
+    RULE='-p IPv4 --ip-proto udp --ip-sport 67 -j DROP'
+    if ebtables -C FORWARD $RULE 2>/dev/null; then :
+    else
+      ebtables -D FORWARD $RULE 2>/dev/null || true
+      ebtables -A FORWARD $RULE 2>/dev/null || log 'ebtables 规则未生效（不影响启动）'
+    fi
+  fi
+}
+case "${1:-once}" in
+  loop) while :; do scan; sleep "$(uci -q get dhcp-guard.main.interval 2>/dev/null || echo 60)"; done ;;
+  once) scan; cat "$STATE" ;;
+  on)  uci -q set dhcp-guard.main.mode=block; uci -q commit; echo '已切 block（需 ebtables）' ;;
+  off) uci -q set dhcp-guard.main.mode=monitor; uci -q commit; echo '已回 monitor（只记录）' ;;
+  status) echo "mode  : $(uci -q get dhcp-guard.main.mode 2>/dev/null || echo monitor)"
+          echo "last  : $(cat "$STATE" 2>/dev/null || echo 尚未扫描)"
+          echo "ebtables: $(command -v ebtables >/dev/null 2>&1 && echo 可用 || echo 未装-仅监测)" ;;
+  *) echo '用法: dhcp-guard loop|once|on|off|status' ;;
+esac

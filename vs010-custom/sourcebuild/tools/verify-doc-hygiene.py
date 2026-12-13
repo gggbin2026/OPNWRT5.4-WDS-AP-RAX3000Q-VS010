@@ -73,6 +73,13 @@ def check(root, quiet=False):
     ck('r29.65ca · 历轮对账单合并索引 Ⅱ' in txt, '汇总入口缺 r29.65ca 索引节')
     ck('以后每轮修复优化的交付规矩' in txt, '汇总入口缺「以后每轮」规矩条款')
 
+    # ⑤ 首页实机验证状态特别标注（用户更正：没有实机的是 3000D-CI）
+    home = root / 'README.md'
+    if home.is_file():
+        ht = home.read_text('utf-8')
+        ck('3000D-CI 无实机可测' in ht and '没有实机' in ht,
+           '仓库首页缺实机验证状态特别标注（3000D-CI 无实机可测）')
+
     # ① 唯一活清单
     live = d / '配置优化清单.md'
     ck(live.is_file(), '缺唯一活清单 配置优化清单.md')
@@ -179,6 +186,13 @@ def negative(root):
         b = check(base)
         out.append(('注回编译缓存', any('编译缓存' in x for x in b)))
         pc.unlink(); pc.parent.rmdir()
+        # ②c 首页抹掉实机验证标注
+        q = base / 'README.md'
+        t = q.read_text('utf-8').replace('3000D-CI 无实机可测', '3000D-CI 已实机验证')
+        q.write_text(t, 'utf-8')
+        b = check(base)
+        out.append(('首页缺实机验证标注', any('首页缺实机验证状态' in x for x in b)))
+        q.write_text(root.joinpath('README.md').read_text('utf-8'), 'utf-8')
         # ③ 归档缺件
         victim = next(iter(sorted((base / 'vs010-custom/docs/archive/r29.65bi-ca').glob('*.md'))))
         victim.unlink()

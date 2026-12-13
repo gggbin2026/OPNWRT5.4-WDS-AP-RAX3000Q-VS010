@@ -1,4 +1,4 @@
-70c6f5440d187b363c6dde07460140048e2a871b13a07c9779537fc51c525163  .github/workflows/vs010-build.yml
+86322fcad8872c14e1acccf633b03087d72412ca3a471ec69e523fb973030e5c  .github/workflows/vs010-build.yml
 a23f45f9dffcbab89e623acdb1addb7c18c4f61229edc974c33141b1fb3d7779  README-VS010.md
 c82cd6e65c40de833da4b6468f247b6cac3d6c6be7a4617358fad830b673c69c  vs010-custom/docs/archive/r29.65at-bx/VS010-5.4-r29.65aw-三机型专用DTS-BDF与开机绿灯.md
 7258dcbdc8f27e29df07a854a86ed77fd7132a93177a16d798a488afb42946e3  VS010-5.4-r29.65aw-串口日志判读.md
@@ -29,11 +29,11 @@ ded761beab7b5a1652b0509ecddbe3e84bfe52e95955f906bd32569359e4fe33  vs010-custom/s
 f33ff2306ef949e981abc8669f3c26be4250a12b14ddff1d1a82a0d2d235cd4f  vs010-custom/sourcebuild/tools/apply-official-bdf.py
 9e5354600482e81404c55aaef8ebbdd14084dcc231110769d7ec4d4d12ebe24c  vs010-custom/sourcebuild/tools/apply-per-board-runtime.py
 6597eea21d716c47ab1b0d26a0986a927db9857ff9f82b8d253dd113c95ccc1b  vs010-custom/sourcebuild/tools/check-all.sh
-d93d91b5fe639c6a607290b6f7b9576ec1e04d1bc6c4e89a9caf3cb2d2c886d6  vs010-custom/sourcebuild/tools/verify-k-guarantee.py
+fd0c903567ec8bfa24a1d863323a163cc3bb99818bbd90c3d290f7a7b772b435  vs010-custom/sourcebuild/tools/verify-k-guarantee.py
 74123d1226ef08097d70e6464b57bdc93daf01bcf3471f35e72fad4b799ea708  vs010-custom/sourcebuild/tools/verify-led-runtime.py
 275e95cb9d1dc496ab3eb333b5d79227905468d84784bf42a8ad412724c929a1  vs010-custom/sourcebuild/tools/verify-per-board-assets.py
-55031afa503ba489ce04f6b9fb9478e7bec26981391ad02013dbdc6b44aab9b7  vs010-custom/sourcebuild/tools/verify-per-board-default.py
-fc3086f4b4a7037f56a5fad377520854b7c109415d4ba5777c767319ac3691e4  vs010-custom/sourcebuild/tools/verify.sh
+bc26b277ace33b2690cab7c7476dc6b69b2800f4fcf7df0a9b08535f4086e43e  vs010-custom/sourcebuild/tools/verify-per-board-default.py
+a04e56849d2af73755459e160acdfb911112c2b6cc252b6fdf364fce5af3f1e0  vs010-custom/sourcebuild/tools/verify.sh
 b2dd11f55ea38f528b2082d784d1ebe94d2cffb6a773932de532b6517458b75e  vs010-custom/sourcebuild/tools/vs010-bdf-check
 a157656321aefc474645d2d09e2a7662a9fb559330e555b24c28bcf4c01003c7  VS010-5.4-r29.65ax-发射功率28dBm与不回退.md
 2dde0daff546e92d378d4509abb02e8e591aedc7b36a87930533c4b3325fd639  VS010-5.4-r29.65ax-配置设置界面清单.md

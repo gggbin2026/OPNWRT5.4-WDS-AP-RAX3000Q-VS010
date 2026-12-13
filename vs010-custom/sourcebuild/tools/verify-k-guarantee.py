@@ -147,10 +147,12 @@ W=(R/'.github/workflows/vs010-build.yml').read_text(encoding='utf-8')
 #   false / oem-vs010-5.4 / oem-vs010-5.4-full（native/hybrid/per-board 三档
 #   是 r29.65aw~az 的旧口径，刷入 per-board-5.4 实机无限重启，不得回灌）。
 #   护栏守住的是「默认稳定档 + 调用 fallback 也稳定 + 零 6.x」的实质约束。
-for k in ['vs010_signal_bdf',"default: 'false'",
-          "options: ['false', 'oem-vs010-5.4', 'oem-vs010-5.4-full']",'--signal-boost','零 6.x']:
+# ★ r29.65cl：实验档输入已从 Run 表单移走，改守「调用 fallback 稳定 + 表单不得回灌判负档」
+for k in ['vs010_signal_bdf','--signal-boost','零 6.x']:
     ck(k in W,'M3 workflow 缺 '+k)
 ck("github.event.inputs.vs010_signal_bdf || 'false'" in W,'M3 调用 fallback 仍落判负实验档')
+ck("      vs010_signal_bdf:" not in W,'M3 判负实验档又回到 Run 表单')
+ck("options: ['false', 'oem-vs010-5.4'" not in W,'M3 判负实验档 options 回灌')
 ck("default: 'per-board-5.4'" not in W and "default: 'oem-vs010-5.4'" not in W,'M3 判负档被设成默认')
 ck(W.count("default: 'ported-3000d-5.4'")==1,'M7 默认档被改')
 ck(W.count("github.event.inputs.board_bdf || 'ported-3000d-5.4'")==2,'M7 旧断言锚点被破')
@@ -158,7 +160,7 @@ ck("options: ['stable', 'official-3000d', 'official-all', 'ported-3000d-5.4']" i
 ck(W.count('        body: |')==1 and W.count('body_path:')==0,'M7 body 结构被改')
 ck('BDF @493 结构字段' in (R/'vs010-custom/sourcebuild/tools/vs010-bdf-check').read_text(encoding='utf-8'),'M6 诊断缺')
 ck('| **M1**' in (R/'VS010-5.4-r29.65aw-配置设置界面清单.md').read_text(encoding='utf-8'),'M 组清单缺')
-ck("default: 'false'" in W,'N1 默认档没回退到 false')
+ck("github.event.inputs.vs010_signal_bdf || 'false'" in W,'N1 默认档没回退到 false')
 ck("default: 'per-board-5.4'" not in W,'N1 又把实机判负档设成默认')
 ck((S/'tools/verify-per-board-default.py').is_file(),'N 组独立护栏脚本缺')
 print('K-GUARANTEE: %s / %d FAIL'%('PASS' if not bad else 'FAIL',len(bad)))

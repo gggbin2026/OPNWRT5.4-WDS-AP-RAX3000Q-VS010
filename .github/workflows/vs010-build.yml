@@ -15,54 +15,17 @@ on:
         default: 'both'
         type: choice
         options: [ap, wds, both]
-      default_mode:
-        description: '⚠️ r29.64 起已废弃：模式由所刷固件固化，不再有界面切换'
-        required: false
-        default: 'wds'   # 保留仅为兼容旧断言/旧链接，Assemble 不再读它
-        type: choice
-        options: [wds, ap]
-      vs010_experimental:
-        description: '编译 VS010 源码线（已补实机 BDF / GPIO / bootargs，默认参与）'
-        required: true
-        default: 'true'
-        type: choice
-        options: ['true', 'false']
-      repo_source:
-        description: '编译源码源（r29.65p 起默认直系上游 R1 · 5.4.164；kkstone 仅作一键回退）'
-        required: true
-        default: 'upstream'
-        type: choice
-        options: ['upstream', 'kkstone']
-      vs010_switch_oem:
-        description: 'VS010 改用实机 switch 档（⚠ 需 TTL，默认不勾）'
-        required: false
-        default: 'false'
-        type: choice
-        options: ['false', 'true']
       board_bdf:
         description: 'BDF 档（r29.65x 默认 ported-3000d-5.4 = 5.4 原生匹配键 + 3000D 专属数据；stable 一键回退）'
         required: false
         default: 'ported-3000d-5.4'
         type: choice
         options: ['stable', 'official-3000d', 'official-all', 'ported-3000d-5.4']
-      vs010_signal_bdf:
-        description: '🔴 r29.65bk 实机判负订正：默认已回退 false。bj 的 oem-vs010-5.4 刷机后 5G(qcn6122) 报 Invalid regulatory domain detected / regd update -22 / failed register the radio with mac80211，wlan1 不存在，WDS 完全无法桥接；换功率表这条路在 5.4 Q6 上判负。false=5.4 已验证共用档（双 radio 全 up，与 63c8b00 逐字节一致）。下面两档仅留作取证，勿选'
-        required: false
-        default: 'false'
-        type: choice
-        options: ['false', 'oem-vs010-5.4', 'oem-vs010-5.4-full']
-      vs010_candidate_bdf:
-        description: 'r29.65cj 候选档 A/B（默认 false = 产物逐字节不变）。整份 100% 自洽 VS010 板级数据，仅替换 VS010 两份 BDF；选档后 vs010_signal_bdf 保持 false。一次一档、TTL 在手、异常立刻回 false 重编'
-        required: false
-        default: 'false'
-        type: choice
-        options: ['false', 'mtd19-clamp', 'mtd19-native', 'rootfs-clamp', 'rootfs-native']
-      mr3000d_signal_bdf:
-        description: '🔴 r29.65ck 3000D-CI 单独档（默认 false = 沿用默认 ported-3000d-5.4 专属移植档，绝不共用 3000Q）。native-5.4 = 3000D 本机 0:ART 功率表段 + 3000Q 合法结构区、@493=5/3、checksum 已重算；只替换 3000D 两份 BDF。TTL 在手、异常回 false'
-        required: false
-        default: 'false'
-        type: choice
-        options: ['false', 'native-5.4']
+      # ★ r29.65cl：实验/废弃档位开关从 Run 表单移走，固定为已验证稳定值。
+      #   旧输入（default_mode / vs010_experimental / repo_source / vs010_switch_oem /
+      #   vs010_signal_bdf / vs010_candidate_bdf / mr3000d_signal_bdf）不再出现在表单；
+      #   编译期一律读下方调用行的稳定 fallback，产物与已验证稳定档逐字节一致。
+      #   想 A/B 实验档须手动改 workflow 调用行，文档口径见配置优化清单 4.5 节。
 
 permissions:
   contents: write
@@ -215,7 +178,7 @@ jobs:
       run: |
         D='${{ github.event.inputs.device }}'
         V='${{ github.event.inputs.variant }}'
-        EXP='${{ github.event.inputs.vs010_experimental }}'
+        EXP='${{ github.event.inputs.vs010_experimental || 'true' }}'
         GO=true
         [ "$D" = all ] || [ "$D" = '${{ matrix.device }}' ] || GO=false
         # r29.64：variant 维度可单独只编 AP 或只编 WDS（默认 both 全出）
@@ -757,17 +720,31 @@ jobs:
         # ★ r29.65cj：候选档 A/B 接入（r29.65ch 重新研究的 8 份整份自洽档）。
         #   注释整段放在命令之前，续行符后不插注释，防 #33 的 exit 127 回潮。
         #   false 零动作；选档时只替换 VS010 两份 BDF，marker 写 candidate-<档>。
-        python3 "$GITHUB_WORKSPACE/sourcebuild/tools/apply-candidate-bdf.py" "$GITHUB_WORKSPACE/openwrt" \
-          --profile '${{ github.event.inputs.vs010_candidate_bdf || 'false' }}' \
-          --boards "$GITHUB_WORKSPACE/vs010-custom/reference/boards/vs010/candidates-r29.65ch" \
-          --marker /tmp/vs010-bdf-mode.txt
+        # ★ r29.65cl：候选档脚本/资产若未落位，打 warning 跳过，绝不 exit 2 毁整轮编译。
+        #   护栏 verify-candidate-bdf.py 仍逐份锁定 8 档 sha，资产完整性由自检保证。
+        CAND="$GITHUB_WORKSPACE/sourcebuild/tools/apply-candidate-bdf.py"
+        CAND_BR="$GITHUB_WORKSPACE/vs010-custom/reference/boards/vs010/candidates-r29.65ch"
+        if [ -f "$CAND" ] && [ -d "$CAND_BR" ]; then
+          python3 "$CAND" "$GITHUB_WORKSPACE/openwrt" \
+            --profile '${{ github.event.inputs.vs010_candidate_bdf || 'false' }}' \
+            --boards "$CAND_BR" \
+            --marker /tmp/vs010-bdf-mode.txt
+        else
+          echo "::warning::[bdf-candidate] 候选档脚本或资产未落位，跳过（默认稳定档不受影响）"
+        fi
         # ★ r29.65ck：3000D-CI 单独档（不共用 3000Q 文件来修无线）。
         #   独立脚本、只动 3000D 两份；注释整段在命令之前，续行符后不插注释。
         #   false 零动作；native-5.4 时 marker 写 mr3000d-native-5.4。
-        python3 "$GITHUB_WORKSPACE/sourcebuild/tools/apply-mr3000d-bdf.py" "$GITHUB_WORKSPACE/openwrt" \
-          --profile '${{ github.event.inputs.mr3000d_signal_bdf || 'false' }}' \
-          --boards "$GITHUB_WORKSPACE/vs010-custom/reference/boards/mr3000d-ci/candidates-r29.65ck" \
-          --marker /tmp/vs010-bdf-mode.txt
+        MRD="$GITHUB_WORKSPACE/sourcebuild/tools/apply-mr3000d-bdf.py"
+        MRD_BR="$GITHUB_WORKSPACE/vs010-custom/reference/boards/mr3000d-ci/candidates-r29.65ck"
+        if [ -f "$MRD" ] && [ -d "$MRD_BR" ]; then
+          python3 "$MRD" "$GITHUB_WORKSPACE/openwrt" \
+            --profile '${{ github.event.inputs.mr3000d_signal_bdf || 'false' }}' \
+            --boards "$MRD_BR" \
+            --marker /tmp/vs010-bdf-mode.txt
+        else
+          echo "::warning::[bdf-3000d] 单独档脚本或资产未落位，跳过（默认 ported 专属档不受影响）"
+        fi
         MODE_TXT=$(cat /tmp/vs010-bdf-mode.txt 2>/dev/null || echo stable)
         mkdir -p "$GITHUB_WORKSPACE/openwrt/files/etc/vs010" "$GITHUB_WORKSPACE/openwrt/files/usr/sbin"
         printf '%s\n' "$MODE_TXT" > "$GITHUB_WORKSPACE/openwrt/files/etc/vs010/bdf_mode"
@@ -1089,7 +1066,7 @@ jobs:
         #   🔴 期望内缺一份仍判红；绝不因「实际少了几份」悄悄放宽。
         D='${{ github.event.inputs.device }}'
         V='${{ github.event.inputs.variant }}'
-        EXP='${{ github.event.inputs.vs010_experimental }}'
+        EXP='${{ github.event.inputs.vs010_experimental || 'true' }}'
         EXPECT=""
         for dev in cmcc_rax3000q cucc_vs010 cmcc_mr3000d-ci; do
           [ "$D" = all ] || [ "$D" = "$dev" ] || continue

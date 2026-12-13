@@ -17,6 +17,7 @@ r29.65by · 日志合并护栏（只读 / 不联网 / 不改文件；check-all.s
   ⑤ 负例真跑：缺一份归档 / 根目录注回一份散件 / 索引 sha 被改 → 可拦
 """
 import hashlib
+import os
 import pathlib
 import re
 import shutil
@@ -53,6 +54,14 @@ ROOT_KEEP = {
     'VS010-6.18-R104-需求配置界面基准清单.md',
 }
 SCATTER_RE = re.compile(r'(核验|报告|说明|日志|清单|对账单|判读)')
+# ★ r29.65cl：workflow 的「Bridge vs010-custom to build root」会在仓库根建
+#   6 份 .md 软链（CI 同口径）。r29.65cc 已修 verify.sh / verify-doc-hygiene.py，
+#   本脚本漏同步 → 带软链跑 check-all.sh 会误判「根目录又堆散件」（#32 同款）。
+#   只统计真实文件；软链按合法名单 + 必须指向 vs010-custom/ 校验，非法软链仍判红。
+BRIDGE_ALLOW = {
+    'CHANGELOG.md', 'STANDARDS.md', 'VS010-5.4-修复日志.md',
+    'VS010-r29-使用说明.md', 'VS010-从好机器导出BDF.md', 'README-r29.64f.md',
+}
 
 
 def check(root, quiet=False):
@@ -79,8 +88,15 @@ def check(root, quiet=False):
         ck('`vs010-custom/docs/archive/r29.65at-bx/' + n + '`' in txt,
            '索引缺归档路径 ' + n)
         ck(not (root / n).is_file(), '根目录仍有未清理的归档原件 ' + n)
-    # ② 根目录白名单
-    docs = sorted(p.name for p in root.glob('*.md'))
+    # ② 根目录白名单（只数真实文件；CI 桥接软链单独校验，不算散件）
+    links = sorted(p.name for p in root.glob('*.md') if p.is_symlink())
+    for n in links:
+        p = root / n
+        ck(n in BRIDGE_ALLOW, '根目录出现非法 md 软链：' + n)
+        if n in BRIDGE_ALLOW:
+            tgt = os.readlink(p)
+            ck(tgt.startswith('vs010-custom/'), '桥接软链目标不在定制层：' + n + ' -> ' + tgt)
+    docs = sorted(p.name for p in root.glob('*.md') if not p.is_symlink())
     ck(len(docs) <= len(ROOT_KEEP), '根目录 md 超上限：%d > %d' % (len(docs), len(ROOT_KEEP)))
     extra = [n for n in docs if n not in ROOT_KEEP]
     ck(not extra, '根目录出现白名单外散件：' + ', '.join(extra))
@@ -135,6 +151,15 @@ def negative(root):
         (base / ARCHIVED[3]).write_text('# 注回的散件\n', 'utf-8')
         results.append(('注回根目录散件', any('白名单外散件' in x or '超限' in x for x in check(base))))
         (base / ARCHIVED[3]).unlink()
+        # ②b 非法 md 软链（伪装成桥接件绕过白名单）
+        (base / 'r29.65cz-新修复对账单.md').symlink_to('vs010-custom/docs/配置优化清单.md')
+        results.append(('非法 md 软链', any('非法 md 软链' in x for x in check(base))))
+        (base / 'r29.65cz-新修复对账单.md').unlink()
+        # ②c 合法桥接软链应放行（CI 同口径）
+        (base / 'CHANGELOG.md').symlink_to('vs010-custom/CHANGELOG.md')
+        results.append(('CI 桥接软链放行', not any('非法 md 软链' in x or '白名单外散件' in x
+                                              for x in check(base))))
+        (base / 'CHANGELOG.md').unlink()
         # ③ 索引 sha 被改坏
         q = base / 'vs010-custom/VS010-5.4-修复日志.md'
         t = q.read_text('utf-8')
@@ -154,7 +179,8 @@ def main():
         for name, ok in neg:
             if not ok:
                 bad.append('负例未拦住：' + name)
-            print('  负例 %-14s → %s' % (name, '已拦 ✅' if ok else '未拦 🔴'))
+            word = '放行 ✅' if '放行' in name else '已拦 ✅'
+            print('  负例 %-14s → %s' % (name, word if ok else '未通过 🔴'))
         print('  归档 %d 份 / 根目录白名单 %d 份 / 索引 sha 逐项核对 OK'
               % (len(ARCHIVED), len(ROOT_KEEP)))
     sys.exit(1 if bad else 0)

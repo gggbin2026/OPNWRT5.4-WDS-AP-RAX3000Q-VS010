@@ -8263,7 +8263,7 @@ mf=[x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and no
 assert len(mf)==63 and 'reference/boards' not in (S/'files.manifest').read_text()
 assert 'REPO_URL: https://github.com/FlyFish-go/H3C-RT3000-Product-R1' in WF
 assert 'REPO_REF: ec46e0e179bc1f8577c77cf311365f46aabe810f' in WF
-assert "default: 'upstream'" in WF and 'Compare with upstream before build' in WF
+assert "github.event.inputs.repo_source || 'upstream'" in WF and 'Compare with upstream before build' in WF
 assert '--check .' in WF and '--dedup .' in WF and 'Apply user patches (NAND / board fixes)' in WF
 bj=json.loads((S/'release/boards.json').read_text()); assert len(bj['boards'])==3 and bj['kernel']=='5.4.164'
 MAN=(R/'vs010-custom/reference/boards/MANIFEST.sha256').read_text(encoding='utf-8')
@@ -10912,6 +10912,7 @@ p3=[s for s in pub if s.get('name')=='Merge checksums and verify six variant bui
 r3=re.sub(r'\$\{\{ github\.event\.inputs\.device \}\}','all',p3)
 r3=re.sub(r'\$\{\{ github\.event\.inputs\.variant \}\}','both',r3)
 r3=re.sub(r'\$\{\{ github\.event\.inputs\.vs010_experimental \}\}','true',r3)
+r3=re.sub(r'\$\{\{ github\.event\.inputs\.vs010_experimental \|\| \'true\' \}\}','true',r3)
 r=subprocess.run(['bash','-e','-o','pipefail','-c',r3],cwd=T,env=env,capture_output=True,text=True)
 assert r.returncode==0,(r.stdout[-600:],r.stderr[-400:])
 assert '本次期望' in r.stdout and '齐备' in r.stdout
@@ -11883,7 +11884,7 @@ grep -Fq 'wireless.$x.country=CN' "$U_MODE" \
 grep -Fq 'wireless.$r.country=CN' "$U_BR" \
   && grep -Fq 'iw reg set CN' "$U_BR" \
   && ok 'U2 vs010-wifi-bringup phy 后窗口补 country + 下发 cfg80211 regd' || bad 'U2 缺 regd 同步'
-grep -Fq "default: 'false'" ../../.github/workflows/vs010-build.yml \
+grep -Fq "github.event.inputs.vs010_signal_bdf || 'false'" ../../.github/workflows/vs010-build.yml \
   && ! grep -A6 'iw reg set CN' "$U_BR" | grep -Eq 'wifi reload|/etc/init.d/wifi|ubus call network reload' \
   && ok 'U3 默认 BDF 档 false / 法规域修复零 reload 零重下发' || bad 'U3 安全面被破坏'
 python3 - <<'PYU'
@@ -12149,7 +12150,7 @@ grep -Fq '本仓库不编译 6.18' ../../README.md \
   && grep -Fq '已删除、已作废' ../../README.wds-ap.md \
   && ok 'W9 6.18 老编译项已删 + 四处留档口径更正 + 首页明确不编译 6.18' || bad 'W9 6.18 口径仍误导'
 # W9b · 唯一入口仍是 5.4 / 默认档 / 23 step（删文件不许连带改编译链）
-grep -Fq "default: 'false'" ../../.github/workflows/vs010-build.yml \
+grep -Fq "github.event.inputs.vs010_signal_bdf || 'false'" ../../.github/workflows/vs010-build.yml \
   && [ "$(grep -c 'name:' ../../.github/workflows/vs010-build.yml)" -ge 20 ] \
   && ok 'W9b 唯一 5.4 入口零改动（默认档 / 步骤数保持）' || bad 'W9b 唯一入口被误改'
 

@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-r29.65cj / r29.65ck · 信号候选档 A/B 接入护栏（只读 / 不联网 / 不改文件；check-all.sh 挂载）
+r29.65cj / r29.65ck / r29.65cl · 信号候选档接入护栏（只读 / 不联网 / 不改文件；check-all.sh 挂载）
 
 r29.65cj：r29.65ch 重新研究出的 8 份整份 100% 自洽 VS010 板级 BDF 做成编译期可选档。
 r29.65ck：补齐 MR3000D-CI 单独档（不共用 3000Q 文件修无线），2 份 3000D 本机 ART 功率表档。
-两路都默认 false，产物逐字节不变。
+r29.65cl：修 Actions #36（6 build 全在 step17 exit 2，根因 = 13 个候选档文件未上传，
+          python3 找不到脚本）；把实验档输入从 Run 表单移走、固定稳定 fallback，
+          并给两路调用加文件存在性容错包装，缺资产只 warning 不再毁整轮编译。
 
 护栏守：
-  ① 两个输入存在、默认 false、choice 齐、fallback 稳定
-  ② step 17 内调用顺序：oem54 < candidate(VS010) < mr3000d < MODE_TXT（marker 能被 bdf_mode 读到）
-  ③ 两路脚本存在且 false 档零动作（mock 真跑）；8+2 份候选档 sha 与各自 MANIFEST 逐份一致
+  ① 表单只留 device / variant / board_bdf；实验档输入不得回灌
+  ② 三路调用 fallback 全稳定（signal / candidate / mr3000d 均 || 'false'）
+  ③ step 17 顺序：oem54 < candidate(VS010) < mr3000d < MODE_TXT；两路容错包装在位
   ④ 续行符后不跟注释（与 verify-workflow-continuation.py 同口径，防 #33 exit 127）
-  ⑤ 负例真跑：默认漂移 / 删调用 / boards 指错 / 候选 sha 被改 / 3000D 默认漂移 / 删 3000D 调用
+  ⑤ 两路脚本存在且 false 档零动作（mock 真跑）；8+2 份候选档 sha 与 MANIFEST 逐份一致
+  ⑥ 负例真跑：fallback 漂移 / 输入回灌表单 / 删容错 / 路径指错 / sha 被改 / 合法态放行
 """
 import hashlib, json, pathlib, re, shutil, struct, subprocess, sys, tempfile
 
@@ -24,6 +27,8 @@ DTOOL = S / 'tools/apply-mr3000d-bdf.py'
 ASSET = R / 'vs010-custom/reference/boards/vs010/candidates-r29.65ch'
 DASSET = R / 'vs010-custom/reference/boards/mr3000d-ci/candidates-r29.65ck'
 STEP = '- name: Load custom configuration + DIY part 2'
+EXPERIMENTAL = ['default_mode', 'vs010_experimental', 'repo_source', 'vs010_switch_oem',
+                'vs010_signal_bdf', 'vs010_candidate_bdf', 'mr3000d_signal_bdf']
 
 
 def xor16(d):
@@ -37,20 +42,32 @@ def bad_of(wf_text, asset, dasset, tool_text, dtool_text):
     def ck(c, m):
         if not c: bad.append(m)
 
-    # ① 输入
-    for key, opts in [('vs010_candidate_bdf', ['mtd19-clamp', 'mtd19-native', 'rootfs-clamp', 'rootfs-native']),
-                      ('mr3000d_signal_bdf', ['native-5.4'])]:
-        ck(key + ':' in wf_text, 'workflow 缺 ' + key + ' 输入')
-        i = wf_text.find(key + ':')
-        # 只取本输入块（到下一个 6 空格缩进的输入名为止），避免把邻块的 default 误当本块
-        nxt = re.search(r'\n      [a-z_0-9]+:', wf_text[i + len(key) + 1:]) if i >= 0 else None
-        end = i + len(key) + 1 + nxt.start() if nxt else (i + 1200 if i >= 0 else 0)
+    # ① 表单收敛：只留 3 项，实验档不得回灌
+    for key in EXPERIMENTAL:
+        ck('      ' + key + ':' not in wf_text, '实验/废弃档位 ' + key + ' 又回到 Run 表单')
+    for key, opts in [('device', ['cmcc_rax3000q', 'cucc_vs010', 'cmcc_mr3000d-ci', 'all']),
+                      ('variant', ['ap', 'wds', 'both']),
+                      ('board_bdf', ['stable', 'official-3000d', 'official-all', 'ported-3000d-5.4'])]:
+        ck('      ' + key + ':' in wf_text, '表单缺常规输入 ' + key)
+        i = wf_text.find('      ' + key + ':')
+        nxt = re.search(r'\n      [a-z_0-9]+:', wf_text[i + len(key) + 7:]) if i >= 0 else None
+        end = i + len(key) + 7 + nxt.start() if nxt else (i + 1200 if i >= 0 else 0)
         seg = wf_text[i:end] if i >= 0 else ''
-        ck("default: 'false'" in seg, key + ' 默认不是 false（产物会漂移）')
-        for opt in opts: ck("'" + opt + "'" in seg, key + ' 缺档位 ' + opt)
-    ck(wf_text.count("|| 'false'") >= 2, '缺稳定 fallback')
+        ck("default: '" in seg, key + ' 无默认值（用户得手动选）')
+        for opt in opts: ck("'" + opt + "'" in seg or opt in seg, key + ' 缺档位 ' + opt)
 
-    # ② step 17 顺序
+    # ② 三路调用 fallback 全稳定
+    for key in ['vs010_signal_bdf', 'vs010_candidate_bdf', 'mr3000d_signal_bdf']:
+        ck("github.event.inputs." + key + " || 'false'" in wf_text, key + ' 调用 fallback 非稳定档')
+    ck(wf_text.count("|| 'false'") >= 3, '稳定 fallback 数量不足')
+    ck("default: 'per-board-5.4'" not in wf_text and "default: 'oem-vs010-5.4'" not in wf_text,
+       '实机判负档被设成默认')
+    ck("options: ['false', 'oem-vs010-5.4'" not in wf_text, '判负档 options 回灌')
+    # EXP 输入移走后 VS010 两个 job 仍须放行
+    ck(wf_text.count("github.event.inputs.vs010_experimental || 'true'") == 2,
+       'EXP fallback 缺/漂移（删输入后 VS010 会被 Gate 关掉）')
+
+    # ③ step 17 顺序 + 容错包装
     ck(STEP in wf_text, 'step 17 缺')
     j = wf_text.find(STEP)
     k = wf_text.find('- name:', j + len(STEP))
@@ -59,6 +76,9 @@ def bad_of(wf_text, asset, dasset, tool_text, dtool_text):
     ck('candidates-r29.65ch' in b, 'VS010 boards 路径不对')
     ck('apply-mr3000d-bdf.py' in b, 'step 17 缺 3000D 单独档调用')
     ck('candidates-r29.65ck' in b, '3000D boards 路径不对')
+    for wrap in ['if [ -f "$CAND" ]', 'if [ -f "$MRD" ]',
+                 '::warning::[bdf-candidate]', '::warning::[bdf-3000d]']:
+        ck(wrap in b, 'step 17 缺容错包装 ' + wrap)
     o, c, d, m = (b.find('apply-vs010-oem54-bdf.py'), b.find('apply-candidate-bdf.py'),
                   b.find('apply-mr3000d-bdf.py'), b.find('MODE_TXT='))
     ck(o >= 0 and c > o and d > c and m > d,
@@ -68,12 +88,11 @@ def bad_of(wf_text, asset, dasset, tool_text, dtool_text):
         if l.rstrip().endswith('\\') and n + 1 < len(lines) and lines[n + 1].strip().startswith('#'):
             bad.append('续行符后紧跟注释（exit 127 风险）第 %d 行' % (n + 1))
 
-    # ③ 脚本 / 资产
+    # ④ 脚本 / 资产
     ck(TOOL.is_file(), '缺 apply-candidate-bdf.py')
     ck(DTOOL.is_file(), '缺 apply-mr3000d-bdf.py')
     ck('false' in tool_text and 'PROFILES' in tool_text, 'VS010 接入脚本口径不对')
     ck('false' in dtool_text and 'PROFILES' in dtool_text, '3000D 接入脚本口径不对')
-    # 3000D 只动自己的两份，绝不碰 3000Q / VS010 目标名
     ck('board-cmcc_mr3000d-ci.ipq5018' in dtool_text and 'board-cmcc_mr3000d-ci.qcn6122' in dtool_text,
        '3000D 脚本目标名缺')
     ck('board-cmcc_rax3000q' not in dtool_text and 'board-cucc_vs010' not in dtool_text,
@@ -110,40 +129,38 @@ def negative():
             if p.is_file(): shutil.copyfile(p, A / p.name)
         for p in DASSET.iterdir():
             if p.is_file(): shutil.copyfile(p, DA / p.name)
-        cases = []
-        # VS010 默认漂移
-        i = wf.find('vs010_candidate_bdf:')
-        cases.append(('VS010 默认漂移成 mtd19-clamp',
-                      wf[:i] + wf[i:].replace("default: 'false'", "default: 'mtd19-clamp'", 1)))
-        # 删 VS010 调用（4 行块）
-        lines = wf.splitlines(True)
-        drop = [n for n, l in enumerate(lines) if 'apply-candidate-bdf.py' in l]
-        if drop:
-            d = drop[0]; cases.append(('删 VS010 接入调用', ''.join(lines[:d] + lines[d + 4:])))
-        cases.append(('VS010 boards 路径指错', wf.replace('candidates-r29.65ch', 'candidates-r29.65XX')))
-        # 3000D 默认漂移
-        i2 = wf.find('mr3000d_signal_bdf:')
-        cases.append(('3000D 默认漂移成 native-5.4',
-                      wf[:i2] + wf[i2:].replace("default: 'false'", "default: 'native-5.4'", 1)))
-        drop2 = [n for n, l in enumerate(lines) if 'apply-mr3000d-bdf.py' in l]
-        if drop2:
-            d2 = drop2[0]; cases.append(('删 3000D 接入调用', ''.join(lines[:d2] + lines[d2 + 4:])))
-        cases.append(('3000D boards 路径指错', wf.replace('candidates-r29.65ck', 'candidates-r29.65YY')))
+        cases = [
+            ('VS010 fallback 漂到实验档', wf.replace("github.event.inputs.vs010_candidate_bdf || 'false'",
+                                                  "github.event.inputs.vs010_candidate_bdf || 'mtd19-clamp'")),
+            ('3000D fallback 漂到实验档', wf.replace("github.event.inputs.mr3000d_signal_bdf || 'false'",
+                                                   "github.event.inputs.mr3000d_signal_bdf || 'native-5.4'")),
+            ('判负档输入回到表单', wf.replace('      board_bdf:',
+                                          "      vs010_signal_bdf:\n        default: 'false'\n      board_bdf:")),
+            ('3000D 单独档输入回到表单', wf.replace('      board_bdf:',
+                                                "      mr3000d_signal_bdf:\n        default: 'false'\n      board_bdf:")),
+            ('删 VS010 容错包装', wf.replace('if [ -f "$CAND" ] && [ -d "$CAND_BR" ]; then',
+                                          'if true; then')),
+            ('删 3000D 容错包装', wf.replace('if [ -f "$MRD" ] && [ -d "$MRD_BR" ]; then',
+                                           'if true; then')),
+            ('VS010 boards 路径指错', wf.replace('candidates-r29.65ch', 'candidates-r29.65XX')),
+            ('3000D boards 路径指错', wf.replace('candidates-r29.65ck', 'candidates-r29.65YY')),
+            ('EXP fallback 被删', wf.replace("github.event.inputs.vs010_experimental || 'true'",
+                                           'github.event.inputs.vs010_experimental')),
+            ('续行符后插注释', wf.replace("          --marker /tmp/vs010-bdf-mode.txt \\\n          --signal-boost 'false'",
+                                     "          --marker /tmp/vs010-bdf-mode.txt \\\n          # 续行中间注释\n          --signal-boost 'false'")),
+        ]
         for name, txt in cases:
             out.append((name, len(bad_of(txt, A, DA, tool, dtool)) > 0))
-        # 候选档 sha 被改
         p = A / 'board-cucc_vs010.ipq5018.mtd19-clamp'
         b = bytearray(p.read_bytes()); b[-1] ^= 1; p.write_bytes(bytes(b))
         q = DA / 'board-cmcc_mr3000d-ci.ipq5018.native-5.4'
         b2 = bytearray(q.read_bytes()); b2[-1] ^= 1; q.write_bytes(bytes(b2))
         out.append(('两路候选 sha 被改', len(bad_of(wf, A, DA, tool, dtool)) > 0))
-        # 合法态放行
         for p in ASSET.iterdir():
             if p.is_file(): shutil.copyfile(p, A / p.name)
         for p in DASSET.iterdir():
             if p.is_file(): shutil.copyfile(p, DA / p.name)
         out.append(('合法态应放行', not bad_of(wf, A, DA, tool, dtool)))
-    # 两路 false 档零动作真跑
     for script, asset, tag in [(TOOL, ASSET, 'VS010'), (DTOOL, DASSET, '3000D')]:
         with tempfile.TemporaryDirectory() as td:
             T = pathlib.Path(td)
@@ -155,7 +172,6 @@ def negative():
             out.append((tag + ' false 档零动作真跑',
                         r.returncode == 0 and (T / 'marker').read_text() == 'stable\n' and
                         not list((T / 'openwrt/package/firmware/ipq-wifi').iterdir())))
-    # 3000D native-5.4 预检真跑
     with tempfile.TemporaryDirectory() as td:
         T = pathlib.Path(td); (T / 'openwrt/package/firmware/ipq-wifi').mkdir(parents=True)
         r = subprocess.run([sys.executable, str(DTOOL), str(T / 'openwrt'),
@@ -177,7 +193,7 @@ def main():
             if not ok: bad.append('护栏用例未通过：' + name)
             word = '通过 ✅' if any(k in name for k in ('放行', '真跑', '预检')) else '已拦 ✅'
             print('  用例 %-30s → %s' % (name, word if ok else '未通过 🔴'))
-        print('  8+2 档逐份 sha / 两路默认 false / step17 顺序 / 续行 / marker 全绿')
+        print('  表单 3 项 / 三路稳定 fallback / step17 顺序+容错 / 8+2 档 sha 全绿')
     sys.exit(1 if bad else 0)
 
 

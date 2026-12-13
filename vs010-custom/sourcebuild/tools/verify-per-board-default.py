@@ -14,9 +14,9 @@ A = (S/'tools/apply-official-bdf.py').read_text(encoding='utf-8')
 
 # ── N1 默认档：三台专用成为默认，旧断言锚点全部保留 ──
 # ★ r29.65az：实机无限重启判负后，默认必须回退 false（稳定优先）
-ck("default: 'false'" in W, 'N1 默认档没回退到 false')
+ck("github.event.inputs.vs010_signal_bdf || 'false'" in W, 'N1 默认档没回退到 false')
 ck("github.event.inputs.vs010_signal_bdf || 'false'" in W, 'N1 调用 fallback 没同步')
-ck("default: 'per-board-5.4'" not in W, 'N1 又把判负档设成了默认')
+ck("default: 'per-board-5.4'" not in W and "      vs010_signal_bdf:" not in W, 'N1 又把判负档设成了默认')
 ck('无限重启' in W, 'N1 发布页缺实机判负说明')
 ck(W.count("github.event.inputs.board_bdf || 'ported-3000d-5.4'") == 2, 'N1 旧断言锚点被破')
 ck(W.count("default: 'ported-3000d-5.4'") == 1, 'N1 旧默认档被改')

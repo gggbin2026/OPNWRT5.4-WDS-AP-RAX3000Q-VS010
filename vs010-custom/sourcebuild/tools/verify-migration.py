@@ -14,9 +14,9 @@ def structural():
     # ① manifest 63 ↔ files 实体
     man=[l.strip() for l in (D/'files.manifest').read_text().splitlines() if l.strip() and not l.startswith('#')]
     files=[p for p in (D/'files').rglob('*') if p.is_file()]
-    ck(len(man)==63,'files.manifest = 63 项（实际 %d）'%len(man))
-    ck(len(files)==63,'files/ 实体 = 63 个（实际 %d）'%len(files))
-    ck(all((D/'files'/m).is_file() for m in man),'manifest 63 项全部有实体')
+    ck(len(man)==62,'files.manifest = 62 项（实际 %d）'%len(man))
+    ck(len(files)==62,'files/ 实体 = 62 个（实际 %d）'%len(files))
+    ck(all((D/'files'/m).is_file() for m in man),'manifest 62 项全部有实体')
     # ② 三份 .config 238 包 + 7 必备 + autocore 关
     NEED=['dropbear','ttyd','luci-app-ttyd','ethtool','swconfig','kmod-ath11k','kmod-qca-nss-dp']
     for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
@@ -29,8 +29,9 @@ def structural():
     vm=json.loads((D/'vendor/argon-2.4.3/MANIFEST.json').read_text())
     ck(len(vm['files'])==52,'argon MANIFEST = 52 项（50 必需 + 2 可选展示图）')
     ck(vm['ref']=='v2.4.3','argon 锁定 v2.4.3')
-    # ④ 三套界面 + LuCI 视图
-    for n in ['www/ap/index.html','www/bridge/index.html','www/ubnt/index.html','www/index.html',
+    # ④ 三套界面 + LuCI 视图（r29.65ct：独立仿 UBNT 概览页已删，高级后台=UBNT 界面）
+    ck(not (D/'files/www/ubnt').exists(),'独立仿 UBNT 界面已删除（与高级后台合一）')
+    for n in ['www/ap/index.html','www/bridge/index.html','www/index.html',
               'www/cgi-bin/vs010','www/cgi-bin/bridge','www/cgi-bin/apstatus','www/cgi-bin/vs010-links',
               'usr/lib/lua/luci/view/sysauth.htm','www/luci-static/vs010-ubnt/css/cascade.css']:
         ck((D/'files'/n).is_file(),'界面/主题实体 '+n)

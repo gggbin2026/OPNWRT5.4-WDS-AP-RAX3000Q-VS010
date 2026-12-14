@@ -1,6 +1,6 @@
 /* r29.9 · 三页共用 UBNT/UniFi 深色皮肤
    🔴 只定义 u-* 新类 + body.ubnt-body 布局，绝不覆盖 /bridge/ /ap/ 原有任何选择器。
-      两页本身是深色（--bg:#0e1520 / #0a1120），/ubnt/ 同步切深色，三页统一。 */
+      两页本身是深色（--bg:#0e1520 / #0a1120）；r29.65ct 后高级后台=UBNT 界面，灰+深蓝统一。 */
 :root{
   --u-nav:#0b1422; --u-nav2:#132238; --u-brand:#2f7bff;
   --u-line:#22334b; --u-card:#132033; --u-soft:#17273c;
@@ -86,7 +86,7 @@ body.ubnt-body{display:flex;align-items:flex-start;min-height:100vh;padding:0;ma
    内嵌设置台里又有一层 .nav → 三层框架，观感"画中画"。
    这里只用 CSS 收敛 u-* 容器：隐藏外壳、u-main/u-content 退为 display:contents，
    让页面原生 .wrap 直接成为 body 布局项；不改任何 HTML/JS、不删原有 DOM。
-   /ubnt/ 概览页 body 没有 ubnt-body 类，其自带 UBNT 侧栏完全不受影响。
+   合并后的高级后台由 vs010-ubnt 主题自带皮接管，不叠加本注入器外壳。
    u-pwWarn 保留（默认口令安全提示仍是系统级要求）。 */
 body.ubnt-body{display:block !important;align-items:normal !important;min-height:0 !important;padding:18px !important;margin:0 !important}
 body.ubnt-body .u-side,body.ubnt-body .u-top,body.ubnt-body .u-jump{display:none !important}

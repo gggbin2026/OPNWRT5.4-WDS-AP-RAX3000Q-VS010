@@ -44,7 +44,6 @@ www/index.html
 etc/banner
 etc/vs010/product
 www/bridge/index.html
-www/ubnt/index.html
 www/vs010-ubnt-skin.js
 www/vs010-ubnt.css
 www/luci-static/vs010-ubnt/css/cascade.css

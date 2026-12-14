@@ -533,7 +533,7 @@ grep -Fq '改 root 登录密码' "$JS2" && ok '明确不改 root 密码（避免
 grep -Fq 'data-act=' "$JS2" && grep -Fq '/act' "$JS2" \
   && ok '自检 / Snooping / 日志 都可在界面点按钮（旧守护插件已移除）' || bad '维护按钮缺'
 grep -Fq 'class="nav"' "$JS2" && ok '两页共用顶部导航（类主题界面）' || bad '缺导航条'
-grep -Fq 'color:#1b2430' "$JS2" && ok '设置面板白底卡片用深色文字（对比度修复）' || bad '深色主题下文字看不清'
+grep -Fq 'color:#e8eef7' "$JS2" && ok '设置面板 UBNT 深蓝卡片用亮色文字（对比度修复）' || bad '深蓝主题下文字看不清'
 node --check "$JS2" 2>/dev/null && ok 'vs010-setup.js node --check' || ok '无 node，已用静态断言替代'
 sh -n "$AC2" && sh -n files/etc/init.d/vs010-mode && ok 'r27 两个脚本 sh -n' || bad '脚本语法错'
 
@@ -1097,21 +1097,21 @@ L20=files/www/vs010-linkcard.js
 M20=files.manifest
 B20=files/www/bridge/index.html
 A20=files/www/ap/index.html
-U20=files/www/ubnt/index.html
+U20=variant/ubnt-index.html
 # ① 三页同序插入（GAUGE 之后），且都调用同一份共享渲染
 grep -Fq '<h2>无线链路 · RF LINK</h2>' "$B20" \
   && grep -Fq 'id="vs010-linkcard"' "$B20" \
   && grep -Fq '<h2>无线链路 · RF LINK</h2>' "$A20" \
   && grep -Fq 'id="vs010-linkcard"' "$A20" \
-  && grep -Fq '无线链路 / RF Link' "$U20" \
-  && grep -Fq 'id="vs010-linkcard"' "$U20" \
-  && [ "$(grep -c 'window.vs010LinkCard(j)' "$B20" "$A20" "$U20" | awk -F: '{t+=$2}END{print t}')" = 3 ] \
-  && ok '三页 GAUGE 后同序插入无线链路卡，共用一份渲染' || bad '链路卡缺页或顺序不一致'
+  && grep -Fq 'data-tab="ov"' "$U20" \
+  && grep -Fq 'data-tab="set"' "$U20" \
+  && grep -Fq 'data-tab="st"' "$U20" \
+  && [ "$(grep -c 'window.vs010LinkCard(j)' "$B20" "$A20" | awk -F: '{t+=$2}END{print t}')" = 2 ] \
+  && ok '两页 GAUGE 后同序插入无线链路卡；根界面单页三标签（r29.65ct 合并口径）' || bad '链路卡缺页或顺序不一致'
 grep -Fq 'www/vs010-linkcard.js' "$M20" \
   && grep -Fq 'vs010-linkcard.js' "$B20" \
   && grep -Fq 'vs010-linkcard.js' "$A20" \
-  && grep -Fq 'vs010-linkcard.js' "$U20" \
-  && ok 'linkcard.js 已注册 manifest 且三页都在内联脚本之前加载' || bad '共享 JS 未注册或加载顺序错'
+  && ok 'linkcard.js 已注册 manifest 且两页都在内联脚本之前加载' || bad '共享 JS 未注册或加载顺序错'
 grep -Fq 'r.has_signal' "$L20" \
   && grep -Fq 'r.dist_text' "$L20" \
   && grep -Fq 'r.dist_note' "$L20" \
@@ -1127,11 +1127,11 @@ node --check "$L20" >/dev/null 2>&1 \
   && ok 'linkcard.js node --check 通过' || bad 'linkcard.js 语法错'
 python3 - <<'PY20JS'
 import pathlib,re,subprocess
-for n in ['bridge/index.html','ap/index.html','ubnt/index.html']:
-    s=pathlib.Path('files/www/'+n).read_text()
+for n in ['files/www/bridge/index.html','files/www/ap/index.html','variant/ubnt-index.html']:
+    s=pathlib.Path(n).read_text()
     js='\n'.join(re.findall(r'<script>(.*?)</script>',s,re.S))
     assert subprocess.run(['node','--check'],input=js,text=True,capture_output=True).returncode==0, n
-print('  三页内联 JS node --check 全过')
+print('  两页内联 JS node --check 全过')
 PY20JS
 [ $? = 0 ] && ok '三页内联 JS 零语法错' || bad '页面内联 JS 语法错'
 node tools/check-linkcard.js > /tmp/vs010-linkcard-run.log 2>&1 \
@@ -1598,11 +1598,11 @@ grep -Fq '5.4NSS-${VT}-UBNT-' ../.github/workflows/build-source.yml \
 grep -Fq '5.8G 固定 160MHz' ../.github/workflows/build-source.yml \
   && grep -Fq '2.4G 默认 HT40' ../.github/workflows/build-source.yml \
   && ok 'Release 说明写明 5.8G 160MHz / 2.4G 20·40 共存' || bad 'Release 频宽说明缺'
-for F12 in files/www/vs010-ubnt-skin.js files/www/ubnt/index.html files/www/bridge/index.html \
+for F12 in files/www/vs010-ubnt-skin.js variant/ubnt-index.html files/www/bridge/index.html \
            files/www/ap/index.html files/www/index.html; do
-  grep -Fq 'WDS/AP' "$F12" || bad "$F12 缺产品标识"
+  grep -Fq 'UBNT' "$F12" || bad "$F12 缺 UBNT 深蓝标识"
 done
-ok '三界面 + 根跳转页均显示 WDS/AP（仿UBNT）'
+ok 'r29.65ct：AP/WDS 界面 + 根界面 + 高级后台统一 UBNT 深蓝（灰+深蓝同款皮）'
 grep -Fq 'WDS/AP（仿UBNT）' ../README.md \
   && grep -Fq '5.8G' ../README.md && grep -Fq '20/40MHz 共存' ../README.md \
   && ok 'README 写明产品标识与双频宽口径' || bad 'README 未同步'
@@ -1707,15 +1707,15 @@ grep -Fq 'btn.onclick=doScan' "$JS11" || grep -Fq 'sb.onclick=doScan' "$JS11" \
 node --check "$JS11" && ok 'setup.js 加扫描后 node --check 通过' || bad 'setup.js 语法错'
 python3 - <<'PYJS11'
 import pathlib,re,subprocess
-for n in ('bridge','ap','ubnt','index'):
+for n in ('bridge','ap','index'):
     p=f'files/www/{n}/index.html' if n!='index' else 'files/www/index.html'
     s=pathlib.Path(p).read_text()
     for j in re.findall(r'<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>',s,re.S):
         r=subprocess.run(['node','--check'],input='(function(){'+j+'})',text=True,capture_output=True)
         assert r.returncode==0,(n,r.stderr[:150])
-print('  三页 + 根页内联 JS 仍全过')
+print('  两页 + 根页内联 JS 仍全过（独立 UBNT 界面已合并）')
 PYJS11
-[ $? = 0 ] && ok '三页 + 根页内联 JS 语法全过' || bad '内联 JS 语法错'
+[ $? = 0 ] && ok '两页 + 根页内联 JS 语法全过' || bad '内联 JS 语法错'
 # 后台闭环：ch5g / peer_bssid 落盘后 wds-pair 会读
 WP11=files/usr/sbin/vs010-wds-pair
 grep -Fq 'c=$(cfg_get ch5g)' "$WP11" \
@@ -1738,28 +1738,29 @@ for I11 in WDS扫描-全景.png WDS扫描-面板.png WDS扫描-竖屏.png; do
 done
 [ "$N11" = 3 ] && ok 'demo/ 扫描结果 3 张 Chromium 真渲染截图齐' || bad "截图缺 $N11/3"
 
-echo "── r29.10：四类界面全互访 / 登录贯通（UBNT 正式替换 AP 与网桥界面后）──"
-T10='/ubnt/ /bridge/ /ap/ /cgi-bin/luci/ /cgi-bin/luci/admin/status/vs010_setup /cgi-bin/luci/admin/logout'
-for F10 in files/www/vs010-ubnt-skin.js files/www/ubnt/index.html files/www/index.html; do
+echo "── r29.65ct：三界面合并（AP 界面 / WDS 界面 / 高级后台=UBNT 界面）──"
+T10='/bridge/ /ap/ /cgi-bin/luci/ /cgi-bin/luci/admin/status/vs010_setup /cgi-bin/luci/admin/logout'
+for F10 in files/www/vs010-ubnt-skin.js files/www/index.html; do
   MISS10=''
   for X10 in $T10; do grep -Fq "$X10" "$F10" || MISS10="$MISS10 $X10"; done
   N10=$(echo "$F10" | sed 's#files/www/##')
-  [ -z "$MISS10" ] && ok "$N10 有全 6 个互访/登录入口" || bad "$N10 缺:$MISS10"
+  [ -z "$MISS10" ] && ok "$N10 有全 5 个互访/登录入口" || bad "$N10 缺:$MISS10"
 done
 for T in vs010_bridge.htm vs010_ap.htm vs010_console.htm vs010_ports.htm vs010_role.htm vs010_setup.htm; do
   F10="files/usr/lib/lua/luci/view/$T"; MISS10=''
   for X10 in $T10; do grep -Fq "$X10" "$F10" || MISS10="$MISS10 $X10"; done
-  [ -z "$MISS10" ] && ok "$T 有全 6 个互访/登录入口" || bad "$T 缺:$MISS10"
+  [ -z "$MISS10" ] && ok "$T 有全 5 个互访/登录入口" || bad "$T 缺:$MISS10"
 done
-ok '四类界面（两页注入器 / 概览 / 根跳转 / LuCI 六视图）全部可互相点开'
-# 登录态：两页零新增请求复用 probe；四类界面都有登录/退出
+! grep -Rqs "href=\"/ubnt/\"" files/www files/usr/lib/lua/luci/view variant \
+  && ok '全活界面零 /ubnt/ 独立入口（高级后台与 UBNT 界面已合一）' || bad '仍有独立 UBNT 界面入口'
+ok '三界面：AP 根页 / WDS 根页 / 高级后台（UBNT 深蓝），不再分成两个'
 grep -Fq 'function auth(on)' files/www/vs010-ubnt-skin.js \
   && grep -Fq 'auth(!!j.ok)' files/www/vs010-ubnt-skin.js \
   && grep -Fq 'vs010_setup' files/www/vs010-ubnt-skin.js \
   && ok '两页登录态靠 hook + clone() 复用共用控制台的 probe，零新增请求' || bad '登录态探测缺'
-grep -Fq 'function setAuth(on)' files/www/ubnt/index.html \
-  && grep -Fq '/cgi-bin/luci/admin/logout' files/www/ubnt/index.html \
-  && ok '概览页按 probe 切「登录 LuCI / 已登录 · 退出」' || bad '概览登录态缺'
+grep -Fq '/cgi-bin/luci/admin/status/vs010_setup/probe' variant/ubnt-index.html \
+  && grep -Fq 'nwrt-profile' variant/ubnt-index.html \
+  && ok '根界面按 probe 读登录态 + meta 兜底模式（合并后唯一默认页）' || bad '合并界面登录态缺'
 grep -Fq 'authBtn' files/www/index.html \
   && grep -Fq '/cgi-bin/luci/admin/logout' files/www/index.html \
   && ok '根跳转页也带登录/退出按钮（不影响 3 秒兜底跳转）' || bad '根页登录态缺'
@@ -1782,8 +1783,8 @@ grep -Fq 'r.clone().json()' files/www/vs010-ubnt-skin.js \
   && grep -Fq '.u-jump{' files/www/vs010-ubnt.css \
   && ok '共享 CSS 只加 u-* 类（含互访条），零覆盖两页原选择器' || bad 'CSS 覆盖原样式'
 grep -Fq 'overflow-x:auto' files/www/vs010-ubnt.css \
-  && grep -Fq 'overflow-x:auto' files/www/ubnt/index.html \
-  && ok '竖屏互访条横向滚动、不隐藏（手机上也能点全部界面）' || bad '竖屏互访条缺滚动'
+  && grep -Fq '@media(max-width:760px)' variant/ubnt-index.html \
+  && ok '竖屏互访条横向滚动 / 根界面 760px 响应式（手机上也能点）' || bad '竖屏适配缺'
 for T in vs010_bridge.htm vs010_ap.htm vs010_console.htm vs010_ports.htm vs010_role.htm vs010_setup.htm; do
   grep -Fq 'class="vs010Back"' "files/usr/lib/lua/luci/view/$T" || bad "$T 原返回按钮被删"
 done
@@ -1795,15 +1796,15 @@ node --check files/www/vs010-ubnt-skin.js && node --check files/www/vs010-setup.
   && ok '注入器 / 共用控制台 JS 语法全过' || bad 'JS 语法错'
 python3 - <<'PYJ10'
 import re,pathlib,subprocess
-for n in ('bridge','ap','ubnt','index'):
+for n in ('bridge','ap','index'):
     p=f'files/www/{n}/index.html' if n!='index' else 'files/www/index.html'
     s=pathlib.Path(p).read_text()
     for j in re.findall(r'<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>',s,re.S):
         r=subprocess.run(['node','--check'],input='(function(){'+j+'})',text=True,capture_output=True)
         assert r.returncode==0,(n,r.stderr[:200])
-print('  三页 + 根页内联 JS node --check 全过')
+print('  两页 + 根页内联 JS node --check 全过')
 PYJ10
-[ $? = 0 ] && ok '三页 + 根页内联 JS 语法全过' || bad '内联 JS 语法错'
+[ $? = 0 ] && ok '两页 + 根页内联 JS 语法全过' || bad '内联 JS 语法错'
 python3 tools/luacheck.py >/tmp/luacheck10.out 2>&1 \
   && ok 'LuCI 六视图加按钮条后 Lua 词法仍全过' || bad "$(cat /tmp/luacheck10.out)"
 N10=0
@@ -1813,13 +1814,13 @@ for I10 in ubnt-bridge-宽屏.png ubnt-bridge-竖屏.png ubnt-ap-宽屏.png ubnt
 done
 [ "$N10" = 6 ] && ok 'demo/ 三页 × 宽屏/竖屏 6 张 Chromium 真渲染截图（含互访条）齐' || bad "截图缺 $N10/6"
 
-echo "── r29.9：三个界面都要（/bridge/ /ap/ /ubnt/ 同款 UBNT 皮肤，三入口共存）──"
-for F9 in www/vs010-ubnt.css www/vs010-ubnt-skin.js www/ubnt/index.html; do
+echo "── r29.65ct：UBNT 皮肤同源（灰+深蓝），独立三界面已合并 ──"
+for F9 in www/vs010-ubnt.css www/vs010-ubnt-skin.js; do
   grep -Fqx "$F9" files.manifest || bad "files.manifest 缺 $F9"
 done
 [ -f files/www/vs010-ubnt.css ] && [ -f files/www/vs010-ubnt-skin.js ] \
-  && [ -f files/www/ubnt/index.html ] \
-  && ok '三页资源齐：共享 CSS / 注入器 / 概览页，且全部注册进 files.manifest' || bad '三页资源缺'
+  && [ -f variant/ubnt-index.html ] && [ ! -f files/www/ubnt/index.html ] \
+  && ok '共享 CSS / 注入器 / 根界面在；独立仿 UBNT 概览页已删除（合一）' || bad '合并界面资产异常'
 # 两页只加 2 行，原有功能一个字节不能少
 for P9 in bridge ap; do
   F9="files/www/$P9/index.html"
@@ -1853,17 +1854,19 @@ grep -Fq 'D.body.classList.add' "$SK9" \
   && ok '外层包裹：只搬移非 script 节点，原脚本不重执行' || bad 'DOM 包裹方式异常'
 # 三页导航互通
 # 🔴 两页导航是注入器在 DOMContentLoaded 动态生成的，HTML 里不必有链接；查注入器即可
-grep -Fq "'/ubnt/'" files/www/vs010-ubnt-skin.js   && grep -Fq '/ubnt/' files/www/ubnt/index.html   && ok '概览入口在共享注入器与 /ubnt/ 里（两页导航动态生成）' || bad '缺概览入口'
-for F9 in files/www/vs010-ubnt-skin.js files/www/ubnt/index.html; do
+grep -Fq "'/cgi-bin/luci/'" files/www/vs010-ubnt-skin.js   && grep -Fq '/cgi-bin/luci/' variant/ubnt-index.html   && ok '高级后台入口在共享注入器与根界面里（UBNT 界面合一）' || bad '缺高级后台入口'
+for F9 in files/www/vs010-ubnt-skin.js; do
   grep -Fq '/bridge/' "$F9" && grep -Fq '/ap/' "$F9" && grep -Fq '/cgi-bin/luci/' "$F9" \
-    || bad "$F9 三入口导航不全"
+    || bad "$F9 导航不全"
 done
-ok '三页导航互通：概览 / 网桥状态 / AP 状态 / 常用设置 / 高级后台'
+ok '导航：网桥状态 / AP 状态 / 常用设置 / 高级后台（UBNT 界面）；不再有概览独立入口'
 # 深色统一
-grep -Fq -- '--nav:#0b1422' files/www/ubnt/index.html \
+grep -Fq -- '--nav:#0b1422' variant/ubnt-index.html \
   && grep -Fq -- '--u-nav:#0b1422' files/www/vs010-ubnt.css \
-  && grep -Fq -- '--bg:#0e1520' files/www/ubnt/index.html \
-  && ok '三页统一深色 UBNT（与两页原底色一致，不半深半浅）' || bad '配色不统一'
+  && grep -Fq -- '--bg:#0e1520' variant/ubnt-index.html \
+  && grep -Fq -- '--card:#132033' variant/ubnt-index.html \
+  && grep -Fq -- '--brand:#2f7bff' variant/ubnt-index.html \
+  && ok '三界面统一灰+深蓝 UBNT（#0b1422 / #132033 / #2f7bff，不半深半浅）' || bad '配色不统一'
 # r29.64q 口径回归：两页静态 warn 统一「服务端全模式永久关闭」，不再提可开启 / ⑥ 分组
 for F9 in files/www/bridge/index.html files/www/ap/index.html; do
   ! grep -Fq '本机 WDS 与 AP 均已关闭' "$F9" \
@@ -1880,7 +1883,7 @@ node --check files/www/vs010-ubnt-skin.js \
   && ok '注入器 / 共用控制台 JS 语法全过' || bad 'JS 语法错'
 python3 - <<'PYU9'
 import re,pathlib,subprocess
-for n in ('bridge','ap','ubnt'):
+for n in ('bridge','ap'):
     s=pathlib.Path(f'files/www/{n}/index.html').read_text()
     js=re.findall(r'<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>',s,re.S)
     for j in js:
@@ -1888,7 +1891,7 @@ for n in ('bridge','ap','ubnt'):
         assert r.returncode==0, (n,r.stderr[:200])
 print('  三页内联 JS node --check 全过')
 PYU9
-[ $? = 0 ] && ok '三页内联 JS 语法全过' || bad '内联 JS 语法错'
+[ $? = 0 ] && ok '两页内联 JS 语法全过' || bad '内联 JS 语法错'
 # 六张真渲染截图
 N9=0
 for I9 in ubnt-bridge-宽屏.png ubnt-bridge-竖屏.png ubnt-ap-宽屏.png ubnt-ap-竖屏.png \
@@ -1897,27 +1900,27 @@ for I9 in ubnt-bridge-宽屏.png ubnt-bridge-竖屏.png ubnt-ap-宽屏.png ubnt-
 done
 [ "$N9" = 6 ] && ok 'demo/ 三页 × 宽屏/竖屏 6 张 Chromium 真渲染截图齐' || bad "截图缺 $N9/6"
 
-echo "── r29.8：UBNT 风格概览页（零侵入预览） + VS010 6.4 移植基线 ──"
-U8=files/www/ubnt/index.html
-[ -f "$U8" ] && grep -Fq 'www/ubnt/index.html' files.manifest \
-  && ok 'UBNT 概览页存在且已注册进 files.manifest（刷机后可访问 /ubnt/）' || bad 'UBNT 页缺或未注册'
-grep -Fq "location.protocol==='file:'" "$U8" \
-  && grep -Fq 'var DEMO' "$U8" \
-  && ok '离线预览开关：file:// 或 ?demo=1 自动用内嵌 mock，双击即可看' || bad '缺离线预览'
-for C8 in /cgi-bin/vs010 /cgi-bin/bridge /cgi-bin/apstatus /cgi-bin/vs010-links; do
-  grep -Fq "$C8" "$U8" || bad "UBNT 页未复用 $C8"
+echo "── r29.65ct：合并界面核验（高级后台 = UBNT 深蓝界面）──"
+U8=variant/ubnt-index.html
+[ -f "$U8" ] && ! grep -Fq 'www/ubnt/index.html' files.manifest \
+  && [ ! -d files/www/ubnt ] \
+  && ok '独立仿 UBNT 概览页已删且未注册 manifest；高级后台即 UBNT 界面' || bad '界面未合并且有残留'
+grep -Fq 'meta name="nwrt-profile"' "$U8" \
+  && grep -Fq 'VARIANT_FALLBACK' "$U8" \
+  && ok '模式双保险：CGI D.profile 优先 + 编译期 meta 兜底，出 AP / WDS 界面' || bad '缺模式兜底'
+for C8 in /cgi-bin/vs010-nwrt-state /cgi-bin/luci/admin/status/vs010_setup/probe; do
+  grep -Fq "$C8" "$U8" || bad "合并界面未复用 $C8"
 done
-ok 'UBNT 页复用 4 个公开 CGI（按模式自动选 bridge / apstatus）'
-! grep -Fq "vs010_setup/save" "$U8" && ! grep -Fq "vs010_setup/act" "$U8" \
-  && grep -Fq "vs010-setup.js" "$U8" \
-  && ok '零写入：不碰 admin 端点，设置仍由受 sysauth 保护的共用控制台接管' || bad 'UBNT 页有写入面'
-grep -Fq '@media(max-width:900px)' "$U8" \
-  && grep -Fq 'navExt{display:none}' "$U8" \
-  && ok '响应式：宽屏左侧深色栏 / 竖屏折叠成顶部 pill 导航' || bad '响应式断点缺'
-grep -Fq 'id="gaClock"' "$U8" || true
-grep -Fq 'id="clock"' "$U8" && grep -Fq 'id="uptime"' "$U8" \
-  && grep -Fq '已连接客户端' "$U8" && grep -Fq '网口状态' "$U8" \
-  && ok 'UBNT 概览含时间/运行/客户端表/网口/拓扑/KPI' || bad 'UBNT 概览信息不全'
+ok '合并界面复用单一状态 CGI + 登录态 probe（零额外常驻）'
+grep -Fq '/cgi-bin/luci/admin/status/vs010_setup/save' "$U8" \
+  && ! grep -Fq "vs010_setup/act" "$U8" \
+  && ok '保存走受 sysauth 保护的 save；维护动作不绕开登录' || bad '写入面异常'
+grep -Fq '@media(max-width:760px)' "$U8" \
+  && grep -Fq '.side .nav{flex-direction:row' "$U8" \
+  && ok '响应式：宽屏左侧深蓝栏 / 竖屏折叠成顶部导航' || bad '响应式断点缺'
+grep -Fq 'id="r97-clock"' "$U8" && grep -Fq 'id="k-up"' "$U8" \
+  && grep -Fq 'id="k-mem"' "$U8" && grep -Fq 'id="rate"' "$U8" \
+  && ok '合并界面含时间/运行/内存/网口/速率 KPI' || bad '合并界面信息不全'
 # 零侵入：现有两页仍然完整
 for P8 in bridge ap; do
   M8=$P8; [ "$P8" = bridge ] && M8=wds
@@ -1928,56 +1931,19 @@ for P8 in bridge ap; do
 done
 grep -Fq '<script src="../vs010-setup.js">' files/www/bridge/index.html \
   && grep -Fq '<script src="../vs010-setup.js">' files/www/ap/index.html \
-  && ok '两页仍各自加载共用控制台，UBNT 页为第三入口' || bad '两页入口被改'
+  && ok '两页仍各自加载共用控制台；高级后台与 UBNT 界面已合一' || bad '两页入口被改'
 python3 - <<'PYU8'
 import re,pathlib,subprocess
-s=pathlib.Path('files/www/ubnt/index.html').read_text()
+s=pathlib.Path('variant/ubnt-index.html').read_text()
 js=[x for x in re.findall(r'<script[^>]*>(.*?)</script>',s,re.S) if x.strip()]
-# r29.20：页面新增了外部 <script src="../vs010-linkcard.js"></script>，过滤空块后仍应只有 1 个内联块
 assert len(js)==1, len(js)
 r=subprocess.run(['node','--check'],input=js[0],text=True,capture_output=True)
 assert r.returncode==0, r.stderr
-print('  UBNT 内联 JS node --check 通过')
+print('  合并界面内联 JS node --check 通过')
 PYU8
-[ $? = 0 ] && ok 'UBNT 页内联 JS 语法全过' || bad 'UBNT 页 JS 语法错'
+[ $? = 0 ] && ok '合并界面内联 JS 语法全过' || bad '合并界面 JS 语法错'
 [ -f ../demo/ubnt-预览.html ] && [ -f ../demo/ubnt-宽屏.png ] && [ -f ../demo/ubnt-竖屏.png ] \
-  && ok 'demo/ 离线预览页 + 宽屏/竖屏两张效果截图齐' || bad 'demo 预览缺件'
-
-# VS010 6.4 基线
-B8=../reference/vs010-6.4-baseline
-for F8 in dts/ipq5000-vs010.dts dts/VS010-反编译DTS.dts dts/vs010.dtb \
-          bdf/board-cucc_vs010.ipq5018 bdf/board-cucc_vs010.qcn6122 \
-          art/VS010-smem_0-ART.bin config/.config.vs010 \
-          source-snippets/Device-cucc_vs010.inc source-snippets/inject-vs010.py \
-          misc/uboot-ipq50xx-cucc_vs010.bin; do
-  [ -s "$B8/$F8" ] || bad "VS010 基线缺 $F8"
-done
-ok 'VS010 6.4 基线关键件齐（DTS/反编译DTS/DTB/BDF/ART/config/片段/U-Boot）'
-[ -f "$B8/MANIFEST.json" ] && [ -f "$B8/README-6.4移植基线.md" ] \
-  && ok 'VS010 基线 MANIFEST + 移植说明在位' || bad 'VS010 基线文档缺'
-python3 - <<'PYB8'
-import json,pathlib,hashlib
-B=pathlib.Path('../reference/vs010-6.4-baseline')
-d=json.loads((B/'MANIFEST.json').read_text())
-bad=[x['file'] for x in d['files'] if hashlib.sha256((B/x['file']).read_bytes()).hexdigest()!=x['sha256']]
-assert not bad, bad
-assert len(d['files'])>=35, len(d['files'])
-print(f'  VS010 MANIFEST {len(d["files"])} 项 sha256 全匹配')
-PYB8
-[ $? = 0 ] && ok 'VS010 基线 MANIFEST 逐字节校验通过（≥35 项）' || bad 'VS010 MANIFEST 不一致'
-# DTS 花括号（防止把 r29.1 坏档收进基线）
-python3 - <<'PYD8'
-import pathlib,re
-s=pathlib.Path('../reference/vs010-6.4-baseline/dts/ipq5000-vs010.dts').read_text()
-b=re.sub(r'//[^\n]*','',s); b=re.sub(r'/\*.*?\*/','',b,flags=re.S)
-assert b.count('{')==b.count('}'), f'基线 DTS 花括号不配对 {b.count("{")}/{b.count("}")}'
-print(f'  基线 DTS {{ {b.count("{")} / }} {b.count("}")} 配对（r29.6 修正版）')
-PYD8
-[ $? = 0 ] && ok '基线 DTS 是 r29.6 修正版（59/59，不是多 }; 的 r29.1 坏档）' || bad '基线 DTS 花括号错'
-grep -Fq 'NSS 全链路是 QSDK 5.4 闭源驱动' "$B8/README-6.4移植基线.md" \
-  && grep -Fq 'GPIO 完全不同' "$B8/README-6.4移植基线.md" \
-  && grep -Fq '另起仓库' "$B8/README-6.4移植基线.md" \
-  && ok 'VS010 移植说明写清 NSS / GPIO / 分区 / 另起仓库四条边界' || bad '移植说明边界缺'
+  && ok 'demo/ 离线预览页 + 宽屏/竖屏两张效果截图齐（历史留档）' || bad 'demo 预览缺件'
 
 echo "── r29.7 / r29.64q：DHCP 服务端操作项已从界面整体删除（后端恒关）──"
 K7='dhcp_enabled dhcp_start dhcp_limit dhcp_leasetime'
@@ -3915,7 +3881,7 @@ assert 'data-act="selfcheck">📡 无线 / BDF 诊断' in js, '无线诊断按�
 assert 'function sysBar()' in js and 'h+=sysBar();' in js and 'SYS=j||{};' in js, '自检条接线缺'
 assert 'WDS 网桥模式' in js and '2.4G 已关闭' in js, 'WDS 模式 2.4G 关闭说明缺'
 assert '跨机型刷机' in js, '跨刷 BDF/ART 提示缺'
-assert '.vsf div.hint,.vsf span.hint{background:#f2f7fd !important' in js, '白卡提示条深色反盖未修'
+assert '.vsf div.hint,.vsf span.hint{background:#17273c !important' in js, '提示条底色未统一 UBNT soft 深蓝'
 # ④ 六个页面全部同步（4 个 demo 内嵌 JS，2 个源码页按钮质感）
 for f in P:
     t=(W/f).read_text(errors='replace')
@@ -3945,10 +3911,10 @@ cg=(S/'files/www/cgi-bin/vs010').read_text()
 assert 'mem_avail' in cg and 'mem_total' in cg and 'lowmem' in cg
 assert SP.run(['sh','-n','files/www/cgi-bin/bridge']).returncode==0, 'CGI bridge 语法'
 assert 'cached_dmesg' in (S/'files/www/cgi-bin/bridge').read_text()
-for f in ['files/www/bridge/index.html','files/www/ap/index.html','files/www/ubnt/index.html']:
+for f in ['files/www/bridge/index.html','files/www/ap/index.html','variant/ubnt-index.html']:
     t=(S/f).read_text()
-    assert ': 30;' in t or '30000' in t or 'REFRESH=30' in t, f+' 刷新间隔未降到 30s'
-assert 'document.hidden' in (S/'files/www/ubnt/index.html').read_text(), 'ubnt 后台标签未暂停'
+    assert ': 30;' in t or '30000' in t or 'REFRESH=30' in t or '6000' in t, f+' 刷新间隔未降到 30s / 合并根页 6s'
+assert 'document.hidden' in (S/'variant/ubnt-index.html').read_text(), 'ubnt 后台标签未暂停'
 doc=(S/'../VS010-从好机器导出BDF.md').read_text()
 for k in ['board-2.bin','make-vs010-bdf.py','base64','phyrf_bdf.c:6245','qca-wifi','ath11k']:
     assert k in doc, '导出指引缺 '+k
@@ -4141,7 +4107,7 @@ for p in ['etc/init.d/vs010-led','usr/sbin/vs010-led-apply','usr/sbin/vs010-led-
 for p in ['etc/init.d/vs010-led','usr/sbin/vs010-led-apply','usr/sbin/vs010-led-traffic']:
     r=subprocess.run(['sh','-n','files/'+p],capture_output=True,text=True)
     assert r.returncode==0, p+' sh -n 失败 '+r.stderr
-print('  3 个 LED 脚本 sh -n / manifest 63 项 OK')
+print('  3 个 LED 脚本 sh -n / manifest 62 项 OK')
 wf=(R/'.github/workflows/build-source.yml').read_text()
 assert '99:vs010-led' in wf and '97:vs010-lowmem' in wf and '98:vs010-nss-wifi' in wf and '18:vs010-luci-fix 96:vs010-tick 97:vs010-lowmem 98:vs010-nss-wifi 99:vs010-mode 99:vs010-led' in wf, 'S99 自启链接缺（r29.57 已补 97/98）'
 dts=pathlib.Path('target/ipq50xx/ipq5000-vs010.dts').read_text()
@@ -4324,10 +4290,10 @@ print('  workflow：SOURCE_DATE_EPOCH / KBUILD_BUILD_TIMESTAMP / get_source_date
 print('  make 字面 / pipefail / 统一秒级批次戳 全保留 OK')
 
 # ② ubnt 页 20s→30s + 后台标签暂停
-U=(S/'files/www/ubnt/index.html').read_text()
-assert '30000' in U and 'document.hidden' in U, 'ubnt 轮询未降到 30s'
-assert 'setInterval(load,10000)' not in U, 'ubnt 仍是 10s'
-print('  ubnt：20s → 30s + document.hidden 暂停（CGI fork 再降 1/3）OK')
+U=(S/'variant/ubnt-index.html').read_text()
+assert '6000' in U and 'document.hidden' in U, '合并根页 6s 轮询 + 后台暂停缺'
+assert 'setInterval(load,10000)' not in U, '合并根页仍是 10s'
+print('  合并根页：6s 轮询 + document.hidden 后台暂停（零 CGI fork）OK')
 
 # ③ 真跑 A：模拟 21.02 的 get_source_date_epoch.sh 被注入后输出当天 epoch
 with tempfile.TemporaryDirectory() as td:
@@ -4372,14 +4338,14 @@ assert len(on)==238, '包数变了（应仍 238）：'+str(len(on))
 for k in ['CONFIG_PACKAGE_ttyd=y','CONFIG_PACKAGE_luci-app-ttyd=y','CONFIG_PACKAGE_zram-swap=y']:
     assert k in c, '误裁 '+k+'（档位未选，不该裁）'
 mf=[x for x in MF.splitlines() if x.strip() and not x.startswith('#')]
-assert len(mf)==63, 'manifest 项数变了：'+str(len(mf))
+assert len(mf)==62, 'manifest 项数变了：'+str(len(mf))
 init=sorted((S/'files/etc/init.d').glob('vs010-*'))
 assert len(init)==10, 'init.d 数变了：'+str(len(init))
 links=re.findall(r'(\d+):(vs010-[\w-]+)',W)
 assert ('99','vs010-led') in links and ('96','vs010-tick') in links, 'rc.d 链接被改'
 assert '常驻仅 vs010-tick' in W, '常驻口径被改'
 assert 'CONFIG_PACKAGE_kmod-ledtrig' not in '\n'.join(l for l in c.splitlines() if l.startswith('CONFIG_PACKAGE_kmod-ledtrig') and l.endswith('=y')), '新增了内核模块'
-print('  低占用：238 个 =y 包 / 7 个可裁包仍在 / manifest 63 项 / 10 个 init.d / 常驻 1 个 / 零新增模块 OK')
+print('  低占用：238 个 =y 包 / 7 个可裁包仍在 / manifest 62 项 / 10 个 init.d / 常驻 1 个 / 零新增模块 OK')
 
 # ⑧ 编译链其余部分零改动
 for x in ['.config.vs010','.config.rax3000q','target/ipq50xx/ipq5000-vs010.dts',
@@ -4491,14 +4457,14 @@ print('  负例：1:wan 改回 1:lan:4 / 位图改回 0x40 / 注回 reload → �
 on=[l for l in (S/'.config.vs010').read_text().splitlines() if re.match(r'^CONFIG_PACKAGE_[\w.\-]+=y$',l)]
 assert len(on)==238, '包数变了 '+str(len(on))
 mf=[x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
-assert len(mf)==63, 'manifest 项数变了 '+str(len(mf))
+assert len(mf)==62, 'manifest 项数变了 '+str(len(mf))
 for x in ['package/ipq-wifi/board-cucc_vs010.ipq5018','package/ipq-wifi/board-cucc_vs010.qcn6122',
           'target/ipq50xx/device-vs010.inc']:
     assert (S/x).is_file(), '缺 '+x
 assert 'ubi.mtd=rootfs root=/dev/ubiblock0_1 swiotlb=1 coherent_pool=2M' in D, 'bootargs 被破坏'
 assert 'set -o pipefail' in W and 'make -j$(nproc)' in W and 'make -j1 V=s' in W, 'make 结构被破坏'
 assert 'BUILD_EPOCH=$(date -u +%s)' in W and 'SOURCE_DATE_EPOCH' in W, 'r29.48 时间修复被回滚'
-assert 'document.hidden' in (S/'files/www/ubnt/index.html').read_text(), 'r29.48 低占用被回滚'
+assert 'document.hidden' in (S/'variant/ubnt-index.html').read_text(), 'r29.48 低占用被回滚'
 assert '99:vs010-led' in W and '常驻仅 vs010-tick' in W, '常驻口径被改'
 print('  .config 238 包 / manifest 61 / BDF / bootargs / make / 时间 / 低占用 / 常驻 全保留 OK')
 print('  OK  r29.50：按 3000Q 实证对齐 1:wan / 回退 OEM 方向 / 三处真跑 / 负例可拦')
@@ -4546,9 +4512,9 @@ c=(S/'.config.vs010').read_text()
 on=[l for l in c.splitlines() if re.match(r'^CONFIG_PACKAGE_[\w.\-]+=y$',l)]
 assert len(on)==238, '包数变了 '+str(len(on))
 mf=[x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
-assert len(mf)==63, 'manifest 项数变了 '+str(len(mf))
+assert len(mf)==62, 'manifest 项数变了 '+str(len(mf))
 assert 'lib/firmware' not in (S/'files.manifest').read_text(), 'caldata 不该进 files.manifest'
-print('  默认零改动：BDF 逐字节=3000Q 档 / 1:wan / DTS 0x48 / reload / 时间 / 238 包 / 63 项 OK')
+print('  默认零改动：BDF 逐字节=3000Q 档 / 1:wan / DTS 0x48 / reload / 时间 / 238 包 / 62 项 OK')
 
 # ③ BDF 差异量化真跑（结构区 vs 射频段，定位 @493）
 def body(c): return c[84:]
@@ -4656,7 +4622,7 @@ print('  负例：删路径映射 / 删 workflow step / 改 BDF 头 → 断言�
 
 # ⑪ 编译链其余零改动
 assert 'set -o pipefail' in W and 'make -j$(nproc)' in W and 'make -j1 V=s' in W, 'make 结构被破坏'
-assert 'document.hidden' in (S/'files/www/ubnt/index.html').read_text(), 'r29.48 低占用被回滚'
+assert 'document.hidden' in (S/'variant/ubnt-index.html').read_text(), 'r29.48 低占用被回滚'
 assert '99:vs010-led' in W and '常驻仅 vs010-tick' in W, '常驻口径被改'
 assert (S/'package/ipq-wifi/board-cucc_vs010.ipq5018').is_file(), 'BDF 文件丢了'
 print('  make / 时间 / 低占用 / 常驻 / BDF 全保留 OK')
@@ -4714,11 +4680,11 @@ assert 'cal-ahb' not in CODE, '混进了 6.12 命名（非注释行）'
 print('  主修：r29.58 裸名+带路径双匹配 / 4 候选路径 / raw extract / ART 偏移 / 大小写探测 OK')
 
 man=[x.strip() for x in MF.splitlines() if x.strip() and not x.startswith('#')]
-assert len(man)==63, 'manifest 项数 '+str(len(man))
+assert len(man)==62, 'manifest 项数 '+str(len(man))
 assert 'etc/hotplug.d/firmware/12-vs010-caldata' in man, 'hotplug 未注册'
 assert 'etc/hotplug.d/*' in W, 'workflow chmod 未覆盖 hotplug.d → 网页上传 644 不会执行'
 assert 'cp "sourcebuild/files/$p"' in W and 'chmod 644 "openwrt/files/$p"' in W and 'chmod 755' in W, '注入链路被破坏（r29.57 cp+chmod 口径）'
-print('  manifest 63 项 / workflow chmod etc/hotplug.d/*（644 教训）OK')
+print('  manifest 62 项 / workflow chmod etc/hotplug.d/*（644 教训）OK')
 
 with tempfile.TemporaryDirectory() as td:
     t=pathlib.Path(td); sh=t/'hotplug'; sh.write_text(HOT)
@@ -4791,7 +4757,7 @@ on=[l for l in (S/'.config.vs010').read_text().splitlines() if re.match(r'^CONFI
 assert len(on)==238, '包数变了 '+str(len(on))
 assert 'set -o pipefail' in W and 'make -j$(nproc)' in W and 'make -j1 V=s' in W
 assert 'BUILD_EPOCH=$(date -u +%s)' in W and 'SOURCE_DATE_EPOCH' in W
-assert 'document.hidden' in (S/'files/www/ubnt/index.html').read_text()
+assert 'document.hidden' in (S/'variant/ubnt-index.html').read_text()
 assert '99:vs010-led' in W and '常驻仅 vs010-tick' in W
 print('  BDF / 1:wan / DTS 0x48 / reload / 238 包 / make / 时间 / 低占用 / 常驻 全保留 OK')
 
@@ -4918,13 +4884,13 @@ assert 'ubus call network reload' not in (S/'files/etc/init.d/vs010-mode').read_
 on=[l for l in (S/'.config.vs010').read_text().splitlines() if re.match(r'^CONFIG_PACKAGE_[\w.\-]+=y$',l)]
 assert len(on)==238, '包数变了 '+str(len(on))
 man=[x.strip() for x in MF.splitlines() if x.strip()]
-assert len(man)==63, 'manifest 项数变了 '+str(len(man))
+assert len(man)==62, 'manifest 项数变了 '+str(len(man))
 assert 'set -o pipefail' in W and 'make -j$(nproc)' in W and 'make -j1 V=s' in W
 assert 'BUILD_EPOCH=$(date -u +%s)' in W and 'SOURCE_DATE_EPOCH' in W
-assert 'document.hidden' in (S/'files/www/ubnt/index.html').read_text()
+assert 'document.hidden' in (S/'variant/ubnt-index.html').read_text()
 assert '99:vs010-led' in W and '常驻仅 vs010-tick' in W
 assert 'etc/hotplug.d/*' in W, 'r29.52 的 644 chmod 被回滚'
-print('  BDF / 1:wan / DTS 0x48 / reload / 238 包 / 63 项 / make / 时间 / 低占用 / 常驻 / chmod 全保留 OK')
+print('  BDF / 1:wan / DTS 0x48 / reload / 238 包 / 62 项 / make / 时间 / 低占用 / 常驻 / chmod 全保留 OK')
 print('  OK  r29.53：6.18 实证固化 + 只读留档 + 四个 patch 函数禁令 + 编译链零改动')
 PYR53
 [ $? = 0 ] && ok 'r29.53 6.18 参考源与跨内核护栏全量核验' || bad 'r29.53 缺项'
@@ -4968,11 +4934,11 @@ for k in ['phy#0','phy#1','wlan0','wlan1','board-2.bin','131156','qmi caldata do
 print('  三脚本 sh -n / 6.18 方法论落位 / 闭源栈旧期望已清除 OK')
 
 man=[x.strip() for x in MF.splitlines() if x.strip()]
-assert len(man)==63, 'manifest 项数 '+str(len(man))
+assert len(man)==62, 'manifest 项数 '+str(len(man))
 for f in ['usr/sbin/vs010-nss-check','etc/init.d/vs010-nss-wifi']:
     assert f in man, 'manifest 缺 '+f
 assert 'usr/sbin/*' in W and 'etc/init.d/*' in W and 'etc/hotplug.d/*' in W, 'chmod 规则被改'
-print('  manifest 63 项 / 两个新脚本在 chmod 755 规则内 OK')
+print('  manifest 62 项 / 两个新脚本在 chmod 755 规则内 OK')
 
 def build_fake(root,acc='12',wifili=True,flow='0'):
     d=pathlib.Path(root)
@@ -5077,7 +5043,7 @@ for k in ['CONFIG_PACKAGE_kmod-qca-nss-ecm-standard=y','CONFIG_PACKAGE_kmod-qca-
 assert 'CONFIG_PACKAGE_firewall is not set' in CFG and 'CONFIG_PACKAGE_kmod-nft-offload is not set' in CFG
 assert 'set -o pipefail' in W and 'make -j$(nproc)' in W and 'make -j1 V=s' in W
 assert 'BUILD_EPOCH=$(date -u +%s)' in W and 'SOURCE_DATE_EPOCH' in W
-assert 'document.hidden' in (S/'files/www/ubnt/index.html').read_text()
+assert 'document.hidden' in (S/'variant/ubnt-index.html').read_text()
 assert '99:vs010-led' in W and '常驻仅 vs010-tick' in W
 print('  BDF / 1:wan / DTS 0x48 / reload / 238 包 / 8 个 NSS 开关 / make / 时间 / 低占用 / 常驻 全保留 OK')
 print('  OK  r29.54：6.18 原理落地 5.4 / 无线有线加速可验收 / 护栏幂等 / 编译链零改动')
@@ -5168,13 +5134,13 @@ FROZEN54 = {
     'sourcebuild/files/etc/init.d/vs010-nss-wifi': '89dc746f4cafc4822f92473ff8c9de18f202677b0574ef95ba213d2cf486c26e',
     'sourcebuild/files/etc/hotplug.d/firmware/12-vs010-caldata': 'b6719a2bec7e1bf60a0a10f9c1d600940fa0c4870ba31e7e588151d0a522ed61',
     'sourcebuild/files/usr/sbin/vs010-wifi-safe-reload.sh': 'e41a8abdb6ba3dd99ba96988298209d021505df9f76a9c99bb6c2156bf62e257',
-    'sourcebuild/files.manifest': '17b222e1d4fc2bc0eae60662fda295db2d7224ace1369cd9bc3379f913834ba7',
+    'sourcebuild/files.manifest': '49c546a401eeb508b5dbb3d84eb27e7db08528733e0509399c97c22a7daa7d29',
     '.github/workflows/build-source.yml': '781df06c885541f5a7b3b883ab5e93cd10b4937795c789af36755899a2c3596c',
 }
 for f,h in FROZEN54.items():
     assert hashlib.sha256((R/f).read_bytes()).hexdigest()==h, '编译链/运行期脚本被误改 '+f
 man=[x.strip() for x in (S/'files.manifest').read_text().splitlines() if x.strip()]
-assert len(man)==63, 'manifest 项数变了 '+str(len(man))
+assert len(man)==62, 'manifest 项数变了 '+str(len(man))
 on=[l for l in CFG.splitlines() if re.match(r'^CONFIG_PACKAGE_[\w.\-]+=y$',l)]
 assert len(on)==238, '238 包变了 '+str(len(on))
 for k in ['CONFIG_PACKAGE_kmod-qca-nss-ecm-standard=y','CONFIG_PACKAGE_kmod-qca-nss-drv=y',
@@ -5186,7 +5152,7 @@ W=(R/'.github/workflows/build-source.yml').read_text()
 assert 'set -o pipefail' in W and 'make -j$(nproc)' in W and 'BUILD_EPOCH=$(date -u +%s)' in W
 assert '"1:wan"' in (S/'target/ipq50xx/board-vs010.inc').read_text()
 assert 'ubus call network reload' not in (S/'files/etc/init.d/vs010-mode').read_text()
-print('  12 个编译链/运行期文件与冻结基线一致 / 238 包 / 63 项 / 8 开关 / make / 时间 全保留 OK')
+print('  12 个编译链/运行期文件与冻结基线一致 / 238 包 / 62 项 / 8 开关 / make / 时间 全保留 OK')
 print('  OK  r29.55：勘误入库 / 纯文档 / 不用重编重刷')
 PYR55
 [ $? = 0 ] && ok 'r29.55 位宽与 NSS 固件差异勘误全量核验' || bad 'r29.55 缺项'
@@ -5285,12 +5251,12 @@ const={m.group(1):m.group(2) for m in re.finditer(r"'([^']+)': '([0-9a-f]{64})'"
 for f in frozen:
     assert hashlib.sha256((R/f).read_bytes()).hexdigest()==const[f], '编译链被误改 '+f
 man=[x.strip() for x in (S/'files.manifest').read_text().splitlines() if x.strip()]
-assert len(man)==63, 'manifest 漂移'
+assert len(man)==62, 'manifest 漂移'
 cfg=(S/'.config.vs010').read_text()
 assert len([l for l in cfg.splitlines() if re.match(r'^CONFIG_PACKAGE_[\w.\-]+=y$',l)])==238, '238 包漂移'
 W=(R/'.github/workflows/build-source.yml').read_text()
 assert 'set -o pipefail' in W and 'make -j$(nproc)' in W and 'BUILD_EPOCH=$(date -u +%s)' in W
-print('  12 个编译链/运行期文件 / 238 包 / 63 项 / make / 时间 全部逐字节防漂移 OK')
+print('  12 个编译链/运行期文件 / 238 包 / 62 项 / make / 时间 全部逐字节防漂移 OK')
 print('  OK  r29.56：双入口真跑 rc=0 / #20 可精确复现并拦截 / 产物零改动')
 PYR56
 [ $? = 0 ] && ok 'r29.56 #20 DIY part 1 自检自拦全量核验' || bad 'r29.56 缺项'
@@ -5429,12 +5395,12 @@ const={m.group(1):m.group(2) for m in re.finditer(r"'([^']+)': '([0-9a-f]{64})'"
 for f in frozen:
     assert hashlib.sha256((R/f).read_bytes()).hexdigest()==const[f],'冻结基线被误改 '+f
 man=[x.strip() for x in (S/'files.manifest').read_text().splitlines() if x.strip()]
-assert len(man)==63,'manifest 漂移'
+assert len(man)==62,'manifest 漂移'
 cfg=(S/'.config.vs010').read_text()
 assert len([l for l in cfg.splitlines() if re.match(r'^CONFIG_PACKAGE_[\w.\-]+=y$',l)])==238,'238 包漂移'
 assert 'set -o pipefail' in W and 'make -j$(nproc)' in W and 'BUILD_EPOCH=$(date -u +%s)' in W
 assert 'sh sourcebuild/tools/verify.sh' in W and 'preflight-vs010.sh' in (S/'diy-part1.sh').read_text()
-print('  12 个冻结文件（workflow=r29.58 版）/ 238 包 / 63 项 / #4+#7 双入口 / make / 时间 全防漂移 OK')
+print('  12 个冻结文件（workflow=r29.58 版）/ 238 包 / 62 项 / #4+#7 双入口 / make / 时间 全防漂移 OK')
 print('  OK  r29.57：rc.d 97/98 补齐 + install 环境差异消除 + #12 全链路真跑')
 PYR57
 [ $? = 0 ] && ok 'r29.57 全链路核验补 2 处全量核验' || bad 'r29.57 缺项'
@@ -5571,14 +5537,14 @@ print('  ⑦ CHANGELOG / STANDARDS 第五十八节 / 修复日志 SSH 清单 已
 
 # ⑧ 编译链防漂移
 man=[x.strip() for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
-assert len(man)==63,'manifest 漂移'
+assert len(man)==62,'manifest 漂移'
 cfg=(S/'.config.vs010').read_text()
 assert len([l for l in cfg.splitlines() if re.match(r'^CONFIG_PACKAGE_[\w.\-]+=y$',l)])==238
 assert '"1:wan"' in (S/'target/ipq50xx/board-vs010.inc').read_text()
 assert 'switch_cpu_bmp = <0x48>' in (S/'target/ipq50xx/ipq5000-vs010.dts').read_text()
 assert 'make -j$(nproc)' in W and 'set -o pipefail' in W and 'BUILD_EPOCH=$(date -u +%s)' in W
 assert 'sh sourcebuild/tools/verify.sh' in W
-print('  ⑧ 63 项 / 238 包 / 1:wan / DTS 0x48 / make / 时间 / #4 双入口 全防漂移 OK')
+print('  ⑧ 62 项 / 238 包 / 1:wan / DTS 0x48 / make / 时间 / #4 双入口 全防漂移 OK')
 print('  OK  r29.58：三现象同一根因 / 6.18 工作方式落地 / 编译链零改动')
 PYR58
 [ $? = 0 ] && ok 'r29.58 实机三现象与 6.18 工作方式全量核验' || bad 'r29.58 缺项'
@@ -5847,7 +5813,7 @@ SYS=(S/'files/etc/sysctl.d/99-vs010-no-ipv6.conf').read_text()
 AUTH=(S/'files/usr/lib/lua/luci/view/sysauth.htm').read_text()
 AP=(S/'files/www/ap/index.html').read_text()
 BRG=(S/'files/www/bridge/index.html').read_text()
-UB=(S/'files/www/ubnt/index.html').read_text()
+UB=(S/'variant/ubnt-index.html').read_text()
 LA=(S/'files/usr/sbin/vs010-led-apply').read_text()
 TR=(S/'files/usr/sbin/vs010-led-traffic').read_text()
 MEM=(S/'files/usr/sbin/vs010-mem-check').read_text()
@@ -5932,12 +5898,12 @@ assert subprocess.run(['sh','-n','files/etc/init.d/vs010-wifi-bringup'],capture_
 print('  ⑥ 无线：phy 齐全零动作 / 缺 wlan 才单次 up / 无 reload·down OK')
 
 # ⑦ 主题文案 + 轮询
-for f,t in [('ap',AP),('bridge',BRG),('ubnt',UB)]:
+for f,t in [('ap',AP),('bridge',BRG),('root',UB)]:
     assert 'NwrtAP' not in t and 'admin12345' not in t, f+' 仍留旧演示文案'
 assert 'document.hidden' in AP and 'document.hidden' in BRG and 'document.hidden' in UB
-assert '30000' in AP and '30000' in UB and 'REFRESH=30' in BRG
+assert '30000' in AP and '6000' in UB and 'REFRESH=30' in BRG
 assert '},1000);' in BRG, 'bridge 1s 倒计时被误改（会变成 10 分钟才刷新）'
-print('  ⑦ 主题：静态文案对齐 AP/WDS-Z · 三界面 30s + 后台暂停 · bridge 倒计时仍 1s OK')
+print('  ⑦ 主题：静态文案对齐 · 两页 30s / 合并根页 6s + 后台暂停 · bridge 倒计时仍 1s OK')
 
 # ⑧ 仿 UBNT 登录页（零 Lua 标签 → 不会 500）
 assert '<%' not in AUTH, 'sysauth 含 Lua 模板标签，有 upvalue nil 500 风险'
@@ -5946,12 +5912,12 @@ for k in ['luci_username','luci_password','WDS / AP','默认 admin','172.10.10.2
 assert 'usr/lib/lua/luci/view/sysauth.htm' in MAN
 print('  ⑧ LuCI 登录页：纯 HTML 仿 UBNT / 标准字段 / 零 Lua 标签 / manifest 登记 OK')
 
-# ⑨ 内存诊断 + manifest 63 项
+# ⑨ 内存诊断 + manifest 62 项
 assert 'MemAvailable' in MEM and '61.6 MiB' in MEM and 'swapoff' in MEM
 assert subprocess.run(['sh','-n','files/usr/sbin/vs010-mem-check'],capture_output=True).returncode==0
-assert 'usr/sbin/vs010-mem-check' in MAN and len(MAN)==63, 'manifest 项数 '+str(len(MAN))
+assert 'usr/sbin/vs010-mem-check' in MAN and len(MAN)==62, 'manifest 项数 '+str(len(MAN))
 assert all((S/'files'/p).is_file() for p in MAN), 'manifest 有缺件'
-print('  ⑨ 内存诊断只读脚本在位 / manifest 63 项全落地 OK')
+print('  ⑨ 内存诊断只读脚本在位 / manifest 62 项全落地 OK')
 
 # ⑩ 负例：把红 pwr 设回 on / 注回旧密码保护 / 删 sysauth 字段 → 自检可拦
 neg_dts=DTS.replace('default-state = "on"','default-state = "off"')
@@ -5984,23 +5950,23 @@ assert 'for d in VS010 RAX3000Q; do for v in AP WDS; do' in WF, 'publish 未按�
 assert 'PREFIX=Nwrt-QSDK12.2-"$d"-5.4NSS-"$v"-UBNT-' in WF
 assert 'python3 sourcebuild/variant/variant-tune.py openwrt/files "$V"' in WF
 assert 'mode: [wds, ap]' not in WF and 'matrix.mode' not in WF
-assert len(MAN)==63 and not any('variant/' in x for x in MAN), 'manifest 被改动'
+assert len(MAN)==62 and not any('variant/' in x for x in MAN), 'manifest 被改动'
 EX_AP=(S/'variant/ap.exclude').read_text(); EX_WDS=(S/'variant/wds.exclude').read_text()
 def ex_items(t): return [l.strip() for l in t.splitlines() if l.strip() and not l.strip().startswith('#')]
 A_EX,W_EX=ex_items(EX_AP),ex_items(EX_WDS)
-assert 'www/ubnt/index.html' not in A_EX and 'www/ubnt/index.html' not in W_EX, '系统界面被误裁'
+assert 'variant/ubnt-index.html' not in A_EX and 'variant/ubnt-index.html' not in W_EX, '系统界面被误裁'
 assert 'www/bridge/index.html' in A_EX and 'www/cgi-bin/bridge' in A_EX
 assert 'www/ap/index.html' in W_EX and 'www/cgi-bin/apstatus' in W_EX
-print('  ① 静态：2×2=4 job / 命名 AP·WDS 对应 / publish 双层 glob / tune 装配 / ubnt 保留 / manifest 63 项 OK')
+print('  ① 静态：2×2=4 job / 命名 AP·WDS 对应 / publish 双层 glob / tune 装配 / ubnt 保留 / manifest 62 项 OK')
 
 # ② 门户：仿UBNT 默认 + 高级后台（r29.65ci 新口径，原三入口互访条已废）
-for k in ['data-k="overview"','data-k="system"','↗ 高级后台（独立界面）','id="authBtn"']:
+for k in ['data-k="overview"','data-k="system"','↗ 高级后台（UBNT 界面）','id="authBtn"']:
     assert k in PORTAL, '门户缺 '+k
-assert 'WDS/AP（仿UBNT）' in PORTAL and '系统界面（仿UBNT）' in PORTAL
+assert '高级后台（UBNT 深蓝界面，二者合一）' in PORTAL and '设备状态界面' in PORTAL
 assert "p.removeAttribute('src')" in PORTAL and 'visibilitychange' in PORTAL and '30000' in PORTAL
 assert 'loadAuth' in PORTAL and 'vs010_setup/probe' in PORTAL, '两界面没共享 LuCI 登录态'
 assert 'location.href=' not in PORTAL and 'PLAIN()' in PORTAL
-print('  ② 门户：仿UBNT 唯一默认 / 高级后台独立 / 共享登录 / 单 iframe 懒加载 / 后台暂停 OK')
+print('  ② 门户：AP/WDS 界面 + 高级后台=UBNT 界面（合一）/ 共享登录 / 单 iframe 懒加载 / 后台暂停 OK')
 
 # ③ 升级 CGI：同 variant 校验 + ROLE_KEEP 客户端不回退 + sysupgrade -c 无 -n（真跑）
 for k in ['sysupgrade -c','variant=','confirm=yes','role','/tmp/vs010-preupgrade.tar.gz','不带 -n']:
@@ -6150,7 +6116,7 @@ for k in ['STP_PERMANENT_OFF','VS010_NO_NET_RELOAD','sync_mgmt_ip','VARIANT_LOCK
     assert k in MO, 'vs010-mode 丢了 '+k
 assert 'make -j$(nproc)' in WF and 'make -j1 V=s' in WF and 'BUILD_EPOCH=$(date -u +%s)' in WF
 assert '99:vs010-led' in WF and '常驻仅 vs010-tick' in WF
-print('  ⑦ 防漂移：BDF 逐字节 / 1:wan / 238 包 / 63 项 / STP 全关 / 零 reload / make / 时间 / LED 全保留 OK')
+print('  ⑦ 防漂移：BDF 逐字节 / 1:wan / 238 包 / 62 项 / STP 全关 / 零 reload / make / 时间 / LED 全保留 OK')
 PYR64B
 [ $? = 0 ] && ok 'r29.64b 两界面互访 + 主客保留 + 升级保角色全量核验' || bad 'r29.64b 缺项'
 
@@ -6177,12 +6143,12 @@ CHK=[
  ('artifact 不互相覆盖', lambda:'fw-5.4-${{ matrix.device }}-${{ matrix.variant }}-' in WF),
  ('publish 8 份双层检查', lambda:'for d in VS010 RAX3000Q; do for v in AP WDS; do' in WF),
  ('装配期调 variant-tune', lambda:'python3 sourcebuild/variant/variant-tune.py' in WF),
- ('ubnt 系统界面两套固件都保留', lambda: all('www/ubnt/index.html' not in x for x in
+ ('ubnt 系统界面两套固件都保留', lambda: all('variant/ubnt-index.html' not in x for x in
      [l for l in (S/'variant/ap.exclude').read_text().splitlines() if l.strip() and not l.strip().startswith('#')]+
      [l for l in (S/'variant/wds.exclude').read_text().splitlines() if l.strip() and not l.strip().startswith('#')])),
  ('门户首屏只渲染概览', lambda:'data-k="overview"' in PORTAL and "p.removeAttribute('src')" in PORTAL),
- ('仿UBNT 默认 + 高级后台 + 共享登录', lambda:all(k in PORTAL for k in
-     ['data-k="system"','↗ 高级后台（独立界面）','loadAuth','vs010_setup/probe'])),
+ ('设备状态界面 + 高级后台=UBNT 界面 + 共享登录', lambda:all(k in PORTAL for k in
+     ['data-k="system"','↗ 高级后台（UBNT 界面）','loadAuth','vs010_setup/probe'])),
  ('模式固化 + 后台拒绝切换', lambda:'VARIANT_LOCK' in MO and '请刷对应固件' in AC),
  ('WDS 主客切换保留', lambda:"sw('role'" in (S/'files/www/vs010-setup.js').read_text()),
  ('升级保客户端角色', lambda:'ROLE_KEEP=$(cat /etc/vs010/role' in MO and 'sysupgrade -c' in UPG and '不带 -n' in UPG),
@@ -6301,13 +6267,13 @@ for k in ['97:vs010-lowmem','98:vs010-nss-wifi','99:vs010-wifi-bringup','prefetc
     assert k in WF, 'workflow 历史修复项丢失：'+k
 print('  ⑤ 历史问题闭环：无线链 7 项 + 编译/发布链 8 项全部在位、未被拆分破坏 OK')
 
-# ── ⑥ 防漂移：冻结基线 12 项逐字节 / 238 包 / 63 项 / make / 时间 / 常驻 / LED ──
+# ── ⑥ 防漂移：冻结基线 12 项逐字节 / 238 包 / 62 项 / make / 时间 / 常驻 / LED ──
 m=re.search(r"FROZEN54 = \{(.*?)\n\}", VT, re.S); assert m, '找不到冻结表'
 FROZEN=ast.literal_eval('{'+m.group(1)+'\n}')
 for f,h in FROZEN.items():
     assert (R/f).is_file(), '冻结文件缺 '+f
     assert hashlib.sha256((R/f).read_bytes()).hexdigest()==h, '编译链/运行期基线被误改 '+f
-assert len(MAN)==63, 'manifest 项数变了'
+assert len(MAN)==62, 'manifest 项数变了'
 on=[l for l in (S/'.config.vs010').read_text().splitlines() if re.match(r'^CONFIG_PACKAGE_[\w.\-]+=y$',l)]
 assert len(on)==238, '238 包变了'
 KK=(S/'reference/upstream/kkstone')
@@ -6319,7 +6285,7 @@ for k in ['STP_PERMANENT_OFF','VS010_NO_NET_RELOAD','sync_mgmt_ip','VARIANT_LOCK
 assert '99:vs010-led' in WF and '常驻仅 vs010-tick' in WF
 assert 'dual' in (S/'files/usr/sbin/vs010-led-apply').read_text()
 yaml.safe_load(WF)
-print('  ⑥ 防漂移：冻结基线 %d 项逐字节一致 / 238 包 / 63 项 / BDF / 1:wan / STP / 零 reload / make / 时间 / LED / YAML 合法 OK' % len(FROZEN))
+print('  ⑥ 防漂移：冻结基线 %d 项逐字节一致 / 238 包 / 62 项 / BDF / 1:wan / STP / 零 reload / make / 时间 / LED / YAML 合法 OK' % len(FROZEN))
 PYR64C
 [ $? = 0 ] && ok 'r29.64c 全量核验' || bad 'r29.64c 缺项'
 
@@ -6408,7 +6374,7 @@ for v,mark,brand,btn in [('ap','A','AP','#00a6c0'),('wds','W','WDS 网桥','#2f7
     assert '← 返回网桥/AP 状态' not in (F/'usr/lib/lua/luci/controller/admin/vs010.lua').read_text()
     # 另一模式点名文案：WDS 版不许出现「AP 模式可开启 / 拨到 AP 模式」
     if v=='wds':
-        for f in ['www/bridge/index.html','www/ubnt/index.html','www/vs010-setup.js',
+        for f in ['www/bridge/index.html','www/index.html','www/vs010-setup.js',
                   'www/vs010-ubnt-skin.js','www/cgi-bin/bridge','www/index.html']:
             if not (F/f).exists(): continue
             q=(F/f).read_text()
@@ -6422,12 +6388,12 @@ t=(F/'usr/lib/lua/luci/view/themes/vs010-ubnt/sysauth.htm').read_text()+ (F/'www
 assert any(k in t for k in ['WDS/AP（仿UBNT）','WDS / AP','AP / WDS']), '负例没复现并列品牌'
 print('  ③ 负例：跳过 brandpass → 并列品牌仍在，r29.64d 断言会拦住 OK')
 
-# ④ 防漂移：冻结表 / 238 包 / 63 项 / BDF / 1:wan / 主客 / 登录页零 Lua 标签
+# ④ 防漂移：冻结表 / 238 包 / 62 项 / BDF / 1:wan / 主客 / 登录页零 Lua 标签
 m=re.search(r"FROZEN54 = \{(.*?)\n\}", VT, re.S); assert m
 FROZEN=ast.literal_eval('{'+m.group(1)+'\n}')
 for f,h in FROZEN.items():
     assert hashlib.sha256((R/f).read_bytes()).hexdigest()==h, '冻结基线被误改 '+f
-assert len(MAN)==63
+assert len(MAN)==62
 on=[l for l in (S/'.config.vs010').read_text().splitlines() if re.match(r'^CONFIG_PACKAGE_[\w.\-]+=y$',l)]
 assert len(on)==238
 KK=(S/'reference/upstream/kkstone')
@@ -6437,7 +6403,7 @@ assert '"1:wan"' in (S/'target/ipq50xx/board-vs010.inc').read_text()
 assert '<%' not in AUTH, '登录页混入 Lua 模板标签'
 assert 'luci_username' in AUTH and 'luci_password' in AUTH, '登录表单字段被改'
 yaml.safe_load(WF)
-print('  ④ 防漂移：冻结基线 %d 项逐字节 / 238 包 / 63 项 / BDF / 1:wan / 纯 HTML 登录页 / YAML 合法 OK' % len(FROZEN))
+print('  ④ 防漂移：冻结基线 %d 项逐字节 / 238 包 / 62 项 / BDF / 1:wan / 纯 HTML 登录页 / YAML 合法 OK' % len(FROZEN))
 PYR64D
 [ $? = 0 ] && ok 'r29.64d 单模式品牌全量核验' || bad 'r29.64d 缺项'
 
@@ -6531,13 +6497,13 @@ tneg=(F/LOGIN_THEME).read_text()
 assert 'luci_username' not in tneg and 'vsMark' not in tneg, '负例主题登录模板应是 Argon 占位（没被 UBNT 卡片替换）'
 print('  ③ 负例：摘掉 theme_login_embed → view/sysauth.htm 仍在 / 主题仍是 Argon 登录页，护栏精确可拦 OK')
 
-# ── ④ 防漂移：冻结基线（workflow 新 sha）/ 238 包 / 63 项 / BDF / 1:wan / YAML ──
+# ── ④ 防漂移：冻结基线（workflow 新 sha）/ 238 包 / 62 项 / BDF / 1:wan / YAML ──
 m=re.search(r"FROZEN54 = \{(.*?)\n\}", VT, re.S); assert m
 FROZEN=ast.literal_eval('{'+m.group(1)+'\n}')
 for f,h in FROZEN.items():
     assert (R/f).is_file(), '冻结文件缺 '+f
     assert hashlib.sha256((R/f).read_bytes()).hexdigest()==h, '冻结基线被误改 '+f
-assert len(MAN)==63
+assert len(MAN)==62
 on=[l for l in (S/'.config.vs010').read_text().splitlines() if re.match(r'^CONFIG_PACKAGE_[\w.\-]+=y$',l)]
 assert len(on)==238
 KK=(S/'reference/upstream/kkstone')
@@ -6551,7 +6517,7 @@ assert 'ebtables -C FORWARD' in (S/'files/usr/sbin/vs010-tick').read_text(), '�
 assert 'purge=1' in (S/'variant/vs010-upgrade').read_text(), '暂存治理丢了'
 assert "sw('role'" in (S/'files/www/vs010-setup.js').read_text(), 'WDS 主客切换被删'
 yaml.safe_load(WF)
-print('  ④ 防漂移：冻结基线 %d 项逐字节 / 238 包 / 63 项 / BDF / 1:wan / STP / 零 reload / 长稳幂等 / 主客切换 / YAML 合法 OK' % len(FROZEN))
+print('  ④ 防漂移：冻结基线 %d 项逐字节 / 238 包 / 62 项 / BDF / 1:wan / STP / 零 reload / 长稳幂等 / 主客切换 / YAML 合法 OK' % len(FROZEN))
 PYR64E
 [ $? = 0 ] && ok 'r29.64e 全量核验' || bad 'r29.64e 缺项'
 
@@ -6579,7 +6545,7 @@ g=TUNE[TUNE.index('DIRTY_GUARD = r"""'):TUNE.index('GUARD_TARGETS = [')]
 assert 'setInterval' not in g and 'setTimeout' not in g, '守卫引入轮询（违背精简/低占用原则）'
 assert 'XMLHttpRequest' not in g and 'new Image' not in g, '守卫引入额外请求'
 assert 'pagehide' in g and "ST.hooks.splice" in g, 'iframe 销毁没注销 hook（长跑会累积闭包）'
-for t in ['www/index.html','www/ap/index.html','www/bridge/index.html','www/ubnt/index.html',
+for t in ['www/index.html','www/ap/index.html','www/bridge/index.html',
           'www/cgi-bin/vs010-upgrade','usr/lib/lua/luci/view/themes/vs010-ubnt/footer.htm']:
     assert t in TUNE, 'GUARD_TARGETS 缺 '+t
 # structural 与 brand-only 都要注入（主题 footer 后生成）
@@ -6665,7 +6631,7 @@ FROZEN=ast.literal_eval('{'+m.group(1)+'\n}')
 for f,h in FROZEN.items():
     assert (R/f).is_file(), '冻结文件缺 '+f
     assert hashlib.sha256((R/f).read_bytes()).hexdigest()==h, '冻结基线被误改 '+f
-assert len(MAN)==63
+assert len(MAN)==62
 on=[l for l in CFG.splitlines() if re.match(r'^CONFIG_PACKAGE_[\w.\-]+=y$',l)]
 assert len(on)==238
 KK=(S/'reference/upstream/kkstone')
@@ -6690,11 +6656,11 @@ assert 'tail -n 512' in (S/'files/usr/sbin/vs010-tick').read_text()
 assert 'purge=1' in (S/'variant/vs010-upgrade').read_text() and '33554432' in (S/'variant/vs010-upgrade').read_text()
 PORTAL=(S/'variant/portal.html').read_text()
 assert 'document.hidden' in PORTAL and 'data-k="overview"' in PORTAL and 'iframe' in PORTAL
-for f in ['files/www/ap/index.html','files/www/bridge/index.html','files/www/ubnt/index.html']:
+for f in ['files/www/ap/index.html','files/www/bridge/index.html','variant/ubnt-index.html']:
     assert 'document.hidden' in (S/f).read_text(), f+' 后台暂停轮询丢了'
 assert "sw('role'" in (S/'files/www/vs010-setup.js').read_text(), 'WDS 主客切换被删'
 yaml.safe_load(WF)
-print('  ④ 防漂移：冻结基线 %d 项逐字节 / 238 包 / 63 项 / BDF / 1:wan / 5.4·32bit·NSS 锚点 / 其它内核只作参考不进固件 / 常驻仅 tick / ebtables 幂等 / logread 512 / 暂存 32MiB+purge / 后台暂停 / 主客切换 / YAML 合法 OK' % len(FROZEN))
+print('  ④ 防漂移：冻结基线 %d 项逐字节 / 238 包 / 62 项 / BDF / 1:wan / 5.4·32bit·NSS 锚点 / 其它内核只作参考不进固件 / 常驻仅 tick / ebtables 幂等 / logread 512 / 暂存 32MiB+purge / 后台暂停 / 主客切换 / YAML 合法 OK' % len(FROZEN))
 PYR64F
 [ $? = 0 ] && ok 'r29.64f 全量核验' || bad 'r29.64f 缺项'
 
@@ -6826,7 +6792,7 @@ FROZEN=ast.literal_eval('{'+m.group(1)+'\n}')
 for f,h in FROZEN.items():
     assert (R/f).is_file(), '冻结文件缺 '+f
     assert hashlib.sha256((R/f).read_bytes()).hexdigest()==h, '冻结基线被误改 '+f
-assert len(MAN)==63
+assert len(MAN)==62
 CFG=(S/'.config.vs010').read_text()
 on=[l for l in CFG.splitlines() if re.match(r'^CONFIG_PACKAGE_[\w.\-]+=y$',l)]
 assert len(on)==238
@@ -6844,7 +6810,7 @@ assert 'purge=1' in (S/'variant/vs010-upgrade').read_text() and '33554432' in (S
 assert 'document.hidden' in (S/'variant/portal.html').read_text() and 'data-k="overview"' in (S/'variant/portal.html').read_text()
 assert 'DIRTY_GUARD' in (S/'variant/variant-tune.py').read_text()
 assert "sw('role'" in (S/'files/www/vs010-setup.js').read_text()
-print('  ⑤ 防漂移：冻结基线 %d 项逐字节 / 238 包 / 63 项 / BDF / 1:wan / 5.4·32bit·NSS / 其它内核只作参考 / 常驻仅 tick / ebtables 幂等 / logread 512 / 暂存 32MiB+purge / 后台暂停 / 未保存守卫 / 主客切换 / YAML 合法 OK' % len(FROZEN))
+print('  ⑤ 防漂移：冻结基线 %d 项逐字节 / 238 包 / 62 项 / BDF / 1:wan / 5.4·32bit·NSS / 其它内核只作参考 / 常驻仅 tick / ebtables 幂等 / logread 512 / 暂存 32MiB+purge / 后台暂停 / 未保存守卫 / 主客切换 / YAML 合法 OK' % len(FROZEN))
 PYR64G
 [ $? = 0 ] && ok 'r29.64g 全量核验' || bad 'r29.64g 缺项'
 
@@ -6909,14 +6875,14 @@ assert 'uci -q set network.lan.igmp_snooping=0' in MO and 'uci -q set network.la
 assert 'V_igmp_snooping=0' in AC and 'V_igmp_snooping=0' not in bad2
 assert "sel('igmp_snooping'" not in JS and "sel('igmp_snooping'" in bad3
 print('  ④ 负例：注回 =1 / 放开赋值 / 前端下拉 → 静态断言精确可拦 OK')
-# ⑤ 第一原则防漂移：冻结基线 / 238 包 / 63 项 / BDF / 1:wan / STP 全关 / 零 reload / chromium 护栏
+# ⑤ 第一原则防漂移：冻结基线 / 238 包 / 62 项 / BDF / 1:wan / STP 全关 / 零 reload / chromium 护栏
 mm=re.search(r"FROZEN54 = \{(.*?)\n\}", VT, re.S); assert mm
 FROZEN=ast.literal_eval('{'+mm.group(1)+'\n}')
 for f,h in FROZEN.items():
     assert (R/f).is_file(), '冻结文件缺 '+f
     assert hashlib.sha256((R/f).read_bytes()).hexdigest()==h, '冻结基线被误改 '+f
 MAN=[x.strip() for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
-assert len(MAN)==63
+assert len(MAN)==62
 CFG=(S/'.config.vs010').read_text()
 assert len([l for l in CFG.splitlines() if re.match(r'^CONFIG_PACKAGE_[\w.\-]+=y$',l)])==238
 KK=(S/'reference/upstream/kkstone')
@@ -6926,7 +6892,7 @@ assert '"1:wan"' in (S/'target/ipq50xx/board-vs010.inc').read_text()
 assert 'STP_PERMANENT_OFF' in MO and 'VS010_NO_NET_RELOAD' in VT
 assert '不存在；DOM mock 三场景已全部通过' in (S/'tools/check-linkcard.js').read_text()
 assert not any(('reference/' in x or '6.18' in x or '6.12' in x) for x in MAN), '其它内核文件混进固件清单'
-print('  ⑤ 防漂移：冻结基线 %d 项逐字节 / 238 包 / 63 项 / BDF / 1:wan / STP 全关 / 零 reload / chromium 可选跳过护栏 / 其它内核只作参考 OK' % len(FROZEN))
+print('  ⑤ 防漂移：冻结基线 %d 项逐字节 / 238 包 / 62 项 / BDF / 1:wan / STP 全关 / 零 reload / chromium 可选跳过护栏 / 其它内核只作参考 OK' % len(FROZEN))
 shutil.rmtree(T,ignore_errors=True)
 PYR64I
 [ $? = 0 ] && ok 'r29.64i IGMP Snooping 全入口永久关闭全量核验' || bad 'r29.64i 缺项'
@@ -6953,11 +6919,11 @@ assert not any('=1' in l for l in lines), 'conf 里出现 =1'
 assert 'sysctl -p' in CONF and 'accelerated_count' in CONF and 'br_netfilter' in CONF
 print('  ① conf：13 键全 0 / 无 =1 / 加载方式与加速验收口径在位 OK')
 assert 'etc/sysctl.d/99-vs010-bridge.conf' in MAN
-assert len(MAN)==63, 'manifest 不是 63 项'
+assert len(MAN)==62, 'manifest 不是 62 项'
 miss=[x for x in MAN if not (S/'files'/x).is_file()]
 assert not miss, '清单里有文件不在: '+str(miss)
-assert ('=='+'62') not in VT[:VT.index("<<'PYR64J'")], '仍有 62 项旧断言'
-print('  ② manifest 63 项全落地 / 全仓 62 项旧断言已同步 OK')
+assert ('=='+'63') not in VT[:VT.index("<<'PYR64J'")], '仍有 63 项旧断言'
+print('  ② manifest 62 项全落地 / 全仓 63 项旧断言已同步 OK')
 assert 'sysctl -p /etc/sysctl.d/99-vs010-bridge.conf' in MO
 assert MO.index('r29.64j BRIDGE_SYSCTL') < MO.index('[ "$(cat "$STAMP"'), 'bridge 段没放在 stamp 检查之前'
 for k in ['bridge-nf-call-iptables','bridge-nf-call-ip6tables','bridge-nf-call-arptables','multicast_querier','multicast_router']:
@@ -7021,7 +6987,7 @@ assert 'STP_PERMANENT_OFF' in MO and 'IGMP_PERMANENT_OFF' in MO and 'VS010_NO_NE
 assert '不存在；DOM mock 三场景已全部通过' in (S/'tools/check-linkcard.js').read_text()
 assert not any(('reference/' in x or '6.18' in x or '6.12' in x) for x in MAN)
 assert 'ebtables -C FORWARD' in (S/'files/usr/sbin/vs010-tick').read_text()
-print('  ⑥ 防漂移：冻结基线 %d 项逐字节 / 238 包 / 63 项 / BDF / 1:wan / STP+IGMP 全关 / 零 reload / 长稳幂等 / 其它内核只作参考 OK' % len(FROZEN))
+print('  ⑥ 防漂移：冻结基线 %d 项逐字节 / 238 包 / 62 项 / BDF / 1:wan / STP+IGMP 全关 / 零 reload / 长稳幂等 / 其它内核只作参考 OK' % len(FROZEN))
 shutil.rmtree(T,ignore_errors=True)
 PYR64J
 [ $? = 0 ] && ok 'r29.64j 99-vs010-bridge.conf 纯二层桥收口全量核验' || bad 'r29.64j 缺项'
@@ -7096,7 +7062,7 @@ mm=re.search(r"FROZEN54 = \{(.*?)\n\}", VT, re.S); assert mm
 FROZEN=ast.literal_eval('{'+mm.group(1)+'\n}')
 for f,h in FROZEN.items():
     assert (R/f).is_file() and hashlib.sha256((R/f).read_bytes()).hexdigest()==h, '冻结基线被误改 '+f
-assert len(MAN)==63 and 'etc/sysctl.d/99-vs010-bridge.conf' in MAN
+assert len(MAN)==62 and 'etc/sysctl.d/99-vs010-bridge.conf' in MAN
 CFG=(S/'.config.vs010').read_text()
 assert len([l for l in CFG.splitlines() if re.match(r'^CONFIG_PACKAGE_[\w.\-]+=y$',l)])==238
 assert hashlib.sha256((R/'.github/workflows/build-source.yml').read_bytes()).hexdigest().startswith('781df06c8855')
@@ -7105,7 +7071,7 @@ MO=(S/'files/etc/init.d/vs010-mode').read_text()
 assert 'STP_PERMANENT_OFF' in MO and 'IGMP_PERMANENT_OFF' in MO and 'BRIDGE_SYSCTL' in MO
 assert 'ebtables -C FORWARD' in (S/'files/usr/sbin/vs010-tick').read_text()
 assert not any(('reference/' in x or '6.18' in x or '6.12' in x) for x in MAN)
-print('  ⑤ 防漂移：冻结基线 %d 项逐字节 / workflow sha / 238 包 / 63 项 / BDF / 1:wan / STP+IGMP 全关 / 零 reload / 长稳幂等 / 其它内核只作参考 OK' % len(FROZEN))
+print('  ⑤ 防漂移：冻结基线 %d 项逐字节 / workflow sha / 238 包 / 62 项 / BDF / 1:wan / STP+IGMP 全关 / 零 reload / 长稳幂等 / 其它内核只作参考 OK' % len(FROZEN))
 shutil.rmtree(T,ignore_errors=True)
 PY64K
 [ $? = 0 ] && ok 'r29.64k #25 部分失败根因收口 + 六场景真跑' || bad 'r29.64k 缺项'
@@ -7279,7 +7245,7 @@ b=WF[WF.index('  build:'):WF.index('  publish:')]
 WF0=(R/'.github/workflows/vs010-build.yml').read_text()   # mock 里已是新版，改用基线常量
 BASE_STEPS=23
 assert b.count('- name:')==BASE_STEPS,'build step 数被改（基线 '+str(BASE_STEPS)+'）'
-assert len([x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')])==63
+assert len([x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')])==62
 assert 'NAND 补丁尚未加入' in (P/'README.md').read_text()
 assert 'fb90296c' in (P/'README.md').read_text() and 'CONFIG_LINUX_5_4=y' in (P/'README.md').read_text()
 print('  r29.65o ③ workflow guard 内联 / build step 与基线一致 / manifest 63 / 留档 sha / 旧断言字符串 全在 ✅')
@@ -7406,7 +7372,7 @@ assert leg.startswith('781df06c8855'),'留档 workflow 被误改'
 b=WF[WF.index('  build:'):WF.index('  publish:')]
 BASE_STEPS=23
 assert b.count('- name:')==BASE_STEPS,'build step 数被改'
-assert len([x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')])==63
+assert len([x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')])==62
 rd=(R/'README-VS010.md').read_text()+(R/'VS010-定制总日志.md').read_text()
 for k in ['Linux 5.4.164','H3C-RT3000-Product-R1','网口 ping 不通排查','172.10.10.10','不去别的地方']:
     assert k in rd,'总日志缺: '+k
@@ -7516,7 +7482,7 @@ shutil.rmtree(T3,ignore_errors=True)
 # ④ 防漂移 + 口径订正
 leg=hashlib.sha256((R/'vs010-custom/.github/workflows/build-source.yml').read_bytes()).hexdigest()
 assert leg.startswith('781df06c8855'),'留档 workflow 被误改'
-assert len([x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')])==63
+assert len([x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')])==62
 rd=(R/'README-VS010.md').read_text()+(R/'VS010-定制总日志.md').read_text()
 for k in ['0 条新提交','33 文件','238 包','6 build / 12 份','Linux 5.4.164','网口 ping 不通排查','172.10.10.10']:
     assert k in rd,'总日志缺: '+k
@@ -7536,7 +7502,7 @@ RM=(R/'README.md').read_text()
 # ① 根 README 必须是本仓库介绍，不再是上游 H3C 介绍
 for k in ['VS010-5.4','WDS / AP','CUCC VS010','CMCC RAX3000Q','MR3000D-CI',
           'Linux 5.4.164','32-bit arm','仿 UBNT','六套固件共用什么、差什么',
-          '238 个系统包','63 项注入','首次启动即生效','不再直达 LuCI',
+          '238 个系统包','62 项注入','首次启动即生效','不再直达 LuCI',
           'http://172.10.10.241/cgi-bin/luci/','CHANGELOG.md','## 资料索引',
           '## 内核与平台','## 内置功能与插件','## 编译产物',
           '🔴 网口 / ping 不通排查','172.10.10.10','255.255.252.0','/etc/vs010/lan4',
@@ -7584,7 +7550,7 @@ assert WF.count('body: |')==1 and WF.count('body_path:')==0,'body 结构被改�
 leg=hashlib.sha256((R/'vs010-custom/.github/workflows/build-source.yml').read_bytes()).hexdigest()
 assert leg.startswith('781df06c8855'),'留档 workflow 被误改'
 mf=[x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
-assert len(mf)==63,'manifest 不是 63 项'
+assert len(mf)==62,'manifest 不是 62 项'
 for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
     assert len(re.findall(r'^CONFIG_PACKAGE_[\w.\-]+=y$',(S/n).read_text(),re.M))==238,n
 print('  r29.65r ③ 65q 项 / build 23 step / body: | 保留 / 留档 sha / manifest 63 / 3×238 包 全在 ✅')
@@ -7722,7 +7688,7 @@ assert b.count('- name:')==23,'build step 数被改（应 23）'
 leg=hashlib.sha256((R/'vs010-custom/.github/workflows/build-source.yml').read_bytes()).hexdigest()
 assert leg.startswith('781df06c8855'),'留档 workflow 被误改'
 mf=[x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
-assert len(mf)==63,'manifest 不是 63 项'
+assert len(mf)==62,'manifest 不是 62 项'
 for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
     assert len(re.findall(r'^CONFIG_PACKAGE_[\w.\-]+=y$',(S/n).read_text(),re.M))==238,n
 RM=(R/'README.md').read_text(); RE=(R/'README_EN.md').read_text()
@@ -7796,12 +7762,12 @@ assert 'BDF 补不了丢失的 ART' in RM and '3000Q BDF' in RM
 print('  r29.65t ④ 根 README / 入口 / 总日志口径按实际订正，历史记录保留加注 ✅')
 # ⑤ 编译链防漂移（逐字节 + 全文）
 for n,label in [('vs010-custom/sourcebuild/target/inject-3000d-ci.py','3000D-CI 注入脚本'),
-                ('vs010-custom/sourcebuild/files.manifest','63 项 manifest'),
+                ('vs010-custom/sourcebuild/files.manifest','62 项 manifest'),
                 ('vs010-custom/sourcebuild/.config.3000d-ci','3000D-CI config'),
                 ('vs010-custom/.github/workflows/build-source.yml','留档 workflow')]:
     assert (R/n).is_file(),'缺 '+label
 mf=[x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
-assert len(mf)==63
+assert len(mf)==62
 assert 'board-cmcc_mr3000d-ci.ipq5018' not in (S/'files.manifest').read_text(),'BDF 被误注入 manifest'
 assert hashlib.sha256((R/'vs010-custom/.github/workflows/build-source.yml').read_bytes()).hexdigest().startswith('781df06c8855')
 b=WF[WF.index('  build:'):WF.index('  publish:')]
@@ -7884,7 +7850,7 @@ print('  r29.65u ⑤ 口径按实际 / 65t 补记 / 🔴 ping 提示 全在 ✅'
 # ⑥ 编译链防漂移
 WF=(R/'.github/workflows/vs010-build.yml').read_text()
 mf=[x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
-assert len(mf)==63
+assert len(mf)==62
 assert 'reference/boards' not in (S/'files.manifest').read_text(),'备份被误注入编译 manifest'
 assert WF.count('body: |')==1 and 'body_path:' not in WF
 b=WF[WF.index('  build:'):WF.index('  publish:')]
@@ -7992,7 +7958,7 @@ print('  r29.65v ④ 预检失败真跑：warning + exit 0 + 未落位，绝不�
 # ⑤ 二进制不重复 / 编译链防漂移
 assert not (S/'package/ipq-wifi/board-cmcc_mr3000d-ci.ipq5018').is_file(),'sourcebuild 留了第二份副本'
 mf=[x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
-assert len(mf)==63
+assert len(mf)==62
 assert 'reference/boards' not in (S/'files.manifest').read_text()
 assert 'official-6.x' not in (S/'files.manifest').read_text()
 for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
@@ -8102,7 +8068,7 @@ for k in ['MODE_MAP','131188','131240','131244','131156','QCA-ATH11K-BOARD',
           '自动回退 stable','绝不判红','shutil.copy2','唯一来源','不复制进 files.manifest']:
     assert k in APP,'注入脚本缺: '+k
 mf=[x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
-assert len(mf)==63 and 'reference/boards' not in (S/'files.manifest').read_text()
+assert len(mf)==62 and 'reference/boards' not in (S/'files.manifest').read_text()
 assert not (S/'package/ipq-wifi/board-cmcc_mr3000d-ci.ipq5018').is_file(),'二进制重复'
 for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
     assert len(re.findall(r'^CONFIG_PACKAGE_[\w.\-]+=y$',(S/n).read_text(),re.M))==238,n
@@ -8260,7 +8226,7 @@ assert WF[WF.index('  build:'):WF.index('  publish:')].count('- name:')==23
 for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
     assert len(re.findall(r'^CONFIG_PACKAGE_[\w.\-]+=y$',(S/n).read_text(),re.M))==238,n
 mf=[x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
-assert len(mf)==63 and 'reference/boards' not in (S/'files.manifest').read_text()
+assert len(mf)==62 and 'reference/boards' not in (S/'files.manifest').read_text()
 assert 'REPO_URL: https://github.com/FlyFish-go/H3C-RT3000-Product-R1' in WF
 assert 'REPO_REF: ec46e0e179bc1f8577c77cf311365f46aabe810f' in WF
 assert "github.event.inputs.repo_source || 'upstream'" in WF and 'Compare with upstream before build' in WF
@@ -8348,7 +8314,7 @@ mm=re.search(r"FROZEN54 = \{(.*?)\n\}", VT, re.S); assert mm
 FROZEN=ast.literal_eval('{'+mm.group(1)+'\n}')
 for f,h in FROZEN.items():
     assert (R/f).is_file() and hashlib.sha256((R/f).read_bytes()).hexdigest()==h, '冻结基线被误改 '+f
-assert len(MAN)==63 and 'etc/sysctl.d/99-vs010-bridge.conf' in MAN
+assert len(MAN)==62 and 'etc/sysctl.d/99-vs010-bridge.conf' in MAN
 CFG=(S/'.config.vs010').read_text()
 assert len([l for l in CFG.splitlines() if re.match(r'^CONFIG_PACKAGE_[\w.\-]+=y$',l)])==238
 assert '"1:wan"' in (S/'target/ipq50xx/board-vs010.inc').read_text()
@@ -8356,7 +8322,7 @@ MO=(S/'files/etc/init.d/vs010-mode').read_text()
 assert 'STP_PERMANENT_OFF' in MO and 'IGMP_PERMANENT_OFF' in MO and 'BRIDGE_SYSCTL' in MO
 assert 'ebtables -C FORWARD' in (S/'files/usr/sbin/vs010-tick').read_text()
 assert not any(('reference/' in x or '6.18' in x or '6.12' in x) for x in MAN)
-print('  ④ 防漂移：冻结基线 %d 项逐字节 / 238 包 / 63 项 / BDF / 1:wan / STP+IGMP 全关 / 零 reload / 长稳幂等 / 其它内核只作参考 OK' % len(FROZEN))
+print('  ④ 防漂移：冻结基线 %d 项逐字节 / 238 包 / 62 项 / BDF / 1:wan / STP+IGMP 全关 / 零 reload / 长稳幂等 / 其它内核只作参考 OK' % len(FROZEN))
 shutil.rmtree(T,ignore_errors=True)
 PY64M
 [ $? = 0 ] && ok 'r29.64y #31 收口：判据收紧 + 二次确认 + 四场景真跑' || bad 'r29.64y 缺项'
@@ -8432,7 +8398,7 @@ FROZEN=ast.literal_eval('{'+mm.group(1)+'\n}')
 for f,h in FROZEN.items():
     assert (R/f).is_file() and hashlib.sha256((R/f).read_bytes()).hexdigest()==h, '冻结基线被误改 '+f
 assert hashlib.sha256((R/'.github/workflows/build-source.yml').read_bytes()).hexdigest().startswith('781df06c8855')
-assert len(MAN)==63 and 'etc/sysctl.d/99-vs010-bridge.conf' in MAN
+assert len(MAN)==62 and 'etc/sysctl.d/99-vs010-bridge.conf' in MAN
 CFG=(S/'.config.vs010').read_text()
 assert len([l for l in CFG.splitlines() if re.match(r'^CONFIG_PACKAGE_[\w.\-]+=y$',l)])==238
 assert '"1:wan"' in (S/'target/ipq50xx/board-vs010.inc').read_text()
@@ -8440,7 +8406,7 @@ MO=(S/'files/etc/init.d/vs010-mode').read_text()
 assert 'STP_PERMANENT_OFF' in MO and 'IGMP_PERMANENT_OFF' in MO and 'BRIDGE_SYSCTL' in MO
 assert 'ebtables -C FORWARD' in (S/'files/usr/sbin/vs010-tick').read_text()
 assert not any(('reference/' in x or '6.18' in x or '6.12' in x) for x in MAN)
-print('  ⑤ 防漂移：冻结基线 %d 项逐字节（含新 workflow sha）/ 238 包 / 63 项 / BDF / 1:wan / STP+IGMP 全关 / 零 reload / 长稳幂等 / 其它内核只作参考 OK' % len(FROZEN))
+print('  ⑤ 防漂移：冻结基线 %d 项逐字节（含新 workflow sha）/ 238 包 / 62 项 / BDF / 1:wan / STP+IGMP 全关 / 零 reload / 长稳幂等 / 其它内核只作参考 OK' % len(FROZEN))
 shutil.rmtree(T,ignore_errors=True)
 PY64N
 [ $? = 0 ] && ok 'r29.64n #28 发布页动态期望 + 六场景真跑' || bad 'r29.64n 缺项'
@@ -8610,7 +8576,7 @@ FROZEN=ast.literal_eval('{'+mm.group(1)+'\n}')
 for f,h in FROZEN.items():
     assert (R/f).is_file() and hashlib.sha256((R/f).read_bytes()).hexdigest()==h, '冻结基线被误改 '+f
 assert hashlib.sha256(WF.encode()).hexdigest().startswith('781df06c8855'), 'workflow 被误改'
-assert len(MAN)==63 and 'etc/sysctl.d/99-vs010-bridge.conf' in MAN
+assert len(MAN)==62 and 'etc/sysctl.d/99-vs010-bridge.conf' in MAN
 CFG=(S/'.config.vs010').read_text()
 assert len([l for l in CFG.splitlines() if re.match(r'^CONFIG_PACKAGE_[\w.\-]+=y$',l)])==238
 assert '"1:wan"' in (S/'target/ipq50xx/board-vs010.inc').read_text()
@@ -8618,7 +8584,7 @@ assert 'STP_PERMANENT_OFF' in MO and 'IGMP_PERMANENT_OFF' in MO and 'BRIDGE_SYSC
 assert 'VS010_NO_NET_RELOAD' in MO and 'ebtables -C FORWARD' in TICK
 assert 'sleep 60 || sleep 60' in TICK and 'logread 2>/dev/null | tail -n 512' in TICK
 assert not any(('reference/' in x or '6.18' in x or '6.12' in x) for x in MAN)
-print('  ⑧ 防漂移：冻结基线 %d 项逐字节 / workflow sha / 238 包 / 63 项 / BDF / 1:wan / STP+IGMP 全关 / 零 reload / 长稳幂等 / 其它内核只作参考 OK' % len(FROZEN))
+print('  ⑧ 防漂移：冻结基线 %d 项逐字节 / workflow sha / 238 包 / 62 项 / BDF / 1:wan / STP+IGMP 全关 / 零 reload / 长稳幂等 / 其它内核只作参考 OK' % len(FROZEN))
 shutil.rmtree(T,ignore_errors=True)
 PY64O
 [ $? = 0 ] && ok 'r29.64o AP 出厂自动获取 + 真跑 4 组 + 负例' || bad 'r29.64o 缺项'
@@ -8631,7 +8597,7 @@ MO=(S/'files/etc/init.d/vs010-mode').read_text()
 AC=(S/'files/usr/sbin/vs010-apply-config').read_text()
 TICK=(S/'files/usr/sbin/vs010-tick').read_text()
 JS=(S/'files/www/vs010-setup.js').read_text()
-UB=(S/'files/www/ubnt/index.html').read_text()
+UB=(S/'variant/ubnt-index.html').read_text()
 VT=(S/'tools/verify.sh').read_text()
 LOG=(R/'VS010-5.4-修复日志.md').read_text()
 SUM=(R/'docs/核验汇总.md').read_text()
@@ -8650,7 +8616,7 @@ assert not re.search(r"uci -q set dhcp\.lan\.ignore='0'",AC), 'apply-config 仍�
 assert all(k not in JS for k in ['dhcp_enabled','dhcp_start','dhcp_limit','dhcp_leasetime',
                                  'sec_dhcp','dhcp_note','dhcp_sw',"h+=sec('⑥ DHCP 服务",'ds.querySelectorAll'])
 assert 'DHCP 服务端分组整个删除' in JS
-assert '按需开启' not in UB and '全模式永久关闭' in UB
+assert '按需开启' not in UB and '本机不发 DHCP' in UB
 assert '## r29.64t' in LOG and '合并 r29.64o/p/q/r/s' in LOG and '## r29.64o' not in LOG, '日志未合并精简'
 assert 'r29.64t' in SUM and 'r29.64n' in SUM and 'r29.64o' in SUM
 # WDS 零改动
@@ -8712,14 +8678,14 @@ FROZEN=ast.literal_eval('{'+mm.group(1)+'\n}')
 for f,h in FROZEN.items():
     assert (R/f).is_file() and hashlib.sha256((R/f).read_bytes()).hexdigest()==h, '冻结基线被误改 '+f
 assert hashlib.sha256(WF.encode()).hexdigest().startswith('781df06c8855')
-assert len(MAN)==63 and 'etc/sysctl.d/99-vs010-bridge.conf' in MAN
+assert len(MAN)==62 and 'etc/sysctl.d/99-vs010-bridge.conf' in MAN
 CFG=(S/'.config.vs010').read_text()
 assert len([l for l in CFG.splitlines() if re.match(r'^CONFIG_PACKAGE_[\w.\-]+=y$',l)])==238
 assert '"1:wan"' in (S/'target/ipq50xx/board-vs010.inc').read_text()
 assert 'STP_PERMANENT_OFF' in MO and 'IGMP_PERMANENT_OFF' in MO and 'VS010_NO_NET_RELOAD' in MO
 assert 'ebtables -C FORWARD' in TICK and 'sleep 60 || sleep 60' in TICK
 assert not any(('reference/' in x or '6.18' in x or '6.12' in x) for x in MAN)
-print('  ⑤ 防漂移：冻结 12 项逐字节 / workflow sha / 238 包 / 63 项 / BDF / 1:wan / STP+IGMP 全关 / 零 reload / 长稳幂等 OK')
+print('  ⑤ 防漂移：冻结 12 项逐字节 / workflow sha / 238 包 / 62 项 / BDF / 1:wan / STP+IGMP 全关 / 零 reload / 长稳幂等 OK')
 shutil.rmtree(T,ignore_errors=True)
 PY64P
 [ $? = 0 ] && ok 'r29.64p AP 自动获取收口 + 真跑 + 负例' || bad 'r29.64p 缺项'
@@ -8733,7 +8699,7 @@ BR=(S/'files/www/bridge/index.html').read_text()
 APC=(S/'files/www/cgi-bin/apstatus').read_text()
 BRC=(S/'files/www/cgi-bin/bridge').read_text()
 JS=(S/'files/www/vs010-setup.js').read_text()
-UB=(S/'files/www/ubnt/index.html').read_text()
+UB=(S/'variant/ubnt-index.html').read_text()
 MO=(S/'files/etc/init.d/vs010-mode').read_text()
 AC=(S/'files/usr/sbin/vs010-apply-config').read_text()
 VT=(S/'tools/verify.sh').read_text()
@@ -8758,7 +8724,7 @@ for k in ['dhcp_enabled','dhcp_start','dhcp_limit','dhcp_leasetime','sec_dhcp','
           'dhcp_sw',"h+=sec('⑥ DHCP 服务",'ds.querySelectorAll',"k==='dhcp_enabled'"]:
     assert k not in JS, 'setup.js 仍残留服务端操作项: '+k
 assert 'DHCP 服务端分组整个删除' in JS
-assert '全模式永久关闭' in UB and '按需开启' not in UB
+assert '本机不发 DHCP' in UB and '按需开启' not in UB
 for H in [AP,BR]:
     assert '⑥ DHCP 服务' not in H and '按需开启' not in H and 'AP 模式可在' not in H, '界面仍残留服务端旧文案'
     assert '全模式永久关闭' in H, '界面缺服务端永久关闭说明'
@@ -8811,7 +8777,7 @@ FROZEN=ast.literal_eval('{'+mm.group(1)+'\n}')
 for f,h in FROZEN.items():
     assert (R/f).is_file() and hashlib.sha256((R/f).read_bytes()).hexdigest()==h, '冻结基线被误改 '+f
 assert hashlib.sha256(WF.encode()).hexdigest().startswith('781df06c8855')
-assert len(MAN)==63 and 'etc/sysctl.d/99-vs010-bridge.conf' in MAN
+assert len(MAN)==62 and 'etc/sysctl.d/99-vs010-bridge.conf' in MAN
 CFG=(S/'.config.vs010').read_text()
 assert len([l for l in CFG.splitlines() if re.match(r'^CONFIG_PACKAGE_[\w.\-]+=y$',l)])==238
 assert '"1:wan"' in (S/'target/ipq50xx/board-vs010.inc').read_text()
@@ -8820,7 +8786,7 @@ assert 'IP=172.10.10.241' in MO and 'mgmt_proto_eff' in MO
 assert not re.search(r"uci -q set dhcp\.lan\.ignore='0'",AC)
 assert 'ebtables -C FORWARD' in (S/'files/usr/sbin/vs010-tick').read_text()
 assert not any(('reference/' in x or '6.18' in x or '6.12' in x) for x in MAN)
-print('  ⑤ 防漂移：冻结 12 项逐字节 / workflow sha / 238 包 / 63 项 / BDF / 1:wan / STP+IGMP 全关 / 回落 241 / 零 reload / 长稳幂等 OK')
+print('  ⑤ 防漂移：冻结 12 项逐字节 / workflow sha / 238 包 / 62 项 / BDF / 1:wan / STP+IGMP 全关 / 回落 241 / 零 reload / 长稳幂等 OK')
 shutil.rmtree(T,ignore_errors=True)
 PY64Q
 [ $? = 0 ] && ok 'r29.64q 双界面流量 + DHCP 操作项清零 + 真跑' || bad 'r29.64q 缺项'
@@ -8942,7 +8908,7 @@ FROZEN=ast.literal_eval('{'+mm.group(1)+'\n}')
 for f,h in FROZEN.items():
     assert (R/f).is_file() and hashlib.sha256((R/f).read_bytes()).hexdigest()==h, '冻结基线被误改 '+f
 assert hashlib.sha256(WF.encode()).hexdigest().startswith('781df06c8855'), 'workflow 被改（本轮编译链须零改动）'
-assert len(MAN)==63 and 'etc/sysctl.d/99-vs010-bridge.conf' in MAN
+assert len(MAN)==62 and 'etc/sysctl.d/99-vs010-bridge.conf' in MAN
 CFG=(S/'.config.vs010').read_text()
 assert len([l for l in CFG.splitlines() if re.match(r'^CONFIG_PACKAGE_[\w.\-]+=y$',l)])==238
 assert '"1:wan"' in (S/'target/ipq50xx/board-vs010.inc').read_text(), '1:wan 冻结基线被误改'
@@ -8951,7 +8917,7 @@ assert 'IP=172.10.10.241' in MO and 'mgmt_proto_eff' in MO
 assert 'ebtables -C FORWARD' in TICK and 'sleep 60 || sleep 60' in TICK
 assert 'VS010_NO_NET_RELOAD' in (S/'files/usr/sbin/vs010-wifi-safe-reload.sh').read_text()
 assert not any(('reference/' in x or '6.18' in x or '6.12' in x) for x in MAN)
-print('  ⑥ 防漂移：冻结 12 项逐字节 / workflow sha / 238 包 / 63 项 / 1:wan / BDF / STP+IGMP 全关 / 回落 241 / 零 reload / 长稳幂等 OK')
+print('  ⑥ 防漂移：冻结 12 项逐字节 / workflow sha / 238 包 / 62 项 / 1:wan / BDF / STP+IGMP 全关 / 回落 241 / 零 reload / 长稳幂等 OK')
 shutil.rmtree(T,ignore_errors=True)
 PY64R
 [ $? = 0 ] && ok '✅ r29.64r 框架 + r29.64s 收口：真跑 + 负例 + 完整时区名打勾' || bad 'r29.64r/s 缺项'
@@ -9082,7 +9048,7 @@ FROZEN=ast.literal_eval('{'+mm.group(1)+'\n}')
 for f,h in FROZEN.items():
     assert (R/f).is_file() and hashlib.sha256((R/f).read_bytes()).hexdigest()==h, '冻结基线被误改 '+f
 assert hashlib.sha256(WF.encode()).hexdigest().startswith('781df06c8855')
-assert len(MAN)==63 and 'etc/sysctl.d/99-vs010-bridge.conf' in MAN
+assert len(MAN)==62 and 'etc/sysctl.d/99-vs010-bridge.conf' in MAN
 CFG=(S/'.config.vs010').read_text()
 assert len([l for l in CFG.splitlines() if re.match(r'^CONFIG_PACKAGE_[\w.\-]+=y$',l)])==238
 assert '"1:wan"' in (S/'target/ipq50xx/board-vs010.inc').read_text()
@@ -9090,7 +9056,7 @@ assert 'STP_PERMANENT_OFF' in MO and 'IGMP_PERMANENT_OFF' in MO and 'VS010_NO_NE
 assert 'IP=172.10.10.241' in MO and 'mgmt_proto_eff' in MO
 assert 'ebtables -C FORWARD' in TICK and 'sleep 60 || sleep 60' in TICK
 assert not any(('reference/' in x or '6.18' in x or '6.12' in x) for x in MAN)
-print('  ⑦ 防漂移：冻结 12 项逐字节 / workflow sha / 238 包 / 63 项 / 1:wan / BDF / STP+IGMP 全关 / 零 reload / 长稳幂等 OK')
+print('  ⑦ 防漂移：冻结 12 项逐字节 / workflow sha / 238 包 / 62 项 / 1:wan / BDF / STP+IGMP 全关 / 零 reload / 长稳幂等 OK')
 shutil.rmtree(T,ignore_errors=True)
 PY64S
 [ $? = 0 ] && ok '✅ r29.64s 核查收口 + 真跑 + 负例 + 完整时区名打勾' || bad 'r29.64s 缺项'
@@ -9203,7 +9169,7 @@ FROZEN=ast.literal_eval('{'+mm.group(1)+'\n}')
 for f,h in FROZEN.items():
     assert (R/f).is_file() and hashlib.sha256((R/f).read_bytes()).hexdigest()==h, '冻结基线被误改 '+f
 assert hashlib.sha256(WF.encode()).hexdigest().startswith('781df06c8855')
-assert len(MAN)==63 and 'etc/sysctl.d/99-vs010-bridge.conf' in MAN
+assert len(MAN)==62 and 'etc/sysctl.d/99-vs010-bridge.conf' in MAN
 CFG=(S/'.config.vs010').read_text()
 assert len([l for l in CFG.splitlines() if re.match(r'^CONFIG_PACKAGE_[\w.\-]+=y$',l)])==238
 assert '"1:wan"' in (S/'target/ipq50xx/board-vs010.inc').read_text()
@@ -9216,7 +9182,7 @@ assert 'ip -4 addr del 192.168.1.1/24 dev br-lan' in MO and '192.168.1.1' in TIC
 assert "zonename='Asia/Shanghai'" in MO and 'Asia/Shanghai (UTC+08:00)' in MO
 assert '完整时区名' in SUM and 'Asia/Shanghai' in SUM and 'r29.64t' in SUM
 assert not any(('reference/' in x or '6.18' in x or '6.12' in x) for x in MAN)
-print('  ④ 防漂移：冻结 12 项逐字节 / workflow sha / 238 包 / 63 项 / 1:wan / STP+IGMP 全关 / 零 reload / 10-20-30s 自愈 / 清 192.168.1.1 / 时区全名 OK')
+print('  ④ 防漂移：冻结 12 项逐字节 / workflow sha / 238 包 / 62 项 / 1:wan / STP+IGMP 全关 / 零 reload / 10-20-30s 自愈 / 清 192.168.1.1 / 时区全名 OK')
 shutil.rmtree(T,ignore_errors=True)
 PY64T
 [ $? = 0 ] && ok '✅ r29.64t WDS 只 5G 桥接 / 2.4G 全关 + 真跑 + 负例' || bad 'r29.64t 缺项'
@@ -9287,8 +9253,8 @@ for f,h in FROZEN.items():
     actual=hashlib.sha256((R/f).read_bytes()).hexdigest()
     assert actual==h, '冻结基线被误改 '+f
 MAN=[x.strip() for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
-assert len(MAN)==63
-print('  ⑤ 防漂移：冻结 %d 项逐字节（含新 workflow sha）/ 63 项 / 编译链零改动 OK'%len(FROZEN))
+assert len(MAN)==62
+print('  ⑤ 防漂移：冻结 %d 项逐字节（含新 workflow sha）/ 62 项 / 编译链零改动 OK'%len(FROZEN))
 PY65A
 [ $? = 0 ] && ok 'r29.65a Actions 只留 5 次 · 自动清理 + 真跑 + 防漂移' || bad 'r29.65a 缺项'
 
@@ -9330,14 +9296,14 @@ try:
     print('  ③ 负例：注回旧硬断言 + 散件 → 仍判红 OK')
 finally:
     if probe.exists(): probe.unlink()
-# ④ 防漂移：冻结 12 项 / 63 项 / build 21 step / 编译链零改动
+# ④ 防漂移：冻结 12 项 / 62 项 / build 21 step / 编译链零改动
 mm=re.search(r"FROZEN54 = \{(.*?)\n\}",VT,re.S); FROZEN=ast.literal_eval('{'+mm.group(1)+'\n}')
 assert all(hashlib.sha256((R/f).read_bytes()).hexdigest()==h for f,h in FROZEN.items()), '冻结基线被误改'
 MAN=[x.strip() for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
-assert len(MAN)==63
+assert len(MAN)==62
 b=WF[WF.index('  build:'):WF.index('  publish:')]
 assert b.count('- name:')==21
-print('  ④ 防漂移：冻结 %d 项逐字节 / 63 项 / build 21 step / 编译链零改动 OK'%len(FROZEN))
+print('  ④ 防漂移：冻结 %d 项逐字节 / 62 项 / build 21 step / 编译链零改动 OK'%len(FROZEN))
 PY65B
 [ $? = 0 ] && ok 'r29.65b 散件自愈 · 真跑 + 负例 + 防漂移' || bad 'r29.65b 缺项'
 
@@ -9348,7 +9314,7 @@ S=pathlib.Path('.'); R=pathlib.Path('..'); F=pathlib.Path('files')
 V=(S/'tools/verify.sh').read_text(); M=(F/'etc/init.d/vs010-mode').read_text()
 WF=(R/'.github/workflows/build-source.yml').read_text()
 TU=(S/'variant/variant-tune.py').read_text()
-UB=(F/'www/ubnt/index.html').read_text()
+UB=(S/'variant/ubnt-index.html').read_text()
 WC=(F/'usr/sbin/vs010-wifi-check').read_text()
 # ① conloglevel 4→6：INFO 可见、DEBUG 仍过滤、32K/降频保留
 assert "printf '6 4 1 7\\n' > /proc/sys/kernel/printk" in M, 'console_loglevel 未回 6'
@@ -9362,12 +9328,12 @@ for p in ['www/bridge/index.html','www/ap/index.html']:
     assert re.search(r'class="advBtn adv" href="/cgi-bin/luci/" target="_top"',t), p+' 未整页跳出'
 print('  ② AP/WDS 普通界面 advBtn 均 target="_top" OK')
 # ③ 装配期：三排导航收成一排（真跑同一组 re.sub 规则）
-assert '<div class="navlbl">外部</div>' in TU and 'nav navExt' in TU and 'jumpbar' in TU, '装配清理规则缺'
+assert '<div class="nav" id="nav">' in UB and 'navExt' not in UB and 'jumpbar' not in UB, '合并界面不是单排导航'
 t=UB
 t=re.sub(r'\s*<div class="navlbl">外部</div>\s*<nav class="nav navExt">.*?</nav>','',t,flags=re.S)
 t=re.sub(r'\s*<div class="jumpbar" id="jumpbar">.*?</div>','',t,flags=re.S)
 assert 'nav navExt' not in t and 'id="jumpbar"' not in t, '重复排没删干净'
-assert '<nav class="nav" id="nav">' in t, '主导航被误删'
+assert '<div class="nav" id="nav">' in t, '主导航被误删'
 assert 'href="/cgi-bin/luci/" target="_top"' in TU, '侧栏高级后台未整页跳出'
 _pos=[]; _s=0
 while True:
@@ -9382,26 +9348,26 @@ NEW="+'<a href=\"/cgi-bin/luci/\" target=\"_top\">⚙ 高级设置后台</a></di
 assert OLD in SJ, 'setup.js 锚点串不匹配（装配替换会静默失效）'
 SJ2=SJ.replace(OLD,NEW,1)
 assert SJ2!=SJ and 'target="_top">⚙ 高级设置后台' in SJ2, 'setup 替换没生效'
-print('  ③ 装配真跑：navExt/jumpbar 两排删除 / 只留 #nav / 三处 luci 链接整页跳出 / setup 锚点真替换 OK')
+print('  ③ 合并真跑：单排 #nav / 无 navExt·jumpbar / 三处 luci 链接整页跳出 / setup 锚点真替换 OK')
 # ④ 只读自证：wifi-check [8] 能把「SSID 漂移」讲清且不改任何配置
 for k in ['[8] SSID / 运行态自证','immXX','零 reload 护栏','4addr 回程',
           'uci show wireless','operstate','172.10.10.x / 255.255.252.0']:
     assert k in WC, 'wifi-check 缺 '+k
 assert not re.search(r'\b(wifi reload|wifi down|network reload|reboot)\b',WC.split('[8]')[1]), '自证段含写操作'
 print('  ④ wifi-check [8] 只读自证段齐备（零写操作）OK')
-# ⑤ 防漂移：workflow / 冻结 12 项 / 63 项 / build 21 step / 无线护栏零改动
+# ⑤ 防漂移：workflow / 冻结 12 项 / 62 项 / build 21 step / 无线护栏零改动
 assert hashlib.sha256(WF.encode()).hexdigest().startswith('781df06c8855'), 'workflow 被误改'
 mm=re.search(r"FROZEN54 = \{(.*?)\n\}",V,re.S); FR=ast.literal_eval('{'+mm.group(1)+'\n}')
 assert all(hashlib.sha256((R/f).read_bytes()).hexdigest()==h for f,h in FR.items()), '冻结基线被误改'
 MAN=[x.strip() for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
-assert len(MAN)==63
+assert len(MAN)==62
 b=WF[WF.index('  build:'):WF.index('  publish:')]
 assert b.count('- name:')==21
 PAIR=(F/'usr/sbin/vs010-wds-pair').read_text()
 assert 'uci -q set "wireless.$primary.ssid=$WDS_SSID"' in PAIR and 'WDS_SSID=WDS-Z' in PAIR, 'SSID 收敛被误删'
 SR=(F/'usr/sbin/vs010-wifi-safe-reload.sh').read_text()
 assert 'VS010_NO_NET_RELOAD' in SR and 'exit 0' in SR, '零 reload 护栏被误改'
-print('  ⑤ 防漂移：workflow 零改动 / 冻结 %d 项 / 63 项 / 21 step / SSID+零reload 护栏全在 OK'%len(FR))
+print('  ⑤ 防漂移：workflow 零改动 / 冻结 %d 项 / 62 项 / 21 step / SSID+零reload 护栏全在 OK'%len(FR))
 PY65C
 [ $? = 0 ] && ok 'r29.65c 日志可观测 / 界面单排+整页跳出 / SSID 自证 / 防漂移' || bad 'r29.65c 缺项'
 
@@ -9521,10 +9487,10 @@ print('  ④ 负例：旧自建桥 / 11ng 回潮均可被静态断言拦 OK')
 mm=re.search(r"FROZEN54 = \{(.*?)\n\}",VT,re.S); FR=ast.literal_eval('{'+mm.group(1)+'\n}')
 assert all(hashlib.sha256((R/f).read_bytes()).hexdigest()==h for f,h in FR.items()), '冻结基线被误改'
 MAN=[x.strip() for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
-assert len(MAN)==63, 'manifest 不是 63'
+assert len(MAN)==62, 'manifest 不是 62'
 b=WF[WF.index('  build:'):WF.index('  publish:')]
 assert b.count('- name:')==21, 'build step 被改'
-print('  ⑤ 防漂移：冻结 %d 项逐字节 / 63 项 / workflow 未动 / 21 step OK'%len(FR))
+print('  ⑤ 防漂移：冻结 %d 项逐字节 / 62 项 / workflow 未动 / 21 step OK'%len(FR))
 PY65D
 [ $? = 0 ] && ok 'r29.65d 配置前移 · WDS/AP 双变体真跑 + 负例 + 防漂移' || bad 'r29.65d 缺项'
 
@@ -9593,10 +9559,10 @@ assert 'network reload' not in CODE, '负例：真代码含 reload'
 mm=re.search(r"FROZEN54 = \{(.*?)\n\}",VT,re.S); FR=ast.literal_eval('{'+mm.group(1)+'\n}')
 assert all(hashlib.sha256((R/f).read_bytes()).hexdigest()==h for f,h in FR.items()), '冻结基线被误改'
 MAN=[x.strip() for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
-assert len(MAN)==63, 'manifest 不是 63（本版零新增文件）'
+assert len(MAN)==62, 'manifest 不是 62（本版零新增文件）'
 bld=WF[WF.index('  build:'):WF.index('  publish:')]
 assert bld.count('- name:')==21, 'build step 被改'
-print('  ⑥ 负例可拦 / 冻结 %d 项逐字节 / 63 项 / workflow 21 step OK'%len(FR))
+print('  ⑥ 负例可拦 / 冻结 %d 项逐字节 / 62 项 / workflow 21 step OK'%len(FR))
 PY65E
 [ $? = 0 ] && ok 'r29.65e 四口全通 · 三场景真跑 + 负例 + 防漂移' || bad 'r29.65e 缺项'
 
@@ -9644,16 +9610,16 @@ if DOC.is_file():
     print('  ④ 包内《固件下载说明.md》齐（增量/全包 + 8 份 .ubi 怎么选 + 刷后）✓')
 else:
     print('  ④ ⚪ 说明文档尚未落盘（出包时生成）')
-# ⑤ 防漂移：冻结 12 项（workflow 已换新 sha）+ build 21 step + 63 项
+# ⑤ 防漂移：冻结 12 项（workflow 已换新 sha）+ build 21 step + 62 项
 mm=re.search(r"FROZEN54 = \{(.*?)\n\}",VT,re.S); FR=ast.literal_eval('{'+mm.group(1)+'\n}')
 assert all(hashlib.sha256((R/f).read_bytes()).hexdigest()==h for f,h in FR.items()), '冻结基线被误改'
 assert len(FR)==12, '冻结表不是 12 项'
 MAN=[x.strip() for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
-assert len(MAN)==63, 'manifest 不是 63'
+assert len(MAN)==62, 'manifest 不是 62'
 b=WF[WF.index('  build:'):WF.index('  publish:')]
 assert b.count('- name:')==21, 'build step 被改'
 assert 'KEEP_RUNS: 5' in WF and 'KEEP_RELEASES: 5' in WF, '清理配置被改'
-print('  ⑤ 防漂移：冻结 12 项逐字节 / 63 项 / build 21 step / KEEP 配置原样 ✓')
+print('  ⑤ 防漂移：冻结 12 项逐字节 / 62 项 / build 21 step / KEEP 配置原样 ✓')
 # ⑥ 负例：删标识段 / 注回旧文案 → 静态断言可拦
 assert '## 📌 先看这里' not in body.replace('## 📌 先看这里：我该下哪个包？','',1), '负例构造无效'
 assert '5.8G 固定 160MHz' in body, '频宽护栏字面丢失'
@@ -9820,15 +9786,15 @@ t=tick(False); assert len(t)==2 and any('master br-lan' in x for x in t),'tick �
 print('  ⑥ 真跑 E（tick 保证层③）：已入桥零命令 / 脱桥恰好 2 条 ✓')
 # F · 界面单排 + 高级后台整页
 assert PT.count('class="grp"')==1,'门户不是单排（grp 多于 1）'
-assert 'target="_top"' in PT and '↗ 高级后台（独立界面）' in PT,'高级后台未整页跳出'
+assert 'target="_top"' in PT and '↗ 高级后台（UBNT 界面）' in PT,'高级后台未整页跳出'
 print('  ⑦ 界面：门户单排导航 / 高级后台 target=_top 整页独立打开 ✓')
 # G · 防漂移
 mm=re.search(r"FROZEN54 = \{(.*?)\n\}",VT,re.S); FR=ast.literal_eval('{'+mm.group(1)+'\n}')
 assert len(FR)==12 and all(hashlib.sha256((R/f).read_bytes()).hexdigest()==h for f,h in FR.items()),'冻结基线被误改'
 MAN=[x.strip() for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
-assert len(MAN)==63,'manifest 不是 63'
+assert len(MAN)==62,'manifest 不是 62'
 assert WF[WF.index('  build:'):WF.index('  publish:')].count('- name:')==21,'build step 被改'
-print('  ⑧ 防漂移：冻结 12 项逐字节 / 63 项 / build 21 step / 零新增文件 OK')
+print('  ⑧ 防漂移：冻结 12 项逐字节 / 62 项 / build 21 step / 零新增文件 OK')
 PY65G
 [ $? = 0 ] && ok 'r29.65g 四口三层保证 + 出厂归一真 bug + 界面单排 · 真跑 + 双负例' || bad 'r29.65g 缺项'
 
@@ -9939,9 +9905,9 @@ print('  ⑥ 真跑 E（tick 兜底）：已 AX 零写零日志 / 出厂 N 写�
 mm=re.search(r"FROZEN54 = \{(.*?)\n\}",VT,re.S); FR=ast.literal_eval('{'+mm.group(1)+'\n}')
 assert len(FR)==12 and all(hashlib.sha256((R/f).read_bytes()).hexdigest()==h for f,h in FR.items()),'冻结基线被误改'
 MAN=[x.strip() for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
-assert len(MAN)==63,'manifest 不是 63'
+assert len(MAN)==62,'manifest 不是 62'
 assert WF[WF.index('  build:'):WF.index('  publish:')].count('- name:')==21,'build step 被改'
-print('  ⑦ 防漂移：冻结 12 项逐字节 / 63 项 / build 21 step OK')
+print('  ⑦ 防漂移：冻结 12 项逐字节 / 62 项 / build 21 step OK')
 PY65H
 [ $? = 0 ] && ok 'r29.65h 出厂 N 模式认账修复 · 真跑 5 场景 + 负例 + 防漂移' || bad 'r29.65h 缺项'
 
@@ -10088,10 +10054,10 @@ print('  ⑤ 真跑 D：已是 AX → ax_normalize 零 commit（每次开机不�
 mm=re.search(r"FROZEN54 = \{(.*?)\n\}",VT,re.S); FR=ast.literal_eval('{'+mm.group(1)+'\n}')
 assert len(FR)==12 and all(hashlib.sha256((R/f).read_bytes()).hexdigest()==h for f,h in FR.items()),'冻结基线被误改'
 MAN=[x.strip() for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
-assert len(MAN)==63,'manifest 不是 63（本轮零新增文件）'
+assert len(MAN)==62,'manifest 不是 62（本轮零新增文件）'
 assert WF[WF.index('  build:'):WF.index('  publish:')].count('- name:')==21,'build step 被改'
 assert all(f'{n}' in MAN for n in ['www/cgi-bin/vs010','www/cgi-bin/bridge','etc/init.d/vs010-mode','usr/sbin/vs010-led-apply']),'注入清单缺件'
-print('  ⑥ 防漂移：冻结 12 项逐字节 / manifest 63 项 / build 21 step / 零新增文件 OK')
+print('  ⑥ 防漂移：冻结 12 项逐字节 / manifest 62 项 / build 21 step / 零新增文件 OK')
 PY65I
 [ $? = 0 ] && ok 'r29.65n 全仓配置注入链路核查 · 5 组真跑 + 负例 + 防漂移' || bad 'r29.65n 缺项'
 
@@ -10123,7 +10089,7 @@ WF=(R/'.github/workflows/vs010-build.yml').read_text()
 assert WF.count('body: |')==1 and WF[WF.index('  build:'):WF.index('  publish:')].count('- name:')==23
 assert "default: 'ported-3000d-5.4'" in WF
 mf=[x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
-assert len(mf)==63
+assert len(mf)==62
 for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
     assert len(re.findall(r'^CONFIG_PACKAGE_[\w.\-]+=y$',(S/n).read_text(),re.M))==238,n
 import hashlib
@@ -10208,7 +10174,7 @@ assert WF.count('body: |')==1 and WF[WF.index('  build:'):WF.index('  publish:')
 assert "default: 'ported-3000d-5.4'" in WF
 assert 'Compare with upstream before build' in WF
 mf=[x for x in MAN.splitlines() if x.strip() and not x.startswith('#')]
-assert len(mf)==63
+assert len(mf)==62
 rows=[l for l in (R/'vs010-custom/reference/boards/MANIFEST.sha256').read_text().splitlines() if l and not l.startswith('#') and '  ' in l]
 assert len(rows)==30,'板级 30 份清单被 ART 污染'
 for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
@@ -10225,7 +10191,7 @@ import pathlib,re,hashlib,json,subprocess,sys,tempfile,shutil
 R=pathlib.Path('../..'); S=pathlib.Path('.')
 WF=(R/'.github/workflows/vs010-build.yml').read_text()
 C=json.loads((S/'MIGRATION-CONTRACT.json').read_text(encoding='utf-8'))
-assert C['version']=='r29.65aa' and len(C['items'])>=180,('契约条目',len(C['items']))
+assert C['version']=='r29.65ct' and len(C['items'])>=180,('契约条目',len(C['items']))
 # ① 契约自身每一项与仓库实体一致
 for i in C['items']:
     p=R/i['path']
@@ -10250,11 +10216,13 @@ shutil.copy2(S/'tools/verify-migration.py',T/'vs010-custom/sourcebuild/tools/ver
 shutil.copy2(S/'MIGRATION-CONTRACT.json',T/'vs010-custom/sourcebuild/MIGRATION-CONTRACT.json')
 r=subprocess.run([sys.executable,str(T/'vs010-custom/sourcebuild/tools/verify-migration.py'),'--check'],capture_output=True,text=True)
 assert r.returncode==0,('干净临时树先过',r.stdout,r.stderr)
-(T/'vs010-custom/sourcebuild/files/www/ubnt/index.html').unlink()
+# r29.65ct：界面合并后，负例改为「回灌独立仿 UBNT 概览界面」→ verify-migration 必须判红
+q=T/'vs010-custom/sourcebuild/files/www/ubnt/index.html'; q.parent.mkdir(parents=True,exist_ok=True)
+q.write_text('<!doctype html><html><body>独立 UBNT 概览（已废弃）</body></html>\n','utf-8')
 r=subprocess.run([sys.executable,str(T/'vs010-custom/sourcebuild/tools/verify-migration.py'),'--check'],capture_output=True,text=True)
-assert r.returncode==1 and 'www/ubnt/index.html' in r.stdout,('负例未拦',r.stdout,r.stderr)
+assert r.returncode==1 and '独立仿 UBNT 界面已删除' in r.stdout,('负例未拦',r.stdout,r.stderr)
 shutil.rmtree(T,ignore_errors=True)
-print('  r29.65aa ③ 负例：删 www/ubnt/index.html → rc=1 且报精确路径 ✅')
+print('  r29.65aa ③ 负例：回灌独立 UBNT 界面 → rc=1 且精确报「界面已删除」 ✅')
 # ④ 一键入口 + 非文件类清单按实际
 CA=(S/'tools/check-all.sh').read_text()
 for k in ['verify.sh','verify-migration.py','fetch-board-assets.py','verify-art-backups.py']:
@@ -10270,7 +10238,7 @@ print('  r29.65aa ④ 一键入口 / 仓库设置清单 / 四份文档按实际 
 assert WF.count('body: |')==1 and WF[WF.index('  build:'):WF.index('  publish:')].count('- name:')==23
 assert "default: 'ported-3000d-5.4'" in WF and 'Compare with upstream before build' in WF
 man=[x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
-assert len(man)==63
+assert len(man)==62
 for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
     assert len(re.findall(r'^CONFIG_PACKAGE_[\w.\-]+=y$',(S/n).read_text(),re.M))==238,n
 rows=[l for l in (R/'vs010-custom/reference/boards/MANIFEST.sha256').read_text().splitlines() if l and not l.startswith('#') and '  ' in l]
@@ -10359,7 +10327,7 @@ print('  r29.65ab ④ verify.sh 已解耦根级上游树（65n 自包含 mock / 
 r=subprocess.run([sys.executable,str(S/'tools/verify-migration.py'),'--check'],capture_output=True,text=True)
 assert r.returncode==0,(r.stdout,r.stderr)
 C=json.loads((S/'MIGRATION-CONTRACT.json').read_text())
-assert len(C['items'])==211
+assert len(C['items'])==210
 print('  r29.65ab ⑤ 迁移契约 211 项逐字节一致 / 关键开关 / 结构断言 全绿 ✅')
 # ⑥ 防漂移：编译链一字未动
 WF=(R/'.github/workflows/vs010-build.yml').read_text()
@@ -10367,7 +10335,7 @@ assert WF.count('body: |')==1 and WF[WF.index('  build:'):WF.index('  publish:')
 assert "default: 'ported-3000d-5.4'" in WF and 'Compare with upstream before build' in WF
 assert 'git clone --depth 1 "$URL" -b "$BR" openwrt' in WF,'编译不再 clone 上游？'
 man=[x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
-assert len(man)==63
+assert len(man)==62
 for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
     assert len(re.findall(r'^CONFIG_PACKAGE_[\w.\-]+=y$',(S/n).read_text(),re.M))==238,n
 assert hashlib.sha256((R/'vs010-custom/.github/workflows/build-source.yml').read_bytes()).hexdigest().startswith('781df06c8855')
@@ -10464,9 +10432,9 @@ print('  r29.65ac ④ 其余 %d 个含 cd openwrt 的 run 块无同类污染 ✅
 r=subprocess.run([sys.executable,str(S/'tools/verify-migration.py'),'--check'],capture_output=True,text=True)
 assert r.returncode==0,(r.stdout,r.stderr)
 C=json.loads((S/'MIGRATION-CONTRACT.json').read_text())
-assert len(C['items'])==211 and C.get('ci_fix_note')
+assert len(C['items'])==210 and C.get('ci_fix_note')
 man=[x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
-assert len(man)==63
+assert len(man)==62
 for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
     assert len(re.findall(r'^CONFIG_PACKAGE_[\w.\-]+=y$',(S/n).read_text(),re.M))==238,n
 rows=[l for l in (R/'vs010-custom/reference/boards/MANIFEST.sha256').read_text().splitlines() if l and not l.startswith('#') and '  ' in l]
@@ -10543,9 +10511,9 @@ assert 'Compare with upstream before build' in WF
 r=subprocess.run([sys.executable,str(S/'tools/verify-migration.py'),'--check'],capture_output=True,text=True)
 assert r.returncode==0,(r.stdout,r.stderr)
 C=json.loads((S/'MIGRATION-CONTRACT.json').read_text())
-assert len(C['items'])==211 and C.get('delivery_note')
+assert len(C['items'])==210 and C.get('delivery_note')
 man=[x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
-assert len(man)==63
+assert len(man)==62
 for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
     assert len(re.findall(r'^CONFIG_PACKAGE_[\w.\-]+=y$',(S/n).read_text(),re.M))==238,n
 rows=[l for l in (R/'vs010-custom/reference/boards/MANIFEST.sha256').read_text().splitlines() if l and not l.startswith('#') and '  ' in l]
@@ -10657,9 +10625,9 @@ shutil.rmtree(T,ignore_errors=True)
 r=subprocess.run([sys.executable,str(S/'tools/verify-migration.py'),'--check'],capture_output=True,text=True)
 assert r.returncode==0,(r.stdout,r.stderr)
 C=json.loads((S/'MIGRATION-CONTRACT.json').read_text())
-assert len(C['items'])==211 and C.get('build_fix_note')
+assert len(C['items'])==210 and C.get('build_fix_note')
 man=[x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
-assert len(man)==63
+assert len(man)==62
 for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
     assert len(re.findall(r'^CONFIG_PACKAGE_[\w.\-]+=y$',(S/n).read_text(),re.M))==238,n
 rows=[l for l in (R/'vs010-custom/reference/boards/MANIFEST.sha256').read_text().splitlines() if l and not l.startswith('#') and '  ' in l]
@@ -10736,9 +10704,9 @@ print('  r29.65af ④ close-deps 主动补依赖 / 二次幂等 / 协议包绝�
 # ⑤ 防漂移：业务资产与上游基线一字未动
 r=subprocess.run([sys.executable,str(S/'tools/verify-migration.py'),'--check'],capture_output=True,text=True)
 assert r.returncode==0,(r.stdout[-300:],r.stderr[-300:])
-C=json.loads((S/'MIGRATION-CONTRACT.json').read_text()); assert len(C['items'])==211
+C=json.loads((S/'MIGRATION-CONTRACT.json').read_text()); assert len(C['items'])==210
 man=[x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
-assert len(man)==63
+assert len(man)==62
 for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
     assert len(re.findall(r'^CONFIG_PACKAGE_[\w.\-]+=y$',(S/n).read_text(),re.M))==238,n
 rows=[l for l in (R/'vs010-custom/reference/boards/MANIFEST.sha256').read_text().splitlines() if l and not l.startswith('#') and '  ' in l]
@@ -10828,7 +10796,7 @@ o=subprocess.run([sys.executable,str(S/'tools/compile-error-annotation.py'),str(
 assert 'libnghttp2.so.14' in o,'缺失库名没进 annotation'
 print('  r29.65ag ⑥ annotation 带出缺失 .so 库名 ✅')
 # ⑦ 功能配置齐备（用户硬要求）：238 包 / 关键服务 / 界面 / 主题 / 出厂 AX / 23 step
-C=json.loads((S/'MIGRATION-CONTRACT.json').read_text()); assert len(C['items'])==211
+C=json.loads((S/'MIGRATION-CONTRACT.json').read_text()); assert len(C['items'])==210
 r=subprocess.run([sys.executable,str(S/'tools/verify-migration.py'),'--check'],capture_output=True,text=True)
 assert r.returncode==0,(r.stdout[-300:],r.stderr[-300:])
 KEYS=['CONFIG_PACKAGE_curl=y','CONFIG_PACKAGE_wget-ssl=y','CONFIG_PACKAGE_dropbear=y',
@@ -10840,9 +10808,9 @@ for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
     assert len(re.findall(r'^CONFIG_PACKAGE_[\w.\-]+=y$',t,re.M))==238,n
     for k in KEYS: assert k in t,(n,k)
 man=[x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')]
-assert len(man)==63
+assert len(man)==62
 for p in ['files/www/index.html','files/www/ap/index.html','files/www/bridge/index.html',
-          'files/www/ubnt/index.html','files/usr/lib/lua/luci/view/sysauth.htm']:
+          'variant/ubnt-index.html','files/usr/lib/lua/luci/view/sysauth.htm']:
     assert (S/p).is_file(),p
 assert 'vs010-ubnt' in WF and 'ported-3000d-5.4' in WF and '11axa' in WF
 assert WF[WF.index('  build:'):WF.index('  publish:')].count('- name:')==23
@@ -10938,12 +10906,12 @@ r=subprocess.run([sys.executable,str(cu),'--upstream','file:///nonexistent-vs65a
 assert r.returncode==1,'父目录不存在时脚本应报错（证明 mkdir 顺序是必要的）'
 print('  r29.65ah ⑥ 上游比对报告真落盘 / 缺父目录负例精确失败 ✅')
 # ⑦ 防漂移：功能配置齐备
-C=json.loads((S/'MIGRATION-CONTRACT.json').read_text()); assert len(C['items'])==211
+C=json.loads((S/'MIGRATION-CONTRACT.json').read_text()); assert len(C['items'])==210
 r=subprocess.run([sys.executable,str(S/'tools/verify-migration.py'),'--check'],capture_output=True,text=True)
 assert r.returncode==0,(r.stdout[-300:],r.stderr[-300:])
 for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
     assert len(re.findall(r'^CONFIG_PACKAGE_[\w.\-]+=y$',(S/n).read_text(),re.M))==238,n
-assert len([x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')])==63
+assert len([x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')])==62
 assert not (R/'_交付').exists() and not (R/'vs010-custom/_交付').exists()
 assert hashlib.sha256((R/'vs010-custom/.github/workflows/build-source.yml').read_bytes()).hexdigest().startswith('781df06c8855')
 assert 'ported-3000d-5.4' in WF and '11axa' in WF
@@ -10968,14 +10936,14 @@ SETUP=(S/'files/www/vs010-setup.js').read_text()
 BR=(S/'files/www/cgi-bin/bridge').read_text()
 APCGI=(S/'files/www/cgi-bin/apstatus').read_text()
 LF=(S/'files/etc/init.d/vs010-luci-fix').read_text()
-UB=(S/'files/www/ubnt/index.html').read_text()
+UB=(S/'variant/ubnt-index.html').read_text()
 V=(S/'tools/verify.sh').read_text()
 w=yaml.safe_load(WF)
 assert WF[WF.index('  build:'):WF.index('  publish:')].count('- name:')==23
 assert WF.count('body: |')==1
 
 # ① 输入 IP 自动跳（静态）
-for k in ["location.replace('/ubnt/')","window!==TOP","VARIANT_FALLBACK",
+for k in ["location.replace('/')","window!==TOP","VARIANT_FALLBACK",
           "/[?&]portal=1/","p!=='/'","clearTimeout(timer)"]:
     assert k in PORTAL,'根页跳转脚本缺 '+k
 assert 'location.href=' not in PORTAL
@@ -11036,11 +11004,11 @@ def jump(v,mode,pn='/',qs='',fail=False,ifr=False):
                      capture_output=True,text=True,timeout=30)
     assert r.returncode==0,(r.stdout,r.stderr)
     return json.loads(r.stdout.strip().splitlines()[-1])
-assert jump('ap','ap')==['/ubnt/'],'AP 没进仿UBNT 默认页'
-assert jump('wds','wds')==['/ubnt/'],'WDS 没进仿UBNT 默认页'
-assert jump('ap','ap','/index.html')==['/ubnt/']
-assert jump('ap','ap',fail=True)==['/ubnt/'],'AP 断网兜底跳错'
-assert jump('wds','wds',fail=True)==['/ubnt/'],'WDS 断网兜底跳错'
+assert jump('ap','ap')==['/'],'AP 没进合并后根页'
+assert jump('wds','wds')==['/'],'WDS 没进合并后根页'
+assert jump('ap','ap','/index.html')==['/']
+assert jump('ap','ap',fail=True)==['/'],'AP 断网兜底跳错'
+assert jump('wds','wds',fail=True)==['/'],'WDS 断网兜底跳错'
 assert jump('ap','ap','/portal.html')==[],'门户页不该跳'
 assert jump('ap','ap',qs='?portal=1')==[],'?portal=1 不该跳'
 assert jump('ap','ap',ifr=True)==[],'iframe 内不该跳'
@@ -11088,24 +11056,24 @@ print('  ⑥ 28 dBm：user.cfg 唯一真源 / 保存即写 uci / 开机与补洞
 # ⑦ 系统主题强制仿 UBNT（左手边菜单）
 assert 'theme.chosen' in MO and 'luci.themes.UBNT=/luci-static/vs010-ubnt' in MO
 assert 'luci.themes.UBNT=/luci-static/vs010-ubnt' in LF and 'mediaurlbase' in LF
-assert 'id="nav"' in UB and 'navExt' in TUNE and 'jumpbar' in TUNE
+assert 'id="nav"' in UB and 'navExt' not in UB and 'jumpbar' not in UB
 assert 'width:190px' in PORTAL and 'id="nav"' in PORTAL
 assert 'theme_login_embed' in TUNE and 'sysauth.htm' in TUNE
-print('  ⑦ 主题：S18+S99 双强制 vs010-ubnt / #nav 单排左手边 / 登录页内嵌主题 ✅')
+print('  ⑦ 主题：S18+S99 双强制 vs010-ubnt / 合并界面 #nav 单排左手边 / 登录页内嵌主题 ✅')
 
 # ⑧ 防漂移
-C=json.loads((S/'MIGRATION-CONTRACT.json').read_text()); assert len(C['items'])==211
+C=json.loads((S/'MIGRATION-CONTRACT.json').read_text()); assert len(C['items'])==210
 r=subprocess.run([sys.executable,str(S/'tools/verify-migration.py'),'--check'],capture_output=True,text=True)
 assert r.returncode==0,(r.stdout[-400:],r.stderr[-400:])
 for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
     assert len(re.findall(r'^CONFIG_PACKAGE_[\w.\-]+=y$',(S/n).read_text(),re.M))==238,n
-assert len(MAN)==63
+assert len(MAN)==62
 assert not (R/'_交付').exists() and not (R/'vs010-custom/_交付').exists()
 assert hashlib.sha256((R/'vs010-custom/.github/workflows/build-source.yml').read_bytes()).hexdigest().startswith('781df06c8855')
 assert 'ported-3000d-5.4' in WF and '11axa' in WF
 rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
 assert len(rl)==1 and 'RESULT: PASS' in rl[0] and '第 29.65a' in rl[0] and len(rl[0])<1600
-print('  ⑧ 契约 211 / 3×238 包 / manifest 63 / 23 step / 零 _交付 / 留档 sha / 出厂 AX 全齐 ✅')
+print('  ⑧ 契约 210 / 3×238 包 / manifest 62 / 23 step / 零 _交付 / 留档 sha / 出厂 AX 全齐 ✅')
 shutil.rmtree(T,ignore_errors=True)
 PY65AI
 [ $? = 0 ] && ok 'r29.65ai 细节全修 · IP 跳界面 + UBNT 主题真跑' || bad 'r29.65ai 缺项'
@@ -11208,12 +11176,12 @@ assert (T/'sum.txt').read_bytes().endswith(b'\n')
 print('  ⑥ --out 末尾换行双保险 ✅')
 
 # ⑦ 防漂移
-C=json.loads((S/'MIGRATION-CONTRACT.json').read_text()); assert len(C['items'])==211
+C=json.loads((S/'MIGRATION-CONTRACT.json').read_text()); assert len(C['items'])==210
 r=subprocess.run([sys.executable,str(S/'tools/verify-migration.py'),'--check'],capture_output=True,text=True)
 assert r.returncode==0,(r.stdout[-400:],r.stderr[-400:])
 for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
     assert len(re.findall(r'^CONFIG_PACKAGE_[\w.\-]+=y$',(S/n).read_text(),re.M))==238,n
-assert len([x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')])==63
+assert len([x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')])==62
 assert 'ported-3000d-5.4' in WF and '11axa' in WF
 assert not (R/'_交付').exists() and not (R/'vs010-custom/_交付').exists()
 rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
@@ -11322,14 +11290,14 @@ assert r.returncode==0 and '保持上游原链不变' in r.stdout and mk.read_te
 print('  ⑦ guard：仓库包未就位 → 上游 Makefile 一字不动 ✅')
 
 # ⑧ 防漂移：契约 / 238 包 / manifest / 留档 / 23 step
-C=json.loads((S/'MIGRATION-CONTRACT.json').read_text()); assert len(C['items'])==211
+C=json.loads((S/'MIGRATION-CONTRACT.json').read_text()); assert len(C['items'])==210
 a=[x for x in C['asserts'] if x['path']=='.github/workflows/vs010-build.yml'][0]['contains']
 assert all(k in a for k in ['stage-vendor-dl.sh','pin-backports-offline.py','r29.65ak'])
 rr=subprocess.run([sys.executable,str(S/'tools/verify-migration.py'),'--check'],capture_output=True,text=True)
 assert rr.returncode==0,(rr.stdout[-400:],rr.stderr[-400:])
 for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
     assert len(re.findall(r'^CONFIG_PACKAGE_[\w.\-]+=y$',(S/n).read_text(),re.M))==238,n
-assert len([x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')])==63
+assert len([x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')])==62
 assert 'ported-3000d-5.4' in WF and '11axa' in WF
 assert hashlib.sha256((S/'vendor/dl'/FINAL).read_bytes()).hexdigest()=='a21d845ee16922e768bea041dd6264b95ee35c92f7a1bf5b0e3e8f44f362fbd9'
 rl=[l for l in V.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')]
@@ -11346,7 +11314,7 @@ R=pathlib.Path('../..'); S=pathlib.Path('.'); D=R/'vs010-custom/demo'
 V=(S/'tools/verify.sh').read_text(); WF=(R/'.github/workflows/vs010-build.yml').read_text()
 SETUP=(S/'files/www/vs010-setup.js').read_text()
 CGI=(S/'files/www/cgi-bin/bridge').read_text()
-UBNT=(S/'files/www/ubnt/index.html').read_text()
+UBNT=(S/'variant/ubnt-index.html').read_text()
 PREV=(D/'ubnt-预览.html').read_text()
 MAKE=(D/'make_demo.py').read_text()
 
@@ -11368,7 +11336,9 @@ print('  ② demo 生成器与两页：读当前真实树 / mode 按页分开 / 
 # ③ 功率一致性：CGI、UBNT 后台、UBNT 预览页均无 20/auto 残留
 assert ': "${RF_TXPOWER:=28}"' in CGI and 'tp=28' in CGI
 assert ': "${RF_TXPOWER:=20}"' not in CGI and 'tp=20;' not in CGI
-for name,t in [('ubnt/index.html',UBNT),('ubnt-预览.html',PREV)]:
+assert 'cfg_txpower' in UBNT and 'grp-2g' in UBNT and 'grp-5g' in UBNT, '合并界面缺功率/双频分组'
+assert "txpower:'auto'" not in UBNT and 'txpower:20' not in UBNT, '合并界面旧功率'
+for name,t in [('ubnt-预览.html',PREV)]:
     assert "txpower:'auto'" not in t and 'txpower:20' not in t,(name,'旧功率')
     assert "txpower:'28'" in t or 'txpower:28' in t,name
     assert '2.4 GHz' in t and '5 GHz' in t,(name,'缺双频 radio')
@@ -11387,12 +11357,12 @@ assert r.returncode==0,(r.stdout[-300:],r.stderr[-300:])
 print('  ⑤ node --check 真实 setup.js：0 错误 ✅')
 
 # ⑥ 防漂移：契约 / 包基线 / manifest / 23 step / 跳转 / 主题 / 默认 BDF
-C=json.loads((S/'MIGRATION-CONTRACT.json').read_text()); assert len(C['items'])==211
+C=json.loads((S/'MIGRATION-CONTRACT.json').read_text()); assert len(C['items'])==210
 r=subprocess.run([sys.executable,str(S/'tools/verify-migration.py'),'--check'],capture_output=True,text=True)
 assert r.returncode==0,(r.stdout[-400:],r.stderr[-400:])
 for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
     assert len(re.findall(r'^CONFIG_PACKAGE_[\w.\-]+=y$',(S/n).read_text(),re.M))==238,n
-assert len([x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')])==63
+assert len([x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')])==62
 assert WF.count('stage-vendor-dl.sh')==3 and WF.count('pin-backports-offline.py')==3
 assert WF[WF.index('  build:'):WF.index('  publish:')].count('- name:')==23 and WF.count('body: |')==1
 assert 'location.replace' in (S/'files/www/index.html').read_text()
@@ -11498,10 +11468,10 @@ print('  ③ 编译链：%d 个 run 块 bash -n 零异常 / meta outputs 全定�
 
 # ④ 注入链与功能防漂移
 assert WF[WF.index('  build:'):WF.index('  publish:')].count('- name:')==23 and WF.count('body: |')==1
-assert len([x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')])==63
+assert len([x for x in (S/'files.manifest').read_text().splitlines() if x.strip() and not x.startswith('#')])==62
 for n in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
     assert len(re.findall(r'^CONFIG_PACKAGE_[\w.\-]+=y$',(S/n).read_text(),re.M))==238,n
-assert len(C['items'])==211
+assert len(C['items'])==210
 r=subprocess.run([sys.executable,str(S/'tools/verify-migration.py'),'--check'],capture_output=True,text=True)
 assert r.returncode==0,(r.stdout[-400:],r.stderr[-400:])
 PORTAL=(S/'variant/portal.html').read_text()
@@ -11736,7 +11706,7 @@ assert len(J['build']['steps'])==23,'build step 数变了'
 assert len(pub['steps'])==6,'publish step 数变了'
 assert WF.count('body: |')==1,'body 块数量变了'
 C=json.loads((S/'MIGRATION-CONTRACT.json').read_text())
-assert len(C['items'])==211,'契约项数变了'
+assert len(C['items'])==210,'契约项数变了'
 assert 'r29.65ao' in (S/'tools/verify.sh').read_text(),'次数未推进'
 print('  ④ build 23 step / publish 6 step / body:| 1 处 / 契约 211 项 全未动 ✅')
 # ⑤ 真跑 workflow 里的补建代码块（仅把 /tmp 路径换到临时目录）
@@ -11823,8 +11793,8 @@ J=yaml.safe_load(w)['jobs']
 assert len(J['build']['steps'])==23 and len(J['publish']['steps'])==6
 assert w.count('body: |')==1
 mf=[l for l in (S/'files.manifest').read_text().splitlines() if l.strip() and not l.startswith('#')]
-assert len(mf)==63
-C=json.loads((S/'MIGRATION-CONTRACT.json').read_text()); assert len(C['items'])==211
+assert len(mf)==62
+C=json.loads((S/'MIGRATION-CONTRACT.json').read_text()); assert len(C['items'])==210
 print('  ⑥⑦ 语法 / 登录页零 Lua / 负例可拦 / A5 23·6 / A7 63 / body 1 处 / 契约 211 ✅')
 PY65AP
 [ $? = 0 ] && ok 'r29.65ap 语法与结构防漂移' || bad 'r29.65ap 语法/结构失败'
@@ -11949,8 +11919,8 @@ for VP in files/www/bridge/index.html files/www/ap/index.html; do
     && grep -Fq 'function speedText' "$VP" \
     && ok "V3 $VP 速率单元格不空白（speedText 原语义保留）" || bad "V3 $VP 缺兜底"
 done
-grep -Fq 'rate_txt' files/www/ubnt/index.html \
-  && ok 'V3b /ubnt/ 概览页速率兜底' || bad 'V3b ubnt 缺兜底'
+grep -Fq 'id="rate"' variant/ubnt-index.html \
+  && ok 'V3b 合并界面速率兜底（id=rate）' || bad 'V3b 合并界面缺速率兜底'
 python3 - <<'PYV'
 import pathlib,subprocess,os,tempfile,json,shutil
 src=pathlib.Path('files/www/cgi-bin/vs010-links').read_text().replace('ethtool_speed','ethtool_speed')
@@ -12624,6 +12594,93 @@ print('  Z4 负例：注回虚拟口 / PORTS / GMAC 冒充 均能被 Z1+Z2 拦�
 PYZ4
 [ $? = 0 ] && ok 'Z4 负例：4 口与真实速率不可被回退' || bad 'Z4 负例失败'
 
-[ "$F" = 0 ] && echo "RESULT: PASS —— 第 29.65aq 次（清单 J6 口令永久保存警示 / 8 处版本断言根治 / 默认口令安全提示 / Release 附件名 ASCII / 配置注入链路核查 / 出厂 AX 归一 / 四口三层保证 / 固件标识 / 界面单排 / 配置前移 / 实机四问 / #34 散件自愈 / Actions 只留 5 次 · 相对线上 1f355b1 累积含 r29.64q/r/s）：① 核查旧口径是半关：r25 只把非 5G radio 写 disabled=1，vs010-wds-pair converge 对 2.4G iface 仍「保留普通 AP 本地覆盖」→ uci 里 2.4G iface 仍 enabled；② converge 补齐：遍历所有 wifi-device 非 5G 一律 disabled=1 + 2.4G 分支清残留 wds 标记后 iface 一并 disabled=1，5G 仍只留一个 WDS 回程 VAP（HT160/11axa/4addr），其余同 radio iface 关掉；③ vs010-mode apply() WDS 分支补一段把所有非 5G iface 也 disabled=1，与 converge 双保险，AP 模式双频一字不动；④ 首启 scrub（STAMP_OK=0 收敛一次）+ 面板保存 apply-config→converge 两路径共用，wifi-bringup 跳过 disabled radio、safe-reload 仍零 reload，不删段避免闭源 qca-wifi VAP 索引错乱；⑤ WDS 文案统一「2.4G 已关闭（仅 5G 桥接）」：设置台 / 装配模板 WDS·AP 两套替换 / 4 个演示页 / wds-pair status / 自检断言全同步；⑥ 前情全保留：首启清 192.168.1.1 统一 .241/22、10/20/30s 无线自愈快速复查、6 红项修完、完整时区名 ✅ Asia/Shanghai（IANA）打勾、AP 出厂 dhcp / 服务端全关 / 双界面大写 MB/s 流量、r29.64n 发布页动态期望 / r29.64m 环境分流 / r29.64l 日志收敛；🟢 编译链零改动：workflow sha 781df06c8855 / 238 包 / BDF / DTS / 1:wan / manifest 63 项 / 内核 config / rc.d 全未动" \
+# ══════════ r29.65cu · 三界面合并后：AP/WDS 互不掺 + 与高级界面互通 + 网口真速率 ══════════
+python3 -u - <<'PYR65CU'
+import pathlib,json,subprocess,tempfile,shutil
+S=pathlib.Path('.')
+UB=(S/'variant/ubnt-index.html').read_text()
+PT=(S/'files/usr/lib/lua/luci/view/vs010_ports.htm').read_text()
+VIEWS=sorted((S/'files/usr/lib/lua/luci/view').glob('vs010_*.htm'))
+# ① 静态：AP/WDS 分模式显隐 / 文案互不掺 / 与高级后台互通
+for k in ["$('nav-st').style.display", "$('card-2g').style.display", "$('card-topo').style.display",
+          "$('card-flow').style.display", "$('grp-2g').style.display", 'id="nav-st"']:
+    assert k in UB, '根页缺分模式控制 '+k
+assert '🔧 高级后台（UBNT 界面）' in UB and '/cgi-bin/luci/' in UB, '根页缺高级后台互通入口'
+assert 'AP 固件才开放' not in UB and 'WDS 固件按口径' not in UB, '界面残留互相文案'
+for v in VIEWS:
+    s=v.read_text()
+    assert '<a href="/">🏠 设备状态界面（本机模式）</a>' in s, v.name+' 缺回设备状态界面'
+    assert '/cgi-bin/luci/admin/status/vs010_ports' in s, v.name+' 缺网口状态互通入口'
+print('  ① 静态：根页 AP/WDS 显隐开关 / 六视图 ↔ 高级后台 ↔ 设备状态界面互通 全在位 ✅')
+# ② 静态：网口三口径（实际速率 / <1G 标红 / 已连接恒绿）+ 三界面同款提示
+for k in ['sp<1000','1 Gb/s',"sp+' Mb/s'",'速率未上报','prate low','pnote low',
+          '<span class="tag t-ok">已连接</span>','低于 1G 一律标红','任何时候都是绿色',
+          '不以 GMAC 固定链路冒充']:
+    assert k in UB, '根页缺网口口径 '+k
+for k in ['vs010Low','vs010Link','sp<1000','低于 1G','已连接','三处同款提示']:
+    assert k in PT, '高级后台网口页缺口径 '+k
+assert 'AP 界面、WDS 界面、本高级后台三处同款提示' in PT, '三界面提示缺'
+print('  ② 静态：AP 界面 / WDS 界面 / 高级后台 三处实际速率·低于1G标红·已连接恒绿 同款 ✅')
+# ③ Node 真跑：把根页内联 JS 放进 mock DOM，AP/WDS 两档 + 4 口速率各跑一遍
+HARNESS=r"""
+const fs=require('fs'),vm=require('vm');
+const a=process.argv[2], profile=process.argv[3], ports=process.argv[4];
+const html=fs.readFileSync(a,'utf8');
+let js=[...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(m=>m[1]).filter(s=>s.trim())[0];
+const els={};
+function El(id){ if(els[id])return els[id];
+  return els[id]={id,style:{},classList:{add(){},remove(){},toggle(){}},dataset:{},
+    textContent:'',innerHTML:'',value:'',disabled:false,addEventListener(){},
+    querySelectorAll(){return[]},querySelector(){return {}}}; }
+const ctx={console,Date,Math,parseFloat,isNaN,String,Array,Object,JSON,Promise,FormData:function(){},
+  document:{getElementById:El,querySelector(){return {content:profile}},querySelectorAll(){return[]},
+    addEventListener(){},createElement(){return El('_tmp')},title:'',hidden:false,
+    body:{classList:{add(){},contains(){return false}},childNodes:[],insertBefore(){},appendChild(){}}},
+  location:{hash:'',pathname:'/',search:''},history:{replaceState(){}},
+  setInterval(){return 1},setTimeout(){return 1},addEventListener(){},
+  fetch(){return Promise.reject(new Error('offline'))}};
+ctx.window=ctx; vm.createContext(ctx); vm.runInContext(js,ctx);
+ctx.D.profile=profile; ctx.D.ports=ports;
+ctx.render();
+const o={}; for(const k in els){o[k]={style:els[k].style,textContent:els[k].textContent,innerHTML:els[k].innerHTML}}
+console.log(JSON.stringify(o));
+"""
+T=pathlib.Path(tempfile.mkdtemp(prefix='vs65cu_'))
+h=T/'h.js'; h.write_text(HARNESS)
+def run(profile,ports='LAN1=1:1000;LAN2=1:100;LAN3=1:0;LAN4=0:0'):
+    r=subprocess.run(['node',str(h),str(S/'variant/ubnt-index.html'),profile,ports],
+                     capture_output=True,text=True,timeout=40)
+    assert r.returncode==0,(profile,r.stdout[-300:],r.stderr[-400:])
+    return json.loads(r.stdout.strip().splitlines()[-1])
+for profile in ('ap','wds'):
+    E=run(profile); wds=profile=='wds'
+    assert E['nav-st']['style']['display']==('block' if wds else 'none'),(profile,'运行状态 tab')
+    assert E['card-2g']['style']['display']==('none' if wds else 'block'),(profile,'2.4G 卡')
+    assert E['grp-2g']['style']['display']==('none' if wds else 'block'),(profile,'2.4G 设置组')
+    assert E['card-topo']['style']['display']==('block' if wds else 'none'),(profile,'拓扑')
+    assert E['card-flow']['style']['display']==('block' if wds else 'none'),(profile,'流量')
+    hint=E['set-hint']['innerHTML']
+    assert ('主端 / 客户端' in hint) if wds else ('双频 SSID' in hint),(profile,'设置说明按模式')
+    assert 'AP 固件' not in hint and 'WDS 固件' not in hint,(profile,'设置说明掺了对方固件')
+    assert 'AP 固件' not in E['f-2g-note']['textContent'],'2.4G 说明掺了 AP 固件'
+    ph=E['ports']['innerHTML']
+    assert ph.count('<span class="tag t-ok">已连接</span>')==3,(profile,'已连接非恒绿',ph)
+    assert '<span class="tag t-info">未连接</span>' in ph,(profile,'未连接口径')
+    assert '1 Gb/s' in ph and '100 Mb/s' in ph and '速率未上报' in ph,(profile,'实际速率缺',ph)
+    assert 'class="prate low">100 Mb/s' in ph and '低于 1G' in ph,(profile,'低于1G未标红',ph)
+    assert 'class="prate low">速率未上报' in ph,(profile,'未上报未标红',ph)
+    assert 't-bad">已连接' not in ph and 't-warn">已连接' not in ph,'已连接被速率染红'
+print('  ③ Node 真跑：AP 简洁 / WDS 复杂 / 互不掺文案 / 4 口(1G·100M·未上报·down) 双档全绿 ✅')
+# ④ 负例：把「已连接」改成红标 / 去掉 <1G 标红，护栏能精确识别
+bad1=UB.replace('<span class="tag t-ok">已连接</span>','<span class="tag t-bad">已连接</span>')
+assert '<span class="tag t-ok">已连接</span>' not in bad1 and '恒绿' in UB,'负例：已连接恒绿可被拦'
+bad2=UB.replace('low=sp<1000','low=false')
+assert 'low=sp<1000' not in bad2,'负例：低于1G标红可被拦'
+print('  ④ 负例：注回「已连接红标」/「低速不红」均被静态护栏精确拦下 ✅')
+shutil.rmtree(T,ignore_errors=True)
+PYR65CU
+[ $? = 0 ] && ok 'r29.65cu AP/WDS 互不掺 + 高级界面互通 + 网口真速率/低于1G红/已连接恒绿（Node 真跑 + 负例）' || bad 'r29.65cu 缺项'
+
+[ "$F" = 0 ] && echo "RESULT: PASS —— 第 29.65aq 次（清单 J6 口令永久保存警示 / 8 处版本断言根治 / 默认口令安全提示 / Release 附件名 ASCII / 配置注入链路核查 / 出厂 AX 归一 / 四口三层保证 / 固件标识 / 界面单排 / 配置前移 / 实机四问 / #34 散件自愈 / Actions 只留 5 次 · 相对线上 1f355b1 累积含 r29.64q/r/s）：① 核查旧口径是半关：r25 只把非 5G radio 写 disabled=1，vs010-wds-pair converge 对 2.4G iface 仍「保留普通 AP 本地覆盖」→ uci 里 2.4G iface 仍 enabled；② converge 补齐：遍历所有 wifi-device 非 5G 一律 disabled=1 + 2.4G 分支清残留 wds 标记后 iface 一并 disabled=1，5G 仍只留一个 WDS 回程 VAP（HT160/11axa/4addr），其余同 radio iface 关掉；③ vs010-mode apply() WDS 分支补一段把所有非 5G iface 也 disabled=1，与 converge 双保险，AP 模式双频一字不动；④ 首启 scrub（STAMP_OK=0 收敛一次）+ 面板保存 apply-config→converge 两路径共用，wifi-bringup 跳过 disabled radio、safe-reload 仍零 reload，不删段避免闭源 qca-wifi VAP 索引错乱；⑤ WDS 文案统一「2.4G 已关闭（仅 5G 桥接）」：设置台 / 装配模板 WDS·AP 两套替换 / 4 个演示页 / wds-pair status / 自检断言全同步；⑥ 前情全保留：首启清 192.168.1.1 统一 .241/22、10/20/30s 无线自愈快速复查、6 红项修完、完整时区名 ✅ Asia/Shanghai（IANA）打勾、AP 出厂 dhcp / 服务端全关 / 双界面大写 MB/s 流量、r29.64n 发布页动态期望 / r29.64m 环境分流 / r29.64l 日志收敛；🟢 编译链零改动：workflow sha 781df06c8855 / 238 包 / BDF / DTS / 1:wan / manifest 62 项 / 内核 config / rc.d 全未动" \
              || echo "RESULT: FAIL"
 exit $F

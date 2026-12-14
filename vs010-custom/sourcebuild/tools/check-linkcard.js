@@ -119,7 +119,6 @@ let regression=null;   // 只装「页面真的坏了」，不装环境抖动
   const cases=[
     ['/bridge/',['-52 dBm','≈ 8–26 m（估算）','2402 Mbps']],
     ['/ap/',['AP 模式无 WDS 回程','关联客户端']],
-    ['/ubnt/?demo=wds',['-52 dBm','≈ 8–26 m（估算）','2402 Mbps']],
   ];
   let bad=[];
   for(const [url,keys] of cases){

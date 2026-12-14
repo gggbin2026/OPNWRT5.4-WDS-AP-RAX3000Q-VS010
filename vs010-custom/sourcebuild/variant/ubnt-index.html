@@ -17,6 +17,13 @@
 html,body{margin:0;min-height:100%;background:radial-gradient(1200px 600px at 50% -10%,#152744,#0a1220 70%) !important;
   color:var(--tx) !important;font-family:system-ui,-apple-system,"Segoe UI","WenQuanYi Micro Hei",sans-serif;font-size:14px}
 a{color:var(--mut);text-decoration:none}
+/* r29.65cu · 网口：已连接恒绿；实际速率单独一行，低于 1G 整行标红 */
+.port .plink{display:block;margin:2px 0 5px}
+.port .prate{display:block;font-size:12px;line-height:1.5;color:var(--tx);font-weight:650}
+.port .prate.low{color:var(--bad)}
+.port .pnote{display:block;font-size:11px;line-height:1.45;margin-top:3px;color:var(--mut)}
+.port .pnote.low{color:var(--bad)}
+.hint .lowwarn{color:var(--bad);font-weight:650}
 .app{display:flex;min-height:100vh;align-items:stretch}
 .side{width:216px;flex:0 0 216px;position:sticky;top:0;height:100vh;
   background:var(--nav);border-right:1px solid var(--line);
@@ -119,14 +126,14 @@ pre{background:#0a1220;color:#9ff0c9;border:1px solid var(--line);border-radius:
 
 <aside class="side">
 <div class="top">
-  <div class="brand">WDS/AP <em>· UBNT</em></div>
+  <div class="brand">UBNT <em>· DEEP BLUE</em></div>
   <div class="nav" id="nav">
     <button class="on" data-tab="ov">📊 概览</button>
     <button data-tab="set">⚙ 常用设置</button>
-    <button data-tab="st">📈 运行状态</button>
-    <a class="adv" href="/cgi-bin/luci/" target="_blank" rel="noopener">🔧 高级设置（OpenWrt 后台）</a>
+    <button data-tab="st" id="nav-st">📈 运行状态</button>
+    <a class="adv" href="/cgi-bin/luci/" target="_blank" rel="noopener">🔧 高级后台（UBNT 界面）</a>
   </div>
-  <div class="side-foot">WDS / AP · UBNT<br>深色 · 左手边菜单</div>
+  <div class="side-foot">UBNT 深蓝界面 · 高级后台同款皮<br>灰 + 深蓝 · 左手边菜单</div>
 </div>
 </aside>
 
@@ -158,7 +165,7 @@ pre{background:#0a1220;color:#9ff0c9;border:1px solid var(--line);border-radius:
         <div class="row"><span class="l">加密</span><span class="r" id="r1-enc">—</span></div>
         <div class="row"><span class="l">状态</span><span class="r" id="r1-st">—</span></div>
       </div>
-      <div class="card">
+      <div class="card" id="card-2g">
         <h2>📶 2.4G 射频</h2>
         <div class="row"><span class="l">SSID</span><span class="r" id="r0-ssid">—</span></div>
         <div class="row"><span class="l">信道 / 频宽</span><span class="r" id="r0-ch">—</span></div>
@@ -171,13 +178,14 @@ pre{background:#0a1220;color:#9ff0c9;border:1px solid var(--line);border-radius:
       <div class="card">
         <h2>🔌 网口状态</h2>
         <div class="ports" id="ports">—</div>
-        <div class="hint">纯二层桥：WAN 与 LAN1~4 平级，随便插；本机不发 DHCP，电脑需手动设 <b id="ipmask">172.10.10.x / 255.255.252.0</b>。</div>
+        <div class="hint">纯二层桥：WAN 与 LAN1~4 平级，随便插；本机不发 DHCP，电脑需手动设 <b id="ipmask">172.10.10.x / 255.255.252.0</b>。<br>
+          <span class="lowwarn">🔴 速率取交换芯片逐口 PHY 实测值：低于 1G 一律标红并写出实际速率（未上报如实标注，不以 GMAC 固定链路冒充）；「已连接」任何时候都是绿色，与速率无关。</span></div>
       </div>
-      <div class="card">
+      <div class="card" id="card-topo">
         <h2>🧭 上行拓扑</h2>
         <div class="topo" id="topo">—</div>
       </div>
-      <div class="card">
+      <div class="card" id="card-flow">
         <h2>📈 实时流量（NSS 卸载，读数偏低属正常）</h2>
         <div class="row"><span class="l">下行 / 上行</span><span class="r" id="rate">—</span></div>
         <div class="row"><span class="l">累计 RX / TX</span><span class="r" id="total">—</span></div>
@@ -213,7 +221,7 @@ pre{background:#0a1220;color:#9ff0c9;border:1px solid var(--line);border-radius:
 
       <!-- ── 2.4G 射频（R103 重点：AP 界面必须能设频宽） ── -->
       <div class="grp" id="grp-2g">
-        <div class="gt">📶 2.4G 射频（AP 可用）<small>频段 2.4 GHz · 仅 HT20 / HT40（AX）</small></div>
+        <div class="gt">📶 2.4G 射频<small>频段 2.4 GHz · 仅 HT20 / HT40（AX）</small></div>
         <div class="f"><label>2.4G 状态</label>
           <span id="f-2g-en-t" class="tag t-ok">AP 双频 · 已启用</span></div>
         <div class="f"><label>2.4G 信道</label><select name="ch24g" id="f-ch24g">
@@ -225,7 +233,7 @@ pre{background:#0a1220;color:#9ff0c9;border:1px solid var(--line);border-radius:
           <option value="HT40" selected>HT40 · 40 MHz</option><option value="HT20">HT20 · 20 MHz</option></select></div>
         <div class="f"><label>2.4G SSID</label><input name="ap2_ssid" id="f-ssid2"></div>
         <div class="f"><label>2.4G 密码</label><input name="ap2_key" id="f-key2" type="text"></div>
-        <div class="gnote" id="f-2g-note">AP 固件：2.4G / 5G 可共用同一 SSID 与密码；HT40 = 40 MHz（QSDK 5.4 口径），干扰大时改 HT20。</div>
+        <div class="gnote" id="f-2g-note">2.4G / 5G 可共用同一 SSID 与密码；HT40 = 40 MHz（QSDK 5.4 口径），干扰大时改 HT20。</div>
       </div>
 
       <!-- ── 管理 ── -->
@@ -255,9 +263,9 @@ pre{background:#0a1220;color:#9ff0c9;border:1px solid var(--line);border-radius:
       </div>
     </form>
     <div class="msg" id="msg"></div>
-    <div class="hint">
+    <div class="hint" id="set-hint">
       🔴 保存走 <b>/cgi-bin/luci/admin/status/vs010_setup/save</b>（受 LuCI 会话保护）。未登录时先点「🔑 登录 LuCI 会话」或右上角「高级设置」登录一次，同一浏览器会话内即可直接保存。<br>
-      WDS 固件 2.4G 恒关（分组置灰，不是故障），管理地址静态 <b>172.10.10.241/22</b>；AP 固件 2.4G 可设信道 / <b>频宽 HT20·HT40</b> / SSID / 密码。<br>
+      管理地址与双频 SSID / 密码 / 信道 / 频宽均在本页设置；改完立即下发，无需重启。<br>
       🔴 本机 DHCP 服务端全关；电脑须静态 172.10.10.x / 255.255.252.0。改完立即下发，无需重启。
     </div>
   </div>
@@ -292,7 +300,7 @@ pre{background:#0a1220;color:#9ff0c9;border:1px solid var(--line);border-radius:
 
 <div class="foot">
   WDS/AP（仿 UBNT）· Linux 5.4.164 / QSDK 11.5 / NSS 硬件加速 · 全站只读状态免登录，改设置需登录<br>
-  Linux 5.4.164 · QSDK 11.5 · 单页三标签直达 · OpenWrt 原生后台收进「🔧 高级设置」（高级后台保持 5.4 原样）
+  Linux 5.4.164 · QSDK 11.5 · 单页三标签直达 · 🔧 高级后台即 UBNT 深蓝界面（同款灰+深蓝，合一）
 </div>
 </main>
 </div>
@@ -304,7 +312,7 @@ function esc(s){return String(s==null?'—':s).replace(/[&<>"]/g,function(c){
   return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function set(id,v){var e=$(id); if(e) e.innerHTML=(v==null||v==='')?'—':esc(v)}
 function num(v){var n=parseFloat(v);return isNaN(n)?0:n}
-function human(b){b=num(b);return b>1073741824?(b/1073741824).toFixed(2)+' GB':(b/1048576).toFixed(1)+' MB'}
+function human(b){b=num(b);return b>1073741824?(b/1073741824).toFixed(2)+' GiB':(b/1048576).toFixed(2)+' MiB'}
 function uptime(s){s=num(s);var d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);
   return (d?d+'天 ':'')+(h?h+'时 ':'')+m+'分'}
 
@@ -324,6 +332,14 @@ function render(){
   $('title').textContent = wds?'WDS 网桥':'AP 接入点';
   $('subtitle').textContent = wds?'5G 4addr 回程 · 2.4G 恒关':'双频 AX · HT160 / HT40 · 纯二层桥';
   document.title = (wds?'WDS 网桥':'AP 接入点')+' · UBNT';
+  /* r29.65cu · AP 界面简单点 / WDS 界面复杂点，两边都不掺对方的东西：
+     AP 只留概览+常用设置（双频分组），WDS 多出运行状态/上行拓扑/流量/主客与对端设置。 */
+  $('nav-st').style.display = wds?'block':'none';
+  $('card-2g').style.display = wds?'none':'block';
+  $('card-topo').style.display = wds?'block':'none';
+  $('card-flow').style.display = wds?'block':'none';
+  $('grp-2g').style.display = wds?'none':'block';
+  if(!wds && location.hash==='#st') showTab('ov');
   // R103 · WDS 2.4G 恒关：分组置灰且禁改；AP 全部可设（重点是频宽 ht24）
   var g2=$('grp-2g');
   if(g2){
@@ -331,12 +347,15 @@ function render(){
     var ctl=['f-ch24g','f-ht24','f-ssid2','f-key2'];
     for(var ci=0;ci<ctl.length;ci++){var e=$(ctl[ci]); if(e) e.disabled=wds}
     var st=$('f-2g-en-t');
-    st.textContent=wds?'WDS 口径恒关（不可改）':'AP 双频 · 已启用';
+    st.textContent=wds?'本模式恒关（不可改）':'双频 · 已启用';
     st.className=wds?'tag t-info':'tag t-ok';
     $('f-2g-note').textContent=wds
-      ? 'WDS 固件按口径只用 5G 做回程，2.4G 恒关（不是故障）。AP 固件才开放 2.4G 信道 / 频宽 / SSID / 密码。'
-      : 'AP 固件：2.4G / 5G 可共用同一 SSID 与密码；HT40 = 40 MHz（QSDK 5.4 口径），干扰大时改 HT20。';
+      ? '本模式按口径只用 5G 做回程，2.4G 恒关（不是故障）。'
+      : '2.4G / 5G 可共用同一 SSID 与密码；HT40 = 40 MHz（QSDK 5.4 口径），干扰大时改 HT20。';
   }
+  $('set-hint').innerHTML = wds
+    ? '🔴 保存走 <b>/cgi-bin/luci/admin/status/vs010_setup/save</b>（受 LuCI 会话保护）。未登录时先点「🔑 登录 LuCI 会话」或侧栏「高级后台」登录一次。<br>本模式 2.4G 恒关，管理地址 <b>172.10.10.241/22</b>；主端 / 客户端、对端 SSID 与 BSSID、搜索主端都在本页。<br>🔴 本机不发 DHCP；电脑须静态 172.10.10.x / 255.255.252.0。改完立即下发，无需重启。'
+    : '🔴 保存走 <b>/cgi-bin/luci/admin/status/vs010_setup/save</b>（受 LuCI 会话保护）。未登录时先点「🔑 登录 LuCI 会话」或侧栏「高级后台」登录一次。<br>双频 SSID / 密码 / 信道 / 频宽一页设完；管理地址与子网掩码在「管理」组。<br>🔴 本机不发 DHCP；电脑须静态 172.10.10.x / 255.255.252.0。改完立即下发，无需重启。';
   $('f-role-row').style.display=wds?'grid':'none';
   $('f-peer-row').style.display=wds?'grid':'none';
   $('f-bssid-row').style.display=wds?'grid':'none';
@@ -349,7 +368,7 @@ function render(){
     var _src=D.lan_ip_src==='fallback'?'回落':(D.lan_proto==='dhcp'?'DHCP':'静态');
     _kip.innerHTML=esc(D.lan_ip||'—')+' <small>'+esc(_src)+'</small>';
   }
-  set('k-mem',D.memavail?human(num(D.memavail)*1024):'—'); set('k-nss',D.nssfw);
+  set('k-mem',D.memavail?(num(D.memavail)/1024).toFixed(2)+' <small>MiB</small>':'—'); set('k-nss',D.nssfw);
 
   set('r1-ssid',D.r1_ssid); set('r1-mode',(D.r1_mode||'—')+(D.r1_wds==='1'?' + 4addr WDS':''));
   set('r1-ch',(D.r1_ch||'—')+' / '+(D.r1_ht||'—'));
@@ -363,16 +382,30 @@ function render(){
   $('r0-st').innerHTML = D.r0_disabled==='0'
     ? '<span class="tag t-ok">已启用</span>' : '<span class="tag t-info">已关闭</span>';
   $('r0-note').textContent = wds
-    ? 'WDS 固件按口径只用 5G 做回程，2.4G 恒关（不是故障）。'
-    : 'AP 固件 2.4G / 5G 共用同一个 SSID 与密码。';
+    ? '本模式按口径只用 5G 做回程，2.4G 恒关（不是故障）。'
+    : '2.4G / 5G 共用同一个 SSID 与密码。';
 
+  /* r29.65cu · 网口三口径：① 已连接恒绿（t-ok，不受速率影响）
+     ② 速率显示交换芯片逐口 PHY 实测值，1 Gb/s 或 xxx Mb/s，未上报如实标注
+     ③ 低于 1G（含未上报）速率文本 + 提示整行标红，三个界面同款提示 */
   var ps='';
   if(D.ports){var arr=D.ports.split(';');
     for(var i=0;i<arr.length;i++){var kv=arr[i].split('=');if(kv.length<2)continue;
       var pv=kv[1].split(':'), c=pv[0]==='1', sp=num(pv[1]||0);
-      var st=c?(sp>=1000?'1G':(sp>0?sp+'M':'已连接')):'未连接';
-      ps+='<div class="port"><b>'+esc(kv[0])+'</b>'+
-        (c?'<span class="tag t-ok">'+st+'</span>':'<span class="tag t-info">未连接</span>')+'</div>'}}
+      var link=c?'<span class="tag t-ok">已连接</span>':'<span class="tag t-info">未连接</span>';
+      var rate='', note='';
+      if(c){
+        if(sp>0){
+          var txt=(sp>=1000?'1 Gb/s':sp+' Mb/s'), low=sp<1000;
+          rate='<span class="prate'+(low?' low':'')+'">'+esc(txt)+'</span>';
+          note=low?'<span class="pnote low">🔴 低于 1G · 实际协商 '+esc(txt)+'（查网线 / 对端）</span>'
+                  :'<span class="pnote">PHY 实测 1 Gb/s</span>';
+        }else{
+          rate='<span class="prate low">速率未上报</span>';
+          note='<span class="pnote low">🔴 未上报，不冒充 1G（不以 GMAC 固定链路填数）</span>';
+        }
+      }
+      ps+='<div class="port"><b>'+esc(kv[0])+'</b><span class="plink">'+link+'</span>'+rate+note+'</div>'}}
   $('ports').innerHTML=ps||'—';
   $('ipmask').textContent=D.lan_mask||'255.255.252.0';
   $('topo').innerHTML = wds
@@ -389,7 +422,7 @@ function render(){
 
   if(last && D.ts){
     var dt=num(D.ts)-num(last.ts), dr=num(D.rx)-num(last.rx), dx=num(D.tx)-num(last.tx);
-    if(dt>0&&dr>=0&&dx>=0) $('rate').textContent=(dr/dt/1048576).toFixed(2)+' / '+(dx/dt/1048576).toFixed(2)+' MB/s';
+    if(dt>0&&dr>=0&&dx>=0) $('rate').textContent=(dr/dt/1048576).toFixed(2)+' / '+(dx/dt/1048576).toFixed(2)+' MiB/s';
   }
   $('total').textContent=human(D.rx)+' / '+human(D.tx);
   last={ts:D.ts,rx:D.rx,tx:D.tx};
@@ -502,8 +535,10 @@ function r97tick(){
   e.textContent=d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+
     p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());
 }
-r97tick(); setInterval(r97tick,1000);
-load(true); setInterval(function(){load(false)},6000);
+r97tick(); setInterval(function(){ if(!document.hidden) r97tick() },1000);
+/* r29.65ct：三界面合一后根页是唯一默认页，后台标签暂停 6s 轮询（零 CGI fork） */
+load(true); setInterval(function(){ if(!document.hidden) load(false) },6000);
+document.addEventListener('visibilitychange',function(){ if(!document.hidden) load(false) });
 </script>
 </body>
 </html>

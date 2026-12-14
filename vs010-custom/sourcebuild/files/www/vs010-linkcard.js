@@ -1,5 +1,5 @@
 /* r29.20 · 无线链路摘要卡（信号值 / 估算距离 / 无线速率等）
-   ★ 三页共用：/bridge/ /ap/ /ubnt/，GAUGE 之后同序置顶。
+   ★ 两页共用：/bridge/ /ap/，GAUGE 之后同序置顶（r29.65ct 独立 UBNT 界面已合并）。
    ★ 公开只读：数据全部来自现有 CGI 的 JSON（j.rf / j.stations / j.wds），
      不发新请求、不写配置、不接收任何 URL 参数；未登录也能看状态。
    🔴「桥接距离」是 RSSI + 路径损耗模型的估算，不是实测测距，卡片里必须原样标注。 */
@@ -95,7 +95,7 @@
       +'<span style="font-size:13px;font-weight:650;letter-spacing:.4px">'
       +(mode==='wds'?'WDS 回程链路 · 5.8G 160MHz':'无线链路 · AP 终端')+'</span>'
       +'<span class="vlPill '+pillCls+'" id="vlPill">'+esc(pill)+'</span>'
-      +'<span style="font-size:11.5px;opacity:.6">数据来自本机 CGI · 10 秒自动刷新 · 只读</span></div>'
+      +'<span style="font-size:11.5px;opacity:.6">数据来自本机 CGI · 跟随页面自动刷新 · 只读</span></div>'
       +'<div class="vlRow">'
       +'<div class="vlM"><i>信号值 · RSSI</i><b id="vlSig">'+esc(sig)+'</b><small>'+esc(sigSub)+'</small></div>'
       +'<div class="vlM"><i>桥接距离（估算）</i><b id="vlDist">'+esc(dist)+'</b><small>'+esc(distSub)+'</small></div>'

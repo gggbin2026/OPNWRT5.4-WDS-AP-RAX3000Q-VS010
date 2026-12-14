@@ -1,6 +1,6 @@
 {
   "name": "VS010-5.4 · 6.18→5.4 迁移完整性契约",
-  "version": "r29.65aa",
+  "version": "r29.65ct",
   "purpose": "清空仓库重传 / 跨仓库迁移后，一键点名「配置 / 界面 / 主题 / 设置」全部业务资产；缺一项即判红",
   "baseline": "以 r29.65z 全包终态为准；6.18 老仓库（WDS-AP-5.4-VS010-RAX3000Q / gggbin2026-vs010-rax3000q-25.12）已不可访问（git 要求认证 / codeload 404），无法逐字节对比，故以本仓库历史出包清单 + verify.sh 硬断言 + 本契约三方交叉验证",
   "items": [
@@ -216,8 +216,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files.manifest",
-      "sha256": "17b222e1d4fc2bc0eae60662fda295db2d7224ace1369cd9bc3379f913834ba7",
-      "bytes": 1629,
+      "sha256": "49c546a401eeb508b5dbb3d84eb27e7db08528733e0509399c97c22a7daa7d29",
+      "bytes": 1609,
       "group": "config"
     },
     {
@@ -258,8 +258,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/etc/init.d/vs010-luci-fix",
-      "sha256": "e976a37abd2bda0ff0d73032422c43563c756813532aad166d6884250dee5bdd",
-      "bytes": 7274,
+      "sha256": "a116e34d7cdd3a58f81b9017dbb138cba61438dad73ca082d44d9270719e7db0",
+      "bytes": 10294,
       "group": "theme"
     },
     {
@@ -372,38 +372,38 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_ap.htm",
-      "sha256": "67b6a96acd680b5dfcc9883c4ff692ee11cc2fcd330947eeb84e88dfdc89e78b",
-      "bytes": 1784,
+      "sha256": "8ed8d3fe41226d593c18059283ea72d50dc6cc1ee58b305a1c81e3e53ace04ce",
+      "bytes": 1925,
       "group": "ui"
     },
     {
       "path": "vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_bridge.htm",
-      "sha256": "30e4e970150c3fb4601a0be831080a572452b4451f2e39298aa03f08bfb36479",
-      "bytes": 1805,
+      "sha256": "5b285928162cb44a7c0d3d0650941fadf3cc1ff48e0ce5456f96347f2016608d",
+      "bytes": 1946,
       "group": "ui"
     },
     {
       "path": "vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_console.htm",
-      "sha256": "ba12f94326caf0d3e5e5b544203a77840523b2eda7b5741f029096ced7b710ad",
-      "bytes": 2189,
+      "sha256": "0c8e8d4dcbcded0c9076453e5c103a32af4ed46f5e7726925c13f066229e15db",
+      "bytes": 2327,
       "group": "ui"
     },
     {
       "path": "vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_ports.htm",
-      "sha256": "2b91871fe99ef02e835b129e93a0ad920f60cc37c4b08c1d61f2857093a78339",
-      "bytes": 3051,
+      "sha256": "ef6ca671c7fadcc6c1c296bb875af4b63cd4794607a78569f9e5ae6285a275ee",
+      "bytes": 4126,
       "group": "ui"
     },
     {
       "path": "vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_role.htm",
-      "sha256": "0dd8292c7be7d97410127686c9d3e21e882f8e614cc53bba0a9f44984b1f4c02",
-      "bytes": 3893,
+      "sha256": "97e05597d738b9565830b93c1a7cf294944bcc4731100afe061c93690d1c8d73",
+      "bytes": 4031,
       "group": "ui"
     },
     {
       "path": "vs010-custom/sourcebuild/files/usr/lib/lua/luci/view/vs010_setup.htm",
-      "sha256": "8d293fc6abb609167a577d85f97a4d79c291085581dfb053e19ac485dc64493c",
-      "bytes": 3713,
+      "sha256": "02f1a07d5209d4deaad22f11018bd80786f20cd5fc844e7e22e6d7b5c5a04c40",
+      "bytes": 3942,
       "group": "ui"
     },
     {
@@ -522,32 +522,32 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/ap/index.html",
-      "sha256": "dd851437d9239abd14ac24e766e9218f7ebcab1c04693b95ed35f6d69cf6b165",
-      "bytes": 65825,
+      "sha256": "7e6ac508e10ddaba740b4ddb0df8260bbf2dfa2f9da7375423b5e65c7ccd4c40",
+      "bytes": 65874,
       "group": "ui"
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/bridge/index.html",
-      "sha256": "6305ae2593573edae72ceb9bcb85821aed87c2d84458fa8d214a950b36a544e3",
-      "bytes": 70904,
+      "sha256": "7dfd671295710a1417661c2783576f5ab17d8c794cf83c014c67579655aa703b",
+      "bytes": 70925,
       "group": "ui"
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/cgi-bin/apstatus",
-      "sha256": "c5d7f4c0a95ec014a434f041a3e35c383c0b1c8a4f2ac3b0546ae8b2c638ccbc",
-      "bytes": 21153,
+      "sha256": "0d1a1100454075f6ac9fbd8896eb5732a95f20554b34b396f0e725c71c9dea37",
+      "bytes": 21156,
       "group": "ui"
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/cgi-bin/bridge",
-      "sha256": "3009aacc0491fcdde0361b513ed15fad96e64db1eecfe8d914a8363b8739db23",
-      "bytes": 43864,
+      "sha256": "feaf3d285c5fe40c40953d1ddd2bc3e9001451411f7b7e0da1b66a395d553861",
+      "bytes": 43867,
       "group": "ui"
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/cgi-bin/vs010",
-      "sha256": "6f665b3420000e1c38e823607c4f049a763cc53bb33912f53ff28cd7b7432cee",
-      "bytes": 4455,
+      "sha256": "a144ee11906269986930e685add354dc236b4570fd9878044ce0bc07b2244a89",
+      "bytes": 5309,
       "group": "ui"
     },
     {
@@ -558,44 +558,38 @@
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/index.html",
-      "sha256": "b733ce1e844163a2ca1248a27ca61d6068e168f4e0e7414aa1f27209c7ce2b42",
-      "bytes": 4445,
+      "sha256": "132596d5af40ace92f928722b108b27c2c2cdeea08541e6db6bbf1006c3bf639",
+      "bytes": 4429,
       "group": "ui"
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/luci-static/vs010-ubnt/css/cascade.css",
-      "sha256": "f2c8f60468af39c1e29b7c0c0dffddb36e4728367ba3fe847e8bd908bc3239e6",
-      "bytes": 11171,
-      "group": "ui"
-    },
-    {
-      "path": "vs010-custom/sourcebuild/files/www/ubnt/index.html",
-      "sha256": "ca2be671ad3beb9116ce841cf72cbb26bb132059bf2a3d2c511d91bb4e1d916d",
-      "bytes": 23556,
+      "sha256": "078c5917c9ee52f7e7642eda103d266e74346ff550d3e5cf249d5a4322a0864a",
+      "bytes": 13558,
       "group": "ui"
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/vs010-linkcard.js",
-      "sha256": "d90002e3863143c125b23818173091a74046deffa8e7106aee4dce1dc4688838",
-      "bytes": 7084,
+      "sha256": "808264d81fffbe7b4b730e6e034c0e3ee94880a9aee11faa94bf09f1cdf3e2b0",
+      "bytes": 7125,
       "group": "ui"
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/vs010-setup.js",
-      "sha256": "99a719167edf5b741b5bace3a46afa57d21343ec3772550948f75c6a2e425cc7",
-      "bytes": 42039,
+      "sha256": "7842475688891078f0183e56ba41daa2ec606dac4edff18405cdd959a5bbd451",
+      "bytes": 42277,
       "group": "ui"
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/vs010-ubnt-skin.js",
-      "sha256": "d4d10975349a29e9b333bc2fabc2cac757dd5c4b627619f884848c2a6384a7ad",
-      "bytes": 8509,
+      "sha256": "68a25e3f97a8c46a1a9f6afbe1a2cd8979d80d7f95458cf8e83239a278797c1c",
+      "bytes": 8347,
       "group": "ui"
     },
     {
       "path": "vs010-custom/sourcebuild/files/www/vs010-ubnt.css",
-      "sha256": "c77af801b16c644e50bc0eaa99d5f6b78826739c7c58cff48ec91454cee65bd9",
-      "bytes": 6776,
+      "sha256": "faaef2cc5ba065438f07374b7fbcb44bea127dbed33b42fa94d164feaeaeb597",
+      "bytes": 6800,
       "group": "ui"
     },
     {
@@ -762,8 +756,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/tools/check-linkcard.js",
-      "sha256": "b5f1e6ac146cf23b937adc7a4e29584f31fac53ac8f7af28a26ff5735ac67a92",
-      "bytes": 9712,
+      "sha256": "bd90f611b797c817cc23cedb6db74728004538cd03234ba002270d73fc823ba9",
+      "bytes": 9636,
       "group": "ui"
     },
     {
@@ -918,20 +912,20 @@
     },
     {
       "path": "vs010-custom/sourcebuild/variant/ap.exclude",
-      "sha256": "eb271f93060ecd3df2eac2be5c4705089cf4833a64ff304729626497fac913d4",
-      "bytes": 250,
+      "sha256": "7f548eab63e62f64bb43aae15ebc192eca274ebd463b8ecdd1a95d45dfded0eb",
+      "bytes": 237,
       "group": "ui"
     },
     {
       "path": "vs010-custom/sourcebuild/variant/portal.html",
-      "sha256": "82f80f399c662a190a980563bf837b934bd3c0ddc34a21b8ce96a2021d4e9744",
-      "bytes": 11832,
+      "sha256": "56478a957a35f29dd387720263c3129b364a1c4dde279550bf9bdfcf73fd05fd",
+      "bytes": 11874,
       "group": "ui"
     },
     {
       "path": "vs010-custom/sourcebuild/variant/variant-tune.py",
-      "sha256": "f495df571404ed527e847538105ebad11fae3b56cd55f18ec0e0f8e1414cb9f5",
-      "bytes": 32447,
+      "sha256": "0eb1a8d4da6e0b32feee7882c187a2c79c8c8e07e1b212bb74084554fded897a",
+      "bytes": 31052,
       "group": "ui"
     },
     {
@@ -942,8 +936,8 @@
     },
     {
       "path": "vs010-custom/sourcebuild/variant/wds.exclude",
-      "sha256": "435646e9afda09a770f2c30ca628c71d82ca3b44c409732c9be34b7eb141c302",
-      "bytes": 259,
+      "sha256": "a36aa92943b90763eb138a323503a041983ceb4b98e4f0e1a804fb1c2d578823",
+      "bytes": 246,
       "group": "ui"
     },
     {
@@ -1331,7 +1325,7 @@
       "contains": [
         "themes/vs010-ubnt/sysauth.htm",
         "brand-only",
-        "www/ubnt/index.html",
+        "高级后台=UBNT 界面",
         "vsMark"
       ]
     },
@@ -1409,5 +1403,6 @@
   "slim_note": "r29.65ab：仓库根级 OpenWrt 上游源码树（9364 项）已删，编译期由 workflow git clone 直系上游获得；r29.65ad 起 _交付/ 按用户要求移除；ATR文件/ 6 项、vs010-custom/reference/ 130 项仍全部原样保留；本契约 211 项业务资产全在 vs010-custom/ 定制层，未受精简影响。",
   "ci_fix_note": "r29.65ac：Actions run #3 step 17「Load custom configuration + DIY part 2」裸 cd openwrt 污染 cwd，导致 python3 找不到 apply-official-bdf.py → exit code 2。已改 subshell + $GITHUB_WORKSPACE 绝对前缀。",
   "delivery_note": "r29.65ad：按用户要求，仓库根 _交付/ 与 vs010-custom/_交付/ 全部移除且后续不再生成；verify.sh 的 65x/65z/65aa/65ab 段已解耦交付目录硬断言，PYR31 散件归位改到 /tmp/vs010-scatter；workflow 上游修复报告改 $RUNNER_TEMP；编译链与 211 项业务资产一字未动。",
-  "build_fix_note": "r29.65ae：直系上游 R1 的 feeds.conf.default 用官方 git.openwrt.org/project/luci.git，不含 ImmortalWrt 特有的 luci-app-turboacc / luci-i18n-turboacc-zh-cn；make defconfig 丢弃这两个未知符号，check-no-protocols.py 的 KEEP 硬护栏在 run #5 的 6 个 build job 全报「缺 luci-app-turboacc」→ step 19 exit 1。修复：KEEP 清单逐字节不动，最终校验按 tmp/.packageinfo 真实包定义分流（源码树有定义却漏选仍硬拦；源码树无定义则 notice 放行）；新增 adapt-upstream-packages.py 只把白名单孤儿符号在编译期 .config 降级，不写仓库三份 .config.*、不动 238 基线。workflow 内联一行、23 step 不变。 | r29.65af：restore-package-baseline.py 改为保留 defconfig 依赖闭包 + ensure-deps 钉死项；新增 close-deps.py 兜底；修 Actions run 47589677325 的 3 条依赖断裂 | r29.65ag：Actions run 47600117510 step20 编到 package/install 报 \"Package libcurl is missing dependencies\"；逐行比对上游 packages@48242ee 的 net/curl/Makefile(+LIBCURL_NGHTTP2:libnghttp2) 与 Config.in(default y)，确认三个依赖工具 统一跳过带冒号条件依赖，导致 defconfig 拉回的 libnghttp2 被误复位。修复为按 .config 的 CONFIG_<COND> 实际值展开条件依赖(restore/close-deps/check-package-deps 同口径)，compile-error-annotation 补抓缺失库名上下文；238 包基线/三份 .config.*/63 项 manifest/界面主题/出厂 AX 一字未动，curl 的 HTTP/2 功能保留而非关闭。 | r29.65ah：run #8 (47615721923) 六个 build 全绿、6 个 fw artifact 齐，publish step「Generate board-aware release table」却 exit code 2 —— publish 是独立 runner 且没有 checkout，workspace 里没有仓库文件，python3 找不到 gen-release-notes.py。修复：meta / publish 两个 job 首个 step 加 actions/checkout@v4（publish 的必须在 download-artifact 之前，避免 clean 清掉 release-assets）；meta 上游比对的 mkdir 移到 python3 之前让报告真能写出，并把报告以 fw-5.4-meta-<run_id> 上传、由原 download pattern merge 进 Release 附件；publish notes 加文件预检 ::error::。build 23 step / 238 包 / 63 项 manifest / 界面主题 / 出厂 AX 全未动。 | r29.65ai 细节全修：① NTP 客户端脚本本就注入（busybox ntpd=y / tick 300s 循环），但三台服务器全是内网 .254、普通局域网无时间源 → 永不校时；追加 3 个公网 NTP IP 兜底，tick 成功写 /etc/vs010/ntp.last_ok，bridge CGI 的 time_synced 改读真实标记（原只看年份≥2000 恒为真）。② 完整时区名只写 uci zonename，但 zoneinfo 包未编入 → date 仍 UTC；追加 /etc/TZ=CST-8，IANA 名与实机 UTC+8 同时生效。③ 全部时间显式 24 小时制（%H:%M:%S，禁 %I/%r/AM·PM）。④ 出厂 txpower 由 auto（驱动默认 20 dBm）改 28 dBm：S99 / 面板 defaults / tick tx_check 三层，只补空值，用户手改 1–30 保留；实际功率仍受 regdomain + BDF/ART 功率表钳制（如实边界）。⑤ 输入管理 IP 必须自动跳本模式 AP/网桥界面：portal.html 根页 head 内置跳转脚本，按 CGI mode 跳，3s 断网兜底由 variant-tune 按 variant 固化；/portal.html 与 ?portal=1 保留运行概览门户。uhttpd.index_page=index.html 由 S18 保证。⑥ 系统后台强制仿 UBNT 主题：vs010-mode 与 S18 同口径（只有 theme.chosen 才尊重别的选择），每次补 luci.themes.UBNT 注册；/ubnt/ 单排 #nav 左侧菜单、LuCI 高级后台 vs010-ubnt 主题、登录页内嵌主题。238 包 / 63 manifest / 23 step 全未动。 | r29.65aj meta GITHUB_OUTPUT 根治：run #9 报 \"Matching delimiter not found VS010_UP_EOF\" + \"Unable to process file command output successfully\"，根因是 check-upstream-before-build.py 的 --out 写无末尾换行摘要，cat 后 echo 结束分隔符粘成同一行 → meta outputs 全失效、6 个 build job 0/6 不启动。修复：① --out 补末尾换行；② meta 上游比对改单行 printf summary，彻底移除 GITHUB_OUTPUT heredoc；③ meta st step 四个输出统一 printf 单行、board_count 先算变量；④ publish table heredoc 在 cat 后强制 printf 换行保证 delimiter 独立成行。23 step / body:| / 238 包 / 63 manifest 全未动。 | r29.65ak 按用户原则把反复用/易失败源码包改为「仓库固化 + 编译无条件引用」：run 47646448614 六个 build 中 cucc_vs010/wds 唯一失败，错误行 curl 404 → dl/backports-source-v5.12.19-1.tar.xz Error 128 → mac80211/compile Error 1。根因是仓库 vendor/dl/ 里早已固化最终产物 backports-20210222-5.4-qsdk-11.5.0.5.tar.xz，但 prefetch-ath-kernel.sh 命中 actions/cache 时提前 exit 0 没装配；上游 mac80211 Makefile 两行依赖声明又强制 make 去外网取两个 MIRROR_HASH:=skip 的中间包。修复：① 新增 stage-vendor-dl.sh 无条件幂等装配（零外网）；② 新增 pin-backports-offline.py 编译期注释 2 个 Download eval + 2 行依赖声明（仅当最终包已就位、4 锚点全命中，否则 notice 跳过原文不动）；③ 上游 Makefile 原文取证留档 reference/upstream/mac80211/；④ workflow 三处内联（Download package / Compile 开头 / 首轮失败重试），prefetch 与 actions/cache 全部保留兜底。编译链业务脚本零改动，23 step 不变。 | r29.65al 界面细节：真实页早有 2.4G 频宽 ht24 与出厂 28 dBm，但 demo/make_demo.py 指向不存在的 _r28 目录、ap.png 是更早的旧截图，用户看图误以为「只有 5G 频宽」。本轮统一 cgi-bin/bridge 的 RF_TXPOWER 20→28、UBNT 后台兜底功率 auto/20→28，重建 demo 生成器读当前真实树并按页分开 mode，vis() 改为整张卡片显隐（消除空标题卡片），真渲染并重出三界面图 + 设置面板放大图。编译链业务脚本、63 manifest、238 包×3、23 step 全未动。 | r29.65al 界面细节：真实页早有 2.4G 频宽 ht24 与出厂 28 dBm，但 demo/make_demo.py 指向不存在的 _r28 目录、ap.png 是更早的旧截图，用户看图误以为「只有 5G 频宽」。本轮统一 cgi-bin/bridge 的 RF_TXPOWER 20→28、UBNT 后台兜底功率 auto/20→28，重建 demo 生成器读当前真实树并按页分开 mode，vis() 改为整张卡片显隐（消除空标题卡片），真渲染并重出三界面图 + 设置面板放大图。编译链业务脚本、63 manifest、238 包×3、23 step 全未动。 | r29.65al 界面细节：真实页早有 2.4G 频宽 ht24 与出厂 28 dBm，但 demo/make_demo.py 指向不存在的 _r28 目录、ap.png 是更早的旧截图，用户看图误以为「只有 5G 频宽」。本轮统一 cgi-bin/bridge 的 RF_TXPOWER 20→28、UBNT 后台兜底功率 auto/20→28，重建 demo 生成器读当前真实树并按页分开 mode，vis() 改为整张卡片显隐（消除空标题卡片），真渲染并重出三界面图 + 设置面板放大图。编译链业务脚本、63 manifest、238 包×3、23 step 全未动。 | r29.65am 一次到位：编译前上游比对 0 新提交；25 个 run 块 bash -n 零异常、meta outputs 全定义、63 项 manifest 逐个 cp + chmod、rc.d 7 软链、首启 99-vs010-zfinalize、portal 跳转、3×238 包全在。修 3 个真问题：① AP 的 172.10.10.241/22 管理别名常驻（主地址仍 DHCP 客户端 = 没固定 IP；tick 不再有租约就删；init.d 开机层 + tick 首轮 + 60s 三层兜底；WDS 静态不参与）② variant-tune 的 BR[ap] 与 ap 装配替换表旧文案「可开启 DHCP 服务端」统一成「全模式永久关闭」③ cgi-bin/vs010-links 增 mgmt_entry、setup.js ⑤ 明写管理入口常驻。补充用户需求「WIFI 有数据 LED 就闪」：led-apply 的 netdev 档优先绑无线 VAP（无 VAP 回退 br-lan）、led-traffic 守护档无线 VAP 计数优先、vs010-tick 新增 wifi_led_rebind 首轮+每 60s 幂等重绑（零新增常驻 / 零 reload / 零驱动触碰）；DTS / .config / uci LED 事件登记 / S99 软链全不动。编译链业务脚本一字未动。"
+  "build_fix_note": "r29.65ae：直系上游 R1 的 feeds.conf.default 用官方 git.openwrt.org/project/luci.git，不含 ImmortalWrt 特有的 luci-app-turboacc / luci-i18n-turboacc-zh-cn；make defconfig 丢弃这两个未知符号，check-no-protocols.py 的 KEEP 硬护栏在 run #5 的 6 个 build job 全报「缺 luci-app-turboacc」→ step 19 exit 1。修复：KEEP 清单逐字节不动，最终校验按 tmp/.packageinfo 真实包定义分流（源码树有定义却漏选仍硬拦；源码树无定义则 notice 放行）；新增 adapt-upstream-packages.py 只把白名单孤儿符号在编译期 .config 降级，不写仓库三份 .config.*、不动 238 基线。workflow 内联一行、23 step 不变。 | r29.65af：restore-package-baseline.py 改为保留 defconfig 依赖闭包 + ensure-deps 钉死项；新增 close-deps.py 兜底；修 Actions run 47589677325 的 3 条依赖断裂 | r29.65ag：Actions run 47600117510 step20 编到 package/install 报 \"Package libcurl is missing dependencies\"；逐行比对上游 packages@48242ee 的 net/curl/Makefile(+LIBCURL_NGHTTP2:libnghttp2) 与 Config.in(default y)，确认三个依赖工具 统一跳过带冒号条件依赖，导致 defconfig 拉回的 libnghttp2 被误复位。修复为按 .config 的 CONFIG_<COND> 实际值展开条件依赖(restore/close-deps/check-package-deps 同口径)，compile-error-annotation 补抓缺失库名上下文；238 包基线/三份 .config.*/63 项 manifest/界面主题/出厂 AX 一字未动，curl 的 HTTP/2 功能保留而非关闭。 | r29.65ah：run #8 (47615721923) 六个 build 全绿、6 个 fw artifact 齐，publish step「Generate board-aware release table」却 exit code 2 —— publish 是独立 runner 且没有 checkout，workspace 里没有仓库文件，python3 找不到 gen-release-notes.py。修复：meta / publish 两个 job 首个 step 加 actions/checkout@v4（publish 的必须在 download-artifact 之前，避免 clean 清掉 release-assets）；meta 上游比对的 mkdir 移到 python3 之前让报告真能写出，并把报告以 fw-5.4-meta-<run_id> 上传、由原 download pattern merge 进 Release 附件；publish notes 加文件预检 ::error::。build 23 step / 238 包 / 63 项 manifest / 界面主题 / 出厂 AX 全未动。 | r29.65ai 细节全修：① NTP 客户端脚本本就注入（busybox ntpd=y / tick 300s 循环），但三台服务器全是内网 .254、普通局域网无时间源 → 永不校时；追加 3 个公网 NTP IP 兜底，tick 成功写 /etc/vs010/ntp.last_ok，bridge CGI 的 time_synced 改读真实标记（原只看年份≥2000 恒为真）。② 完整时区名只写 uci zonename，但 zoneinfo 包未编入 → date 仍 UTC；追加 /etc/TZ=CST-8，IANA 名与实机 UTC+8 同时生效。③ 全部时间显式 24 小时制（%H:%M:%S，禁 %I/%r/AM·PM）。④ 出厂 txpower 由 auto（驱动默认 20 dBm）改 28 dBm：S99 / 面板 defaults / tick tx_check 三层，只补空值，用户手改 1–30 保留；实际功率仍受 regdomain + BDF/ART 功率表钳制（如实边界）。⑤ 输入管理 IP 必须自动跳本模式 AP/网桥界面：portal.html 根页 head 内置跳转脚本，按 CGI mode 跳，3s 断网兜底由 variant-tune 按 variant 固化；/portal.html 与 ?portal=1 保留运行概览门户。uhttpd.index_page=index.html 由 S18 保证。⑥ 系统后台强制仿 UBNT 主题：vs010-mode 与 S18 同口径（只有 theme.chosen 才尊重别的选择），每次补 luci.themes.UBNT 注册；/ubnt/ 单排 #nav 左侧菜单、LuCI 高级后台 vs010-ubnt 主题、登录页内嵌主题。238 包 / 63 manifest / 23 step 全未动。 | r29.65aj meta GITHUB_OUTPUT 根治：run #9 报 \"Matching delimiter not found VS010_UP_EOF\" + \"Unable to process file command output successfully\"，根因是 check-upstream-before-build.py 的 --out 写无末尾换行摘要，cat 后 echo 结束分隔符粘成同一行 → meta outputs 全失效、6 个 build job 0/6 不启动。修复：① --out 补末尾换行；② meta 上游比对改单行 printf summary，彻底移除 GITHUB_OUTPUT heredoc；③ meta st step 四个输出统一 printf 单行、board_count 先算变量；④ publish table heredoc 在 cat 后强制 printf 换行保证 delimiter 独立成行。23 step / body:| / 238 包 / 63 manifest 全未动。 | r29.65ak 按用户原则把反复用/易失败源码包改为「仓库固化 + 编译无条件引用」：run 47646448614 六个 build 中 cucc_vs010/wds 唯一失败，错误行 curl 404 → dl/backports-source-v5.12.19-1.tar.xz Error 128 → mac80211/compile Error 1。根因是仓库 vendor/dl/ 里早已固化最终产物 backports-20210222-5.4-qsdk-11.5.0.5.tar.xz，但 prefetch-ath-kernel.sh 命中 actions/cache 时提前 exit 0 没装配；上游 mac80211 Makefile 两行依赖声明又强制 make 去外网取两个 MIRROR_HASH:=skip 的中间包。修复：① 新增 stage-vendor-dl.sh 无条件幂等装配（零外网）；② 新增 pin-backports-offline.py 编译期注释 2 个 Download eval + 2 行依赖声明（仅当最终包已就位、4 锚点全命中，否则 notice 跳过原文不动）；③ 上游 Makefile 原文取证留档 reference/upstream/mac80211/；④ workflow 三处内联（Download package / Compile 开头 / 首轮失败重试），prefetch 与 actions/cache 全部保留兜底。编译链业务脚本零改动，23 step 不变。 | r29.65al 界面细节：真实页早有 2.4G 频宽 ht24 与出厂 28 dBm，但 demo/make_demo.py 指向不存在的 _r28 目录、ap.png 是更早的旧截图，用户看图误以为「只有 5G 频宽」。本轮统一 cgi-bin/bridge 的 RF_TXPOWER 20→28、UBNT 后台兜底功率 auto/20→28，重建 demo 生成器读当前真实树并按页分开 mode，vis() 改为整张卡片显隐（消除空标题卡片），真渲染并重出三界面图 + 设置面板放大图。编译链业务脚本、63 manifest、238 包×3、23 step 全未动。 | r29.65al 界面细节：真实页早有 2.4G 频宽 ht24 与出厂 28 dBm，但 demo/make_demo.py 指向不存在的 _r28 目录、ap.png 是更早的旧截图，用户看图误以为「只有 5G 频宽」。本轮统一 cgi-bin/bridge 的 RF_TXPOWER 20→28、UBNT 后台兜底功率 auto/20→28，重建 demo 生成器读当前真实树并按页分开 mode，vis() 改为整张卡片显隐（消除空标题卡片），真渲染并重出三界面图 + 设置面板放大图。编译链业务脚本、63 manifest、238 包×3、23 step 全未动。 | r29.65al 界面细节：真实页早有 2.4G 频宽 ht24 与出厂 28 dBm，但 demo/make_demo.py 指向不存在的 _r28 目录、ap.png 是更早的旧截图，用户看图误以为「只有 5G 频宽」。本轮统一 cgi-bin/bridge 的 RF_TXPOWER 20→28、UBNT 后台兜底功率 auto/20→28，重建 demo 生成器读当前真实树并按页分开 mode，vis() 改为整张卡片显隐（消除空标题卡片），真渲染并重出三界面图 + 设置面板放大图。编译链业务脚本、63 manifest、238 包×3、23 step 全未动。 | r29.65am 一次到位：编译前上游比对 0 新提交；25 个 run 块 bash -n 零异常、meta outputs 全定义、63 项 manifest 逐个 cp + chmod、rc.d 7 软链、首启 99-vs010-zfinalize、portal 跳转、3×238 包全在。修 3 个真问题：① AP 的 172.10.10.241/22 管理别名常驻（主地址仍 DHCP 客户端 = 没固定 IP；tick 不再有租约就删；init.d 开机层 + tick 首轮 + 60s 三层兜底；WDS 静态不参与）② variant-tune 的 BR[ap] 与 ap 装配替换表旧文案「可开启 DHCP 服务端」统一成「全模式永久关闭」③ cgi-bin/vs010-links 增 mgmt_entry、setup.js ⑤ 明写管理入口常驻。补充用户需求「WIFI 有数据 LED 就闪」：led-apply 的 netdev 档优先绑无线 VAP（无 VAP 回退 br-lan）、led-traffic 守护档无线 VAP 计数优先、vs010-tick 新增 wifi_led_rebind 首轮+每 60s 幂等重绑（零新增常驻 / 零 reload / 零驱动触碰）；DTS / .config / uci LED 事件登记 / S99 软链全不动。编译链业务脚本一字未动。",
+  "ui_merge_note": "r29.65cu：独立仿 UBNT 概览界面已删除；高级后台=UBNT 界面；AP/WDS 界面互不掺对方内容且双向互通；网口实际速率 <1G 标红、已连接恒绿，三界面同款提示"
 }

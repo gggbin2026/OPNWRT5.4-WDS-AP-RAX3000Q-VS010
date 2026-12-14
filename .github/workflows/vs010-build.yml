@@ -509,14 +509,15 @@ jobs:
           case "$e" in \#*) continue ;; esac
           rm -f "openwrt/files/$e"
         done < "$EX"
-        # ★ r29.64b：只留「本模式普通界面 + 系统界面（仿UBNT）」两套，互相能跳、
-        #   共享 LuCI 登录态；清掉另一模式的残留链接，设置台隐藏模式切换、保留主客切换。
+        # ★ r29.65ct：只留「AP 界面 / WDS 界面（根页按 variant）+ 高级后台」；
+        #   高级后台 /cgi-bin/luci/ 本身就是 UBNT 深蓝界面，二者合一，不再有独立仿 UBNT 概览页。
         python3 sourcebuild/variant/variant-tune.py openwrt/files "$V"
-        echo "[variant] $D/$V：mode=$V 固化 / 门户首屏 / 另一模式界面+CGI 已裁 / 两界面互访登录 / 仓库源未删"
+        echo "[variant] $D/$V：mode=$V 固化 / 根页按模式出 AP 或 WDS 界面 / 高级后台=UBNT 界面（合一）"
         # ★ r29.65ci：三套旧界面（普通 AP / 普通网桥 / 仿UBNT 概览）整目录不进固件，
-        #   杜绝「套娃」；高级后台 /cgi-bin/luci/ 保持 5.4 原样，不移植 6.18。
+        #   杜绝「套娃」；r29.65ct 起仿 UBNT 概览页连仓库源一并删除，高级后台即 UBNT 界面。
+        #   高级后台 /cgi-bin/luci/ 保持 5.4 原样布局，只换 UBNT 深蓝皮，不移植 6.18。
         rm -rf openwrt/files/www/ap openwrt/files/www/bridge openwrt/files/www/ubnt
-        # ★ r29.65ci：高级后台白色 → 追加 Argon 自带官方深色皮（不改布局 / 不参考 6.18 后台）
+        # ★ r29.65ci/ct：高级后台白色 → 追加 UBNT 深蓝皮；高级后台就是 UBNT 界面，不再单开一个
         printf '\n/* ===== UBNT 深色皮 r29.65ci ===== */\n' >> openwrt/files/www/luci-static/vs010-ubnt/css/cascade.css
         cat sourcebuild/variant/ubnt-dark.css >> openwrt/files/www/luci-static/vs010-ubnt/css/cascade.css
 

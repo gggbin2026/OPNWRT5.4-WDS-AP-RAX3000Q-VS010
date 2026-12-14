@@ -11,11 +11,10 @@
   var IS_AP=/\/ap\//.test(PATH);
   var PAGE=IS_AP?'ap':'bridge';
   var NAV=[
-    ['/ubnt/','◧','概览'],
     ['/bridge/','⇄','网桥状态'],
     ['/ap/','≋','AP 状态'],
     ['/cgi-bin/luci/admin/status/vs010_setup?bare=1','⚙','常用设置'],
-    ['/cgi-bin/luci/','↗','高级后台']
+    ['/cgi-bin/luci/','↗','高级后台（UBNT 界面）']
   ];
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){
     return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]});}
@@ -24,26 +23,23 @@
   function navHTML(){
     var h='';
     for(var i=0;i<NAV.length;i++){
-      var a=NAV[i], on=(a[0].indexOf('vs010_setup')>=0)?false:((a[0]==='/ubnt/'&&/\/ubnt\//.test(PATH))||
-        (a[0]==='/bridge/'&&!IS_AP&&!/\/ubnt\//.test(PATH))||(a[0]==='/ap/'&&IS_AP));
+      var a=NAV[i], on=(a[0].indexOf('vs010_setup')>=0)?false:
+        ((a[0]==='/bridge/'&&!IS_AP)||(a[0]==='/ap/'&&IS_AP));
       h+='<a href="'+a[0]+'"'+(on?' class="on"':'')+'><b>'+a[1]+'</b>'+a[2]+'</a>';
     }
     return h;
   }
     /* r29.10：全界面互访按钮条 —— 任何尺寸都能一键去 4 类界面，竖屏横向滚动不隐藏 */
     var JUMP=[
-      ['/ubnt/','◧ 概览'],
-      ['/bridge/','⇄ 网桥状态'],
+        ['/bridge/','⇄ 网桥状态'],
       ['/ap/','≋ AP 状态'],
       ['/cgi-bin/luci/admin/status/vs010_setup?bare=1','⚙ 常用设置'],
-      ['/cgi-bin/luci/','↗ OpenWrt / LuCI']
+      ['/cgi-bin/luci/','↗ 高级后台（UBNT 界面）']
     ];
     function jumpHTML(){
       var h='';
       for(var i=0;i<JUMP.length;i++){
-        var a=JUMP[i], on=(a[0]==='/ubnt/'&&/\/ubnt\//.test(PATH))||
-          (a[0]==='/bridge/'&&!IS_AP&&!/\/ubnt\//.test(PATH))||
-          (a[0]==='/ap/'&&IS_AP);
+        var a=JUMP[i], on=(a[0]==='/bridge/'&&!IS_AP)||(a[0]==='/ap/'&&IS_AP);
         h+='<a href="'+a[0]+'"'+(on?' class="on"':'')+'>'+a[1]+'</a>';
       }
       h+='<a class="u-auth" id="uAuthJump" href="/cgi-bin/luci/">🔑 登录 LuCI</a>';
@@ -70,17 +66,17 @@
     D.body.classList.add('ubnt-body');
     /* 侧栏 */
     var side=el('aside','u-side');
-    side.innerHTML='<div class="u-brand"><i></i><div>WDS/AP（仿UBNT）<small>NWRT · UBNT STYLE</small></div></div>'+
+    side.innerHTML='<div class="u-brand"><i></i><div>UBNT 深蓝<small>灰+深蓝 · 高级后台同款皮</small></div></div>'+
       '<div class="u-lbl">状态</div><nav class="u-nav">'+navHTML()+'</nav>'+
       '<div class="u-lbl u-ext">外部</div><nav class="u-nav u-ext">'+
       '<a href="/cgi-bin/luci/"><b>↗</b>高级设置后台</a>'+
       '<a href="/bridge/"><b>↗</b>网桥状态</a><a href="/ap/"><b>↗</b>AP 状态</a></nav>'+
-      '<div class="u-foot">WDS/AP（仿UBNT）· 三入口共存<br>5.8G 160MHz / 2.4G 20·40 共存<br>未登录只读 · 设置需 LuCI 会话</div>';
+      '<div class="u-foot">UBNT 深蓝 · 高级后台同款<br>5.8G 160MHz / 2.4G 20·40 共存<br>未登录只读 · 设置需 LuCI 会话</div>';
     /* 顶栏 KPI */
     var top=el('header','u-top');
     top.innerHTML='<span class="u-dot"></span><h1 id="uDev">'+(IS_AP?'AP 控制台':'网桥状态')+'</h1>'+
       '<span class="u-pill" id="uMode">'+(IS_AP?'AP 模式':'WDS 网桥')+'</span>'+
-        '<span class="u-pill u-prod">WDS/AP · 仿 UBNT</span>'+
+        '<span class="u-pill u-prod">UBNT 深蓝 · 高级后台同款</span>'+
       '<span class="u-kpi" id="uCli"><i></i>客户端 <b>—</b></span>'+
       '<span class="u-kpi" id="uCpu"><i></i>CPU <b>—</b></span>'+
       '<span class="u-kpi" id="uMem"><i></i>内存 <b>—</b></span>'+

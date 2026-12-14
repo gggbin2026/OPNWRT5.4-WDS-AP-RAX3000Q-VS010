@@ -6,7 +6,7 @@
 /* ★ r29.65ai · 只输管理 IP 必须自动进【本模式】AP / 网桥界面 -------------------
    本文件装配成根页 www/index.html；S18 vs010-luci-fix 已把 uhttpd.index_page
    指回 index.html，所以 http://172.10.10.241/ 一定走这里。
-   - 根路径 / 或 /index.html → 立即按 /cgi-bin/vs010 的 mode 跳 /ap/ 或 /bridge/；
+   - 根路径 / 或 /index.html → 根页按模式出 AP / WDS 界面（单页三标签）；
      CGI 不通时 3 秒兜底按装配期固化的 VARIANT_FALLBACK 跳（AP 版不会错跳 bridge）。
    - 高级设置只留 /cgi-bin/luci/；/portal.html 仍可看运行概览，不再进普通界面。
    - 用 location.replace（不写历史，浏览器后退不会回到跳板）；不用 location.href。
@@ -18,7 +18,7 @@
   if(p!=='/' && !/\/index\.html$/.test(p)) return;   /* /portal.html 等：显示门户 */
   if(/[?&]portal=1/.test(location.search)) return;    /* 显式要看门户 */
   var done=false;
-  var go=function(){ location.replace('/ubnt/'); };  /* r29.65ci：唯一默认界面 */
+  var go=function(){ location.replace('/'); };  /* r29.65ct：根页即 AP/WDS 界面，高级后台=UBNT */
   var timer=setTimeout(function(){ if(!done){done=true;go('VARIANT_FALLBACK');} },3000);
   fetch('/cgi-bin/vs010?_='+Date.now(),{cache:'no-store'})
     .then(function(r){return r.json();})
@@ -80,9 +80,9 @@
   <a data-k="overview" style="display:none">▤ 运行概览（门户）</a>
   <div class="grp">本固件 · 两个入口</div>
   <a class="on" data-k="system" id="navSystem">◧ 系统界面（仿UBNT）</a>
-  <a class="ext" href="/cgi-bin/luci/" target="_top" title="整页打开独立的高级设置后台">↗ 高级后台（独立界面）</a>
+  <a class="ext" href="/cgi-bin/luci/" target="_top" title="打开高级后台（UBNT 深蓝界面）">↗ 高级后台（UBNT 界面）</a>
   <a class="auth" id="authBtn" href="/cgi-bin/luci/" target="_top" style="display:none">🔑 登录 LuCI</a>
-  <div class="foot" id="foot">默认：仿 UBNT 控制台<br>高级后台 /cgi-bin/luci/ · 模式由固件固化</div>
+  <div class="foot" id="foot">设备状态界面 + 高级后台（UBNT 深蓝界面，二者合一）<br>模式由固件固化</div>
  </nav>
  <main id="main">
   <div class="hd"><span class="dot"></span><h2 id="title">运行概览</h2>
@@ -164,7 +164,7 @@
  };
  function pageUrl(k){
    if(k==='upgrade') return '/cgi-bin/vs010-upgrade';
-   if(k==='system') return '/ubnt/';
+   if(k==='system') return '/cgi-bin/luci/';
    if(k==='plain') return PLAIN();
    if(k==='systemcfg') return '/cgi-bin/luci/admin/status/vs010_setup?bare=1';
    return PLAIN()+'#'+k;   /* 设置分类交给普通界面里的同一份控制台 */

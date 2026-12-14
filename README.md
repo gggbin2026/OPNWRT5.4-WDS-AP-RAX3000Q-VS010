@@ -1,3 +1,10 @@
+## r29.65ct · 三界面合并（AP 界面 / WDS 界面 / 高级后台=UBNT 界面）
+
+- **不要独立的「仿 UBNT 概览」界面**：`files/www/ubnt/index.html` 已删除，`/ubnt/` 入口全清，manifest 62 项注入。
+- **高级后台就是 UBNT 界面**：进 `/cgi-bin/luci/` 看到的就是 UBNT 深蓝皮，二者合一，不再分成两个。
+- **AP 界面 / WDS 界面**：根页 `ubnt-index.html` 按 variant 出对应模式界面（单页三标签），与高级后台同款 **灰+深蓝**（`#0b1422` / `#132033` / `#17273c` / `#22334b` / `#2f7bff`）。
+- 常用设置、LuCI 六视图、登录页、升级页同源色板；旧三界面共存断言随合并退役，由新合并护栏接管。
+
 <div align="center">
 
 # VS010-5.4 · WDS / AP 分固件（仿 UBNT）

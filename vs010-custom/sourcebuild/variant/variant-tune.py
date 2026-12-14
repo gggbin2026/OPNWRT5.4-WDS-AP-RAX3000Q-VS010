@@ -226,7 +226,6 @@ GUARD_TARGETS = [
     'www/index.html',                       # 门户（顶层，红条落这里）
     'www/ap/index.html',                    # AP 普通界面
     'www/bridge/index.html',                # WDS 普通界面
-    'www/ubnt/index.html',                  # 系统界面（仿UBNT）
     'www/cgi-bin/vs010-upgrade',            # 固件升级页（重启前）
     'usr/lib/lua/luci/view/themes/vs010-ubnt/footer.htm',  # LuCI 后台所有页面
 ]
@@ -326,8 +325,8 @@ BAR = '''
  <b style="color:#8ab4ff;font-size:11px;letter-spacing:.5px">{FULL}</b>
  <a href="{HERE}" style="color:#cfe0ff;text-decoration:none;padding:4px 10px;border-radius:999px;
    background:rgba(138,180,255,.12);border:1px solid rgba(138,180,255,.3)">▤ 状态</a>
- <a href="/ubnt/" target="_top" style="color:#cfe0ff;text-decoration:none;padding:4px 10px;border-radius:999px;
-   background:rgba(138,180,255,.12);border:1px solid rgba(138,180,255,.3)">◧ 系统界面</a>
+ <a href="/cgi-bin/luci/" target="_top" style="color:#cfe0ff;text-decoration:none;padding:4px 10px;border-radius:999px;
+   background:rgba(138,180,255,.12);border:1px solid rgba(138,180,255,.3)">↗ 高级后台（UBNT 界面）</a>
  <a id="vs010-auth" href="/cgi-bin/luci/" target="_top" style="color:#86efac;text-decoration:none;padding:4px 10px;
    border-radius:999px;background:rgba(74,222,128,.12);border:1px solid rgba(74,222,128,.3)">🔑 登录 LuCI</a>
 </div>
@@ -385,27 +384,9 @@ def structural():
             t = f.read_text('utf8')
             if 'VARIANT_FALLBACK' in t:
                 f.write_text(t.replace('VARIANT_FALLBACK', v), 'utf8')
-    # ① 系统界面（仿UBNT）：删另一模式入口，保留本模式普通界面互跳 + 已有登录按钮
-    ub = root / 'www/ubnt/index.html'
-    t = ub.read_text('utf8')
-    t = drop_other_links(t)
-    t = t.replace('WDS/AP（仿UBNT） · 三入口共存 · 复用现有 CGI<br>未登录只读 · 设置需 LuCI 会话 · /bridge/ /ap/ 同款皮肤',
-                  '仿 UBNT 控制台（默认） · 高级后台独立<br>未登录只读 · 设置需 LuCI 会话')
-    # ★ r29.65c：实机「左手边有两排设置按钮 / 进高级后台还是和网桥界面共有」。
-    #   源模板里 aside 同时有 #nav、navExt、jumpbar 三排 + BAR 注入条，
-    #   装配后多排重复，且 iframe 内跳转只换 iframe → 看起来没切到独立界面。
-    #   装配期收成【一排侧栏导航】：删 navExt 整段、删 jumpbar 整段；
-    #   保留 #nav（单模式，另一模式入口已由 drop_other_links 清掉）。
-    t = re.sub(r'\s*<div class="navlbl">外部</div>\s*<nav class="nav navExt">.*?</nav>', '', t, flags=re.S)
-    t = re.sub(r'\s*<div class="jumpbar" id="jumpbar">.*?</div>', '', t, flags=re.S)
-    # 侧栏「高级后台」整页跳出 iframe；普通界面 advBtn 已在源模板加 target="_top"
-    t = t.replace('<a href="/cgi-bin/luci/"><b>↗</b>高级后台</a>',
-                  '<a href="/cgi-bin/luci/" target="_top"><b>↗</b>高级后台（独立界面）</a>')
-    if 'id="vs010-switchbar"' not in t:
-        assert '<body' in t, 'ubnt 缺 body'
-        i = t.index('>', t.index('<body')) + 1
-        t = t[:i] + '\n' + BAR_MIN + t[i:]
-    ub.write_text(t, 'utf8')
+    # ① r29.65ct：独立「仿 UBNT 界面」已取消 —— 高级后台 /cgi-bin/luci/
+    #    就是 UBNT 深蓝界面，两者合一；此处的 ubnt 页装配段随界面合并退役。
+    #    高级后台=UBNT 界面（合一）；UBNT 皮由 workflow 追加 ubnt-dark.css 完成。
 
     # ② 本模式普通界面：注入互访条（含登录态），删另一模式残留链接
     pg = root / ('www/ap/index.html' if v == 'ap' else 'www/bridge/index.html')
@@ -547,6 +528,6 @@ else:
     structural()
     brandpass()
     loginpass()
-    print('[variant-tune] %s：品牌=%s / 登录页图标=%s / 普通界面=%s / 系统界面=/ubnt/；'
+    print('[variant-tune] %s：品牌=%s / 登录页图标=%s / 普通界面=%s / 高级后台=UBNT 界面；'
           '另一模式页面+CGI+链接全清；模式切换隐藏 / 未保存守卫已注入 / WDS 主客%s' %
           (v, FULL, BR['mark'], HERE, '保留' if v == 'wds' else '折叠为提示'))

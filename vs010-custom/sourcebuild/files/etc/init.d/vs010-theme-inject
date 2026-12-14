@@ -1,0 +1,11 @@
+#!/bin/sh /etc/rc.common
+# VS010-5.4 · 主题注入开机钩子（R149 · 幂等、零常驻）
+# 只在开机跑一次 vs010-theme-inject：给 LuCI 原生状态页补网口面板 JS。
+# 🔴 不覆盖 header/footer 模板，只追加一行 script，避免 dispatcher.lua:427 白屏。
+USE_PROCD=0
+START=96
+start(){
+  [ -x /usr/sbin/vs010-theme-inject ] && \
+    ( /usr/sbin/vs010-theme-inject >/dev/null 2>&1 ) &
+  return 0
+}

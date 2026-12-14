@@ -1,0 +1,26 @@
+# VS010-5.4 · 补 phy-reset-gpio（消 gpio26 request failed, ret:-517）
+# 🔴 模板：phandle 名（&tlmm / &pinctrl）与 GPIO 极性必须按 FROZEN54 冻结的
+#    VS010 实机 DTS 校正后再用；冻结项逐字节锁定，不从上游 cp 板级文件。
+# 日志定位：
+#   qca-mdio 88000.mdio: Could not find phy-reset-gpio
+#   qca-mdio 90000.mdio: Could not find phy-reset-gpio
+#   OF: /soc/ess-instance/ess-switch1@1: could not get #gpio-cells for /soc/phy@86000
+#   qca_ar8327_gpio_reset[3715]:ERROR:gpio26 request failed, ret:-517
+#
+# --- a/target/linux/ipq50xx/files/arch/arm/boot/dts/ipq5018-cucc-vs010.dts
+# +++ b/target/linux/ipq50xx/files/arch/arm/boot/dts/ipq5018-cucc-vs010.dts
+# @@ ess-instance / switch 节点 @@
+#  &ess_switch1 {
+# +	reset-gpios = <&tlmm 26 GPIO_ACTIVE_LOW>;
+# +	qcom,phy-reset-gpio = <&tlmm 26 GPIO_ACTIVE_LOW>;
+#  };
+# @@ mdio 88000 / 90000 @@
+#  &mdio0 {
+# +	phy-reset-gpio = <&tlmm 26 GPIO_ACTIVE_LOW>;
+#  };
+#  &mdio1 {
+# +	phy-reset-gpio = <&tlmm 26 GPIO_ACTIVE_LOW>;
+#  };
+#
+# 验收：dmesg 无 "Could not find phy-reset-gpio"、无 "gpio26 request failed"，
+#       qca_ar8327_gpio_reset 不再 -517（EPROBE_DEFER）。

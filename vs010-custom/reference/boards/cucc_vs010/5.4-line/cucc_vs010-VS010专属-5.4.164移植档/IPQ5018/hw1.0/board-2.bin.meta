@@ -1,0 +1,11 @@
+机型=cuCC VS010 (ipq5018-cucc_vs010)
+档位名=cucc_vs010-VS010专属-5.4.164移植档
+用途=QCN6122 5G 射频 / IPQ5018 2.4G 射频（按 bus 目录区分）
+总线=IPQ5018
+文件=board-2.bin（驱动固定名，不可改名；靠本目录名 + 本 meta 区分）
+size=131133
+sha256=dc3cec586dc572c11e19a3c7cc0a9aa855a7709d350127b0189bcb48245bce74
+容器匹配键=bus=ahb,qmi-chip-id=0,qmi-board-id=36
+payload=6.18 仓 nwrt/board/cucc_vs010/bdf/ 的 VS010 专属板数据末 131072 B（逐字节保留）
+@493=5（官方 6.x 是 6，5.4 Q6 phyrf_bdf.c 只认 5/3）
+状态=实验档，未实机验证，默认不替换实机在用的 ported-3000d-5.4 档

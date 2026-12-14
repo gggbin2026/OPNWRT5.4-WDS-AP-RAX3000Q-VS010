@@ -1,0 +1,74 @@
+#!/bin/sh /etc/rc.common
+# VS010-5.4 · WDS 首启「UCI → 运行态 VAP」一次受控下发（R149）
+#
+# 🔴 本轮 WDS 日志 ⑥ 原话：
+#     ★ 刷后首启看到出厂 SSID（immXX 等）是【零 reload 护栏】的必然：
+#       vs010-wds-pair converge 只把 ssid=WDS-Z 写进 UCI，不下发到正在跑的 VAP；
+#   实测：wlan1 channel 157, width 20 MHz (no HT)，界面显示 SSID: OpenWrt /
+#   模式 Master / 无线未开启（图26）；用户手动启动后仍是 N/20MHz 默认态。
+#   又：用户「自己修改模式就会死机」→ 全局 wifi reload 与 converge 撞车会挂。
+#
+# 本脚本的护栏（每一条都对应上面的实机事实）：
+#   ① 幂等标记 /etc/vs010/firstboot-wifi.done，只在无标记时跑，跑完即退，零常驻；
+#   ② 不改 role / mode / profile，绝不切换 WDS 主客（用户手动改模式死机的点）；
+#   ③ 不做全局 `wifi reload`：只用 `wifi up radio1` 让 netifd 按已渲染的
+#      UCI 重新生成 hostapd 配置并拉起 5G 单 VAP，2.4G 保持 disabled=1；
+#   ④ 收敛锁 /run/vs010/converge.lock 在时等待（最多 20s），不并发写；
+#   ⑤ 回读校验：iw dev wlan1 info 必须 ssid WDS-Z 且非 20MHz(no HT)，
+#      失败最多 3 次定向重试，仍失败只记日志 + 留 .failed 标记，不重启、不风暴。
+USE_PROCD=0
+START=97
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+TAG=vs010-wds-firstboot
+DONE=/etc/vs010/firstboot-wifi.done
+FAILED=/etc/vs010/firstboot-wifi.failed
+LOCK=/var/lock/vs010-wds-firstboot.lock
+log(){ logger -t "$TAG" "$*"; }
+
+verify(){
+  # 返回 0 = 运行态已与 UCI 期望一致
+  iw dev wlan1 info 2>/dev/null | grep -q 'ssid WDS-Z' || return 1
+  W=$(iw dev wlan1 info 2>/dev/null | sed -n 's/.*width: \([^,]*\).*/\1/p')
+  case "$W" in
+    *'80 MHz'*|*'160 MHz'*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+body(){
+  flock -n 9 || { log "已有实例，跳过"; return 0; }
+  [ -f "$DONE" ] && return 0
+  # 只对 WDS 固件生效；AP 有自己的 preset 与首启链
+  P=''; [ -r /etc/vs010/profile ] && read -r P < /etc/vs010/profile 2>/dev/null
+  [ "$P" = wds ] || [ -z "$P" ] || { log "profile=$P 非 WDS，跳过"; return 0; }
+
+  # ④ 等收敛锁释放
+  i=0
+  while [ -f /run/vs010/converge.lock ] && [ "$i" -lt 20 ]; do i=$((i+1)); sleep 1; done
+  [ -f /run/vs010/converge.lock ] && { log "收敛锁未释放，本次不下发（下次开机再试）"; return 0; }
+
+  # 等 wlan1 接口出现（ath11k QCN6122 在 17.9s 注册，日志实证）
+  i=0
+  while [ ! -d /sys/class/net/wlan1 ] && [ "$i" -lt 20 ]; do i=$((i+1)); sleep 1; done
+  [ -d /sys/class/net/wlan1 ] || { log "WARN wlan1 20s 未出现（BDF/ART 未就绪），留待下次开机"; return 0; }
+
+  # 预置档已在 UCI（converge 写入的 hwmode/htmode 由 preset 校准过）；这里只下发
+  n=0
+  while [ "$n" -lt 3 ]; do
+    n=$((n+1))
+    /sbin/wifi up radio1 >/dev/null 2>&1 || true
+    sleep 2
+    if verify; then
+      W=$(iw dev wlan1 info 2>/dev/null | sed -n 's/.*width: \([^,]*\).*/\1/p')
+      : > "$DONE"; rm -f "$FAILED"
+      log "OK 首启下发完成（第 $n 次）：wlan1 ssid=WDS-Z width=${W:-?}；radio0 保持关闭"
+      return 0
+    fi
+    log "第 $n 次下发未回读到期望态，重试（不做全局 reload）"
+  done
+  : > "$FAILED"
+  log "🔴 3 次下发仍未闭环，已停手不重启：串口查 iw dev wlan1 info / logread | grep hostapd / uci show wireless"
+  return 0
+}
+
+start(){ ( body ) 9>"$LOCK" >/dev/null 2>&1 & return 0; }

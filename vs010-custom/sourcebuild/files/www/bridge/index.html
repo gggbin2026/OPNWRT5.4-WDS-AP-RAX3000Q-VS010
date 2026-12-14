@@ -155,7 +155,7 @@ header{position:relative}
 
 /* r28：右上角「高级设置后台」开关 */
 .advBtn{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:8px;
-  background:linear-gradient(90deg,#7a5cf0,#1677d2);color:#fff!important;text-decoration:none;
+  background:linear-gradient(90deg,#4b8dff,#2f7bff);color:#fff!important;text-decoration:none;
   font-weight:800;font-size:13px;border:1px solid rgba(255,255,255,.25);
   box-shadow:0 2px 8px rgba(60,40,160,.3);white-space:nowrap}
 .advBtn:hover{filter:brightness(1.12)}
@@ -221,7 +221,7 @@ a.btn:active,button.btn:active{transform:translateY(1px)}
     <div class="gaHead">
       <span>系统仪表盘 · GAUGE</span>
       <span class="gaBadge" id="gaBadge">读取中</span>
-      <em>CPU 使用率按两次 /proc/stat 采样实算 · 内存剩余取 MemAvailable · 页面 10 秒自动刷新</em>
+      <em>CPU 使用率按两次 /proc/stat 采样实算 · 内存剩余取 MemAvailable · 主面板 30 秒自动刷新</em>
       <span class="gaClock" id="gaClock">时间 —</span>
       <span class="gaUptime" id="gaUptime">运行 —</span>
     </div>
@@ -1050,7 +1050,7 @@ load(1);
     set('cpDown',txt('#rateDown')||'—'); set('cpUp',txt('#rateUp')||'—');
     set('cpTotal',txt('#rateTotal')||'—');
     set('cpCpu',sys.cpu||txt('#gaLoad')||'—');
-    set('cpMem',sys.mem||txt('#gaMemFree')||'—');
+    set('cpMem',sys.mem?(sys.mem+' MiB'):(txt('#gaMemFree')||'—'));
     set('cpTemp',sys.temp||txt('#gaTemp')||'—');
     set('cpDev',j.host||j.model||(MODE==='wds'?((j.wds&&j.wds.ssid)||'WDS-Z'):'AP')||'—');
     set('cpClock',j.time||new Date().toLocaleString('zh-CN',{hour12:false}));

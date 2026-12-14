@@ -595,7 +595,7 @@ if [ -n "$CPU_KHZ" ] && [ "$CPU_KHZ" -gt 0 ] 2>/dev/null; then
     [ -n "$CPU_MAX" ] && CPU_MHZ_MAX=$(( CPU_MAX / 1000 ))
     [ -n "$CPU_MIN" ] && CPU_MHZ_MIN=$(( CPU_MIN / 1000 ))
 fi
-# 两次 /proc/stat 采样（间隔 1 秒）；页面 10 秒刷新一次，1 秒延迟可接受
+# 两次 /proc/stat 采样（间隔 1 秒）；页面 30 秒刷新一次，1 秒延迟可接受
 stat_snap() { awk '/^cpu /{print ($2+$3+$4+$5+$6+$7+$8), ($2+$3+$4+$6+$7+$8)}' /proc/stat 2>/dev/null; }
 S1=$(stat_snap)
 sleep 1
@@ -621,7 +621,7 @@ MEM_LINE=$(awk '
     if(a==""){a=f+b+c+s-h; if(a<0)a=0; if(a>t)a=t}
     u=t-a; if(u<0)u=0
     p=(t>0)?int(u*100/t+0.5):0
-    printf "%d %d %d %d %d %d %.1f %.1f %.1f", t,a,u,p,st,st-sf, t/1024, a/1024, u/1024
+    printf "%d %d %d %d %d %d %.2f %.2f %.2f", t,a,u,p,st,st-sf, t/1024, a/1024, u/1024
   }' /proc/meminfo 2>/dev/null)
 case "$MEM_LINE" in ''|*[!0-9.\ ]*) MEM_LINE='0 0 0 0 0 0 0.0 0.0 0.0' ;; esac
 set -- $MEM_LINE
@@ -736,9 +736,9 @@ cat <<EOF
     "mem_avail_kb": $M_AVAIL,
     "mem_used_kb": $M_USED,
     "mem_used_pct": $M_PCT,
-    "mem_total": "$(jesc "${M_TOTAL_H} MB")",
-    "mem_avail": "$(jesc "${M_AVAIL_H} MB")",
-    "mem_used": "$(jesc "${M_USED_H} MB")",
+    "mem_total": "$(jesc "${M_TOTAL_H} MiB")",
+    "mem_avail": "$(jesc "${M_AVAIL_H} MiB")",
+    "mem_used": "$(jesc "${M_USED_H} MiB")",
     "swap_total_kb": $SW_TOTAL,
     "swap_used_kb": $SW_USED,
     "temp_c": $TEMP_C,

@@ -95,13 +95,13 @@ ck('sleep 60' in TK,'唯一常驻 60s 调度被改')
 ck('vm.swappiness=10' in (S/'files/etc/sysctl.d/99-vs010-lowmem.conf').read_text(encoding='utf-8'),'低内存 sysctl 被改')
 ck('CONFIG_PACKAGE_kmod-ledtrig' not in '\n'.join(l for l in (S/'.config.vs010').read_text(encoding='utf-8').splitlines() if l.startswith('CONFIG_PACKAGE_kmod-ledtrig') and l.endswith('=y')),'新增了内核模块')
 
-# ── 零漂移：63 项 / 238 包 / 211 契约 / 23 step / body 1 处 / FROZEN54 sha 自洽 ──
+# ── 零漂移：62 项 / 238 包 / 210 契约 / 23 step / body 1 处 / FROZEN54 sha 自洽 ──
 man=[l for l in (S/'files.manifest').read_text(encoding='utf-8').splitlines() if l.strip()]
-ck(len(man)==63,'files.manifest 不是 63 项：%d'%len(man))
+ck(len(man)==62,'files.manifest 不是 62 项：%d'%len(man))
 for cfg in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
     n=len([l for l in (S/cfg).read_text(encoding='utf-8').splitlines() if re.match(r'^CONFIG_PACKAGE_[\w.\-]+=y$',l)])
     ck(n==238,'%s = %d 包（应 238）'%(cfg,n))
-ck(len(C['items'])==211,'契约不是 211 项')
+ck(len(C['items'])==210,'契约不是 210 项（r29.65ct 删独立概览界面后同步）')
 for it in C['items']:
     p=R/it['path']
     if p.is_file():

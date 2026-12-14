@@ -90,6 +90,8 @@ luci_fix(){
     uci -q commit uhttpd
     log '根路径 index_page 已指向 /www/index.html（LuCI 仍走 /cgi-bin/luci/）'
   }
+  # ★ r29.65cq：收口在同一处开机流程里，start/boot 形态保持一字不变
+  mem_parity
 }
 # ★ r29.32：内核 panic 兜底 —— 绝不让设备 3 秒无限重启。
 #   实机串口：Q6 WLAN 固件崩 → ath11k SSR 回调 BUG() →
@@ -113,6 +115,83 @@ panic_guard(){
   #   pretimeout 直接 bark 复位。kernel.panic=0 + DTS panic=0 保留（真 panic
   #   仍停在串口现场），但正常开机必须让 procd 继续喂狗。
   #   🔴 VS010_WDT_KEEP_ALIVE=1：不再下发任何 system watchdog stop / 超大 timeout。
+}
+# ★ r29.65cq：高级后台「Memory」与仿 UBNT 界面同口径，一次性根因修复。
+#   21.02 LuCI 的 20_memory.js：Total Available 优先 mem.available，procd 不上报时
+#   退化成 free+buffered；且 Used=total-free 把页缓存全算已用 —— 与界面取的
+#   /proc/meminfo MemAvailable 差一大截，看起来就是「两个可用内存对不上」。
+#   这里开机幂等覆盖该分片：真源 /cgi-bin/vs010 的 mem_avail_kb / mem_total_kb
+#   （即 MemAvailable / MemTotal 的 kB 原值），Used = Total - Available，
+#   单位与界面统一 MiB 两位小数。只动这一个 LuCI 静态分片：
+#   零新增包 / 零新增 files 项 / 零新增常驻 / 不动编译链。
+mem_parity(){
+  DIR=/www/luci-static/resources/view/status/include
+  [ -d "$DIR" ] || return 0
+  DST="$DIR/20_memory.js"; TMP="$DIR/.20_memory.js.vs010.tmp"
+  cat > "$TMP" <<'VSMEMJS'
+'use strict';
+'require baseclass';
+
+/* r29.65cq · 与仿 UBNT 界面 / vs010-mem-check 同源：/proc/meminfo MemAvailable
+   真源 /cgi-bin/vs010 回 mem_avail_kb / mem_total_kb（kB 原值）；后台与界面
+   字节级一致。Used = Total - Available，不再是 total-free（含缓存口径）。 */
+function progressbar(value, max) {
+	var vn = parseInt(value) || 0, mn = parseInt(max) || 1,
+	    fv = String.format('%1024.2mB', value),
+	    fm = String.format('%1024.2mB', max),
+	    pc = Math.floor((100 / mn) * vn);
+	return E('div', {
+		'class': 'cbi-progressbar',
+		'title': '%s / %s (%d%%)'.format(fv, fm, pc)
+	}, E('div', { 'style': 'width:%.2f%%'.format(pc) }));
+}
+
+return baseclass.extend({
+	title: _('Memory'),
+
+	load: function() {
+		return L.resolveDefault(
+			fetch('/cgi-bin/vs010', { cache: 'no-store' }).then(function(r) { return r.json(); }),
+			{});
+	},
+
+	render: function(s) {
+		var total = (Number(s.mem_total_kb) || 0) * 1024,
+		    avail = (Number(s.mem_avail_kb) || 0) * 1024,
+		    used = (total > avail) ? (total - avail) : 0,
+		    swapt = (Number(s.swap_total_kb) || 0) * 1024,
+		    swapf = (Number(s.swap_free_kb) || 0) * 1024;
+
+		var fields = [
+			_('Total Available'), avail, total,
+			_('Used'),            used,  total
+		];
+
+		if (swapt > 0)
+			fields.push(_('Swap free'), swapf, swapt);
+
+		var table = E('table', { 'class': 'table' });
+
+		for (var i = 0; i < fields.length; i += 3) {
+			table.appendChild(E('tr', { 'class': 'tr' }, [
+				E('td', { 'class': 'td left', 'width': '33%' }, [ fields[i] ]),
+				E('td', { 'class': 'td left' }, [ progressbar(fields[i + 1], fields[i + 2]) ])
+			]));
+		}
+
+		table.appendChild(E('tr', { 'class': 'tr' }, [
+			E('td', { 'class': 'td left', 'colspan': 2 }, [
+				'同源 /proc/meminfo MemAvailable · 与仿 UBNT 界面一致 · MiB 两位小数'
+			])
+		]));
+
+		return table;
+	}
+});
+VSMEMJS
+  if cmp -s "$TMP" "$DST"; then rm -f "$TMP"
+  else mv "$TMP" "$DST"; log 'LuCI 内存视图已统一为 MemAvailable 同源口径'
+  fi
 }
 start(){ panic_guard; luci_fix; }
 boot(){ panic_guard; luci_fix; }

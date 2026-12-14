@@ -16,7 +16,7 @@ TK = (F/'usr/sbin/vs010-tick').read_text(encoding='utf-8')
 BR = (F/'www/cgi-bin/bridge').read_text(encoding='utf-8')
 VS = (F/'www/cgi-bin/vs010').read_text(encoding='utf-8')
 AP = (F/'www/cgi-bin/apstatus').read_text(encoding='utf-8')
-UB = (F/'www/ubnt/index.html').read_text(encoding='utf-8')
+UB = (S/'variant/ubnt-index.html').read_text(encoding='utf-8')   # r29.65cu 合一后根页即 UBNT 界面
 
 # ── O1 设置台：1–30 全档 + auto 下拉，出厂 28，旧文本框已撤 ──
 for k in ['var TX_OPTS=', "for(var i=1;i<=30;i++)", "['auto','auto · 驱动默认(20 dBm)']",
@@ -57,8 +57,8 @@ for pg in ['ap.html','bridge.html','site/ap/index.html','site/bridge/index.html'
 ck("esc(r.txpower||'28')+' dBm" in (R/'vs010-custom/demo/ubnt-预览.html').read_text(encoding='utf-8'),
    'O9 ubnt 预览页功率仍显示 auto / 无单位')
 ck('\\"txpower\\":\\"$(jesc "$TXCUR")\\"' in AP, 'O2 apstatus 射频列表缺功率')
-ck('var rs=j.radios||[], TP=j.txpower||28' in UB and "esc(r.txpower||TP)" in UB,
-   'O2 UBNT 后台仍写死 28 / auto')
+ck("set('r1-tx',(D.r1_tx?D.r1_tx+' dBm':'—')" in UB and 'esc(r.txpower||TP)' not in UB,
+   'O2 根界面功率未走 CGI 真值 / 仍写死 28 / auto')
 
 # ── O3 sh -n / node --check ──
 for rel in ['usr/sbin/vs010-apply-config', 'etc/init.d/vs010-mode', 'usr/sbin/vs010-tick',

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   r29.13 · LuCI 后台「WDS/AP（仿UBNT）」皮肤 overlay
+   r29.65cr · LuCI 后台「WDS/AP（仿UBNT）」深蓝皮肤 overlay（去白 · 与三套界面同源）
 
    加载方式：LuCI dispatcher 读 luci.main.mediaurlbase=/luci-static/vs010-ubnt，
    Argon v2.4.3 的 header.htm 输出 <link href="<%=media%>/css/cascade.css">，
@@ -21,39 +21,49 @@
       之后还会内联 dark.css 与用户在 /etc/config/argon 里配的主色，两者都带
       !important；同为 !important 时本文件特异性更高 → UBNT 配色不被冲掉。
    ========================================================================== */
+/* r29.65cr · 去白根因：本 overlay 特异性最高（html body … !important），
+   旧版整片写 #ffffff / #f4f6fa 白底白按钮，把编译期追加的 Argon dark 皮又盖回浅色，
+   实机高级后台因此出现「白色按钮 / 白卡片 / 白图标」与仿 UBNT 界面割裂。
+   本次全量换成 www/vs010-ubnt.css 的 --u-* 同源深蓝：
+     nav #0b1422 / card #132033 / soft #17273c / line #22334b / brand #2f7bff
+   并把 Argon dark 皮的 --dark-primary 从紫色 #483d8b 归一为品牌蓝（一处变量收口）。
+   🔴 仍守 STANDARDS 第二十三节：只改 颜色 / 背景 / 边框 / 圆角 / 阴影 / 字体 / filter，
+      绝不写 display / visibility / position / width / height / float / overflow。
+   🔴 5.4 编译链每次 install -m 644 无条件覆盖本文件，无「标记已存在即短路」问题
+      （6.18 仓 R138 的 feed_css 短路是另一条线，本仓不适用）。 */
 /* r29.17：本文件是【覆盖片段】，由 workflow 拼接在 Argon v2.4.3 原版 CSS 之后。
    不再使用外部样式导入语句 —— Argon 包已不编入，/luci-static/argon 目录不存在。 */
 
-/* ── 主色与底色 ───────────────────────────────────────────────────────── */
+/* ── 主色与底色（与 www/vs010-ubnt.css 的 --u-* 逐值同源）────────────── */
 html:root {
   --primary: #2f7bff !important;
-  --dark-primary: #2f7bff !important;
+  --dark-primary: #2f7bff !important;   /* Argon dark 皮的紫 → UBNT 品牌蓝 */
   --blue: #2f7bff !important;
-  --background-color: #f4f6fa !important;
-  --bar-bg: #ffffff !important;
-  --header-bg: #ffffff !important;
-  --header-color: #1b2b45 !important;
-  --main-color: #1b2b45 !important;
+  --background-color: #0b1422 !important;
+  --bar-bg: #132033 !important;
+  --header-bg: #132033 !important;
+  --header-color: #e8eef7 !important;
+  --main-color: #e8eef7 !important;
   --menu-bg-color: #0b1422 !important;
-  --main-menu-color: #8fa3bf !important;
-  --menu-color: #8fa3bf !important;
-  --menu-color-hover: #ffffff !important;
-  --bg-light: #ffffff !important;
-  --bg-gray: #f4f6fa !important;
-  --login-form-bg-color: #ffffff !important;
+  --main-menu-color: #8fa3bd !important;
+  --menu-color: #8fa3bd !important;
+  --menu-color-hover: #e8eef7 !important;
+  --bg-light: #132033 !important;
+  --bg-gray: #17273c !important;
+  --login-form-bg-color: #132033 !important;
   --font-family-sans-serif: 'Google Sans', system-ui, -apple-system, 'Segoe UI', sans-serif !important;
 }
-html body { background: #f4f6fa !important; color: #1b2b45 !important; }
+html body { background: #0b1422 !important; color: #e8eef7 !important; }
 
 /* ── 左侧深色导航（UBNT / UniFi 招牌） ──────────────────────────────── */
 html body .main .main-left {
   background-color: #0b1422 !important;
-  box-shadow: 2px 0 12px rgba(11, 20, 34, .12) !important;
+  box-shadow: 2px 0 12px rgba(0, 0, 0, .35) !important;
 }
-html body .main .main-left .sidenav-header .brand { color: #ffffff !important; }
-html body .main .main-left .nav li a { color: #8fa3bf !important; }
+html body .main .main-left .sidenav-header .brand { color: #e8eef7 !important; }
+html body .main .main-left .nav li a { color: #8fa3bd !important; }
 html body .main .main-left .nav li a:hover {
-  background-color: #132238 !important; color: #ffffff !important;
+  background-color: #132238 !important; color: #e8eef7 !important;
 }
 html body .main .main-left .nav .slide .menu.active,
 html body .main .main-left .nav .slide .menu.active a {
@@ -71,7 +81,6 @@ html body .main .main-left .nav .slide .slide-menu .active a {
 html body .main .main-left::-webkit-scrollbar-thumb { background-color: #2b3c58 !important; }
 html body .main .main-left::-webkit-scrollbar-track { background-color: #0b1422 !important; }
 
-/* 品牌副标：纯新增装饰伪元素，不碰任何既有元素 */
 html body .main .main-left .sidenav-header .brand::after {
   content: "WDS/AP · UBNT STYLE";
   display: block;
@@ -82,32 +91,35 @@ html body .main .main-left .sidenav-header .brand::after {
   margin-top: 3px;
 }
 
-/* ── 顶栏 / 主区 ─────────────────────────────────────────────────────── */
-html body header.bg-primary,
-html body header::after { background-color: #ffffff !important; }
+/* ── 顶栏 / 主区：白 → 深蓝 ─────────────────────────────────────────── */
+html body header.bg-primary { background-color: #132033 !important; }
+/* Argon 的 header::after 是 2rem 高的绝对定位装饰条：旧版被染成白色盖住顶栏按钮，
+   这里改成半透明品牌蓝条，既不遮内容又延续 UBNT 蓝调（不写 height/position）。 */
+html body header::after { background-color: #2f7bff !important; opacity: .28 !important; }
 html body header .fill .status span { border-radius: 999px !important; }
-html body .main .main-right { background-color: #f4f6fa !important; }
+html body .main .main-right { background-color: #0b1422 !important; }
 
-/* ── 标题与卡片：白底 + 12px 圆角 + 轻阴影 ─────────────────────────── */
+/* ── 标题与卡片：白底 → UBNT 卡片蓝 ────────────────────────────────── */
 html body h2, html body h3, html body h4, html body .panel-title {
-  background: #ffffff !important; color: #1b2b45 !important;
-  border-bottom-color: #e6ebf3 !important;
+  background: #132033 !important; color: #e8eef7 !important;
+  border-bottom-color: #22334b !important;
 }
 html body .cbi-section, html body .cbi-map, html body .cbi-section-node,
 html body [data-tab-title], html body .modal, html body .cbi-section-error,
 html body .Firewall form, html body #iptables {
-  background: #ffffff !important;
+  background: #132033 !important;
+  border: 1px solid #22334b !important;
   border-radius: 12px !important;
-  box-shadow: 0 2px 10px rgba(11, 20, 34, .06) !important;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .28) !important;
 }
 html body .cbi-section-descr, html body .cbi-map-descr,
-html body .cbi-value-title, html body .cbi-section em { color: #5a6b85 !important; }
+html body .cbi-value-title, html body .cbi-section em { color: #8fa3bd !important; }
 
-/* ── 表格：白底 + 浅灰斑马纹 ───────────────────────────────────────── */
+/* ── 表格：白底 → 深蓝斑马纹 ───────────────────────────────────────── */
 html body div > table > tbody > tr:nth-of-type(2n),
 html body div > .table > .tr:nth-of-type(2n),
 html body .cbi-rowstyle-2, html body .cbi-section-table-row {
-  background-color: #f7f9fc !important;
+  background-color: #17273c !important;
 }
 html body table > tbody > tr > td,
 html body table > tfoot > tr > td,
@@ -115,26 +127,26 @@ html body table > thead > tr > td,
 html body table > tbody > tr > th,
 html body table > tfoot > tr > th,
 html body table > thead > tr > th {
-  color: #1b2b45 !important;
+  color: #e8eef7 !important;
   background-color: transparent !important;
-  border-top: 1px solid #e6ebf3 !important;
-  border-bottom: 1px solid #e6ebf3 !important;
+  border-top: 1px solid #22334b !important;
+  border-bottom: 1px solid #22334b !important;
 }
 html body .tr.table-titles > .th,
 html body .tr.cbi-section-table-titles > .th,
 html body .cbi-section-table .cbi-section-table-titles .cbi-section-table-cell {
-  background-color: #eef2f9 !important; color: #1b2b45 !important;
+  background-color: #132238 !important; color: #e8eef7 !important;
 }
 
-/* ── 按钮 / 输入：两端圆弧胶囊 ─────────────────────────────────────── */
+/* ── 按钮 / 输入：白按钮 → UBNT 深蓝 + 品牌蓝主操作 ────────────────── */
 html body .cbi-button, html body .btn, html body button,
 html body .cbi-dropdown, html body select, html body input,
 html body textarea, html body .cbi-input-textarea {
   border-radius: 999px !important;
-  border: 1px solid #d8e0ed !important;
-  color: #1b2b45 !important;
+  border: 1px solid #22334b !important;
+  color: #e8eef7 !important;
   box-shadow: none !important;
-  background-color: #ffffff !important;
+  background-color: #17273c !important;
 }
 html body .cbi-button-apply, html body .cbi-button-save,
 html body .cbi-button-add, html body .cbi-button-positive,
@@ -149,16 +161,16 @@ html body .cbi-button[value="Enable"], html body .cbi-button[value="Scan"] {
 html body .cbi-button-reset, html body .cbi-button-remove,
 html body .cbi-button-negative, html body .btn.danger,
 html body .cbi-button[value="Stop"], html body .cbi-button[value="Reset"] {
-  background: #f5365c !important;
-  border-color: #f5365c !important;
+  background: #e0556b !important;
+  border-color: #e0556b !important;
   color: #ffffff !important;
 }
 html body input:focus, html body select:focus, html body .cbi-dropdown[open] {
   border-color: #2f7bff !important; outline: 0 !important;
 }
 html body .cbi-dropdown[open] > ul.dropdown {
-  background: #ffffff !important; color: #1b2b45 !important;
-  border: 1px solid #d8e0ed !important; border-radius: 12px !important;
+  background: #132033 !important; color: #e8eef7 !important;
+  border: 1px solid #22334b !important; border-radius: 12px !important;
 }
 html body .cbi-dropdown[open] > ul.dropdown > li[selected] {
   background-color: #2f7bff !important; color: #ffffff !important;
@@ -166,19 +178,20 @@ html body .cbi-dropdown[open] > ul.dropdown > li[selected] {
 
 /* ── Tab / 告警 / 进度条 ────────────────────────────────────────────── */
 html body .tabs, html body .cbi-tabmenu {
-  background: #ffffff !important; border-radius: 999px !important;
+  background: #132033 !important; border-radius: 999px !important;
 }
 html body .tabs > li[class~="active"],
 html body .cbi-tabmenu > li[class~="cbi-tab"] {
   border-bottom: .18751rem solid #2f7bff !important;
   color: #2f7bff !important;
 }
-html body .tabs > li > a, html body .cbi-tabmenu > li > a { color: #5a6b85 !important; }
+html body .tabs > li > a, html body .cbi-tabmenu > li > a { color: #8fa3bd !important; }
 html body .alert, html body .alert-message {
-  background-color: #eef4ff !important; color: #1b2b45 !important;
+  background-color: rgba(47, 123, 255, .12) !important; color: #cfe0ff !important;
+  border: 1px solid rgba(47, 123, 255, .35) !important;
   border-radius: 12px !important;
 }
-html body .cbi-progressbar { background: #eef2f9 !important; }
+html body .cbi-progressbar { background: #17273c !important; }
 html body .cbi-progressbar div { background-color: #2f7bff !important; }
 html body .ifacebadge, html body .zonebadge > .ifacebadge {
   background-color: #2f7bff !important; color: #ffffff !important;
@@ -189,14 +202,38 @@ html body #content_syslog, html body .commandbox {
   border-radius: 12px !important;
 }
 
-/* ── 登录页 sysauth：同款深色描边 + 蓝主色 ─────────────────────────── */
+/* ── 图片 / 图标：白图反色 → UBNT 品牌蓝单色（与深蓝底一致）──────────
+   Argon dark.css 原用 invert(90%) 把黑图标翻白，落在旧白底上几乎看不见；
+   这里统一染成品牌蓝，并兜住内联白色块与文件管理器的图标伪元素。      */
+html body img.svgmonochrome,
+html body .Dashboard img.svgmonochrome,
+html body img[src$="-light.svg"],
+html body img[src$=".svg"],
+html body .cbi-button > img, html body .btn > img,
+html body [data-page^="admin-system-fileassistant"] .fb-container td[class$="-icon"]::before {
+  filter: invert(56%) sepia(62%) saturate(1876%) hue-rotate(206deg) brightness(104%) contrast(104%) !important;
+  opacity: .95 !important;
+}
+/* 行内代码 / 预格式文本：旧 Argon 给的浅底在深蓝页里像一块白补丁 */
+html body code, html body pre, html body var {
+  background-color: #17273c !important; color: #8ab4ff !important;
+  border-radius: 5px !important;
+}
+html body [style*="background:#fff"], html body [style*="background: #fff"],
+html body [style*="background-color:#fff"], html body [style*="background: white"],
+html body [style*="background:#FFF"] {
+  background-color: #132033 !important; color: #e8eef7 !important;
+}
+
+/* ── 登录页 sysauth：同款深蓝卡片 + 蓝主色 ─────────────────────────── */
 html body .login-page .login-container .login-form {
-  background-color: #ffffff !important;
+  background-color: #132033 !important;
+  border: 1px solid #22334b !important;
   border-radius: 16px !important;
-  box-shadow: 0 12px 40px rgba(11, 20, 34, .18) !important;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .45) !important;
   backdrop-filter: none !important;
 }
-html body .login-page .login-container .login-form .brand { color: #1b2b45 !important; }
+html body .login-page .login-container .login-form .brand { color: #e8eef7 !important; }
 html body .login-page .login-container .login-form .brand::after {
   content: "WDS/AP · UBNT STYLE";
   display: block;
@@ -207,14 +244,14 @@ html body .login-page .login-container .login-form .brand::after {
   margin-top: 4px;
 }
 html body .login-page .login-container .login-form .form-login .input-group input {
-  background-color: #ffffff !important;
-  color: #1b2b45 !important;
-  border: 1px solid #d8e0ed !important;
+  background-color: #17273c !important;
+  color: #e8eef7 !important;
+  border: 1px solid #22334b !important;
   border-radius: 999px !important;
   box-shadow: none !important;
 }
 html body .login-page .login-container .login-form .form-login .input-group::before {
-  color: #5a6b85 !important;
+  color: #8fa3bd !important;
 }
 html body .login-page .login-container .login-form .form-login .cbi-button-apply {
   background-color: #2f7bff !important;
@@ -223,9 +260,8 @@ html body .login-page .login-container .login-form .form-login .cbi-button-apply
   border-radius: 999px !important;
 }
 
-/* ── 滚动条（只在 >600px，不碰移动端布局） ─────────────────────────── */
 @media screen and (min-width: 600px) {
-  html body ::-webkit-scrollbar-thumb { background: #b7c6dd !important; }
+  html body ::-webkit-scrollbar-thumb { background: #2b3c58 !important; }
   html body ::-webkit-scrollbar-thumb:hover { background: #2f7bff !important; }
-  html body ::-webkit-scrollbar-track { background: #f4f6fa !important; }
+  html body ::-webkit-scrollbar-track { background: #0b1422 !important; }
 }

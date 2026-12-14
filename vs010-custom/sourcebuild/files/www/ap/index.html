@@ -112,7 +112,7 @@ header{position:relative}
 
 /* r28：右上角「高级设置后台」开关 */
 .advBtn{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:8px;
-  background:linear-gradient(90deg,#7a5cf0,#1677d2);color:#fff!important;text-decoration:none;
+  background:linear-gradient(90deg,#4b8dff,#2f7bff);color:#fff!important;text-decoration:none;
   font-weight:800;font-size:13px;border:1px solid rgba(255,255,255,.25);
   box-shadow:0 2px 8px rgba(60,40,160,.3);white-space:nowrap}
 .advBtn:hover{filter:brightness(1.12)}
@@ -174,7 +174,7 @@ a.btn:active,button.btn:active{transform:translateY(1px)}
     <div class="gaHead">
       <span>系统仪表盘 · GAUGE</span>
       <span class="gaBadge" id="gaBadge">读取中</span>
-      <em>CPU 使用率按两次 /proc/stat 采样实算 · 内存剩余取 MemAvailable · 页面 10 秒自动刷新</em>
+      <em>CPU 使用率按两次 /proc/stat 采样实算 · 内存剩余取 MemAvailable · 主面板 30 秒自动刷新</em>
       <span class="gaClock" id="gaClock">时间 —</span>
       <span class="gaUptime" id="gaUptime">运行 —</span>
     </div>
@@ -300,7 +300,7 @@ vs010-wifi-check         # 无线射频 / BDF / caldata 自检</div>
 </div>
 
 <div class="foot">
-  <div>页面 10 秒自动刷新；数据源 <code>/cgi-bin/apstatus</code> 只读、不修改任何配置。高级设置后台 <code>/cgi-bin/luci/</code>；<b>AP 与 WDS 网桥是各自独立的固件</b>，模式由所刷固件固化，界面不提供模式切换。</div>
+  <div>主面板 30 秒自动刷新（后台标签暂停）；数据源 <code>/cgi-bin/apstatus</code> 只读、不修改任何配置。高级设置后台 <code>/cgi-bin/luci/</code>；<b>AP 与 WDS 网桥是各自独立的固件</b>，模式由所刷固件固化，界面不提供模式切换。</div>
   <div>TIME 停在 1970 属预期（板子无 RTC + AP 不供时）。固件构建 <b id="fwBuild">—</b>。完整说明、刷机与排障 → 仓库唯一文档 <code>FIRMWARE.md</code> 第二十七 / 二十八节。</div>
 </div>
 
@@ -497,7 +497,7 @@ function drawSys(y){
   var _t=$('sysTemp'); if(_t) _t.style.color = y.temp_has ? tempColor(y.temp_c) : '#65758c';
   var _cf=$('cpuFill'); if(_cf) _cf.style.width=cpct+'%';
   var _cd=$('cpudot'); if(_cd){_cd.className='dot '+(cpct>=80?'warn':'up'); _cd.textContent=cpct>=80?'偏高':'正常';}
-  set('sysMemAvail', y.mem_has?String(y.mem_avail).replace(' MB',''):'—');
+  set('sysMemAvail', y.mem_has?String(y.mem_avail).replace(' MiB',''):'—');
   set('sysMemTotal', y.mem_has?y.mem_total:'—');
   set('sysMemUsed', y.mem_has?(y.mem_used+' · '+mpct+' %'):'—');
   set('sysMemFree', y.mem_has?((y.mem_avail_kb||0)+' kB'):'—');
@@ -901,7 +901,7 @@ load();setInterval(function(){if(!document.hidden) load();},30000);
     set('cpDown',txt('#rateDown')||'—'); set('cpUp',txt('#rateUp')||'—');
     set('cpTotal',txt('#rateTotal')||'—');
     set('cpCpu',sys.cpu||txt('#gaLoad')||'—');
-    set('cpMem',sys.mem||txt('#gaMemFree')||'—');
+    set('cpMem',sys.mem?(sys.mem+' MiB'):(txt('#gaMemFree')||'—'));
     set('cpTemp',sys.temp||txt('#gaTemp')||'—');
     set('cpDev',j.host||j.model||(MODE==='wds'?((j.wds&&j.wds.ssid)||'WDS-Z'):'AP')||'—');
     set('cpClock',j.time||new Date().toLocaleString('zh-CN',{hour12:false}));

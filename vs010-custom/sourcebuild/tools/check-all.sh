@@ -38,4 +38,8 @@ python3 tools/verify-workflow-continuation.py || { echo "🔴 workflow 续行护
 # ★ r29.65cp · 候选档接入护栏（默认档三路稳定 / 禁止整份替身档回灌 / 8+2 档 sha）
 python3 tools/verify-candidate-bdf.py || { echo "🔴 候选档接入护栏未过"; exit 1; }
 python3 tools/verify-doc-hygiene.py || { echo "🔴 文档卫生护栏未过"; exit 1; }
+# ★ r29.65cq · 界面 ↔ 高级后台内存口径同源（MemAvailable / MiB 两位小数 / mock 真跑 + 4 负例）
+python3 tools/verify-memory-parity.py || { echo "🔴 内存口径护栏未过"; exit 1; }
+# ★ r29.65cr · 高级后台去白 → UBNT 深蓝（同源色板 / 图标染蓝 / 5 负例）
+python3 tools/verify-ubnt-dark-ui.py || { echo "🔴 界面配色护栏未过"; exit 1; }
 echo "══ 迁移后完整性核验完成：配置 / 界面 / 主题 / 设置 / DTS / ART / BDF / K·L 组 全在 ══"

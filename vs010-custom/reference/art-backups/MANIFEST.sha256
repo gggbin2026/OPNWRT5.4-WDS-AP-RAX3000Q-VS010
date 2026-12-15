@@ -1,4 +1,0 @@
-# VS010-5.4 r29.65z · 逐机 ART 备份清单（只读，不参与编译）
-# 格式：sha256  bytes  path  <- 来源
-14e696519cc1fb4c8033544e5f061029b6258328dd273b6d96393fd707c34794  1048576  3000D-CI_ART.bin  <- ATR文件/3000D-CI(IPQ5000)_ART.bin
-97d1e8d3f6e87c8899ef4884aab18b4166e1c0dda9d9683d9377d11bdeafeab1  1048576  VS010-smem_0-ART-d83dcc685b5a.bin  <- ATR文件/d83dcc685b5a-VS010-smem_0-ART.bin

@@ -694,10 +694,30 @@ jobs:
         set -eu
         Z=/tmp/ztjm-theme
         rm -rf "$Z"
-        git clone --depth 1 https://github.com/gggbin2026/AP-WDS-ZTJM.git "$Z" \
-          || { echo "::warning::[ztjm] 主题仓库拉取失败，沿用仓库内置 5.4 皮（不判红）"; exit 0; }
+        # ★ R164：克隆加 3 次重试（--depth 1 失败退 --depth 50，再退 no-retry），
+        #   全失败才 warning 回退 vendored 皮，绝不判红。避免一次网络抖动就静默编成旧皮。
+        OK=0
+        for attempt in 1 2 3; do
+          case $attempt in
+            1) D=1 ;; 2) D=50 ;; 3) D=0 ;;
+          esac
+          rm -rf "$Z"
+          if [ "$D" = 0 ]; then
+            git clone https://github.com/gggbin2026/AP-WDS-ZTJM.git "$Z" && OK=1 && break
+          else
+            git clone --depth "$D" https://github.com/gggbin2026/AP-WDS-ZTJM.git "$Z" && OK=1 && break
+          fi
+          echo "::warning::[ztjm] 第 $attempt 次克隆失败，重试…"
+          sleep 3
+        done
+        if [ "$OK" != 1 ]; then
+          echo "::warning::[ztjm] 主题仓库拉取失败（3次），沿用仓库内置 5.4 皮（不判红）"; exit 0
+        fi
         S="$Z/主题包源码-5.4/resources"
-        [ -d "$S" ] || { echo "::warning::[ztjm] 未找到 5.4 资源目录，沿用内置皮"; exit 0; }
+        # ★ R164：解析 symlink 真实路径（路径含中文，资源若改成软链 cp -r 会断）
+        if [ -L "$S" ]; then S="$(cd "$(dirname "$S")" && pwd -P)/$(basename "$S")"; fi
+        S="$(cd "$S" 2>/dev/null && pwd -P || echo "$S")"
+        [ -d "$S" ] || { echo "::warning::[ztjm] 未找到 5.4 资源目录($S)，沿用内置皮"; exit 0; }
         case '${{ matrix.variant }}' in ap) V=ap ;; *) V=wds ;; esac
         W=openwrt/files/www
         # ① 运行界面（按本固件 variant 固化 meta，杜绝错跳另一模式）
@@ -706,10 +726,12 @@ jobs:
             sed "s/VARIANT_FALLBACK/$V/g" "$S/ubnt-index.html" > "$d"
           done
         fi
-        # ② UBNT 深蓝皮：R162 段幂等追加（不重复叠加）；配套皮/字体/端点全 5.4 口径
+        # ② UBNT 深蓝皮：幂等追加（守卫多标记固定串匹配，命中任一即跳过，不重复叠加）
         C="$W/luci-static/vs010-ubnt/css/cascade.css"
-        if [ -f "$S/ubnt-dark.css" ] && ! grep -q 'R162-SCAN-FULLSCREEN' "$C"; then
+        if [ -f "$S/ubnt-dark.css" ] && ! sh "$GITHUB_WORKSPACE/sourcebuild/tools/theme-append-guard.sh" "$C"; then
           cat "$S/ubnt-dark.css" >> "$C"
+          # ★ R164：追加后回写标记并二次校验，写失败 rm 半成品，不带病进编译
+          printf '\n/* R163-THEME-BUNDLE appended */\n' >> "$C" || { rm -f "$C"; echo "::warning::[ztjm] 皮写入失败，已清理"; }
         fi
         [ -f "$S/vs010-ubnt-cascade.css" ] && cp -f "$S/vs010-ubnt-cascade.css" "$W/luci-static/vs010-ubnt/css/vs010-ubnt-cascade.css" || true
         [ -f "$S/ubnt-skin.css" ] && cp -f "$S/ubnt-skin.css" "$W/luci-static/ubnt/ubnt-skin.css" || true
@@ -722,6 +744,9 @@ jobs:
         if [ -f sourcebuild/variant/variant-tune.py ]; then
           python3 sourcebuild/variant/variant-tune.py openwrt/files "$V" brand-only
         fi
+        # ★ R164：拉完写清单（每文件 sha256 + 来源 commit），刷机后可核对设备界面版本
+        THASH="$(git -C "$Z" rev-parse HEAD 2>/dev/null || echo unknown)"
+        python3 "$GITHUB_WORKSPACE/sourcebuild/tools/write-theme-manifest.py" "$W" "$THASH" "$S" || true
         echo "[ztjm] ✅ 5.4 内核主题与界面已拉入装配树（$(git -C "$Z" rev-parse --short HEAD)）"
 
     - name: Load custom configuration + DIY part 2

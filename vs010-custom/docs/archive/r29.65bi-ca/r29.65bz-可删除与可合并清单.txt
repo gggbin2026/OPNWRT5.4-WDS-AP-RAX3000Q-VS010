@@ -1,0 +1,53 @@
+# r29.65bz · 实证可删候选清单（32 份 / 202940 B）
+# 依据：临时移走后 sh tools/check-all.sh → RC=0 全绿；逐字节还原，当前树无改动。
+# 用法：git rm 下列路径（zip 增量包删不掉已有文件，必须用 git rm）。
+# 注意：删前建议把 bi~by 对账单结论摘进 vs010-custom/VS010-5.4-修复日志.md 的 r29.65by 索引节。
+
+   37896  CHECKSUMS.sha256
+   27497  VS010-6.18-R104-全仓文件清单.txt
+    2327  包内校验.sha256
+    1743  增量包清单.txt
+     620  包内文件清单.txt
+     424  固件包区分清单.txt
+     166  包大小与校验.txt
+    5747  vs010-custom/docs/r29.59-全仓核验报告.md
+     312  vs010-custom/docs/r29.64b-核验报告.md
+     285  vs010-custom/docs/r29.64c-历史问题闭环核验.md
+     310  vs010-custom/docs/r29.64c-核验报告.md
+     284  vs010-custom/docs/r29.64c-要求逐条核验.md
+     284  vs010-custom/docs/r29.64d-核验报告.md
+     272  vs010-custom/docs/r29.64e-核验报告.md
+     284  vs010-custom/docs/r29.64e-用户要求逐条核验.md
+    7686  vs010-custom/docs/r29.65bi-编译失败修复与mtd19核验对账单.md
+    7244  vs010-custom/docs/r29.65bj-信号档默认开启与编译失败修复对账单.md
+    8845  vs010-custom/docs/r29.65bk-实机判负订正与画中画修复对账单.md
+   10567  vs010-custom/docs/r29.65bl-无线搜索修复与一次性结论对账单.md
+    9758  vs010-custom/docs/r29.65bm-20250101好固件内核分析与法规域修复对账单.md
+    9049  vs010-custom/docs/r29.65bn-5.4.213取证与有线网口速率修复对账单.md
+    7787  vs010-custom/docs/r29.65bo-编译失败根治与简洁首屏对账单.md
+    7226  vs010-custom/docs/r29.65bp-深灰主题与详细信息分组对账单.md
+    6649  vs010-custom/docs/r29.65bq-删6.18编译项与WDS链路信息对账单.md
+    6868  vs010-custom/docs/r29.65br-借6.18仓版式重排状态页对账单.md
+    5218  vs010-custom/docs/r29.65bs-零详细信息对账单.md
+    6594  vs010-custom/docs/r29.65bt-WDS桥接链路整块面板对账单.md
+    6847  vs010-custom/docs/r29.65bu-开机无线收敛与逐口速率修复对账单.md
+    5987  vs010-custom/docs/r29.65bv-开机绿灯根因与修复对账单.md
+    6752  vs010-custom/docs/r29.65bw-合并修复对账单-开机绿灯与4口真实速率.md
+    5878  vs010-custom/docs/r29.65bx-上传核验与清单体检报告.md
+    5534  vs010-custom/docs/r29.65by-日志合并与护栏修复对账单.md
+
+# ── 不可删（硬引用，删了判红）──
+# vs010-custom/docs/核验汇总.md（5 处 read_text）
+# vs010-custom/docs/r29.64f-交互真跑记录.md（assert R64F_ALL_OK）
+# vs010-custom/docs/r29.64f-第一原则与用户要求核验.md、r29.64f-核验报告.md
+# vs010-custom/docs/archive/ 12 份 + archive/r29.65at-bx/ 11 份（护栏硬卡数量与 sha）
+# 根目录 16 份 md 白名单 / vs010-custom 顶层 7 份 / 契约 211 项 / FROZEN54 12 项
+
+# ── nwrt/ 最小保留集（实证：仅留 2 份 → RC=0 全绿）──
+# 必留 nwrt/README.home.md
+# 必留 nwrt/docs/VS010-6.18-修改大原则.md
+# 其余 330 份（约 94 MiB）技术可删；建议先整体压缩归档再删，别丢 6.18 取证。
+
+# ── 不建议动 ──
+# 77 组完全重复二进制（16 MB）：多数被 boards/MANIFEST.sha256、FROZEN54、K 组 M3 逐项 sha 锁定。
+# 本清单与主文档 r29.65bz-通读日志与配置优化清单.md 是本轮新产出，不在删除候选内。

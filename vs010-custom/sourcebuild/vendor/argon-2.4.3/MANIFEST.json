@@ -1,0 +1,216 @@
+{
+  "source": "jerrykuku/luci-theme-argon",
+  "ref": "v2.4.3",
+  "note": "r29.34：修正 r29.31 把 argon.svg / less/dark.less 按 CRLF 记账导致的 sha 漂移；内容逐字节未变，仅换行归一",
+  "files": {
+    ".github/ISSUE_TEMPLATE/bug_report.md": {
+      "size": 968,
+      "sha256": "3e1db3e2792af0064e79436f89a45299f3c0c19dcf003fc76e9c01fc6d7a70c8"
+    },
+    ".github/workflows/manual_release.yml": {
+      "size": 5318,
+      "sha256": "a00320f47e30e0464f865507dba5060716972ed6ec102d018381f9626fedf311"
+    },
+    ".gitignore": {
+      "size": 21,
+      "sha256": "de5890e98134f53291aedc8dcc70602aa4f88f1ce065830ef10ccf2785c6effc"
+    },
+    "LICENSE": {
+      "size": 11357,
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    "Makefile": {
+      "size": 354,
+      "sha256": "0e11776342c92c70801eeffc41dcc5c0f3b7fbec56d32037accffe7a741092ae"
+    },
+    "README.md": {
+      "size": 6753,
+      "sha256": "df782de094a3f7904b37697c0b2f053dbec3082298a86d99e44297580ae064e0"
+    },
+    "README_ZH.md": {
+      "size": 5770,
+      "sha256": "b6d25cf62bfe5c63e4a06d7793a45d41d6d2e8a85912474745837311cc53e7a4"
+    },
+    "RELEASE.md": {
+      "size": 4026,
+      "sha256": "2bb18513d1e1976cbfe12644e12bfc1616da5af8825010f52dde2482b769b287"
+    },
+    "RELEASE_ZH.md": {
+      "size": 3869,
+      "sha256": "f2f59e7923d265a57112e32940f7f630178529500aab6cd955718f3c0197e2c7"
+    },
+    "Screenshots/screenshot_pc.jpg": {
+      "size": 673706,
+      "sha256": "51075993982e444a633aa14ea5ccf81eb910c0e943666114384e2179da27a664"
+    },
+    "Screenshots/screenshot_phone.jpg": {
+      "size": 467306,
+      "sha256": "b26a03709270fd4e01aba0743c9bb5f3a4c92fa16ad9ac0c9484272f085954df"
+    },
+    "htdocs/luci-static/argon/background/README.md": {
+      "size": 50,
+      "sha256": "bda8c280f3c3f0493b69f4c826924d5048f1fce715d366aa026c023ff8a9042e"
+    },
+    "htdocs/luci-static/argon/css/cascade.css": {
+      "size": 95661,
+      "sha256": "cf1af3ea29e8e5436823fa392d812952a613cdfedc6638187610d477aee22861"
+    },
+    "htdocs/luci-static/argon/css/dark.css": {
+      "size": 22927,
+      "sha256": "4c170857ec49462b3b0406dc29aae934bb3c456ed91ca3944fdf75c068de6073"
+    },
+    "htdocs/luci-static/argon/favicon.ico": {
+      "size": 9662,
+      "sha256": "aa15510748b3f83e3cb7a6678d118ba4cedd30e8b7aa037e58565e4ce3355137"
+    },
+    "htdocs/luci-static/argon/fonts/GoogleSans-Regular.woff": {
+      "size": 82968,
+      "sha256": "a0ad0a9b11bc858548d9613286c10c412d07e7add3dad64986d2b9fb9f1658c2"
+    },
+    "htdocs/luci-static/argon/fonts/GoogleSans-Regular.woff2": {
+      "size": 56744,
+      "sha256": "171d999a81e304b204cd367059635077080acd53b59d73496c95ba13d265bd5b"
+    },
+    "htdocs/luci-static/argon/fonts/TypoGraphica.woff": {
+      "size": 17816,
+      "sha256": "2dd88f826404ca0e1b422b8d3a7fbefdf8da1ab90bc70157e47134efbb5f6131"
+    },
+    "htdocs/luci-static/argon/fonts/TypoGraphica.woff2": {
+      "size": 14616,
+      "sha256": "86cb0139cba88e6ca4852883ffeb530b221156c4d4ca14417a36a7c09443d24e"
+    },
+    "htdocs/luci-static/argon/fonts/argon.woff": {
+      "size": 8808,
+      "sha256": "1f2d0d2837b0c22b440c6537a67f98f697d12c3ff490e99d64be26b3324fe1a3"
+    },
+    "htdocs/luci-static/argon/fonts/argon.woff2": {
+      "size": 4804,
+      "sha256": "a2b317e0113b0e5eb3ffe4ec7559d784564f02e8624ba29bbc44d7afd74585a4"
+    },
+    "htdocs/luci-static/argon/icon/android-icon-192x192.png": {
+      "size": 8300,
+      "sha256": "328cc43d53214dfd84fe4c67d28a5bc07a55aadc0c4d62c4435f220c7d05f9e0"
+    },
+    "htdocs/luci-static/argon/icon/apple-icon-144x144.png": {
+      "size": 6568,
+      "sha256": "f09c59876638667748beb65e552e10cc3cad4e41a79672f7bcb82c35c4ab0944"
+    },
+    "htdocs/luci-static/argon/icon/apple-icon-60x60.png": {
+      "size": 3590,
+      "sha256": "5a55d443e09661e93967ae958b5412c66a3039e6becc56e23ec2d1d1bdb55763"
+    },
+    "htdocs/luci-static/argon/icon/apple-icon-72x72.png": {
+      "size": 4003,
+      "sha256": "188d33ab6dc44c49f39a074e4f898a4e646298152c693dcdc3d070f922ff3967"
+    },
+    "htdocs/luci-static/argon/icon/arrow.svg": {
+      "size": 225,
+      "sha256": "3ecf3ea991a673d490eadc3e33f035703ef45834a84d9081423c3181bbaa60ea"
+    },
+    "htdocs/luci-static/argon/icon/browserconfig.xml": {
+      "size": 281,
+      "sha256": "13bc647273455808acd0f6605124ab3a78bbae67b532f8b993dc0f8ce2a03d0d"
+    },
+    "htdocs/luci-static/argon/icon/favicon-16x16.png": {
+      "size": 2069,
+      "sha256": "7530ff1002d81b606484acb22cc63d718dc41225af4375768c99fa20c9a22cb9"
+    },
+    "htdocs/luci-static/argon/icon/favicon-32x32.png": {
+      "size": 2604,
+      "sha256": "1825239b54c8fc9c6986fbdc4cd689b8259d147be0a61d4e9b7421ad0a4fae02"
+    },
+    "htdocs/luci-static/argon/icon/favicon-96x96.png": {
+      "size": 4805,
+      "sha256": "13b06e8b9f6a95353d2d9345de47cce9f9a79ed2542013f514ac007df01fe234"
+    },
+    "htdocs/luci-static/argon/icon/manifest.json": {
+      "size": 724,
+      "sha256": "7dc7e81908c58275d551cd88ced3b4f7b3304c0493b5751d5a8cee3754831798"
+    },
+    "htdocs/luci-static/argon/icon/ms-icon-144x144.png": {
+      "size": 6568,
+      "sha256": "f09c59876638667748beb65e552e10cc3cad4e41a79672f7bcb82c35c4ab0944"
+    },
+    "htdocs/luci-static/argon/icon/spinner.svg": {
+      "size": 417,
+      "sha256": "e5739a5981aff7b79398d02b5ea4101ca81f081f20eec0bddf6c872df865127a"
+    },
+    "htdocs/luci-static/argon/img/argon.svg": {
+      "size": 2276,
+      "sha256": "e7d90e75fe4cc2a033a115f718cc81ed8e18175d04fd822c97e03c5623f2a614"
+    },
+    "htdocs/luci-static/argon/img/bg1.jpg": {
+      "size": 159265,
+      "sha256": "a0d936d8b026bda5578967905c8a1ddc4591d3072826484736acbf8d29f4f128"
+    },
+    "htdocs/luci-static/argon/img/blank.png": {
+      "size": 938,
+      "sha256": "530d6aeb77c6434e6986e79ed8211f78f69ba3e993a750d7f260d8fcf233ce71"
+    },
+    "htdocs/luci-static/argon/img/volume_high.svg": {
+      "size": 1394,
+      "sha256": "422c9cf97a3c1d921e0340319ab9f925ce406066a645924279891fe954711d35"
+    },
+    "htdocs/luci-static/argon/img/volume_off.svg": {
+      "size": 1079,
+      "sha256": "6c12e2584aa4b53d0b4a19d5089daab11977ac19500aefb7a8b387106a3166df"
+    },
+    "htdocs/luci-static/resources/menu-argon.js": {
+      "size": 13477,
+      "sha256": "2d137f12a38e21e3cc0ce743e575ed21d08f9bfff2e9715ad294100b6fec5d77"
+    },
+    "less/cascade.less": {
+      "size": 89691,
+      "sha256": "de74c616bca9c9dce74dc8eee0461fb26158b26db0d920dbf9b268a81d81106f"
+    },
+    "less/dark.less": {
+      "size": 26102,
+      "sha256": "b719ddcd6e8e399a60e2ce092e02ffa49f6ae1782a5245e13ef3e0aebfeb6ded"
+    },
+    "less/fonts.less": {
+      "size": 4559,
+      "sha256": "63075b0d323816f923c2d20c42826d8718e0a380c8f6a4f9851b6255d2a44a1a"
+    },
+    "less/pure-min.less": {
+      "size": 26043,
+      "sha256": "a6f9b7bdff2500cb7c5dd517867a03f4547238f3023fd6f328badde5d5b8e1e5"
+    },
+    "luasrc/view/themes/argon/footer.htm": {
+      "size": 1782,
+      "sha256": "6d80577eb25dd9a35efbfcbabdb0b76fa0cec4d75feb20edd0d7c4fac8a034ac"
+    },
+    "luasrc/view/themes/argon/footer_login.htm": {
+      "size": 1543,
+      "sha256": "e9cd1f069058b219a3ca017d94524b13ef4913376f8a9a975fe5704123e7542b"
+    },
+    "luasrc/view/themes/argon/header.htm": {
+      "size": 7319,
+      "sha256": "b9ecd84a239d208becedf73ecbd8862f62b8755bdbef8599871da8e1f6c33d0e"
+    },
+    "luasrc/view/themes/argon/header_login.htm": {
+      "size": 4825,
+      "sha256": "41fd4e074f9739c42a1835540474e9c98394e7ab054ab2cf598fa6bc7998ed15"
+    },
+    "luasrc/view/themes/argon/out_header_login.htm": {
+      "size": 372,
+      "sha256": "921c6c1fd3ae8d84095b9f6091793faeb2879c004b5d8493dc613704a77c6343"
+    },
+    "luasrc/view/themes/argon/sysauth.htm": {
+      "size": 5136,
+      "sha256": "1af71afad92bb1670348d16eef00e42413d9ef347a99c8700f68079b356872e5"
+    },
+    "root/etc/uci-defaults/30_luci-theme-argon": {
+      "size": 231,
+      "sha256": "6f4acab86d7d63e850869bc1c9523dda909472905265478813f6b1cc38c9e42b"
+    },
+    "root/usr/libexec/argon/online_wallpaper": {
+      "size": 3731,
+      "sha256": "b0ca2e54938a1782d1398bd200ff870783d24740c618a03355acb2b6aaada952"
+    },
+    "root/usr/share/rpcd/acl.d/luci-theme-argon.json": {
+      "size": 159,
+      "sha256": "58049c53a171b5051edfce066b27df59a47a073779ce59d9fb7bc4b6e7bbe205"
+    }
+  },
+  "canonicalization": "CRLF→LF（GitHub 提交会自动归一换行；verify.sh 对文本素材按归一后字节做双候选校验）"
+}

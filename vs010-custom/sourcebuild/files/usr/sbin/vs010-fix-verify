@@ -1,0 +1,77 @@
+#!/bin/sh
+# VS010-5.4 · R148 冷启动只读验收（跑完不改任何配置，AP / WDS 都适用）
+PASS=0; FAIL=0
+ok(){ echo "  ✅ $*"; PASS=$((PASS+1)); }
+no(){ echo "  🔴 $*"; FAIL=$((FAIL+1)); }
+echo "===== R148 综合验收 $(date '+%F %T %Z') ====="
+
+echo "--- ① 开机有线：全程不插拔 ---"
+for p in eth0 eth1; do
+  c=$(cat /sys/class/net/$p/carrier 2>/dev/null)
+  s=$(cat /sys/class/net/$p/operstate 2>/dev/null)
+  if [ "$c" = "1" ] || [ "$s" = "up" ]; then ok "$p carrier=$c operstate=$s"; else no "$p carrier=$c operstate=$s（仍需插拔）"; fi
+done
+swconfig dev switch0 show >/dev/null 2>&1 && ok "switch0 可访问（preinit 四次红字已消）" || no "switch0 不可访问（SSDK 未提前 modules-boot.d）"
+ip -4 addr show dev br-lan 2>/dev/null | grep -q '192.168.1.1/24' && no "br-lan 仍有 failsafe 残留 192.168.1.1/24" || ok "无 192.168.1.1/24 残留"
+ip -4 addr show dev br-lan 2>/dev/null | grep -q '172.10.10.241/22' && ok "管理地址 172.10.10.241/22 在" || no "管理地址缺失"
+dmesg 2>/dev/null | grep -qE 'Failed to connect to the switch|gpio26 request failed|Could not find phy-reset-gpio' \
+  && no "dmesg 仍有 SSDK/gpio26/phy-reset 异常" || ok "dmesg 无 SSDK/gpio26/phy-reset 异常"
+
+echo "--- ② 5G 频段 / 带宽 / 功率（配置问题已修）---"
+out=$(iw dev wlan1 info 2>/dev/null)
+echo "$out" | grep -q 'width: 80 MHz' && ok "HE80 / 80MHz（不再是 N/40MHz）" || no "带宽仍非 80MHz（radio1 被写成 11axg+HT40）"
+echo "$out" | grep -q 'channel 149' && ok "ch149 非 DFS" || no "信道非 149"
+echo "$out" | grep -q 'txpower 28.00' && ok "txpower 28.00 dBm" || no "txpower 未到 28（UCI + iw fixed + BDF CTL 三层）"
+[ "$(uci -q get wireless.radio1.hwmode)" = '11axa' ] && ok "radio1.hwmode=11axa" || no "radio1.hwmode 仍是 11axg"
+[ "$(uci -q get wireless.radio1.htmode)" = 'HE80' ] && ok "radio1.htmode=HE80" || no "radio1.htmode 仍非 HE80"
+ls -1 /sys/class/ieee80211 2>/dev/null | wc -l | grep -q 2 && ok "两个 phy 注册（010 无线已修好）" || no "phy 数异常"
+[ -f /lib/firmware/ath11k/QCN6122/hw1.0/board-2.bin ] && ok "5.4.164 专属 QCN6122 BDF 已补齐" \
+  || echo "  · QCN6122 BDF 未补（日志实证 5G 靠 caldata_1.bin 也能起，非致命）"
+
+echo "--- ③ 模式 / 收敛（不再死机）---"
+[ "$(cat /etc/vs010/mode 2>/dev/null)" = 'ap' ] || [ "$(cat /etc/vs010/mode 2>/dev/null)" = 'wds' ] \
+  && ok "mode=$(cat /etc/vs010/mode)" || echo "  · 无 /etc/vs010/mode（以固件身份为准）"
+[ ! -f /run/vs010/converge.lock ] && ok "收敛锁已释放" || no "converge.lock 残留（收敛死锁）"
+
+echo "--- ④ LED 三态（两个固件都要）---"
+[ "$(cat /sys/class/leds/mesh/brightness 2>/dev/null)" = '1' ] && ok "绿灯常亮" || no "绿灯未亮（开机红）"
+[ "$(cat /sys/class/leds/pwr/brightness 2>/dev/null)" = '0' ] && ok "红灯灭" || no "红灯未灭"
+pgrep -f vs010-led-tick >/dev/null && ok "黄灯规则在跑（只统计 wlan*）" || no "黄灯规则未运行"
+
+echo "--- ⑤ UBNT 界面 / 主题 / 高级登录 ---"
+[ -f /www/luci-static/ubnt/cascade.css ] && ok "UBNT cascade.css 在" || no "缺 UBNT 主题"
+[ -f /www/luci-static/bootstrap/cascade.css ] && ok "bootstrap 底资源在（防白屏）" || no "缺 bootstrap 底资源"
+uci -q get luci.main.mediaurlbase | grep -qx '/luci-static/vs010-ubnt' && ok "mediaurlbase 指向 UBNT" || no "主题未切到 UBNT"
+[ -f /www/cgi-bin/vs010-state ] && ok "只读状态端点在（light 轻量采样 / 4s 局部更新）" || no "缺状态端点"
+[ -f /usr/lib/lua/luci/controller/admin/vs010.lua ] && ok "admin/vs010 控制器在（高级登录 sysauth 保留）" || no "缺控制器"
+
+
+echo "--- ⑥ WDS 日志校准（R149 专属，AP 固件可跳过）---"
+P=''; [ -r /etc/vs010/profile ] && read -r P < /etc/vs010/profile 2>/dev/null
+if [ "$P" = wds ] || [ -z "$P" ]; then
+  [ "$(uci -q get wireless.radio1.htmode)" = 'HE80' ] && ok "radio1.htmode=HE80（不再是 HT160→20MHz no HT）" || no "htmode 仍非 HE80"
+  [ "$(uci -q get wireless.radio1.country)" = 'CN' ] && ok "radio1.country=CN（WDS iw reg get 实证）" || no "country 非 CN"
+  [ "$(uci -q get wireless.radio1.channel)" = '149' ] && ok "ch149 非 DFS" || no "信道非 149"
+  [ "$(uci -q get wireless.radio0.disabled)" = '1' ] && ok "2.4G 彻底关（radio0 disabled=1）" || no "radio0 未关"
+  [ "$(uci -q get wireless.default_radio1.wds)" = '1' ] && ok "WDS 主（wds=1 / 4-address）" || no "未置 WDS 主"
+  OUT=$(iw dev wlan1 info 2>/dev/null)
+  echo "$OUT" | grep -q 'ssid WDS-Z' && ok "运行态 ssid=WDS-Z（不再是 OpenWrt 默认）" || no "运行态 SSID 仍非 WDS-Z"
+  echo "$OUT" | grep -qE 'width: (80|160) MHz' && ok "运行态 80/160MHz（不再是 20 MHz no HT）" || no "运行态仍 20MHz/no HT"
+  [ -f /etc/vs010/firstboot-wifi.done ] && ok "首启一次下发已完成（有 done 标记）" || no "无首启下发标记（无线可能仍是出厂态）"
+  [ ! -f /etc/vs010/firstboot-wifi.failed ] && ok "首启下发未失败" || no "首启下发失败标记在，查 logread | grep vs010-wds-firstboot"
+  [ "$(uci -q get wireless.radio1.txpower)" = '28' ] && ok "UCI txpower=28（CN 域允许 33）" || no "txpower 未到 28"
+  /usr/sbin/vs010-led-apply status 2>/dev/null | grep -q '开机绿灯态' && ok "vs010-led-apply status 绿灯态" || no "LED 非开机绿灯态"
+else
+  echo "  · AP 固件，跳过 WDS 段"
+fi
+
+echo "--- ⑦ UBNT 界面补漏（图25 白按钮 / 图26 网口信息）---"
+grep -q 'R149 · UBNT 全量补漏' /www/luci-static/ubnt/cascade.css 2>/dev/null && ok "cascade.css 已并入 ubnt-dark 全量补漏（白色 tab/红 X 按钮）" || no "cascade.css 未并补漏 CSS"
+grep -q 'body:not(.nw-ui) .cbi-tabmenu' /www/luci-static/ubnt/cascade.css 2>/dev/null && ok "body:not(.nw-ui) 原生控件规则已加载" || no "缺原生控件补漏规则"
+grep -q '/cgi-bin/vs010-state' /www/luci-static/ubnt/nwrt-port-status.js 2>/dev/null && ok "网口面板端点已改 5.4 vs010-state" || no "网口面板仍指向 6.18 nwrt-state"
+grep -q 'nwrt-port-status.js' /usr/lib/lua/luci/view/admin_vs010/overview.htm 2>/dev/null && ok "自研概览已挂网口面板" || no "自研概览未挂"
+grep -q 'eth0' /usr/lib/lua/luci/view/admin_vs010/overview.htm 2>/dev/null && ok "概览端口白名单含 eth0/eth1（5.4 双 GMAC）" || no "概览仍按 6.18 lan1~lan4"
+
+echo "===== PASS=$PASS FAIL=$FAIL ====="
+[ "$FAIL" = 0 ] && echo "RESULT: PASS" || echo "RESULT: FAIL"
+exit "$FAIL"

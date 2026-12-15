@@ -1,0 +1,65 @@
+<%+header%>
+<h2 name="content">网口状态 · PORT STATUS</h2>
+<style>
+.vs010Back{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:999px;
+ background:linear-gradient(90deg,#2f7bff,#4b8dff);color:#fff;text-decoration:none;
+ font-size:13px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.22);margin:2px 8px 10px 0}
+.vs010Back:hover{filter:brightness(1.12)}
+.vs010Back.ghost{background:#17273c;color:#9dc0ff;box-shadow:none}
+  .vs010Nav{display:flex;flex-wrap:wrap;gap:7px;margin:2px 0 12px}
+  .vs010Nav a{display:inline-flex;align-items:center;gap:5px;padding:6px 13px;border-radius:999px;
+   background:#17273c;color:#9dc0ff;text-decoration:none;font-size:12px;font-weight:700;white-space:nowrap}
+  .vs010Nav a:hover{background:#2f7bff;color:#fff}
+  .vs010Nav a.ghost{background:rgba(61,220,151,.12);color:#3ddc97}
+  /* r29.65cu · 网口三口径：实际速率、低于 1G 标红、已连接恒绿 */
+  .vs010Low{color:#ff7b7b;font-weight:700}
+  .vs010Link{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;
+   color:#3ddc97;background:rgba(61,220,151,.14)}
+  .vs010Warn{display:block;margin:0 0 12px;padding:10px 12px;border-radius:9px;font-size:12px;
+   line-height:1.7;color:#ffc0c0;background:rgba(255,123,123,.12);border:1px solid #ff7b7b66}
+</style>
+<div class="vs010Nav">
+  <a href="/">🏠 设备状态界面（本机模式）</a>
+  <a href="/cgi-bin/luci/admin/status/vs010_ports">🔌 网口状态 · 低于 1G 标红</a>
+  <a href="/bridge/">⇄ 网桥状态</a>
+  <a href="/ap/">≋ AP 状态</a>
+  <a href="/cgi-bin/luci/admin/status/vs010_setup?bare=1">⚙ 常用设置</a>
+  <a href="/cgi-bin/luci/">↗ 高级后台（UBNT 界面）</a>
+  <a class="ghost" href="/cgi-bin/luci/admin/logout">🔑 已登录 · 退出</a>
+</div>
+<a class="vs010Back" href="/">← 返回设备状态界面</a>
+<div class="cbi-section">
+  <div class="vs010Warn">🔴 速率显示交换芯片逐口 PHY 实测值（未上报如实标注，不以 GMAC 固定链路冒充）；<b>低于 1G 一律标红并写出实际速率</b>；<b>「已连接」任何时候都是绿色</b>，与速率无关。AP 界面、WDS 界面、本高级后台三处同款提示。</div>
+  <p class="cbi-section-descr">
+    <%:历史 OEM 5.4.213 闭源栈（本线唯一内核为 5.4.164 开源 ath11k）的 netdev 不上报协商速率（显示 -1 / 10M 不代表真慢）。本页固定显示本机 4 个实际 RJ45 网口（含未连接），不列桥 / 无线虚拟口；速率只采信交换芯片逐口 PHY 协商值，未上报时如实标注，不写死假速率、不以 GMAC 固定链路冒充。%>
+  </p>
+  <% if #rows == 0 then %>
+  <p><em><%:当前未检测到已插网线的网口。%></em></p>
+  <% else %>
+  <table class="table" style="width:100%">
+    <tr class="tr table-titles">
+      <th class="th"><%:端口%></th>
+      <th class="th"><%:速率%></th>
+      <th class="th"><%:双工%></th>
+      <th class="th"><%:Link%></th>
+      <th class="th"><%:来源%></th>
+    </tr>
+    <% for _, r in ipairs(rows) do %>
+    <tr class="tr">
+      <td class="td"><%=r[1] or "-" %></td>
+      <td class="td"><% local sp=tonumber(r[2] or "0") or 0
+         if sp==0 then %><span class="vs010Low"><%:速率未上报%></span>
+         <% elseif sp<1000 then %><span class="vs010Low"><%=r[2] %> Mb/s · 低于 1G</span>
+         <% else %>1 Gb/s<% end %></td>
+      <td class="td"><%=r[3] or "-" %></td>
+      <td class="td"><% if (r[4] or "") == "up" then %><span class="vs010Link">已连接</span><% else %><%:未连接%><% end %></td>
+      <td class="td"><% if (r[5] or "") == "phy" then %><strong><%:PHY 实测%></strong><% elseif (r[5] or "") == "none" then %><%:未上报%><% else %><%:netdev%><% end %></td>
+    </tr>
+    <% end %>
+  </table>
+  <% end %>
+  <p class="cbi-section-descr">
+    同机命令：<code>portstat / portstat --json</code>；完整状态页：<a href="/bridge/">/bridge/</a> 与 <a href="/ap/">/ap/</a>；根路径 <a href="/">/</a> 会按当前模式自动跳。要测真实吞吐看 <code>ip -s link show br-lan</code>。
+  </p>
+</div>
+<%+footer%>

@@ -1,0 +1,3 @@
+https://github.com/gggbin2026/OPENWRT6.18NSS-RAX3000Q-VS010
+
+https://github.com/gggbin2026/OPNWRT5.4-WDS-AP-RAX3000Q-VS010

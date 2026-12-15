@@ -1,0 +1,29 @@
+{
+  "file": "vs010-custom/reference/art-backups/3000D-CI_ART.bin",
+  "sha256": "14e696519cc1fb4c8033544e5f061029b6258328dd273b6d96393fd707c34794",
+  "bytes": 1048576,
+  "art_partition": "0:ART / mtd13 / 0x100000 (1 MiB，VS010 串口日志侧证)",
+  "mac_slots": [
+    "0x0",
+    "0x6",
+    "0xc",
+    "0x12"
+  ],
+  "mac_sample_masked": "8c:02:cd:8a:68:xx",
+  "caldata_2g": {
+    "offset": "0x1000",
+    "size": "0x20000",
+    "head": "01000404",
+    "tail_12_15": "18040003"
+  },
+  "caldata_5g": {
+    "offset": "0x26800",
+    "size": "0x20000",
+    "head": "01000404",
+    "tail_12_15": "18040003"
+  },
+  "rax3000q_tail": "18040003",
+  "vs010_tail": "18045895",
+  "conclusion": "3000D 本机校准数据属 3000Q 系，不是 VS010 系；BDF ≠ ART，不能替代本机校准",
+  "into_firmware": false
+}

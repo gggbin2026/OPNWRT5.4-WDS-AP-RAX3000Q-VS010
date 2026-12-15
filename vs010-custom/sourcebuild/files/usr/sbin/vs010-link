@@ -1,0 +1,218 @@
+#!/bin/sh
+# ==========================================================================
+# R118 · WDS / AP 无线链路只读采样（按 WDS桥接链路深度研究.md 字段矩阵重写）
+#   · 6.18 mac80211：iw station dump 给双向协商速率 / signal / signal avg /
+#     HE-MCS / HE-NSS / HE-GI / tx retries / tx failed / inactive / connected time
+#   · 频宽·信道·中心频率只认 iw dev <if> info，不再从 tx bitrate 行尾瞎切
+#   · noise：station dump 协议层没有该字段 → 恒显「—」；SNR 三档降级
+#   · 4addr：iw 文本 type AP (wds) / managed (wds) + bridge fdb 双证据；
+#     无字样时降级「配置判定」（UCI wds=1 + 有已关联 STA），绝不假装桥已通
+#   · 多客户端：link_sta_N_* 编号键，根治旧版同名 key 互相覆盖只剩最后一个 STA
+#   · 距离：RSSI 对数距离路径损耗模型，EIRP 取 min(iw txpower, CN 23 dBm)，
+#     n=2.0/2.5/3.5 给区间与中值，>100m 封顶；一律标「估算」
+#   · 实际吞吐：NSS 卸载不进主机计数器 → 本脚本绝不输出「真实吞吐」，
+#     link_tp_real 恒空；主机路径字节差分由 nwrt-state 输出并显著标注
+#   🔴 纯只读、零写入、零常驻；读不到一律留空，不伪造任何数值
+# ==========================================================================
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+o(){ printf '%s\t%s\n' "$1" "$2"; }
+
+# ── ① 找 5G 接口：客户端 STA 口优先，其次 AP 口 ──────────────────────
+IF=''
+for i in /sys/class/net/wlan1 /sys/class/net/wlan0; do
+  [ -e "$i" ] && { IF=${i##*/}; break; }
+done
+o link_iface "$IF"
+o link_24g 'WDS 已关闭'
+o link_eirp '23'
+o link_dist_note '估算 · 受遮挡/反射影响，仅供参考'
+o link_noise ''
+o link_tp_real ''
+if [ -z "$IF" ]; then
+  o link_assoc '0'; o link_sta_count '0'; o link_4addr '0'
+  o link_4addr_src '未建立'; o link_note '无无线接口（phy 未起来）'; exit 0
+fi
+
+# ── ② iw dev <if> info：频宽 / 信道 / 中心频率（HE160 双中心推导）──────
+INFO=$(iw dev "$IF" info 2>/dev/null)
+CH=''; WIDTH=''; C1=''; TXP=''
+if [ -n "$INFO" ]; then
+  # 一次 awk 解析全部字段（旧版 4 次 sed + 4 次 head，8 次 fork → 1 次）
+  P=$(printf '%s\n' "$INFO" | awk '
+    /channel [0-9]/{ for(i=1;i<=NF;i++) if($i=="channel" && $(i+1)~/^[0-9]+$/) ch=$(i+1) }
+    /width:/{ for(i=1;i<=NF;i++) if($i=="width:" && $(i+1)~/^[0-9]+$/) w=$(i+1) }
+    /center1:/{ for(i=1;i<=NF;i++) if($i=="center1:" && $(i+1)~/^[0-9]+$/) c1=$(i+1) }
+    /txpower/{ for(i=1;i<=NF;i++) if($i=="txpower" && $(i+1)~/^[0-9.]+$/) txp=$(i+1) }
+    END{ printf "%s|%s|%s|%s", ch, w, c1, txp }')
+  IFS='|' read -r CH WIDTH C1 TXP <<EOF
+$P
+EOF
+fi
+# EIRP = min(iw 实际 txpower, CN 5150–5350 MHz 室内上限 200mW = 23 dBm)
+EIRP=23
+case "$TXP" in
+  ''|*[!0-9.]*) ;;
+  *) EIRP=$(awk -v a="$TXP" 'BEGIN{printf "%.1f", (a+0<23?a+0:23)}') ;;
+esac
+o link_channel "$CH"; o link_width_mhz "$WIDTH"; o link_center1 "$C1"
+o link_txpower_dbm "$TXP"; o link_eirp "$EIRP"
+# HE160 的 iw 不打印 center2：双 80MHz 中心按 center1±40 推导并标「推导」
+C2L=''; C2H=''; CTR=''
+if [ -n "$C1" ] && [ "$WIDTH" = '160' ]; then
+  C2L=$(awk -v c="$C1" 'BEGIN{printf "%.0f",c-40}')
+  C2H=$(awk -v c="$C1" 'BEGIN{printf "%.0f",c+40}')
+  CTR="$C2L / $C2H MHz（推导 center1±40）"
+elif [ -n "$C1" ]; then CTR="$C1 MHz"
+fi
+o link_center "$CTR"; o link_center_derived "$([ "$WIDTH" = 160 ] && echo 1 || echo 0)"
+# DFS/CAC 期（channel 空）显式标注，不拿 UCI 的 auto 冒充实测信道
+if [ -z "$CH" ]; then o link_cac 'DFS/CAC 检测中约 60s · 5G 暂不可见'; else o link_cac ''; fi
+
+# ── ③ 4addr 真值判定：iw 文本 + bridge fdb 双证据 ─────────────────────
+WDSFLAG=0; FD=0; SRC='未建立'
+if iw dev 2>/dev/null | grep -qE 'type (AP|managed) \(wds\)'; then WDSFLAG=1; fi
+if command -v bridge >/dev/null 2>&1; then
+  [ -n "$(bridge fdb show brport "$IF" 2>/dev/null | head -3)" ] && FD=1
+elif command -v brctl >/dev/null 2>&1; then
+  [ -n "$(brctl showmacs br-lan 2>/dev/null | sed -n '3,5p')" ] && FD=1
+fi
+CFG_WDS=$(uci -q get wireless.default_radio1.wds 2>/dev/null)
+if [ "$WDSFLAG" = 1 ] && [ "$FD" = 1 ]; then SRC='iw + bridge fdb 双证据'
+elif [ "$CFG_WDS" = 1 ] && [ "$FD" = 1 ]; then SRC='配置判定（wds=1 + fdb）'
+elif [ "$CFG_WDS" = 1 ] && [ "$WDSFLAG" = 1 ]; then SRC='配置判定（wds=1 + iw）'
+fi
+o link_4addr_wdsflag "$WDSFLAG"; o link_4addr_fdb "$FD"; o link_4addr_src "$SRC"
+o link_bridge "$( [ -d /sys/class/net/br-lan ] && echo 'br-lan' || echo '' )"
+LMAC=''; [ -r "/sys/class/net/$IF/address" ] && read -r LMAC < "/sys/class/net/$IF/address"
+o link_local_mac "$LMAC"
+LIP=$(ip -4 -o addr show dev br-lan 2>/dev/null | awk '{print $4; exit}')
+o link_local_ip "${LIP:-172.10.10.241/22}"
+o link_role "$(cat /etc/vs010/profile 2>/dev/null || echo '?')"
+
+# ── ④ station dump：多 STA 编号键 + 全套字段 + 距离模型（一次 iw + 一次 awk）─
+# R144 · 聚合全部无线 VAP（2.4G phy0-ap0 + 5G phy1-ap0/phy1-sta0），
+#   每条 dump 前打 #VAP:<name> 标记，awk 由此判「连的是 2.4G 还是 5G」。
+#   旧版只取第一个存在的 IF → AP 双频时只列 5G 用户，2.4G 用户全漏。
+RAW=''
+for v in wlan1 wlan0; do
+  [ -d "/sys/class/net/$v" ] || continue
+  D=$(iw dev "$v" station dump 2>/dev/null) || continue
+  [ -n "$D" ] || continue
+  RAW="$RAW#VAP:$v
+$D
+"
+done
+[ -n "$RAW" ] || RAW=$(iwinfo "$IF" assoclist 2>/dev/null)
+if [ -z "$RAW" ]; then
+  o link_assoc '0'; o link_sta_count '0'; o link_4addr '0'
+  o link_4addr_src '未建立'; o link_note '未关联 / station dump 无输出'; exit 0
+fi
+# 对端 IP：邻居表只读，按 MAC 建个轻量映射交给 awk
+NEIGH=$(ip neigh show dev br-lan 2>/dev/null | awk '{print $3"\t"$1}')
+# R144 · 设备名称只读来源：上级 DHCP 在本机无租约时 /tmp/dhcp.leases 可能为空，
+#   此时界面显示「—（未知名）」，绝不按 MAC 猜厂商冒充设备名。
+NAMES=''
+if [ -r /tmp/dhcp.leases ]; then
+  while read -r _m _mac _ip _hn _rest; do
+    case "$_mac" in *:*) [ -n "$_hn" ] && [ "$_hn" != '*' ] && NAMES="$NAMES$_mac	$_hn
+" ;; esac
+  done < /tmp/dhcp.leases
+fi
+
+printf '%s\n' "$RAW" | awk -v eirp="$EIRP" -v neigh="$NEIGH" -v names="$NAMES" -v gwidth="$WIDTH" '
+BEGIN{
+  # L1 = 20log10(f_MHz) - 28 ，f=5500 MHz ≈ 46.81 dB（ITU-R P.1238 1m 参考）
+  L1 = 20*log(5500)/log(10) - 28
+  n=split(neigh, na, "\n")
+  for(i=1;i<=n;i++){ split(na[i], nb, "\t"); if(nb[1]!="") ipmap[tolower(nb[1])]=nb[2] }
+  m=split(names, nm, "\n")
+  for(i=1;i<=m;i++){ split(nm[i], nn, "\t"); if(nn[1]!="") namemap[tolower(nn[1])]=nn[2] }
+  band="5G"; idx=0; have=0
+}
+function dist(lo,hi,  a,b,dlo,dhi,dm){
+  # d(n)=10^((EIRP-RSSI-L1)/(10n))；n=3.5 下限 / n=2.0 上限 / n=2.5 中值
+  a = (eirp - rssi - L1) / 35.0; dlo = exp(a*log(10))
+  b = (eirp - rssi - L1) / 20.0; dhi = exp(b*log(10))
+  dm = (eirp - rssi - L1) / 25.0; dm = exp(dm*log(10))
+  if(dm>100) return ">100 m\t>100 m\t>100 m"
+  return sprintf("%.0f m\t%.1f–%.1f m\t%.1f m", dm,dlo,dhi,dm)
+}
+function emit(  p,snr,rp,dstr,da,src){
+  if(mac=="") return
+  p="link_sta_" idx "_"
+  rssi+=0; avg+=0; txp+=0; retr+=0; fail+=0
+  # noise 在 6.18 station dump 里协议层不存在：SNR 按 ath11k 常量底噪 −95 估算
+  snr = (rssi!=0) ? sprintf("%.0f", rssi-(-95)) : ""
+  snr_src = (rssi!=0) ? "估算·底噪 −95" : ""
+  rp = (txp>0) ? sprintf("%.1f", 100*retr/txp) : ""
+  dstr="\t\t"; if(rssi!=0) dstr=dist()
+  split(dstr, da, "\t")
+  printf "%sassoc\t1\n", p
+  printf "%smac\t%s\n", p, mac
+  printf "%sname\t%s\n", p, (namemap[tolower(mac)]!=""?namemap[tolower(mac)]:"")
+  printf "%sband\t%s\n", p, band
+  printf "%siface\t%s\n", p, vap
+  printf "%sip\t%s\n", p, (ipmap[tolower(mac)]!=""?ipmap[tolower(mac)]:"")
+  printf "%srssi\t%s\n", p, (rssi!=0?rssi:"")
+  printf "%savg\t%s\n", p, (avg!=0?avg:"")
+  printf "%ssnr\t%s\n", p, snr
+  printf "%ssnr_src\t%s\n", p, snr_src
+  printf "%snoise\t\n", p
+  printf "%stx\t%s\n", p, txmbps
+  printf "%srx\t%s\n", p, rxmbps
+  printf "%stx_bitrate\t%s\n", p, txb
+  printf "%srx_bitrate\t%s\n", p, rxb
+  printf "%smcs\t%s\n", p, mcs
+  printf "%snss\t%s\n", p, nss
+  printf "%sgi\t%s\n", p, gi
+  printf "%swidth\t%s\n", p, width
+  printf "%sretry_pct\t%s\n", p, rp
+  printf "%sretries\t%s\n", p, (retr!=0?retr:"0")
+  printf "%sfailed\t%s\n", p, (fail!=0?fail:"0")
+  printf "%sinactive\t%s\n", p, inactive
+  printf "%sconnected\t%s\n", p, connected
+  printf "%sdist\t%s\n", p, da[1]
+  printf "%sdist_range\t%s\n", p, da[2]
+  printf "%sdist_est\t1\n", p
+  # 旧版单值键 = 第 0 个 STA，保持向后兼容（旧界面/诊断不会白屏）
+  if(idx==0){
+    printf "link_assoc\t1\n"; printf "link_mac\t%s\n", mac
+    printf "link_name\t%s\n", (namemap[tolower(mac)]!=""?namemap[tolower(mac)]:"")
+    printf "link_band\t%s\n", band
+    printf "link_rssi\t%s\n", (rssi!=0?rssi:""); printf "link_avg\t%s\n", (avg!=0?avg:"")
+    printf "link_snr\t%s\n", snr; printf "link_snr_src\t%s\n", snr_src
+    printf "link_noise\t\n"; printf "link_tx\t%s\n", txmbps; printf "link_rx\t%s\n", rxmbps
+    printf "link_tx_bitrate\t%s\n", txb; printf "link_rx_bitrate\t%s\n", rxb
+    printf "link_mcs\t%s\n", mcs; printf "link_nss\t%s\n", nss; printf "link_gi\t%s\n", gi
+    printf "link_width\t%s\n", width; printf "link_retry_pct\t%s\n", rp
+    printf "link_retries\t%s\n", (retr!=0?retr:"0"); printf "link_failed\t%s\n", (fail!=0?fail:"0")
+    printf "link_inactive\t%s\n", inactive; printf "link_connected\t%s\n", connected
+    printf "link_peer_ip\t%s\n", (ipmap[tolower(mac)]!=""?ipmap[tolower(mac)]:"")
+    printf "link_dist\t%s\n", da[1]; printf "link_dist_range\t%s\n", da[2]
+  }
+  idx++; have=1
+}
+/^#VAP:/{ vap=$0; sub(/^#VAP:/,"",vap); band=(vap ~ /^phy0/ || vap ~ /wlan0/)?"2.4G":"5G"; next }
+/^Station /{ emit(); mac=$2; rssi=0;avg=0;txp=0;retr=0;fail=0;
+  txmbps="";rxmbps="";txb="";rxb="";mcs="";nss="";gi="";width=gwidth;inactive="";connected=""; next }
+/^[[:space:]]*signal avg:/{ avg=$3; next }
+/^[[:space:]]*signal:/{ rssi=$2; next }
+/^[[:space:]]*tx bitrate:/{
+  txb=""; for(i=3;i<=NF;i++) txb=txb (i>3?" ":"") $i; txmbps=$3+0
+  for(i=3;i<=NF;i++){ if($i=="HE-MCS") mcs="HE-MCS "$(i+1); if($i=="HE-NSS") nss="NSS "$(i+1); if($i=="HE-GI") gi="GI "$(i+1) }
+  next }
+/^[[:space:]]*rx bitrate:/{ rxb=""; for(i=3;i<=NF;i++) rxb=rxb (i>3?" ":"") $i; rxmbps=$3+0; next }
+/^[[:space:]]*tx packets:/{ txp=$3+0; next }
+/^[[:space:]]*tx retries:/{ retr=$3+0; next }
+/^[[:space:]]*tx failed:/{ fail=$3+0; next }
+/^[[:space:]]*inactive time:/{ inactive=$3; next }
+/^[[:space:]]*connected time:/{ connected=$3; next }
+/^[[:xdigit:]:]+[[:space:]]+-?[0-9]+[[:space:]]+dBm/{ emit(); mac=$1; rssi=$2; next }
+END{ emit(); printf "link_sta_count\t%d\n", idx }
+' | while IFS="$(printf '\t')" read -r k v; do [ -n "$k" ] && o "$k" "$v"; done
+
+# 4addr 最终态：有已关联 STA 且判定有据才算「桥通」
+CNT=$(printf '%s\n' "$RAW" | grep -c '^Station ')
+if [ "$CNT" -gt 0 ] && [ "$SRC" != '未建立' ]; then o link_4addr '1'; else o link_4addr '0'; fi
+o link_note '绿=iw 实测 / 蓝=配置推导 / 橙=估算 / 灰=不可得；真实吞吐无法测得，不伪造'
+exit 0

@@ -1,0 +1,67 @@
+/* R98 legacy skin; R99 supersedes via ubnt-dark.css + S99 append. */
+/* R96-dark : UBNT dark skin + left vertical button menu */
+html,body{background:radial-gradient(1200px 600px at 50% -10%,#152744,#0a1220 70%) !important;
+  color:#e8eef7 !important;min-height:100% !important}
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif !important}
+*{box-sizing:border-box}
+h1,h2,h3,h4,h5,h6,label,legend,p,span,div,li,td,th,small,strong,b{color:#e8eef7 !important}
+a{color:#9dc0ff !important}a:hover{color:#fff !important}
+aside,nav,.sidebar,#menubar,.main-left,.main > .menu,.menu,
+.navbar,.navbar-collapse,ul.nav,ul.menu,.nav,.cbi-tabmenu,
+#header,.header,.brand,.navbar-brand,footer,.footer{
+  background:#0b1422 !important;color:#8fa3bd !important;border-color:#22334b !important}
+aside,nav,.sidebar,#menubar,.main-left,.main > .menu,.menu,ul.nav,ul.menu{
+  border-right:1px solid #22334b !important}
+aside a,nav a,.sidebar a,#menubar a,.main-left a,.main > .menu a,.menu a,
+.navbar a,ul.nav a,ul.menu a,.nav a,.cbi-tabmenu a,.navbar-brand{
+  display:block !important;width:auto !important;margin:4px 8px !important;
+  padding:10px 14px !important;border:1px solid #22334b !important;
+  border-radius:10px !important;background:#132033 !important;color:#cfe0f5 !important;
+  text-decoration:none !important;line-height:1.4 !important}
+aside a:hover,nav a:hover,#menubar a:hover,.main-left a:hover,.menu a:hover,
+ul.nav a:hover,.cbi-tabmenu a:hover{background:#1c3559 !important;color:#fff !important;
+  border-color:#2f7bff !important}
+aside a.active,nav a.active,.menu a.active,ul.nav a.active,
+li.active > a,.cbi-tabmenu a.active{background:#2f7bff !important;color:#fff !important;
+  border-color:#4b8dff !important;font-weight:600 !important}
+main,.main,.main-right,#maincontent,.container,.content,.cbi-map,
+.cbi-section,.cbi-section-node,.cbi-value,.panel,.card,.well,fieldset,
+.cbi-map-descr,.alert-message,.cbi-page-actions,table,.table,tr,td,th,
+thead,tbody,.cbi-section-table td,.cbi-section-table th,pre,code{
+  background:transparent !important;color:#e8eef7 !important;border-color:#22334b !important}
+.cbi-map,.cbi-section,.panel,.card,.alert-message,fieldset{
+  background:#132033 !important;border:1px solid #22334b !important;
+  border-radius:12px !important;box-shadow:0 10px 28px #0005 !important}
+thead th,.tr.table-titles th,.cbi-section-table th{background:#17273c !important;color:#cfe0f5 !important}
+tr:nth-child(even) td,.table tr:nth-child(even) td{background:rgba(255,255,255,.02) !important}
+pre,code,.cbi-value-field code{background:#0a1220 !important;color:#9ff0c9 !important;
+  border:1px solid #22334b !important;border-radius:8px !important}
+form,.cbi-map form,.login-form{background:transparent !important;color:#e8eef7 !important}
+input,select,textarea,input[type="text"],input[type="password"],
+input.cbi-input-text,select.cbi-input-select{
+  background:#0b1422 !important;color:#e8eef7 !important;
+  border:1px solid #2c4262 !important;border-radius:8px !important;padding:8px 10px !important}
+input:focus,select:focus,textarea:focus{border-color:#2f7bff !important;
+  box-shadow:0 0 0 2px #2f7bff33 !important}
+button,.btn,.cbi-button,.cbi-button-apply,input[type="submit"]{
+  background:#2f7bff !important;color:#fff !important;border:1px solid #4b8dff !important;
+  border-radius:8px !important;padding:9px 18px !important;font-weight:600 !important}
+button:hover,.btn:hover,.cbi-button:hover,input[type="submit"]:hover{background:#4b8dff !important}
+.cbi-button-negative,.cbi-button-reset{background:#3a1d26 !important;color:#ffb3b3 !important;
+  border-color:#7a3540 !important}
+.cbi-value-title,.cbi-value-description,label{color:#cfe0f5 !important}
+.alert-message.warning,.alert-warning{background:#3a2a12 !important;
+  border-color:#ffc46b !important;color:#ffc46b !important}
+.alert-message.danger,.cbi-section-error,.alert-danger{background:#3a1d26 !important;
+  border-color:#ff7b7b !important;color:#ffb3b3 !important}
+.alert-success,.success{background:#123a2c !important;border-color:#3ddc97 !important;
+  color:#3ddc97 !important}
+body form[method="post"],body .cbi-map,body div[class*="login"],
+body div[id*="login"],body .login{
+  background:#132033 !important;color:#e8eef7 !important;
+  border:1px solid #22334b !important;border-radius:14px !important;
+  max-width:460px !important;margin:6vh auto !important;padding:22px !important;
+  box-shadow:0 16px 44px #0007 !important}
+::-webkit-scrollbar-track{background:#0b1422}
+::-webkit-scrollbar-thumb{background:#22334b;border-radius:999px}
+/* R96-dark end */

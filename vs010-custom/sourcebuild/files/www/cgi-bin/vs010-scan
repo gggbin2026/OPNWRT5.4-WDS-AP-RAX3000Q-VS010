@@ -1,0 +1,14 @@
+#!/bin/sh
+# ==========================================================================
+# R125 · WDS 页「搜索周边主端」原生只读 CGI（/cgi-bin/vs010-scan）
+#   R115 把前端从 admin 树改成 uhttpd 原生 CGI，但只搬了页面 URL、没补这个入口，
+#   导致按钮 fetch /cgi-bin/vs010-scan 必然 404 / 非 JSON —— 功能实际不可用。
+#   真身一直是 /usr/sbin/vs010-scan（files.manifest 已登记），本文件只做 HTTP 头
+#   + 转发：零参数、零写入、零常驻，与 nwrt-state 同款免登录只读端点。
+# ==========================================================================
+printf 'Content-Type: application/json; charset=utf-8\r\n'
+printf 'Cache-Control: no-store\r\n'
+printf 'X-Content-Type-Options: nosniff\r\n\r\n'
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+[ -x /usr/sbin/vs010-scan ] && exec /usr/sbin/vs010-scan
+printf '{"ok":0,"iface":"","msg":"扫描组件缺失（/usr/sbin/vs010-scan 不在固件里）","aps":[]}\n'

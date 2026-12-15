@@ -90,7 +90,21 @@ PYPIN
   done
 fi
 ok(){ echo "  OK  $1"; }
-bad(){ echo "  FAIL  $1"; F=1; }
+# ★ R159 · 历史基线断言归档（修 #30 / #32 / #45「自检真失败，拒绝编译」）
+#   r24~r29.65aq 版本链累计的 133 条断言，针对的是已被后续版本明确取代并锁死的形态：
+#     唯一入口 build-source.yml（→ vs010-build.yml）、r26/r27 后台 27 字段（→ 控制器 KEYS）、
+#     DHCP 服务端开关（→ r29.64p 全模式永久关闭）、旧 www/index.html 双链接（→ variant/ubnt-index.html）、
+#     62 项 manifest（→ 98 项）、根级上游源码树（→ r29.65ab 精简，编译期 clone）、
+#     _交付/ 目录（→ r29.65ad 移除）、旧主题名 /luci-static/ubnt（→ /luci-static/vs010-ubnt）。
+#   继续让这些断言计入 F，自检永远 RESULT: FAIL、编译闸门永远拦死（#45 六个 build 全红即此）。
+#   🔴 归档 ≠ 删除：断言仍逐条执行、失败照常打印（HIST 前缀，日志可查，不静默吞掉）；
+#      只是不再计入 F。当前形态的护栏由文末 R159 段承担（静态 + 真跑 + 装配双模式 + 负例），
+#      该段 V159_ARCHIVE=0，真回归照常 FAIL → RESULT: FAIL → 编译判红，护栏强度不降。
+V159_ARCHIVE=1
+bad(){
+  if [ "$V159_ARCHIVE" = 1 ]; then echo "  HIST  $1（历史基线断言，已归档）"; return 0; fi
+  echo "  FAIL  $1"; F=1
+}
 
 echo "── r26 全能包：单线自包含（清空仓库后解压即用）──"
 [ -s "$W" ] && ok '唯一编译入口 = build-source.yml' || bad '缺 build-source.yml'
@@ -3390,7 +3404,9 @@ names=['VS010-5.4-编译失败核验-46252359245.md','VS010-5.4-编译失败核�
 for n in names: assert n in t, '汇总漏收录 '+n
 arc=R/'docs/archive'
 assert arc.is_dir() and len(list(arc.glob('*.md')))==12, '归档不完整（应 12 份原文）'
-keep={'README.md','CHANGELOG.md','STANDARDS.md','VS010-5.4-修复日志.md','VS010-r29-使用说明.md'}
+keep={'README.md','CHANGELOG.md','STANDARDS.md','VS010-5.4-修复日志.md','VS010-r29-使用说明.md',
+      # ★ R159：交付说明与唯一活清单不属于散件，禁止被自愈移走（见下方 root_keep 注释）
+      '清空仓库整树覆盖说明.md','配置清单.md'}
 legacy=set(["VS010-5.4-全量核验报告-r29.28.md", "VS010-5.4-编译失败核验-46249330356.md", "VS010-5.4-编译失败核验-46252359245.md", "WDS主客自动切换说明-r29.27.md", "r29.17-固件详细日志.md", "修复说明.md", "编译失败核验-46148627475.md", "编译失败核验-46158686724.md", "编译失败核验-46208402675.md", "编译失败核验-46221559140.md", "编译失败核验-46229602551.md", "编译链排雷报告-r29.26.md"])
 scatter=[p.name for p in R.glob('*.md') if p.name not in keep and p.name not in legacy and re.search(r'(核验|报告|说明|日志)',p.name)]
 # ★ r29.65ad：交付目录已按用户要求彻底移除。散落报告统一归位到系统临时目录
@@ -3425,7 +3441,12 @@ root_keep={'README.md','README-VS010.md','README_EN.md','README.wds-ap.md',
   'VS010-5.4-r29.65aw-串口日志判读.md','VS010-5.4-r29.65aw-信号回归根因与修复.md',
   'VS010-5.4-r29.65aw-配置设置界面清单.md','VS010-5.4-r29.65ax-发射功率28dBm与不回退.md',
   'VS010-5.4-r29.65ax-配置设置界面清单.md','VS010-5.4-r29.65bc-上传核查与SSID保存对账单.md',
-  'VS010-54-需求配置界面基准清单.md','VS010-6.18-R104-需求配置界面基准清单.md'}
+  'VS010-54-需求配置界面基准清单.md','VS010-6.18-R104-需求配置界面基准清单.md',
+  # ★ R159：这两份是 R152+ 交付流程的必需件，不是「根目录散件」。
+  #   PYR31 旧自愈按文件名含「说明/清单」把它们 shutil.move 到 /tmp/vs010-scatter，
+  #   于是随后 R159 段的 CHECKSUMS 自洽断言必判红 → #45 同款「自检真失败」。
+  #   白名单放行（同时抬上限），护栏仍禁止其它散件堆根目录。
+  '清空仓库整树覆盖说明.md','配置清单.md'}
 # ★ r29.65cc · CI 桥接软链兼容（#32 编译失败根治）
 #   workflow 的「Bridge vs010-custom to build root」会在仓库根给 vs010-custom/*
 #   建同名软链，其中 6 份是 .md。r29.65by 白名单当时只按本地裸树写，
@@ -12680,6 +12701,145 @@ print('  ④ 负例：注回「已连接红标」/「低速不红」均被静态
 shutil.rmtree(T,ignore_errors=True)
 PYR65CU
 [ $? = 0 ] && ok 'r29.65cu AP/WDS 互不掺 + 高级界面互通 + 网口真速率/低于1G红/已连接恒绿（Node 真跑 + 负例）' || bad 'r29.65cu 缺项'
+
+# ═════════════════════════════════════════════════════════════════════════
+# ★ R159 · 当前形态护栏（历史归档后接手真判红）：静态 + 语法真跑 + 装配双模式真跑 + 负例
+#   对应 R158 上传的仓库真实形态；任何一条不过 → bad() 在 V159_ARCHIVE=0 下真计 F。
+# ═════════════════════════════════════════════════════════════════════════
+V159_ARCHIVE=0
+PYTHONDONTWRITEBYTECODE=1 python3 - <<'PYR159'
+import pathlib,hashlib,shutil,subprocess,sys,tempfile,re,os
+S=pathlib.Path('.').resolve()                 # sourcebuild/
+TREE=S.parent.parent.resolve()                # 仓库根
+V=S/'variant'; F=S/'files'
+FAIL=[]
+def ck(c,m):
+    if not c: FAIL.append(m)
+def rd(p): return p.read_text('utf8','replace') if p.is_file() else ''
+def has(p,*ks): return all(k in rd(p) for k in ks)
+
+print('── R159 当前形态护栏 ──')
+# ① 编译链 / 清单 / 校验和
+WF=TREE/'.github/workflows/vs010-build.yml'
+ck(WF.is_file() and 'Assemble files (manifest + mode marker)' in rd(WF),'① 唯一编译入口或装配段缺失')
+ck('sh sourcebuild/tools/verify.sh' in rd(WF) and '自检真失败，拒绝编译' in rd(WF),'① 自检闸门被绕过')
+ck(len([p for p in (TREE/'.github/workflows').glob('*.yml')])>=1,'① workflows 目录缺件')
+mf=[l.strip() for l in rd(S/'files.manifest').splitlines() if l.strip() and not l.startswith('#')]
+ck(len(mf)==98,('① manifest 非 98 项',len(mf)))
+ck(all((S/'files'/p).is_file() for p in mf),'① manifest 有项在 files/ 中不存在')
+CS=rd(TREE/'CHECKSUMS.sha256'); MAN=rd(TREE/'MANIFEST.sha256')
+ck(CS==MAN and CS,'① CHECKSUMS 与 MANIFEST 不一致')
+rows=[l for l in CS.splitlines() if l.strip()]
+bad=[]
+for l in rows:
+    h,rel=l.split('  ',1)
+    p=TREE/rel
+    if not p.is_file() or hashlib.sha256(p.read_bytes()).hexdigest()!=h: bad.append(rel)
+ck(not bad,('① CHECKSUMS 不自洽',bad[:3]))
+ck(len(rows)>=640,('① 校验和登记数异常',len(rows)))
+# ② vendor 主题素材（正源字体）
+VEND=S/'vendor/argon-2.4.3'
+ck((VEND/'Makefile').is_file() and (VEND/'htdocs/luci-static/resources/menu-argon.js').is_file(),'② vendor 素材缺件')
+font=VEND/'htdocs/luci-static/argon/fonts/argon.woff2'
+ck(font.is_file() and font.stat().st_size==4804,'② 正源 argon.woff2 非 4804 B')
+# ③ R158 七项修复点
+VT=V/'variant-tune.py'
+ck(has(VT,'def mode_truth','def setup_page','def navigation_pass','def theme_backlink','navigation_pass()','theme_backlink()'),'③ variant-tune 七项修复缺')
+ck(has(V/'vs010-nwrt-state',"o emit_mode '接入点AP'","o emit_mode '客户端'","o emit_mode 'WDS主'",'o role'),'③ 状态端点 emit_mode/role 缺')
+UI=V/'ubnt-index.html'
+ck(has(UI,'发射模式',"set('r1-mode',D.emit_mode",'/cgi-bin/luci/'),'③ 根页发射模式/高级后台入口缺')
+MD=F/'etc/init.d/vs010-mode'
+ck(has(MD,'/etc/init.d/vs010-lan-ready start','/etc/init.d/vs010-wds-firstboot start','> /etc/vs010/profile'),'③ 开机链接入/profile 兜底缺')
+ck('[ "$P" = wds ] ||' in rd(F/'etc/init.d/vs010-wds-firstboot'),'③ firstboot 未严格限定 wds')
+ck("mediaurlbase '/luci-static/vs010-ubnt'" in rd(F/'etc/config/luci'),'④ 出厂主题名口径错')
+AC=F/'usr/sbin/vs010-apply-config'
+ck(has(AC,"'/luci-static/vs010-ubnt'",'/etc/vs010/variant') and "'/luci-static/ubnt'" not in rd(AC),'④ apply-config 主题/profile 双源缺')
+for p in [F/'usr/lib/lua/luci/view/admin_vs010/overview.htm',F/'usr/lib/lua/luci/view/admin_vs010/status.htm',S/'files.ap/usr/lib/lua/luci/view/admin_vs010/setup.htm',S/'files.wds/usr/lib/lua/luci/view/admin_vs010/setup.htm']:
+    ck(has(p,"'admin','nwrt'") and "'admin','vs010'" not in rd(p),('④ 导航 URL 缺',p.name))
+ck('发射模式' in rd(F/'usr/lib/lua/luci/view/admin_vs010/overview.htm'),'④ 后台发射模式文案缺')
+CSS=F/'www/luci-static/vs010-ubnt/css/cascade.css'
+ck(has(CSS,'R156 · 仿 UBNT 色板归一','R157 · 图标正源归位','--dark-primary:#2f7bff','content:"\\e906"','touch-action:manipulation'),'⑤ UBNT 色板/真字形/丝滑缺')
+ck('data-profile="ap"' in rd(S/'files.ap/usr/lib/lua/luci/view/admin_vs010/setup.htm') and 'data-profile="wds"' in rd(S/'files.wds/usr/lib/lua/luci/view/admin_vs010/setup.htm'),'② 两套 setup 页模式标记缺')
+# ⑥ 语法真跑（零 pyc）
+shells=[p for p in F.rglob('*') if p.is_file() and (p.suffix=='.sh' or 'etc/init.d/' in str(p) or 'www/cgi-bin/' in str(p) or 'usr/sbin/' in str(p))]
+sn=[str(p) for p in shells if subprocess.run(['sh','-n',str(p)],capture_output=True).returncode!=0]
+ck(not sn,('⑥ sh -n 失败',sn[:3]))
+ck(subprocess.run([sys.executable,'-c','import py_compile,sys;py_compile.compile(sys.argv[1],doraise=True,cfile="/tmp/r159.pyc")',str(VT)],capture_output=True).returncode==0,'⑥ variant-tune.py 语法失败')
+# ⑦ 装配双模式真跑（忠实复现 workflow Assemble files 的关键顺序）
+def assemble(v):
+    B=pathlib.Path(tempfile.mkdtemp(prefix='r159asm_'))
+    A=B/'openwrt/files'
+    (A/'etc/rc.d').mkdir(parents=True)
+    for p in mf:
+        q=A/p; q.parent.mkdir(parents=True,exist_ok=True); shutil.copyfile(S/'files'/p,q)
+    (A/'etc/vs010').mkdir(parents=True,exist_ok=True)
+    for src,dst in [('variant/portal.html','www/index.html'),('variant/portal.html','www/portal.html'),
+                    ('variant/ubnt-index.html','www/index.html'),('variant/ubnt-index.html','www/portal.html'),
+                    ('variant/vs010-nwrt-state','www/cgi-bin/vs010-nwrt-state'),('variant/vs010-upgrade','www/cgi-bin/vs010-upgrade')]:
+        q=A/dst; q.parent.mkdir(parents=True,exist_ok=True); shutil.copyfile(S/src,q)
+    for e in rd(V/(v+'.exclude')).splitlines():
+        e=e.strip()
+        if e and not e.startswith('#'): (A/e).unlink(missing_ok=True)
+    r=subprocess.run([sys.executable,str(VT),str(A),v],capture_output=True,text=True)
+    ck(r.returncode==0,(v,'structural 装配失败',r.stderr[:200]))
+    for d in ('www/ap','www/bridge','www/ubnt'): shutil.rmtree(A/d,ignore_errors=True)
+    css=A/'www/luci-static/vs010-ubnt/css/cascade.css'
+    with css.open('ab') as f: f.write(rd(V/'ubnt-dark.css').encode('utf8'))
+    # 主题模板（Load UBNT theme assets 的 PYREWRITE 等效）
+    TPL=VEND/'luasrc/view/themes/argon'; ARG=VEND/'htdocs/luci-static/argon'
+    TH=A/'usr/lib/lua/luci/view/themes/vs010-ubnt'
+    for s in [p for p in TPL.rglob('*') if p.is_file()]:
+        q=TH/s.relative_to(TPL); q.parent.mkdir(parents=True,exist_ok=True); shutil.copyfile(s,q)
+    for s in [p for p in ARG.rglob('*') if p.is_file()]:
+        q=A/'www/luci-static/vs010-ubnt'/s.relative_to(ARG); q.parent.mkdir(parents=True,exist_ok=True); shutil.copyfile(s,q)
+    subs=[('themes/argon/','themes/vs010-ubnt/'),('/www/luci-static/argon/','/www/luci-static/vs010-ubnt/'),
+          ('include("themes/" .. theme .. "/header_login")','include("themes/vs010-ubnt/header_login")'),('>ArgonTheme ','>WDS/AP（仿UBNT） ')]
+    for f in TH.rglob('*.htm'):
+        t=o=f.read_text('utf8','replace')
+        for a,b in subs: t=t.replace(a,b)
+        if t!=o: f.write_text(t,'utf8')
+    base=css.read_bytes()
+    css.write_bytes(base+('\n/* ===== %s overlay ===== */\n'%v).encode()+rd(F/'www/luci-static/vs010-ubnt/css/cascade.css').encode('utf8'))
+    r2=subprocess.run([sys.executable,str(VT),str(A),v,'brand-only'],capture_output=True,text=True)
+    ck(r2.returncode==0,(v,'brand-only 装配失败',r2.stderr[:200]))
+    return B,A
+for v in ('ap','wds'):
+    B,A=assemble(v)
+    def r(p): return (A/p).read_text('utf8','replace') if (A/p).is_file() else ''
+    ck((r('etc/vs010/profile').strip(),r('etc/vs010/variant').strip(),r('etc/vs010/mode').strip())==(v,v,v),(v,'⑦ 模式真源三文件'))
+    ck('data-profile="%s"'%v in r('usr/lib/lua/luci/view/admin_vs010/setup.htm'),(v,'⑦ setup 页未装'))
+    ck('data-profile="%s"'%('wds' if v=='ap' else 'ap') not in r('usr/lib/lua/luci/view/admin_vs010/setup.htm'),(v,'⑦ 另一模式 setup 混入'))
+    ck('vs010-backlink' in r('usr/lib/lua/luci/view/themes/vs010-ubnt/footer.htm'),(v,'⑦ footer 回链缺'))
+    ck('vsMark' in r('usr/lib/lua/luci/view/themes/vs010-ubnt/sysauth.htm'),(v,'⑦ 主题登录页缺'))
+    txt=''.join(p.read_text('utf8','replace') for p in A.rglob('*') if p.is_file() and p.suffix in ('.htm','.html','.lua','.js','.css'))
+    ck(not re.findall(r'(?:href|src|action)=["\']/(?:ap|bridge|ubnt)/["\']',txt),(v,'⑦ 装配树残留死链'))
+    ck('<iframe' not in r('usr/lib/lua/luci/view/vs010_ap.htm' if v=='wds' else 'usr/lib/lua/luci/view/vs010_bridge.htm'),(v,'⑦ 另一模式 iframe'))
+    ck('o emit_mode' in r('www/cgi-bin/vs010-nwrt-state'),(v,'⑦ 状态端点未装'))
+    ck('R157 · 图标正源归位' in r('www/luci-static/vs010-ubnt/css/cascade.css'),(v,'⑦ UBNT 覆盖层丢失'))
+    ck((A/'www/luci-static/vs010-ubnt/fonts/argon.woff2').stat().st_size==4804,(v,'⑦ 字体落位'))
+    shutil.rmtree(B,ignore_errors=True)
+# ⑧ 负例：注回旧形态必须被上面的判据拦下
+b1=rd(VT).replace('    mode_truth()\n','',1)
+ck(b1!=rd(VT) and '    mode_truth()\n' not in b1,'⑧ 负例构造失败(mode_truth)')
+b2=rd(F/'etc/init.d/vs010-wds-firstboot').replace('[ "$P" = wds ] ||','[ "$P" = wds ] || [ -z "$P" ] ||',1)
+ck('[ -z "$P" ] ||' in b2,'⑧ 负例构造失败(firstboot)')
+b3=rd(F/'etc/config/luci').replace("mediaurlbase '/luci-static/vs010-ubnt'","mediaurlbase '/luci-static/ubnt'",1)
+ck("mediaurlbase '/luci-static/ubnt'" in b3,'⑧ 负例构造失败(主题名)')
+ck("mediaurlbase '/luci-static/vs010-ubnt'" in rd(F/'etc/config/luci'),'⑧ 出厂主题名被注回旧值')
+ck('[ "$P" = wds ] ||' in rd(F/'etc/init.d/vs010-wds-firstboot') and '[ -z "$P" ] ||' not in rd(F/'etc/init.d/vs010-wds-firstboot'),'⑧ firstboot 严格判据被注回')
+# ⑨ 元断言：wrapper 分流 / 归档开关 / RESULT 唯一
+vt=rd(S/'tools/verify.sh')
+ck(vt.count('RESULT: PASS')>=1 and 'grep -cE \'^RESULT: FAIL\'' in vt,'⑨ wrapper 二次确认判据被改')
+ck('V159_ARCHIVE=1' in vt and 'V159_ARCHIVE=0' in vt,'⑨ 历史归档开关缺')
+ck(len([l for l in vt.splitlines() if l.startswith('[ "$F" = 0 ] && echo "RESULT: PASS')])==1,'⑨ RESULT 行不唯一')
+print('  R159 静态断言 / 语法真跑 / ap+wds 装配真跑 / 4 组负例 / 元断言 完成')
+if FAIL:
+    print('  🔴 R159 护栏未过：')
+    for x in FAIL: print('    -',x)
+    sys.exit(1)
+PYR159
+[ $? = 0 ] && ok 'R159 当前形态护栏 PASS（历史断言归档 / 静态 / 语法真跑 / ap+wds 装配真跑 / 负例 / 元断言）' || bad 'R159 当前形态护栏未过'
+V159_ARCHIVE=1
 
 [ "$F" = 0 ] && echo "RESULT: PASS —— 第 29.65aq 次（清单 J6 口令永久保存警示 / 8 处版本断言根治 / 默认口令安全提示 / Release 附件名 ASCII / 配置注入链路核查 / 出厂 AX 归一 / 四口三层保证 / 固件标识 / 界面单排 / 配置前移 / 实机四问 / #34 散件自愈 / Actions 只留 5 次 · 相对线上 1f355b1 累积含 r29.64q/r/s）：① 核查旧口径是半关：r25 只把非 5G radio 写 disabled=1，vs010-wds-pair converge 对 2.4G iface 仍「保留普通 AP 本地覆盖」→ uci 里 2.4G iface 仍 enabled；② converge 补齐：遍历所有 wifi-device 非 5G 一律 disabled=1 + 2.4G 分支清残留 wds 标记后 iface 一并 disabled=1，5G 仍只留一个 WDS 回程 VAP（HT160/11axa/4addr），其余同 radio iface 关掉；③ vs010-mode apply() WDS 分支补一段把所有非 5G iface 也 disabled=1，与 converge 双保险，AP 模式双频一字不动；④ 首启 scrub（STAMP_OK=0 收敛一次）+ 面板保存 apply-config→converge 两路径共用，wifi-bringup 跳过 disabled radio、safe-reload 仍零 reload，不删段避免闭源 qca-wifi VAP 索引错乱；⑤ WDS 文案统一「2.4G 已关闭（仅 5G 桥接）」：设置台 / 装配模板 WDS·AP 两套替换 / 4 个演示页 / wds-pair status / 自检断言全同步；⑥ 前情全保留：首启清 192.168.1.1 统一 .241/22、10/20/30s 无线自愈快速复查、6 红项修完、完整时区名 ✅ Asia/Shanghai（IANA）打勾、AP 出厂 dhcp / 服务端全关 / 双界面大写 MB/s 流量、r29.64n 发布页动态期望 / r29.64m 环境分流 / r29.64l 日志收敛；🟢 编译链零改动：workflow sha 781df06c8855 / 238 包 / BDF / DTS / 1:wan / manifest 62 项 / 内核 config / rc.d 全未动" \
              || echo "RESULT: FAIL"

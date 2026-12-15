@@ -1,6 +1,7 @@
 705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da  .gitattributes
 d9cdadce7de878461f950976ae990f8d7bd2b7762ae76727c41c79d4bfaac5aa  .github/workflows/vs010-build.yml
 071d61cfc36dc96c301ab777c64143ef26cf433ebeeb8cceaf8267c34b38d87e  .gitignore
+5f200705c8b3986268e4da2d8c7f210f27293870962c0b049975f33563b94c5b  5.4系统备份文件/5.4-6.18仓库地址.txt
 14e696519cc1fb4c8033544e5f061029b6258328dd273b6d96393fd707c34794  ATR文件/3000D-CI(IPQ5000)_ART.bin
 e849282a127a54bcf32d36accc87dab1ce5ee7415b3badf5f0d1f67b363324bf  ATR文件/RAX3000Q-mtd13-0ART
 d785468be59040c2c32e4d93152a1a8d84a6a4d352f8f48a918d38240b1b77f7  ATR文件/VS010-smem_0-ART.bin
@@ -506,7 +507,7 @@ ded761beab7b5a1652b0509ecddbe3e84bfe52e95955f906bd32569359e4fe33  vs010-custom/s
 4dbbbd7a16ee87df809fb1c493aa2fbde6ced3a57439b1e29e02186e0a73c11c  vs010-custom/sourcebuild/tools/apply-candidate-bdf.py
 76d0b3755e9f16d6817f38c9224acd2918b94c5c7c5860dc4c5382fd7162b773  vs010-custom/sourcebuild/tools/apply-mr3000d-bdf.py
 f33ff2306ef949e981abc8669f3c26be4250a12b14ddff1d1a82a0d2d235cd4f  vs010-custom/sourcebuild/tools/apply-official-bdf.py
-9e5354600482e81404c55aaef8ebbdd14084dcc231110769d7ec4d4d12ebe24c  vs010-custom/sourcebuild/tools/apply-per-board-runtime.py
+47b5f5be04a4ba42410329206c0eb2b60383f696b68876fcd3c3a73dea09fbe7  vs010-custom/sourcebuild/tools/apply-per-board-runtime.py
 b678678cb011cae1057354bff4a984aa2495c3d87e0f6ee557bc2b676c2eb8b3  vs010-custom/sourcebuild/tools/apply-vs010-oem54-bdf.py
 e6d4afbe8e824972fb3b13f5ceed6487f11e89e06f99308694d88c077c90627c  vs010-custom/sourcebuild/tools/apply-vs010-switch-oem.py
 446421ef9c697560f30fa4790167b20150e0079a8a6c783e0f8f8dc50c737cd3  vs010-custom/sourcebuild/tools/build-vs010-oem-bdf.py

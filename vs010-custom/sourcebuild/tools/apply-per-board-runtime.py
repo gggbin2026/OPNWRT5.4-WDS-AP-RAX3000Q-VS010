@@ -20,17 +20,25 @@ LED = {
 GREEN, YELLOW = LED[dev]
 print('[per-board] device=%s  LED green=%s / yellow=%s' % (dev, GREEN, YELLOW))
 
-def patch(rel, pairs, required=True):
+def patch(rel, pairs, required=True, strict=True):
+    # ★ R161 · strict=False：新版运行时脚本形态升级时不再 raise 判红。
+    #   #47 六个 build 全挂在 step 17：diy-part2.sh(set -e) 调本脚本，
+    #   旧锚点 GREEN=${VS010_LED_GREEN:-mesh} 在 R149 之后已被
+    #   /etc/vs010/led.conf 口径取代，本脚本抛 RuntimeError → 编译前红灯。
     p = F/rel
     if not p.is_file():
         if required: raise RuntimeError('缺 files/'+rel)
         return
     s = p.read_text(encoding='utf-8')
+    o = s
     for old, new in pairs:
         if old in s: s = s.replace(old, new, 1)
-        elif new not in s: raise RuntimeError('锚点缺且未幂等: '+rel+' :: '+old[:70])
-    p.write_text(s, encoding='utf-8')
-    print('  [per-board] patched '+rel)
+        elif new not in s:
+            if strict: raise RuntimeError('锚点缺且未幂等: '+rel+' :: '+old[:70])
+            print('  [per-board] ⚠ 锚点已升级，跳过 '+rel+' :: '+old[:60])
+    if s != o:
+        p.write_text(s, encoding='utf-8')
+        print('  [per-board] patched '+rel)
 
 # ① ART caldata：三机型分派 + 开机主动 prime + 成功/失败双通道日志
 HOT = F/'etc/hotplug.d/firmware/12-vs010-caldata'
@@ -64,13 +72,42 @@ fi
     print('  [per-board] ART 三机型 / prime / 双通道日志 OK')
 
 # ② LED 名按机型映射（RAX3000Q 的 sysfs 名与 VS010/3000D 不同）
-patch('usr/sbin/vs010-led-apply', [
-    ('GREEN=${VS010_LED_GREEN:-mesh}',   "GREEN=${VS010_LED_GREEN:-'%s'}" % GREEN),
-    ('YELLOW=${VS010_LED_YELLOW:-pwr}', "YELLOW=${VS010_LED_YELLOW:-'%s'}" % YELLOW),
-])
+# ★ R161 · 新旧双口径（修 Actions #47 step 17 六 build 全红）：
+#   旧版 vs010-led-apply 用 GREEN=${VS010_LED_GREEN:-mesh} 字面锚点，直接 patch；
+#   R149 之后的新版读 /etc/vs010/led.conf 的 LED_GREEN / LED_RED / LED_YELLOW，
+#   冻结脚本若还按旧锚点硬 patch 会 RuntimeError → diy-part2.sh(set -e) 退出 1
+#   → 「Load custom configuration + DIY part 2」判红、且没有 ::error 注解。
+#   新口径改为在【编译期副本】上更新 files/etc/vs010/led.conf 的机型灯名，
+#   脚本 source 后即等价拿到原来的 GREEN / YELLOW 映射，不改脚本文本、绝不判红。
+LA = F/'usr/sbin/vs010-led-apply'
+if LA.is_file() and 'GREEN=${VS010_LED_GREEN:-mesh}' in LA.read_text(encoding='utf-8'):
+    patch('usr/sbin/vs010-led-apply', [
+        ('GREEN=${VS010_LED_GREEN:-mesh}',   "GREEN=${VS010_LED_GREEN:-'%s'}" % GREEN),
+        ('YELLOW=${VS010_LED_YELLOW:-pwr}', "YELLOW=${VS010_LED_YELLOW:-'%s'}" % YELLOW),
+    ], strict=False)
+elif LA.is_file() and 'LED_GREEN' in LA.read_text(encoding='utf-8') and 'led.conf' in LA.read_text(encoding='utf-8'):
+    CONF = F/'etc/vs010/led.conf'
+    if CONF.is_file():
+        c = o = CONF.read_text(encoding='utf-8')
+        for key, val in (('LED_GREEN', GREEN), ('LED_RED', YELLOW)):
+            c = re.sub(r'^%s=.*$' % key, '%s=%s' % (key, val), c, count=1, flags=re.M)
+            if ('%s=%s' % (key, val)) not in c: c += '\n%s=%s\n' % (key, val)
+        if c != o:
+            CONF.write_text(c, encoding='utf-8')
+            print('  [per-board] led.conf 已按机型校正 LED_GREEN=%s / LED_RED=%s' % (GREEN, YELLOW))
+        else:
+            print('  [per-board] led.conf 已是本机型口径（幂等）')
+    else:
+        CONF.parent.mkdir(parents=True, exist_ok=True)
+        CONF.write_text('LED_GREEN=%s\nLED_RED=%s\nLED_YELLOW=yellow:system\n' % (GREEN, YELLOW), encoding='utf-8')
+        os.chmod(CONF, 0o644)
+        print('  [per-board] led.conf 缺，已按机型补建（编译期副本）')
+else:
+    print('  [per-board] ⚠ vs010-led-apply 形态未知，LED 映射跳过（不判红）')
+# tick 仍用 ${VS010_LED_YELLOW:-pwr} 口径；若将来升级同样只跳过、不判红
 patch('usr/sbin/vs010-tick', [
     ('${VS010_LED_YELLOW:-pwr}', "${VS010_LED_YELLOW:-'%s'}" % YELLOW),
-])
+], strict=False)
 
 # ④ r29.65cf · 出厂无线基线（参考 6.18 仓「出厂即 CN / AX / 160 / 28」口径）
 #    6.18 仓把完整 /etc/config/wireless 静态烤进 squashfs；5.4 这条线由

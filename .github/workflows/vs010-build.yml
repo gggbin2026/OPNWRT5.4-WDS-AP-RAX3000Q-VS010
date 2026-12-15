@@ -683,6 +683,47 @@ jobs:
       run: |
         python3 sourcebuild/tools/inject-vs010-caldata.py openwrt
 
+    # ★ R162 · 用户定调：以后改主题/界面只推 AP-WDS-ZTJM 仓库，编固件时自动拉最新版
+    #   装进装配树，刷机即最新界面；不用为改皮重编/重传固件仓库。
+    #   🔴 只取 主题包源码-5.4/（适合本 5.4 内核的口径），一个 6.18 资源都不碰；
+    #      拉不到/目录缺失只 ::warning:: + exit 0，绝不判红编译。
+    #   🔴 独立 step，不插进 Assemble files 的 PYREWRITE heredoc 中间（#33 同类护栏）。
+    - name: Pull AP-WDS-ZTJM theme (5.4 kernel · live)
+      if: steps.gate.outputs.go == 'true'
+      run: |
+        set -eu
+        Z=/tmp/ztjm-theme
+        rm -rf "$Z"
+        git clone --depth 1 https://github.com/gggbin2026/AP-WDS-ZTJM.git "$Z" \
+          || { echo "::warning::[ztjm] 主题仓库拉取失败，沿用仓库内置 5.4 皮（不判红）"; exit 0; }
+        S="$Z/主题包源码-5.4/resources"
+        [ -d "$S" ] || { echo "::warning::[ztjm] 未找到 5.4 资源目录，沿用内置皮"; exit 0; }
+        case '${{ matrix.variant }}' in ap) V=ap ;; *) V=wds ;; esac
+        W=openwrt/files/www
+        # ① 运行界面（按本固件 variant 固化 meta，杜绝错跳另一模式）
+        if [ -f "$S/ubnt-index.html" ]; then
+          for d in "$W/index.html" "$W/portal.html"; do
+            sed "s/VARIANT_FALLBACK/$V/g" "$S/ubnt-index.html" > "$d"
+          done
+        fi
+        # ② UBNT 深蓝皮：R162 段幂等追加（不重复叠加）；配套皮/字体/端点全 5.4 口径
+        C="$W/luci-static/vs010-ubnt/css/cascade.css"
+        if [ -f "$S/ubnt-dark.css" ] && ! grep -q 'R162-SCAN-FULLSCREEN' "$C"; then
+          cat "$S/ubnt-dark.css" >> "$C"
+        fi
+        [ -f "$S/vs010-ubnt-cascade.css" ] && cp -f "$S/vs010-ubnt-cascade.css" "$W/luci-static/vs010-ubnt/css/vs010-ubnt-cascade.css" || true
+        [ -f "$S/ubnt-skin.css" ] && cp -f "$S/ubnt-skin.css" "$W/luci-static/ubnt/ubnt-skin.css" || true
+        [ -f "$S/fonts/argon.woff2" ] && cp -f "$S/fonts/argon.woff2" "$W/luci-static/vs010-ubnt/fonts/argon.woff2" || true
+        if [ -f "$S/vs010-nwrt-state" ]; then
+          cp -f "$S/vs010-nwrt-state" "$W/cgi-bin/vs010-nwrt-state"
+          chmod 755 "$W/cgi-bin/vs010-nwrt-state"
+        fi
+        # ③ 覆盖后重新归一（幂等）：品牌 / footer 回链 / 死链 / 另一模式 iframe
+        if [ -f sourcebuild/variant/variant-tune.py ]; then
+          python3 sourcebuild/variant/variant-tune.py openwrt/files "$V" brand-only
+        fi
+        echo "[ztjm] ✅ 5.4 内核主题与界面已拉入装配树（$(git -C "$Z" rev-parse --short HEAD)）"
+
     - name: Load custom configuration + DIY part 2
       if: steps.gate.outputs.go == 'true'
       run: |

@@ -1,5 +1,5 @@
 705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da  .gitattributes
-d9cdadce7de878461f950976ae990f8d7bd2b7762ae76727c41c79d4bfaac5aa  .github/workflows/vs010-build.yml
+da4db5cf78130b03b6f3fb54042d3102687761de446faed830684305d72fd7df  .github/workflows/vs010-build.yml
 071d61cfc36dc96c301ab777c64143ef26cf433ebeeb8cceaf8267c34b38d87e  .gitignore
 5f200705c8b3986268e4da2d8c7f210f27293870962c0b049975f33563b94c5b  5.4系统备份文件/5.4-6.18仓库地址.txt
 14e696519cc1fb4c8033544e5f061029b6258328dd273b6d96393fd707c34794  ATR文件/3000D-CI(IPQ5000)_ART.bin
@@ -76,6 +76,7 @@ ec7524c4056ca40e2600538898b5fbad500dcaf348870ee03b1d386869a91bdd  vs010-custom/d
 ce6ec6695b160dd7ff284f49ec51ac493a0b2da0d362acb81309427f17d7536c  vs010-custom/docs/R156-三套界面色板归一与丝滑交互.md
 5a455d5f1c67c4dbb333f53721a40c64187a31633c1b9207a4e9693c4d78baa3  vs010-custom/docs/R157-图标正源归位-argon真字形.md
 862734fad316360f02a96e2f1ed8f0ab5199f3f4311526c1290949347178ac2e  vs010-custom/docs/R158-上传核验与清单修复报告.md
+7e51c1efd79ea64b0e285734c88d0afc91588edb90555e758dfa137dbc03645d  vs010-custom/docs/R162-主题仓库接入与客户端IP修复.md
 c825d422e6aba93e18a8cad82ce994a282ffe6c8864633cca8dcbd6762826a77  vs010-custom/docs/WDS日志逐条对照.md
 164ceacdf28b915abe5e62f0ccfb8c27bab56210c95a27a92ec7440b331e3bae  vs010-custom/docs/archive/VS010-5.4-全量核验报告-r29.28.md
 044ed2e01f556084f4fe87122eadaae3d3a10e4adaf5bff1cc30171f57a7b7b0  vs010-custom/docs/archive/VS010-5.4-编译失败核验-46249330356.md
@@ -323,7 +324,7 @@ a1b5814f45d32f236161218ae67e89fadd456437948392c9d668ec4017d0149e  vs010-custom/s
 926815a2688868f90e6b6d8cc6cbe377c2f74c050eeac7293331c058d6c6aa5d  vs010-custom/sourcebuild/docs/VS010-5.4-r29.65ae-编译失败修复说明.md
 8e7881f08df8479c0ec2f5e9587b88d8b5395641d479128e21191a6521cfdcd8  vs010-custom/sourcebuild/files.ap/usr/lib/lua/luci/view/admin_vs010/setup.htm
 7f1b86f04be1c0566224e3c9c14c12faff1fdd03ee470bfa1abb2304c9999040  vs010-custom/sourcebuild/files.manifest
-c9e2a69a83c1b4abbdd6f38eb786113646e08aa5ae50bd84e2c620781275de32  vs010-custom/sourcebuild/files.wds/usr/lib/lua/luci/view/admin_vs010/setup.htm
+fbc957c62b5ba7c01e3594727ba9e2d460948e4fbf29e1a11f0f3d76de66d925  vs010-custom/sourcebuild/files.wds/usr/lib/lua/luci/view/admin_vs010/setup.htm
 3f73f63e74af8114a725d76496da3202bfeb68b35707798cfed87ce084b4d712  vs010-custom/sourcebuild/files/etc/banner
 0bcc90adc38540399b720fcc922924ca966885cf586a40c10febedc1782b22dd  vs010-custom/sourcebuild/files/etc/bridge.conf
 346a808f058da47f4846aeb0203629fc4e1e629ea0f538ee5491157b9234bd86  vs010-custom/sourcebuild/files/etc/config/luci
@@ -370,7 +371,7 @@ ef6ca671c7fadcc6c1c296bb875af4b63cd4794607a78569f9e5ae6285a275ee  vs010-custom/s
 b3d00efe36d8ef647656847f2bf49a1e7a8fd80ac3db60614e276aaf30020c2f  vs010-custom/sourcebuild/files/usr/sbin/luci-check
 928c73e4d18c7c032d970d007443fa1e090328d2e1eb25ba97f712d5a57708eb  vs010-custom/sourcebuild/files/usr/sbin/ntp-sync
 bdfc8240f8395f1839e8f109ad753498a3cf5273d465892166b3c5bebe6aa401  vs010-custom/sourcebuild/files/usr/sbin/portstat
-590de30aea12cab68e3e79eff221c9e71f33169b7baf9ab49b426afa7758bd14  vs010-custom/sourcebuild/files/usr/sbin/vs010-apply-config
+2a445b0aa47ed4dff681827a31b120072e32c4edeca10c3ede06fd89ce52e01d  vs010-custom/sourcebuild/files/usr/sbin/vs010-apply-config
 87ffa6a880e987031bc9124ce3c65af1b7f65bd67c74a10b8af71ff6cd1e62ea  vs010-custom/sourcebuild/files/usr/sbin/vs010-apply-wireless-preset
 bf7553305506c92dcd3fe8fa3b80d04b2b48ea276a6fe47f10c0b215ab0eda63  vs010-custom/sourcebuild/files/usr/sbin/vs010-bdf-derive-qcn6122
 747b3740c09837c9348ffbec9a4821f8961fe00c526542f7186e82fa0c8f240b  vs010-custom/sourcebuild/files/usr/sbin/vs010-fix-verify
@@ -382,7 +383,7 @@ a067218e927d160f2c5cc1228a97384766a75bd4ab955a119b126ed53b092299  vs010-custom/s
 90a2c87005774cf7c8ad6f4ca111ae2ff305cf189b5696025ae37726541dc5b9  vs010-custom/sourcebuild/files/usr/sbin/vs010-mem-check
 1aa2c812a0636309b2475cf463a5182a28a25ac6bc5f2f17fd1968f6099ebf96  vs010-custom/sourcebuild/files/usr/sbin/vs010-mode
 bb18fc5e9ec57cf88cfd06e819af0cc96a387278a19aabcec8a29a2dcfc8a3ce  vs010-custom/sourcebuild/files/usr/sbin/vs010-nss-check
-ffc0edb046d9f3ebae533302fd249eec6d17debcea36676df1662b196089b2a3  vs010-custom/sourcebuild/files/usr/sbin/vs010-role
+e009f0428d8d65cf0390e0d051915323fe3b44f75384957490df04e54438fe61  vs010-custom/sourcebuild/files/usr/sbin/vs010-role
 31d5d1dfc25ce3e2b16a9f696033973662d4cadd128017c6a292a268605b9081  vs010-custom/sourcebuild/files/usr/sbin/vs010-scan
 95a9eb9e9a802260b655384369adb4e1fcf5db436fa830df15787374c0eb20a3  vs010-custom/sourcebuild/files/usr/sbin/vs010-status-snapshot
 8abaa5c7db0a47b838436e489d881219c23cbc615c5560c90d2c39b708c287ee  vs010-custom/sourcebuild/files/usr/sbin/vs010-theme-inject
@@ -401,7 +402,7 @@ a144ee11906269986930e685add354dc236b4570fd9878044ce0bc07b2244a89  vs010-custom/s
 4d3bc5cf7c52148f8568c5fa9d5a8a4d3af12b6854684a4fcf36c7f01d4dd908  vs010-custom/sourcebuild/files/www/cgi-bin/vs010-links
 d868eeed6553a5cf1365232df8b8de571188366cd06cfcf294fee58a2448dcf2  vs010-custom/sourcebuild/files/www/cgi-bin/vs010-scan
 f8a5d5cbcd138a69df15937466c999f09be596501857f9b6eedf5711c929f7b3  vs010-custom/sourcebuild/files/www/cgi-bin/vs010-state
-601f5698235e2193ad9c260d57892261db608539a217f25c1be6ce2a98d35298  vs010-custom/sourcebuild/files/www/index.html
+57e343a48286dab1d7faeee477d940870de3d2bca2de964eaa42c720b82963a2  vs010-custom/sourcebuild/files/www/index.html
 526efb90702b3b032a893b87e489f0c9e7925cc298c2fc34d24f72375b3139fb  vs010-custom/sourcebuild/files/www/luci-static/ubnt/cascade.css
 f47bb3d88212895e4cac2c3890ce6e28dd1f4c9f420a0d7f6e51321f2a48abaa  vs010-custom/sourcebuild/files/www/luci-static/ubnt/icons/cube.svg
 ad4f7210457b05006544c2ffb39d11c5edea8687d697a068b59fcb466ce69494  vs010-custom/sourcebuild/files/www/luci-static/ubnt/icons/dashboard.svg
@@ -568,7 +569,7 @@ a9c5f0ade8429a6ec39bdaa27d578dd5362d3092f04b4ea783fbb5d88d1989da  vs010-custom/s
 7f548eab63e62f64bb43aae15ebc192eca274ebd463b8ecdd1a95d45dfded0eb  vs010-custom/sourcebuild/variant/ap.exclude
 56478a957a35f29dd387720263c3129b364a1c4dde279550bf9bdfcf73fd05fd  vs010-custom/sourcebuild/variant/portal.html
 12c6a6fce665af314673c50cd57303d0efb10b412d24914a3b81d5a9d89daadc  vs010-custom/sourcebuild/variant/ubnt-dark.css
-292d6f1637919a91f7e94a5b160c40214b5f0c5fd0a819bcf140249b0f6e2c60  vs010-custom/sourcebuild/variant/ubnt-index.html
+0817797af23dcdc6a7878933a4aecbf9a215365b3d737d94ebdf4e03dae6a2d9  vs010-custom/sourcebuild/variant/ubnt-index.html
 b2e90dbb6325e211677e349abdacf64e271e5f0a5a0d7cbae319792782ffa49a  vs010-custom/sourcebuild/variant/variant-tune.py
 cb08498a6ecd49b68eb94df9ce222fa6610d164b56396646e748c0d51affdc71  vs010-custom/sourcebuild/variant/vs010-nwrt-state
 04b96f35e63c45aa406300a4501868c4d6348ea126d74e097294edd397c12d82  vs010-custom/sourcebuild/variant/vs010-upgrade
@@ -638,4 +639,4 @@ f481d2715631daa75c216e1d03773e0062d3e48d9d7194859df0198de113055d  界面图/WDS�
 2b09ac3d8e801a66e5049f312f07e96a8d25b7f264603ef1f22c21f2c16b66df  界面图/侧栏-WDS模式后台-argon真字形.png
 a86ef089bc89f193f528d87d3a703ade86918f140ff01b7237bbade555b1ece2  界面图/高级后台-状态总览.png
 2eeca6c9b78143589624f95434c1fcf67bf1683ba4dc009259be3feb1f321601  界面图/高级后台-系统时间同步.png
-4de8509769506a0213ec4f084d8918db489382df8d1c60dbf36def2c5da38102  配置清单.md
+6c74abfeeb11476a1dcbe90b052025a5e77bf3f74e116fc799fff56d69c8ed7b  配置清单.md

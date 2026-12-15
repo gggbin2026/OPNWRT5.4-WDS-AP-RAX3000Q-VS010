@@ -58,7 +58,7 @@
 .nw-btn.ghost{background:#14223a;border-color:#2b4160;color:#bcd6ff;font-weight:600}
 .nw-out{margin-top:12px;padding:11px 13px;border-radius:10px;background:#0c1726;
   border:1px solid #2c4262;font:12px/1.6 monospace;color:#c8d8ee;white-space:pre-wrap;
-  max-height:220px;overflow:auto;display:none}
+  max-height:none;overflow:visible;display:none}
 .nw-sec{margin-top:16px;padding-top:12px;border-top:1px solid #22334b;
   font-weight:700;font-size:13px;letter-spacing:.3px}
 @media(max-width:700px){.nw-grid{grid-template-columns:1fr}}
@@ -84,6 +84,55 @@
 .nw-ping{margin:0 0 12px;padding:9px 13px;border-radius:10px;border:1px solid #ff5c5c;
   background:rgba(255,70,70,.14);color:#ffd7d7;font-size:12.5px;font-weight:400}
 .nw-ping b{color:#fff}
+
+/* ===== R162-SCAN-FULLSCREEN · 满屏 · 自适应 · 不缩放 =====
+   用户 2026-12-15：「点搜索设置出来的东西太小了，下面那么长你显示一点我怎么去选择？」。
+   真因两层：① #scan-out / #nwScanOut / .out 被 max-height:170~220px + overflow:auto 钉成小窗；
+   ② #scan-out 是 .f（grid：label 列 + 内容列）的第 3 个子项，换行后落进 label 列
+      只有 180px 宽，表格 12px、带横竖双滚，12 个结果只露 4 行。
+   按 docs/满屏自适应不缩放-原则与清单.md：新规则一律追加末尾、两内核共用同一份文本。 */
+html,body{max-width:100%;overflow-x:hidden;transform:none!important;zoom:1!important}
+#scan-out,#nwScanOut,.out,.nw-out,.scan-full{
+  grid-column:1/-1;
+  max-height:none!important;height:auto!important;overflow:visible!important;
+  width:100%;max-width:100%;min-width:0;box-sizing:border-box;
+  overflow-wrap:anywhere;margin-top:10px
+}
+#scan-out table,#nwScanOut table,.scan-tbl{
+  width:100%;max-width:100%;display:block;overflow-x:auto;border-collapse:collapse;
+  font-size:clamp(12px,1.05vw,15px);transform:none!important;zoom:1!important
+}
+#scan-out table tr,#nwScanOut table tr,.scan-tbl tr{
+  display:flex;flex-wrap:nowrap;align-items:center;gap:8px;
+  width:100%;min-width:100%;box-sizing:border-box;
+  border-bottom:1px solid #22334b;min-height:48px
+}
+#scan-out table th,#nwScanOut table th,.scan-tbl th{
+  flex:1 1 0;min-width:80px;color:#8fa3bd;font-weight:600
+}
+#scan-out table td,#nwScanOut table td,.scan-tbl td{flex:2 2 0;min-width:0}
+#scan-out table th,#scan-out table td,#nwScanOut table th,#nwScanOut table td,.scan-tbl th,.scan-tbl td{
+  padding:8px 12px;line-height:1.4;white-space:normal;overflow-wrap:anywhere;
+  word-break:break-word;text-align:left;box-sizing:border-box
+}
+.btn,button,input,select,.nw-btn{
+  min-width:0;max-width:100%;min-height:42px;box-sizing:border-box;
+  white-space:normal;overflow-wrap:anywhere;transform:none!important;zoom:1!important;
+  font-size:clamp(13px,1.1vw,15px)
+}
+#scan-out button,#nwScanOut button,.scan-tbl button{flex:0 0 auto;padding:8px 16px}
+#f-scan-row>div:first-of-type,#nw-sec+div{
+  display:flex;flex-wrap:wrap;gap:8px;width:100%;grid-column:1/-1
+}
+@media(max-width:900px){
+  #scan-out table tr,#nwScanOut table tr,.scan-tbl tr{flex-wrap:wrap}
+}
+@media(max-width:600px){
+  #scan-out button,#nwScanOut button,.scan-tbl button,.btn,button{width:100%;flex:1 1 100%}
+  #scan-out table th,#nwScanOut table th,.scan-tbl th{display:none}
+  #scan-out table td,#nwScanOut table td,.scan-tbl td{flex:1 1 100%}
+}
+/* ===== /R162-SCAN-FULLSCREEN ===== */
 </style>
 
 
@@ -174,7 +223,7 @@
       <button class="nw-btn ghost" type="button" id="nwScanBtn" style="flex:0 0 auto;min-width:220px">🔎 搜索周边 WDS 主端</button>
       <span id="nwScanTip" class="nw-note" style="align-self:center"></span>
     </div>
-    <div id="nwScanOut" class="nw-out" style="display:none;max-height:210px"></div>
+    <div id="nwScanOut" class="nw-out scan-full" style="display:none"></div>
     <p class="nw-note">主端用 <code>ssid5/key5</code>；客户端用上级主端的
       <code>peer_ssid/peer_key</code>。BSSID 可留空自动关联。</p>
     <div class="nw-grid">
@@ -318,7 +367,7 @@
       .then(function(r){return r.text()}).then(function(t){
         var o; try{o=JSON.parse(t)}catch(e){o={ok:0,msg:'扫描返回格式异常'}}
         if(!o.ok||!o.aps||!o.aps.length){tip.textContent=o.msg||'未搜到主端';return}
-        var h='<table style="width:100%;font-size:12px;border-collapse:collapse">'
+        var h='<table class="scan-tbl">'
           +'<tr><th>SSID</th><th>信道</th><th>频宽</th><th>信号</th><th></th></tr>';
         for(var i=0;i<o.aps.length;i++){
           var a=o.aps[i];

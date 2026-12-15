@@ -35,7 +35,13 @@ apply_now(){
   printf '%s\n' "$ip" > "$IPF" 2>/dev/null || true
   printf '%s\n' "$NM_LOCAL" > "$D/netmask" 2>/dev/null || true
   # ★ r29.60 VS010_NO_NET_RELOAD：绝不重载网络（flap 桥会 Destroyed NSS VIF）。
-  #   地址已写 UCI，下一次全新启动由 netifd 生效。
+  # ★ R162：用 ip(8) 直接同步正在运行的 br-lan（与 vs010-mode sync_mgmt_ip 同口径），
+  #   切主/客当次就生效，不用等重启；纯加地址，不 reload、不重建桥、不碰无线驱动。
+  if [ -d /sys/class/net/br-lan ] && command -v ip >/dev/null 2>&1; then
+    case "$NM_LOCAL" in 255.255.255.0) P=24 ;; 255.255.252.0) P=22 ;; 255.255.254.0) P=23 ;; *) P=22 ;; esac
+    ip -4 addr replace "$ip/$P" dev br-lan 2>/dev/null || true
+    [ "$ip" = 192.168.1.1 ] || ip -4 addr del 192.168.1.1/24 dev br-lan 2>/dev/null || true
+  fi
   [ -x /usr/sbin/vs010-host ] && /usr/sbin/vs010-host >/dev/null 2>&1 || true
 }
 

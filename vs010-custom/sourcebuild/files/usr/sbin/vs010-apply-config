@@ -14,6 +14,80 @@ log(){ logger -t "$TAG" "$*"; }
 cfg(){ grep -m1 "^$1=" "$C" 2>/dev/null | cut -d= -f2-; }
 num(){ case "$1" in ''|*[!0-9-]*) return 1 ;; *) return 0 ;; esac; }
 
+
+# ═════════════════════════════════════════════════════════════════════════
+# ★ R162 · 消费 luci.controller.admin.vs010_setup/save 提交的临时白名单文件
+#   旧版忽略 "apply <tmp>" 参数 → 界面「保存并应用」把整份表单丢进 /tmp 就结束，
+#   user.cfg 一个字节没写：切 WDS 客户端、改 SSID/管理 IP 全都"保存成功"却不生效。
+#   这里做字段映射（界面口径 ap5_ssid/mgmt_ip → user.cfg 口径 ssid2/ip）后原子写盘，
+#   再按 role 自动切管理地址 .241/.242，并同步【运行态】br-lan（零 network reload）。
+# ═════════════════════════════════════════════════════════════════════════
+if [ "${1:-}" = apply ] && [ -n "${2:-}" ] && [ -r "${2:-}" ]; then
+  IN=$2
+  g(){ sed -n "s/^$1=//p" "$IN" 2>/dev/null | head -n1 | tr -d '\r\n'; }
+  TMP="$C.tmp.$$"
+  # 白名单：与 controller KEYS 同口径；mode 永不落盘（模式由固件固化）
+  : > "$TMP"
+  for k in role peer_ssid peer_key peer_bssid ch5g htmode ch24g ht24 txpower \
+           ap5_ssid ap5_key ap2_ssid ap2_key mgmt_ip mgmt_mask wmm mumimo \
+           hostname ntp_server ntp_interval theme; do
+    v=$(g "$k")
+    # tmp 已由 controller 清洗控制字符，命令替换去掉尾换行，无需再过滤
+    case "$k" in
+      ap5_ssid|ap2_ssid) [ -n "$v" ] && printf 'ssid2=%s\n' "$v" >> "$TMP" ;;
+      ap5_key|ap2_key)   [ -n "$v" ] && printf 'key2=%s\n' "$v" >> "$TMP" ;;
+      mgmt_ip)           [ -n "$v" ] && { printf 'ip=%s\n' "$v" >> "$TMP"; printf 'mgmt_ip=%s\n' "$v" >> "$TMP"; } ;;
+      mgmt_mask)         [ -n "$v" ] && printf 'mask=%s\n' "$v" >> "$TMP" ;;
+      role) case "$v" in master|client) printf 'role=%s\n' "$v" >> "$TMP" ;; esac ;;
+      theme) case "$v" in ubnt) printf 'theme=%s\n' "$v" >> "$TMP" ;; esac ;;
+      *) [ -n "$v" ] && printf '%s=%s\n' "$k" "$v" >> "$TMP" ;;
+    esac
+  done
+  # 合并旧 user.cfg：本次没提交的字段保持原值（空值 = 保持原值，绝不误清空）
+  if [ -r "$C" ]; then
+    while IFS= read -r l; do
+      case "$l" in \#*|'') continue ;; esac
+      k=${l%%=*}; grep -q "^$k=" "$TMP" || printf '%s\n' "$l" >> "$TMP"
+    done < "$C"
+  fi
+  printf '# R162 · vs010-apply-config apply 合并写入（字段白名单 / 零命令注入面）\n' > "$C.new"
+  cat "$TMP" >> "$C.new"; rm -f "$TMP"
+  mv -f "$C.new" "$C"; chmod 600 "$C" 2>/dev/null || true
+
+  # ── role → 管理地址自动切换（用户实机：切 WDS 客户端后 IP 仍 .241）──
+  PROFILE=$(cat /etc/vs010/profile 2>/dev/null || cat /etc/vs010/variant 2>/dev/null || echo ap)
+  ROLE=$(g role); [ -n "$ROLE" ] || ROLE=$(sed -n 's/^role=//p' "$C" | head -n1)
+  case "$ROLE" in client) R=sta ;; *) R=ap; ROLE=master ;; esac
+  printf '%s\n' "$R" > /etc/vs010/role 2>/dev/null || true
+  # 自定义管理地址优先（非 .241/.242 一律归用户，切角色不覆盖）
+  CIP=$(g mgmt_ip); [ -n "$CIP" ] || CIP=$(sed -n 's/^mgmt_ip=//p' "$C" | head -n1)
+  [ -n "$CIP" ] || CIP=$(sed -n 's/^ip=//p' "$C" | head -n1)
+  case "$CIP" in ''|*[!0-9.]*|172.10.10.241|172.10.10.242) CIP='' ;; esac
+  CM=$(g mgmt_mask); [ -n "$CM" ] || CM=$(sed -n 's/^mask=//p' "$C" | head -n1)
+  [ -n "$CM" ] || CM=255.255.252.0
+  case "$CM" in 255.255.255.0) PFX=24 ;; 255.255.252.0) PFX=22 ;; 255.255.254.0) PFX=23 ;; *) PFX=22 ;; esac
+  if [ "$PROFILE" = ap ]; then IP=172.10.10.241
+  elif [ -n "$CIP" ]; then IP=$CIP
+  elif [ "$R" = sta ]; then IP=172.10.10.242
+  else IP=172.10.10.241; fi
+  printf '%s\n' "$IP" > /etc/vs010/ipaddr 2>/dev/null || true
+  printf '%s\n' "$CM" > /etc/vs010/netmask 2>/dev/null || true
+  uci -q set network.lan.proto=static
+  uci -q set network.lan.ipaddr="$IP"
+  uci -q set network.lan.netmask="$CM"
+  uci -q commit network
+  # ★ r29.60 红线：绝不 network reload（会 flap NSS VIF）。用 ip(8) 直接同步
+  #   正在运行的 br-lan，与 vs010-mode sync_mgmt_ip() 同口径 → 切换当次立即生效。
+  if [ -d /sys/class/net/br-lan ] && command -v ip >/dev/null 2>&1; then
+    ip -4 addr replace "$IP/$PFX" dev br-lan 2>/dev/null || true
+    [ "$IP" = 192.168.1.1 ] || ip -4 addr del 192.168.1.1/24 dev br-lan 2>/dev/null || true
+  fi
+  # 无线侧角色收敛（复用已验证脚本，不碰 IP、不重启）
+  [ -x /usr/sbin/vs010-wds-pair ] && /usr/sbin/vs010-wds-pair set-role "$R" >/dev/null 2>&1 || true
+  [ -x /usr/sbin/vs010-host ] && /usr/sbin/vs010-host >/dev/null 2>&1 || true
+  log "R162 apply：role=$ROLE($R) 管理地址=$IP/$PFX 已写 uci + 同步运行态（零 network reload）"
+fi
+
 CH5=$(cfg ch5g); case "$CH5" in auto|36|40|44|48|149|153|157|161|165) ;; *) CH5=149 ;; esac
 HT5=$(cfg htmode); case "$HT5" in HE80|HE40|HE20) ;; *) HT5=HE80 ;; esac
 CH2=$(cfg ch24g); case "$CH2" in auto|1|2|3|4|5|6|7|8|9|10|11|12|13) ;; *) CH2=auto ;; esac

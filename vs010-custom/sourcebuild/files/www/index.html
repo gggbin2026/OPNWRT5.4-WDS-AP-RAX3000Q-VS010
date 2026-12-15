@@ -191,6 +191,55 @@ pre{background:#0a1220;color:#9ff0c9;border:1px solid var(--line);border-radius:
 .lc-users[open] summary::before{transform:rotate(180deg)}
 .lc-users-note{margin-top:8px;font-size:11.5px;color:var(--mut,#93a7c4);line-height:1.55}
 .lc-sub{display:block;font-size:11px;color:var(--mut,#93a7c4);font-weight:400;opacity:.85}
+
+/* ===== R162-SCAN-FULLSCREEN · 满屏 · 自适应 · 不缩放 =====
+   用户 2026-12-15：「点搜索设置出来的东西太小了，下面那么长你显示一点我怎么去选择？」。
+   真因两层：① #scan-out / #nwScanOut / .out 被 max-height:170~220px + overflow:auto 钉成小窗；
+   ② #scan-out 是 .f（grid：label 列 + 内容列）的第 3 个子项，换行后落进 label 列
+      只有 180px 宽，表格 12px、带横竖双滚，12 个结果只露 4 行。
+   按 docs/满屏自适应不缩放-原则与清单.md：新规则一律追加末尾、两内核共用同一份文本。 */
+html,body{max-width:100%;overflow-x:hidden;transform:none!important;zoom:1!important}
+#scan-out,#nwScanOut,.out,.nw-out,.scan-full{
+  grid-column:1/-1;
+  max-height:none!important;height:auto!important;overflow:visible!important;
+  width:100%;max-width:100%;min-width:0;box-sizing:border-box;
+  overflow-wrap:anywhere;margin-top:10px
+}
+#scan-out table,#nwScanOut table,.scan-tbl{
+  width:100%;max-width:100%;display:block;overflow-x:auto;border-collapse:collapse;
+  font-size:clamp(12px,1.05vw,15px);transform:none!important;zoom:1!important
+}
+#scan-out table tr,#nwScanOut table tr,.scan-tbl tr{
+  display:flex;flex-wrap:nowrap;align-items:center;gap:8px;
+  width:100%;min-width:100%;box-sizing:border-box;
+  border-bottom:1px solid #22334b;min-height:48px
+}
+#scan-out table th,#nwScanOut table th,.scan-tbl th{
+  flex:1 1 0;min-width:80px;color:#8fa3bd;font-weight:600
+}
+#scan-out table td,#nwScanOut table td,.scan-tbl td{flex:2 2 0;min-width:0}
+#scan-out table th,#scan-out table td,#nwScanOut table th,#nwScanOut table td,.scan-tbl th,.scan-tbl td{
+  padding:8px 12px;line-height:1.4;white-space:normal;overflow-wrap:anywhere;
+  word-break:break-word;text-align:left;box-sizing:border-box
+}
+.btn,button,input,select,.nw-btn{
+  min-width:0;max-width:100%;min-height:42px;box-sizing:border-box;
+  white-space:normal;overflow-wrap:anywhere;transform:none!important;zoom:1!important;
+  font-size:clamp(13px,1.1vw,15px)
+}
+#scan-out button,#nwScanOut button,.scan-tbl button{flex:0 0 auto;padding:8px 16px}
+#f-scan-row>div:first-of-type,#nw-sec+div{
+  display:flex;flex-wrap:wrap;gap:8px;width:100%;grid-column:1/-1
+}
+@media(max-width:900px){
+  #scan-out table tr,#nwScanOut table tr,.scan-tbl tr{flex-wrap:wrap}
+}
+@media(max-width:600px){
+  #scan-out button,#nwScanOut button,.scan-tbl button,.btn,button{width:100%;flex:1 1 100%}
+  #scan-out table th,#nwScanOut table th,.scan-tbl th{display:none}
+  #scan-out table td,#nwScanOut table td,.scan-tbl td{flex:1 1 100%}
+}
+/* ===== /R162-SCAN-FULLSCREEN ===== */
 </style>
 <!-- R103-24H: 自研界面所有时间统一 24 小时制 -->
 </head>
@@ -481,7 +530,7 @@ pre{background:#0a1220;color:#9ff0c9;border:1px solid var(--line);border-radius:
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
             <button class="btn ghost" type="button" id="btn-scan">🔎 搜索周边 WDS 主端</button>
             <span id="scan-tip" style="font-size:12px;opacity:.75"></span></div>
-          <div id="scan-out" style="margin-top:8px;max-height:210px;overflow:auto"></div></div>
+          <div id="scan-out" class="scan-full"></div></div>
 <!-- R138:/WDS_ONLY -->
       </div>
 
@@ -874,7 +923,7 @@ $('btn-scan').onclick=async function(){
     var o; try{ o=JSON.parse(raw) }catch(e){
       renderErr(null,'返回不是 JSON（HTTP '+r.status+'）：'+raw.slice(0,160)); return }
     if(!o.ok||!o.aps||!o.aps.length){ renderErr(o,''); return }
-    var h='<table style="width:100%;font-size:12px;border-collapse:collapse">'
+    var h='<table class="scan-tbl">'
       +'<tr><th>SSID</th><th>频段</th><th>信道</th><th>频宽</th><th>信号</th><th></th></tr>';
     for(var i=0;i<o.aps.length;i++){
       var a=o.aps[i];
@@ -917,6 +966,12 @@ function r97tick(){
 }
 r97tick(); setInterval(r97tick,1000);
 load(true); setInterval(function(){load(false)},6000);
+
+/* R162 · WDS 主/客切换联动管理 IP（.242/.241），自定义地址优先 */
+(function(){var r=$('f-role'),ip=$('f-ip')||$('ip');
+  if(!r||!ip)return;r.addEventListener('change',function(){
+    var v=(ip.value||'').trim();if(v&&v!=='172.10.10.241'&&v!=='172.10.10.242')return;
+    ip.value=(r.value==='client')?'172.10.10.242':'172.10.10.241';});})();
 </script>
 </body>
 </html>

@@ -1,0 +1,4 @@
+# r29.64b · AP 固件不装这些（仓库源文件保留，只裁 openwrt/files/ 装配树）
+# 保留：www/ap/index.html（普通界面）+ LuCI 高级后台（= UBNT 深蓝界面，合一）
+www/bridge/index.html
+www/cgi-bin/bridge

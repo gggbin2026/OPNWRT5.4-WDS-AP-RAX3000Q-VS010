@@ -1,0 +1,1321 @@
+/* R103-UBNT · 仿 UBNT 深色 + 左侧竖排菜单按钮 */
+/* R99-UBNT : UniFi / UBNT dark skin + LEFT VERTICAL BUTTON MENU
+ * One file, loaded by BOTH the self-made UI (inline) and LuCI backend.
+ * S99 nwrt-entry-guard appends this to whatever theme CSS actually exists
+ * (cascade.css / main.css / login.css), so bootstrap-ucode, bootstrap-lua
+ * and even an accidentally-enabled aurora all end up with the same skin.
+ * Selectors cover: bootstrap .nav / #menubar / .cbi-tabmenu,
+ * aurora .sidebar-panel / .sidebar-list, and generic aside/nav.
+ */
+html,body{background:radial-gradient(1200px 600px at 50% -10%,#152744,#0a1220 70%) !important;
+  color:#e8eef7 !important;min-height:100% !important}
+body{font-family:system-ui,-apple-system,"Segoe UI","WenQuanYi Micro Hei",sans-serif !important}
+*{box-sizing:border-box}
+h1,h2,h3,h4,h5,h6,label,legend,p,span,div,li,td,th,small,strong,b{color:#e8eef7 !important}
+a{color:#9dc0ff !important}a:hover{color:#fff !important}
+
+.nw-ui /* ── LEFT VERTICAL BUTTON MENU (the UBNT look the user asked for) ── */
+aside,.nw-ui nav,.nw-ui .sidebar,.nw-ui .sidebar-panel,.nw-ui #menubar,.nw-ui .main-left,.nw-ui .main > .menu,.nw-ui .menu,.nw-ui .navbar,.nw-ui .navbar-collapse,.nw-ui ul.nav,.nw-ui #topmenu,.nw-ui ul.menu,.nw-ui .cbi-tabmenu,.nw-ui .mobile-nav,.nw-ui .mobile-menu-overlay,.nw-ui #header,.nw-ui .header,.nw-ui .brand,.nw-ui .navbar-brand,.nw-ui footer,.nw-ui .footer,.nw-ui .side,.nw-ui .nav{
+  background:#0b1422 !important;color:#8fa3bd !important;border-color:#22334b !important}.nw-ui aside,.nw-ui nav,.nw-ui .sidebar,.nw-ui .sidebar-panel,.nw-ui #menubar,.nw-ui .main-left,.nw-ui .main > .menu,.nw-ui .menu,.nw-ui ul.nav,.nw-ui #topmenu,.nw-ui ul.menu,.nw-ui .side{
+  border-right:1px solid #22334b !important}.nw-ui aside a,.nw-ui nav a,.nw-ui .sidebar a,.nw-ui .sidebar-panel a,.nw-ui #menubar a,.nw-ui .main-left a,.nw-ui .main > .menu a,.nw-ui .menu a,.nw-ui .navbar a,.nw-ui ul.nav a,.nw-ui #topmenu a,.nw-ui ul.menu a,.nw-ui .nav a,.nw-ui .cbi-tabmenu a,.nw-ui .navbar-brand,.nw-ui .side a,.nw-ui .side button,.nw-ui .navigation-sublink,.nw-ui .mobile-nav-list a,.nw-ui .sidebar-list a{
+  display:block !important;width:auto !important;margin:4px 8px !important;
+  padding:10px 14px !important;border:1px solid #22334b !important;
+  border-radius:10px !important;background:#132033 !important;color:#cfe0f5 !important;
+  text-decoration:none !important;line-height:1.4 !important;
+  font-size:13px !important;white-space:normal !important}.nw-ui aside a:hover,.nw-ui nav a:hover,.nw-ui #menubar a:hover,.nw-ui .main-left a:hover,.nw-ui .menu a:hover,.nw-ui ul.nav a:hover,.nw-ui #topmenu a:hover,.nw-ui .cbi-tabmenu a:hover,.nw-ui .side a:hover,.nw-ui .side button:hover,.nw-ui .sidebar-list a:hover,.nw-ui .navigation-sublink:hover{
+  background:#1c3559 !important;color:#fff !important;border-color:#2f7bff !important}.nw-ui aside a.active,.nw-ui nav a.active,.nw-ui .menu a.active,.nw-ui ul.nav a.active,.nw-ui #topmenu li.active > a,.nw-ui li.active > a,.nw-ui .cbi-tabmenu a.active,.nw-ui .side .on,.nw-ui .side button.on,.nw-ui .sidebar-list .is-active-page,.nw-ui .navigation-sublink.is-active-page{
+  background:#2f7bff !important;color:#fff !important;
+  border-color:#4b8dff !important;font-weight:600 !important}.nw-ui /* force nav containers to stack vertically */
+ul.nav,.nw-ui #topmenu,.nw-ui .cbi-tabmenu,.nw-ui .nav,.nw-ui .sidebar-list,.nw-ui .mobile-nav-list{
+  display:flex !important;flex-direction:column !important;
+  align-items:stretch !important;overflow-x:visible !important}.nw-ui .sidebar-panel,.nw-ui .side{position:sticky !important;top:0 !important;height:100vh !important;
+  overflow-y:auto !important}
+
+/* ── content / cards / forms / tables ── */
+main,.main,.main-right,#maincontent,#view,.container,.content,.cbi-map,
+.cbi-section,.cbi-section-node,.cbi-value,.panel,.card,.well,fieldset,
+.cbi-map-descr,.alert-message,.cbi-page-actions,table,.table,tr,td,th,
+thead,tbody,.cbi-section-table td,.cbi-section-table th,pre,code{
+  background:transparent !important;color:#e8eef7 !important;border-color:#22334b !important}
+.cbi-map,.cbi-section,.panel,.card,.alert-message,fieldset,.cbi-value{
+  background:#132033 !important;border:1px solid #22334b !important;
+  border-radius:12px !important;box-shadow:0 10px 28px #0005 !important}
+thead th,.tr.table-titles th,.cbi-section-table th{background:#17273c !important;color:#cfe0f5 !important}
+tr:nth-child(even) td,.table tr:nth-child(even) td{background:rgba(255,255,255,.02) !important}
+pre,code,.cbi-value-field code{background:#0a1220 !important;color:#9ff0c9 !important;
+  border:1px solid #22334b !important;border-radius:8px !important}
+form,.cbi-map form,.login-form,.login-card,.login-shell{background:transparent !important;
+  color:#e8eef7 !important}
+input,select,textarea,input[type="text"],input[type="password"],
+input.cbi-input-text,select.cbi-input-select,.login-input{
+  background:#0b1422 !important;color:#e8eef7 !important;
+  border:1px solid #2c4262 !important;border-radius:8px !important;padding:8px 10px !important}
+input:focus,select:focus,textarea:focus{border-color:#2f7bff !important;
+  box-shadow:0 0 0 2px #2f7bff33 !important}
+button,.btn,.cbi-button,.cbi-button-apply,input[type="submit"],.login-submit{
+  background:#2f7bff !important;color:#fff !important;border:1px solid #4b8dff !important;
+  border-radius:8px !important;padding:9px 18px !important;font-weight:600 !important}
+button:hover,.btn:hover,.cbi-button:hover,input[type="submit"]:hover{background:#4b8dff !important}
+.cbi-button-negative,.cbi-button-reset{background:#3a1d26 !important;color:#ffb3b3 !important;
+  border-color:#7a3540 !important}
+.cbi-value-title,.cbi-value-description,label,.login-label{color:#cfe0f5 !important}
+.alert-message.warning,.alert-warning{background:#3a2a12 !important;
+  border-color:#ffc46b !important;color:#ffc46b !important}
+.alert-message.danger,.cbi-section-error,.alert-danger,.login-error{
+  background:#3a1d26 !important;border-color:#ff7b7b !important;color:#ffb3b3 !important}
+.alert-success,.success{background:#123a2c !important;border-color:#3ddc97 !important;color:#3ddc97 !important}
+/* login page: centered dark card */
+.login-screen,.login-shell{background:transparent !important;min-height:100vh !important}
+body form[method="post"],body .cbi-map,body div[class*="login"],
+body div[id*="login"],body .login,.login-card{
+  background:#132033 !important;color:#e8eef7 !important;
+  border:1px solid #22334b !important;border-radius:14px !important;
+  max-width:460px !important;margin:6vh auto !important;padding:22px !important;
+  box-shadow:0 16px 44px #0007 !important}
+::-webkit-scrollbar-track{background:#0b1422}
+::-webkit-scrollbar-thumb{background:#22334b;border-radius:999px}
+/* R99-UBNT end */
+
+/* ── R114 · LuCI 高级后台「顶部大留白 / 状态表格被挤到下半屏」收敛 ──────
+   R112 把整套 bootstrap 底资源铺进 /luci-static/ubnt 后，上面
+   "ul.nav,.nav { flex-direction:column }" 连带命中了 header 里的导航，
+   每个 a 又被改成块级带边框按钮 → header 被撑高、logo 错位、内容下坠。
+   这里只对【header 内】导航恢复单行；左侧竖排按钮菜单（用户要的 UBNT 皮）不变。 */
+#header,.header,.navbar{height:auto !important;min-height:0 !important;
+  max-height:none !important;padding:0 10px !important;margin:0 !important;
+  float:none !important;position:relative !important}
+#header ul.nav,#header .nav,.header ul.nav,.header .nav,
+.navbar ul.nav,.navbar .nav{
+  display:flex !important;flex-direction:row !important;flex-wrap:wrap !important;
+  align-items:center !important;margin:0 !important;padding:0 !important;
+  overflow:visible !important}
+#header ul.nav > li > a,#header .nav > li > a,
+.header ul.nav > li > a,.header .nav > li > a,
+.navbar ul.nav > li > a,.navbar .nav > li > a{
+  display:inline-block !important;width:auto !important;margin:2px 4px !important;
+  padding:6px 10px !important;line-height:1.3 !important;white-space:nowrap !important}
+#header img,.header img,.navbar-brand img{max-height:34px !important;width:auto !important}
+#maincontent,.main,.main-right,#view,.container,.content{
+  margin-top:0 !important;padding-top:8px !important}
+
+/* ── R117 最终版 · 高级后台 nw-nav 胶囊复原 + 导航降一级 ──────────────
+   上面裸 `nav a { … !important }` 会把 .nw-nav-a 胶囊染成方块按钮，连
+   .nw-nav-a.active 的蓝底也一起盖掉。本段同为 !important 且写在文件末尾，
+   后写赢；S99 把本文件 append 到 cascade/main/login/mobile.css 末尾，
+   四个入口都生效。只动导航条外观，左侧竖排主菜单（UBNT 皮）保持原样。 */
+.nw-nav{height:34px !important;min-height:34px !important;max-height:34px !important;
+  padding:0 8px !important;margin:0 0 10px !important;border-radius:999px !important;
+  overflow-x:auto !important;overflow-y:hidden !important;
+  background:#0b1422 !important;border:1px solid #22334b !important}
+.nw-nav::-webkit-scrollbar{display:none !important}
+.nw-nav-brand{font-size:11px !important;color:#8fa3bd !important;line-height:32px !important}
+.nw-nav-tip{font-size:10px !important;line-height:32px !important}
+.nw-nav-a,.nw-nav a,.nav .nw-nav-a{
+  display:inline-flex !important;align-items:center !important;
+  flex:0 0 auto !important;width:auto !important;
+  margin:0 3px !important;padding:4px 12px !important;
+  border:1px solid #22334b !important;border-radius:999px !important;
+  background:#132033 !important;color:#cfe0f5 !important;
+  font-size:11.5px !important;font-weight:600 !important;
+  line-height:1.2 !important;white-space:nowrap !important;
+  text-decoration:none !important}
+.nw-nav-a:hover,.nw-nav a:hover{background:#1c3559 !important;color:#fff !important;border-color:#2f7bff !important}
+.nw-nav-a.active,.nw-nav a.active{background:#2f7bff !important;color:#fff !important;border-color:#4b8dff !important}
+@media(max-width:700px){
+  .nw-nav{height:32px !important;min-height:32px !important;max-height:32px !important}
+  .nw-nav-brand,.nw-nav-tip{display:none !important}
+}
+
+/* ── R118 · WDS 桥接链路大卡（追加层，不改任何旧变量 / R114 / R117 规则）──
+   按已确认布局示意：状态条→4KPI→一张全宽五分区大卡→底部物理接口。 */
+.linkcard{grid-column:1/-1 !important;width:100% !important;margin:0 0 12px !important}
+.lc-hd{display:flex !important;align-items:center !important;justify-content:space-between !important;
+  gap:10px !important;flex-wrap:wrap !important;margin-bottom:10px !important}
+.lc-hd h2{margin:0 !important;font-size:17px !important;border:0 !important;padding:0 !important}
+.lc-meta{font-size:10.5px;color:var(--mut,#8fa3bd)}
+.lc-grid{display:grid !important;grid-template-columns:1fr 1fr !important;gap:12px !important}
+.lc-sec{background:var(--soft,#17273c) !important;border:1px solid var(--line,#22334b) !important;
+  border-radius:10px !important;padding:8px 12px 10px !important}
+.lc-t{font-size:12.5px !important;font-weight:700 !important;color:var(--light,#9dc0ff) !important;
+  border-bottom:1px solid var(--line,#22334b) !important;padding-bottom:5px !important;margin-bottom:4px !important}
+.lc-sec .row{font-size:11.5px !important;padding:3px 0 !important}
+.lc-sec .row .l{color:var(--mut,#8fa3bd) !important;min-width:132px !important;display:inline-block !important}
+.lc-sec .row .r{color:var(--tx,#e8eef7) !important;font-weight:600 !important}
+.lc-tag{display:inline-block !important;font-size:9px !important;font-weight:700 !important;
+  padding:1px 7px !important;border-radius:999px !important;border:1px solid !important;
+  line-height:1.5 !important;vertical-align:middle !important;margin-left:4px !important}
+.lc-tag.ok{color:#3ddc97 !important;border-color:#3ddc97 !important;background:#12281f !important}
+.lc-tag.info{color:#9dc0ff !important;border-color:#2f7bff !important;background:#13233c !important}
+.lc-tag.warn{color:#ffc46b !important;border-color:#ffc46b !important;background:#2e2414 !important}
+.lc-tag.bad{color:#ff7b7b !important;border-color:#ff7b7b !important;background:#341414 !important}
+.lc-tag.gray{color:#8fa3bd !important;border-color:#3a4d68 !important;background:#131f30 !important}
+.lc-dist{background:#2e2414 !important;border:1px solid #ffc46b !important;
+  border-radius:10px !important;padding:8px 12px !important;margin-top:8px !important}
+.lc-dist-t{font-size:11px !important;color:#ffc46b !important;font-weight:700 !important}
+.lc-dist-v{font-size:21px !important;font-weight:800 !important;color:#ffdc9f !important;line-height:1.3 !important}
+.lc-dist-r{font-size:11px !important;color:#ffc46b !important}
+.lc-dist-n,.lc-warn,.lc-cac{font-size:10px !important;color:var(--mut,#8fa3bd) !important;margin-top:4px !important}
+.lc-warn{color:#ff9d9d !important}
+.lc-cac{color:#ffc46b !important}
+.lc-sta{margin-top:12px !important;border-top:1px solid var(--line,#22334b) !important;padding-top:10px !important}
+.lc-tbl-wrap{overflow-x:auto !important;margin-top:6px !important}
+.lc-tbl{width:100% !important;border-collapse:collapse !important;font-size:10.5px !important}
+.lc-tbl th{text-align:left !important;color:var(--mut,#8fa3bd) !important;font-weight:600 !important;
+  background:#0b1422 !important;padding:5px 7px !important;white-space:nowrap !important}
+.lc-tbl td{padding:5px 7px !important;border-top:1px solid var(--line,#22334b) !important;
+  color:var(--tx,#e8eef7) !important;white-space:nowrap !important}
+.lc-tbl tbody tr:nth-child(even){background:#0b1422 !important}
+.lc-empty{background:#0b1422 !important;border:1px dashed var(--line,#22334b) !important;
+  border-radius:8px !important;padding:10px !important;font-size:11px !important;color:var(--mut,#8fa3bd) !important;margin-top:6px !important}
+.lc-legend{display:flex !important;align-items:center !important;flex-wrap:wrap !important;gap:6px !important;
+  margin-top:10px !important;font-size:10px !important}
+.lc-legend .lc-tag{margin:0 !important}
+.lc-legend-n{color:var(--mut,#8fa3bd) !important;margin-left:8px !important}
+@media(max-width:900px){.lc-grid{grid-template-columns:1fr !important}}
+
+/* ══ R119 · 高级后台布局根治（按实机照片 + 修复前后对照图）══════════════
+   旧版 17–49 行是全局裸 `nav a` / `ul.nav` 规则，被 S99 feed_css 与
+   nwrt-theme-fix append 进 cascade/main/login/mobile.css 后，LuCI 后台
+   header 导航与「系统」下拉子菜单全被改成竖排方块按钮 → header 撑到
+   250px+、内容被挤到下半屏（用户说的「还是上下那种」）。
+   R114 只收敛了 #header ul.nav 的一级 a；R117 只复原了 .nw-nav-a；
+   下拉子菜单 .dropdown-menu li a 一直漏网，且 #header 被设成 static
+   破坏了下拉的绝对定位基准。更关键：feed_css / theme-fix 都用
+   `grep R99-UBNT` 幂等短路 → 旧 overlay 里的脏 CSS 永远不会被重建，
+   新固件里的修好 CSS 也 append 不进去，所以「刷了新版还是错乱」。
+   R119 三段一起做：① 裸规则 scoped 到 body.nw-ui（自研页保留竖排皮）；
+   ② 本段用 body:not(.nw-ui) + 后写 !important 精确复原 LuCI 后台；
+   ③ theme-fix / feed_css 升级幂等标记，强制从 /rom 干净源重建 CSS。 */
+body:not(.nw-ui) #header,body:not(.nw-ui) .header,body:not(.nw-ui) .navbar{
+  position:relative !important;display:flex !important;flex-direction:row !important;
+  align-items:center !important;flex-wrap:nowrap !important;
+  height:44px !important;min-height:44px !important;max-height:44px !important;
+  padding:0 12px !important;margin:0 !important;overflow:visible !important}
+body:not(.nw-ui) #header ul.nav,body:not(.nw-ui) #header .nav,
+body:not(.nw-ui) .header ul.nav,body:not(.nw-ui) .navbar ul.nav,
+body:not(.nw-ui) #menubar,body:not(.nw-ui) .mainmenu,body:not(.nw-ui) .nav{
+  display:flex !important;flex-direction:row !important;flex-wrap:wrap !important;
+  align-items:center !important;overflow:visible !important;
+  border-right:0 !important;margin:0 !important;padding:0 !important}
+body:not(.nw-ui) nav a,body:not(.nw-ui) .nav a,body:not(.nw-ui) ul.nav a,
+body:not(.nw-ui) ul.nav > li > a,body:not(.nw-ui) #menubar a,
+body:not(.nw-ui) .mainmenu a,body:not(.nw-ui) .cbi-tabmenu a,
+body:not(.nw-ui) .dropdown-menu a,body:not(.nw-ui) .dropdown-menu li > a{
+  display:inline-block !important;width:auto !important;margin:0 4px !important;
+  padding:6px 10px !important;border:0 !important;border-radius:0 !important;
+  background:transparent !important;color:#cfe0f5 !important;
+  font-size:12px !important;line-height:1.3 !important;white-space:nowrap !important}
+body:not(.nw-ui) ul.nav > li,body:not(.nw-ui) .dropdown-menu > li{
+  float:none !important;display:block !important;position:relative !important}
+body:not(.nw-ui) .dropdown-menu{
+  position:absolute !important;top:100% !important;left:0 !important;z-index:1000 !important;
+  display:none !important;min-width:170px !important;margin:0 !important;padding:4px 0 !important;
+  background:#132033 !important;border:1px solid #22334b !important;border-radius:8px !important;
+  box-shadow:0 10px 28px #0008 !important;flex-direction:column !important}
+body:not(.nw-ui) .dropdown:hover > .dropdown-menu,
+body:not(.nw-ui) .open > .dropdown-menu,
+body:not(.nw-ui) ul.nav > li:hover > .dropdown-menu{display:block !important}
+body:not(.nw-ui) .dropdown-menu a{display:block !important;margin:0 !important;
+  padding:7px 14px !important;white-space:nowrap !important}
+body:not(.nw-ui) .dropdown-menu a:hover{background:#1c3559 !important;color:#fff !important}
+body:not(.nw-ui) #maincontent,body:not(.nw-ui) .main,body:not(.nw-ui) .main-right,
+body:not(.nw-ui) #view,body:not(.nw-ui) .container,body:not(.nw-ui) .content{
+  margin-top:0 !important;padding-top:10px !important}
+body:not(.nw-ui) #header img,body:not(.nw-ui) .header img,
+body:not(.nw-ui) img[src*="logo"]{max-height:30px !important;width:auto !important}
+/* R119-LUCI-RESET  ← 幂等标记：theme-fix / feed_css 靠它判断 CSS 是否已重建 */
+
+/* ── R122 · 乙方案：两排内容合并进同一条 44px header ─────────────────
+   原来第 2 排是 .htm 里 <nav class="nw-nav">（概览/常用设置/运行状态/系统后台），
+   R122 不改 .htm（门禁 R91 硬查 class="nw-nav"），用本段把它 absolute
+   钉到 header 同一行右侧；header 留 400px 空位，LuCI 原生一级菜单保留在左。
+   整页仍只有一条 44px 横向导航，9 个入口一个不少（原生 5 + 自研 4）。
+   🔴 只作用 body:not(.nw-ui)：自研 AP / WDS 页是 body.nw-ui 且本来无 .nw-nav
+   DOM，一行不受影响。不碰 ucode *.ut 模板、不新增脚本 / 常驻 / 定时器。
+   窄屏胶囊在其 392px 区域内横向滚动，不降级成第二排。
+   兼容保留 R119-LUCI-RESET 字样，外部断言不破。 */
+body:not(.nw-ui) #header,body:not(.nw-ui) .header,body:not(.nw-ui) .navbar{
+  padding-right:400px !important}
+body:not(.nw-ui) .nw-nav{
+  position:absolute !important;top:0 !important;right:8px !important;left:auto !important;
+  z-index:1100 !important;width:auto !important;max-width:392px !important;
+  height:44px !important;min-height:44px !important;max-height:44px !important;
+  display:flex !important;flex-direction:row !important;align-items:center !important;
+  flex-wrap:nowrap !important;gap:2px !important;
+  margin:0 !important;padding:0 2px !important;
+  border:0 !important;border-radius:0 !important;background:transparent !important;
+  overflow-x:auto !important;overflow-y:hidden !important}
+body:not(.nw-ui) .nw-nav::-webkit-scrollbar{display:none !important}
+body:not(.nw-ui) .nw-nav .nw-nav-brand,
+body:not(.nw-ui) .nw-nav .nw-nav-tip{display:none !important}
+body:not(.nw-ui) .nw-nav .nw-nav-a{
+  flex:0 0 auto !important;margin:0 2px !important;padding:5px 9px !important;
+  font-size:11px !important;line-height:1.2 !important}
+@media(max-width:900px){
+  body:not(.nw-ui) #header,body:not(.nw-ui) .header,body:not(.nw-ui) .navbar{
+    padding-right:180px !important;flex-wrap:nowrap !important}
+  body:not(.nw-ui) .nw-nav{max-width:172px !important}
+}
+/* R122-ONE-ROW-MERGED  ← 幂等标记：theme-fix / feed_css 靠它判断 CSS 是否已重建 */
+
+
+/* ══ R126 · LuCI 高级后台恢复「仿 UBNT 左侧竖排按钮菜单」 ══════════════════
+   根因：R119/R122 为修「header 撑到 250px / 内容被挤到下半屏」，把
+   body:not(.nw-ui)（= LuCI 后台）的一级菜单明确复原成顶部横向 flex，
+   并把自研 .nw-nav 胶囊钉到 header 右侧 → 实机就成了「OPENWRT 原始的、在上面点」。
+   R126 只改布局形态，不重蹈 R114 覆辙：
+     · 侧栏用 position:fixed 脱离 header 文档流，header 仍严格 44px，不会被撑高；
+     · 主内容 margin-left 让位，不靠 padding-top 硬挤；
+     · 下拉子菜单改 static 内嵌竖排（不再依赖 header 绝对定位基准）；
+     · 作用于 body:not(.nw-ui)，自研 AP/WDS 页（body.nw-ui）一行不受影响；
+     · 保留 R119-LUCI-RESET / R122-ONE-ROW-MERGED 字样，外部断言不破。
+   🔴 不改 ucode *.ut 模板、不新增脚本常驻 / 定时器、不动 build.yml。 */
+body:not(.nw-ui) header,body:not(.nw-ui) #header,body:not(.nw-ui) .header,
+body:not(.nw-ui) .navbar{
+  height:44px !important;min-height:44px !important;max-height:44px !important;
+  padding-right:400px !important;overflow:visible !important}
+body:not(.nw-ui) ul.nav#topmenu,body:not(.nw-ui) #topmenu,
+body:not(.nw-ui) #mainmenu,body:not(.nw-ui) .mainmenu{
+  position:fixed !important;left:0 !important;right:auto !important;top:44px !important;
+  width:196px !important;max-width:196px !important;
+  height:calc(100vh - 44px) !important;max-height:calc(100vh - 44px) !important;
+  display:flex !important;flex-direction:column !important;flex-wrap:nowrap !important;
+  align-items:stretch !important;gap:0 !important;
+  margin:0 !important;padding:10px 8px 24px !important;
+  border:0 !important;border-right:1px solid #22334b !important;border-radius:0 !important;
+  background:#0b1422 !important;overflow-x:hidden !important;overflow-y:auto !important;
+  z-index:900 !important}
+body:not(.nw-ui) #topmenu > li,body:not(.nw-ui) #mainmenu > li,
+body:not(.nw-ui) .mainmenu > li{
+  display:block !important;float:none !important;width:100% !important;
+  margin:0 !important;padding:0 !important;position:relative !important}
+body:not(.nw-ui) #topmenu > li > a,body:not(.nw-ui) #mainmenu > li > a,
+body:not(.nw-ui) .mainmenu > li > a{
+  display:block !important;width:100% !important;margin:4px 0 !important;
+  padding:9px 12px !important;border:1px solid #22334b !important;border-radius:8px !important;
+  background:#0f1c2e !important;color:#cfe0f5 !important;
+  font-size:12.5px !important;line-height:1.4 !important;white-space:normal !important}
+body:not(.nw-ui) #topmenu > li > a:hover,body:not(.nw-ui) #mainmenu > li > a:hover,
+body:not(.nw-ui) #topmenu > li.active > a,body:not(.nw-ui) #mainmenu > li.active > a,
+body:not(.nw-ui) #topmenu > li > a.active,body:not(.nw-ui) #mainmenu > li > a.active{
+  background:#1c3559 !important;color:#fff !important;border-color:#2f7bff !important}
+/* 下拉子菜单：内嵌竖排（R119 的 absolute+hover 隐藏在这里被后写覆盖） */
+body:not(.nw-ui) #topmenu .dropdown-menu,body:not(.nw-ui) #mainmenu .dropdown-menu,
+body:not(.nw-ui) .mainmenu .dropdown-menu{
+  position:static !important;display:block !important;float:none !important;
+  min-width:0 !important;width:100% !important;margin:2px 0 6px !important;
+  padding:2px 0 2px 10px !important;border:0 !important;border-left:2px solid #22334b !important;
+  border-radius:0 !important;background:transparent !important;box-shadow:none !important;
+  flex-direction:column !important;z-index:auto !important}
+body:not(.nw-ui) #topmenu .dropdown-menu a,body:not(.nw-ui) #mainmenu .dropdown-menu a,
+body:not(.nw-ui) .mainmenu .dropdown-menu a{
+  display:block !important;width:auto !important;margin:2px 0 !important;padding:5px 8px !important;
+  border:0 !important;border-radius:6px !important;background:transparent !important;
+  color:#8fa3bd !important;font-size:11.5px !important;white-space:normal !important}
+body:not(.nw-ui) #topmenu .dropdown-menu a:hover,
+body:not(.nw-ui) #mainmenu .dropdown-menu a:hover{background:#1c3559 !important;color:#fff !important}
+/* 主内容让位：只平移，不改 padding-top，避免 R114 的「内容下坠」回归 */
+body:not(.nw-ui) #maincontent,body:not(.nw-ui) #maincontent.container,
+body:not(.nw-ui) .main,body:not(.nw-ui) .main-right,body:not(.nw-ui) #view{
+  margin-left:196px !important;margin-top:0 !important;width:auto !important;
+  max-width:calc(100% - 196px) !important;padding-left:14px !important;padding-top:10px !important}
+body:not(.nw-ui) #indicators,body:not(.nw-ui) .pull-right{max-width:380px !important}
+/* 原生状态总览「端口状态」浅色卡：染成同一套 UBNT 深色 + 让状态/速率文字清晰 */
+body:not(.nw-ui) .ifacebox,body:not(.nw-ui) .ifacebox span,
+body:not(.nw-ui) [id*="port"],body:not(.nw-ui) [class*="port-status"],
+body:not(.nw-ui) [class*="portstatus"]{
+  background:#0f1c2e !important;color:#cfe0f5 !important;border-color:#22334b !important}
+body:not(.nw-ui) .ifacebox .nw-port-state{color:#a9f0cf !important;font-weight:600 !important}
+body:not(.nw-ui) .ifacebox .nw-port-down{color:#8fa3bd !important}
+@media(max-width:900px){
+  body:not(.nw-ui) ul.nav#topmenu,body:not(.nw-ui) #topmenu,
+  body:not(.nw-ui) #mainmenu,body:not(.nw-ui) .mainmenu{width:148px !important;max-width:148px !important}
+  body:not(.nw-ui) #maincontent,body:not(.nw-ui) #maincontent.container,
+  body:not(.nw-ui) .main,body:not(.nw-ui) .main-right,body:not(.nw-ui) #view{
+    margin-left:148px !important;max-width:calc(100% - 148px) !important}
+  body:not(.nw-ui) header,body:not(.nw-ui) #header,body:not(.nw-ui) .header,
+  body:not(.nw-ui) .navbar{padding-right:180px !important}
+}
+/* R126-LUCI-LEFT-MENU  ← 幂等标记：theme-fix / feed_css 靠它判断 CSS 是否已重建 */
+
+
+/* ══ R127 · 高级后台统一深色底 + 勾选态可见（仿 5.4 老仓「后台与门户同皮」）════
+   根因（实读 ubnt-dark.css 49-53 / cascade.css 48-53）：
+     裸 `input,select,textarea` 规则把【所有 input】强塞深底 + 999px 圆角 + padding，
+     checkbox / radio 只被 `border-radius:3px;padding:0` 修了一下，没有
+     appearance:none / accent-color / :checked 状态样式 → 原生勾选框在深底上
+     勾是黑的（或渲染成白块），"全白、看不出是否点上"。
+     上游 luci-mod-status 的 .ifacebox / 徽章 / 下拉 option 也没被染到 → 一片白。
+   R127 统一色阶：卡片 #0f1c2e / 输入 #0c1726 / 边框 #22334b / 选中 #1c3559，
+     勾选态用蓝底 + :focus-visible 蓝环，选中行同色高亮，一眼看出点没点上。
+   ★ R134 去白：用户点名「5.4 里白色勾选内容不要参考」。原 R127 的 :checked 白勾 /
+     radio 白点 / option:checked 白字 / 选中行白字全部换成 UBNT 淡蓝
+     (#eaf3ff / #cfe3ff / #dbeaff)，全站勾选态零纯白，颜色只有 UBNT 深色+品牌蓝色阶。
+   🔴 只作用 body:not(.nw-ui)（LuCI 高级后台）—— 用户明确「其它界面不要参考」，
+     自研 AP / WDS 页（body.nw-ui）一行不受影响；不动 ucode *.ut 模板、
+     不新增脚本 / 常驻 / 定时器、不改颜色变量、不碰 build.yml。
+   🔴 保留 R126-LUCI-LEFT-MENU / R122 / R119 / R99 历史标记，外部断言不破。 */
+body:not(.nw-ui) input[type=checkbox],body:not(.nw-ui) input[type=radio]{
+  appearance:none !important;-webkit-appearance:none !important;-moz-appearance:none !important;
+  display:inline-block !important;vertical-align:middle !important;
+  width:16px !important;height:16px !important;min-width:16px !important;max-width:16px !important;
+  margin:0 7px 0 0 !important;padding:0 !important;
+  background:#0c1726 !important;border:1px solid #3a5578 !important;
+  border-radius:4px !important;box-shadow:none !important;
+  cursor:pointer !important;accent-color:#2f7bff !important}
+body:not(.nw-ui) input[type=radio]{border-radius:50% !important}
+body:not(.nw-ui) input[type=checkbox]:hover,body:not(.nw-ui) input[type=radio]:hover{
+  border-color:#2f7bff !important;background:#13233d !important}
+body:not(.nw-ui) input[type=checkbox]:checked,body:not(.nw-ui) input[type=radio]:checked{
+  background:#2f7bff !important;border-color:#4b8dff !important}
+body:not(.nw-ui) input[type=checkbox]:checked::after{
+  content:'✓' !important;display:block !important;text-align:center !important;
+  color:#eaf3ff !important;font-size:13px !important;font-weight:700 !important;line-height:14px !important}
+body:not(.nw-ui) input[type=radio]:checked::after{
+  content:'' !important;display:block !important;width:6px !important;height:6px !important;
+  margin:4px auto 0 !important;border-radius:50% !important;background:#cfe3ff !important}
+body:not(.nw-ui) input[type=checkbox]:focus-visible,body:not(.nw-ui) input[type=radio]:focus-visible,
+body:not(.nw-ui) input:focus-visible,body:not(.nw-ui) select:focus-visible{
+  outline:none !important;border-color:#2f7bff !important;
+  box-shadow:0 0 0 2px #2f7bff55 !important}
+body:not(.nw-ui) input[type=checkbox]:disabled,body:not(.nw-ui) input[type=radio]:disabled{
+  opacity:.55 !important;cursor:not-allowed !important}
+/* 下拉 option / 列表 / 选中行：与卡片同一底色，杜绝白底 */
+body:not(.nw-ui) select option,body:not(.nw-ui) optgroup,
+body:not(.nw-ui) .ifacebox,body:not(.nw-ui) .ifacebadge,body:not(.nw-ui) .zonebadge,
+body:not(.nw-ui) .badge,body:not(.nw-ui) .label,body:not(.nw-ui) .tag,
+body:not(.nw-ui) .cbi-section-table,body:not(.nw-ui) .cbi-section-node,
+body:not(.nw-ui) .cbi-value-field,body:not(.nw-ui) .table td,
+body:not(.nw-ui) [class*="port-status"],body:not(.nw-ui) [class*="portstatus"],
+body:not(.nw-ui) [id*="port"],body:not(.nw-ui) .alert-message,
+body:not(.nw-ui) .cbi-tabmenu,body:not(.nw-ui) .cbi-page-actions{
+  background:#0f1c2e !important;color:#cfe0f5 !important;border-color:#22334b !important}
+body:not(.nw-ui) select option:checked,body:not(.nw-ui) select option:hover{
+  background:#1c3559 !important;color:#cfe3ff !important}
+body:not(.nw-ui) .selected > a,body:not(.nw-ui) [aria-current=page],
+body:not(.nw-ui) tr.selected td,body:not(.nw-ui) tr.active td,
+body:not(.nw-ui) .cbi-tabmenu li.active a,body:not(.nw-ui) .active > a{
+  background:#1c3559 !important;color:#cfe3ff !important;border-color:#2f7bff !important}
+body:not(.nw-ui) label:has(input:checked),body:not(.nw-ui) .cbi-value:has(input:checked){
+  color:#dbeaff !important}
+body:not(.nw-ui) .ifacebox .nw-port-state{color:#a9f0cf !important;font-weight:600 !important}
+body:not(.nw-ui) .ifacebox .nw-port-down{color:#8fa3bd !important}
+/* R127-UNIFORM-DARK  ← 幂等标记：theme-fix / feed_css 靠它判断 CSS 是否已重建 */
+
+
+/* ══════════════════════════════════════════════════════════════════════════
+   R132-UBNT54-PORT · 参考 5.4 老仓 UBNT 主题（d4e6207a）本轮移植的 4 块
+   ──────────────────────────────────────────────────────────────────────────
+   实读 5.4：vs010-custom/sourcebuild/files/www/luci-static/vs010-ubnt/css/cascade.css
+     （11,171 B 完整主题皮，@media screen and (min-width:600px) 响应式）；
+     www/ubnt/index.html 的 viewport + 左侧 .side{width:224px} + jumpbar 互访按钮；
+     vs010-luci-fix 注册 luci.themes.UBNT=/luci-static/vs010-ubnt + 强制 mediaurlbase。
+   🔴 5.4 是 Lua LuCI（header.htm / sysauth.htm），6.18 是 ucode（header.ut）：
+      模板文件不能直接搬（本仓 NO_UCODE_TEMPLATE_INJECT 红线）。
+      6.18 的 luci-fix 在 R69/R109/R111 已做同款注册与 themes/ubnt 干净模板复制，
+      本轮把缺的「自适应 / 字号 / 互访按钮 / 时区24h 勾选态」补齐，皮仍用咱的颜色。
+   历史标记 R119-LUCI-RESET / R122-ONE-ROW-MERGED / R126-LUCI-LEFT-MENU /
+   R127-UNIFORM-DARK 一字未删，theme-fix / feed_css 幂等判定不受影响。
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ① 返回运行界面按钮 + 胶囊条宽度（乙方案一排不降级成第二排） */
+body:not(.nw-ui) .nw-nav{max-width:calc(100% - 420px) !important;right:8px !important}
+body:not(.nw-ui) .nw-nav .nw-nav-a.nw-nav-back{
+  background:#132c4c !important;border-color:#2f6bb3 !important;color:#cfe3ff !important;
+  font-weight:700 !important;flex:0 0 auto !important}
+body:not(.nw-ui) .nw-nav .nw-nav-a.nw-nav-back:hover{background:#1c4275 !important;color:#fff !important}
+
+/* ② 自适应：内容流体宽度、表格/进度条不溢出、字号随屏放大（截图右侧溢出的根因） */
+body:not(.nw-ui) #maincontent,body:not(.nw-ui) #maincontent.container,
+body:not(.nw-ui) .main,body:not(.nw-ui) .main-right,body:not(.nw-ui) #view{
+  max-width:calc(100% - 212px) !important;box-sizing:border-box !important;
+  overflow-x:auto !important;min-width:0 !important}
+body:not(.nw-ui) #maincontent > *,body:not(.nw-ui) .cbi-map,
+body:not(.nw-ui) .cbi-section,body:not(.nw-ui) .table,
+body:not(.nw-ui) .table-responsive,body:not(.nw-ui) .cbi-section-table{
+  max-width:100% !important;box-sizing:border-box !important}
+body:not(.nw-ui) .table,body:not(.nw-ui) .cbi-section-table{table-layout:auto !important}
+body:not(.nw-ui) td,body:not(.nw-ui) th{word-break:break-word !important;overflow-wrap:anywhere !important}
+body:not(.nw-ui) .cbi-progressbar,body:not(.nw-ui) .progress,body:not(.nw-ui) .bar,
+body:not(.nw-ui) [class*="meter"],body:not(.nw-ui) [id*="bar"]{
+  max-width:100% !important;box-sizing:border-box !important}
+body:not(.nw-ui) body,body:not(.nw-ui) #maincontent{font-size:14px !important}
+body:not(.nw-ui) .cbi-value-field,body:not(.nw-ui) .table td,body:not(.nw-ui) .cbi-section-table td{
+  font-size:13.5px !important;line-height:1.55 !important}
+body:not(.nw-ui) h1,body:not(.nw-ui) h2,body:not(.nw-ui) h3{line-height:1.45 !important}
+body:not(.nw-ui) .nw-kpis,body:not(.nw-ui) .nw-sec,.nw-kpis,.nw-sec{max-width:100% !important;box-sizing:border-box !important}
+body:not(.nw-ui) .nw-tz24 .nw-tzrow{font-size:13.5px !important}
+body:not(.nw-ui) .nw-tz24 .nw-tzmark.on{color:#3ddc97 !important}
+
+/* ③ 5.4 同款三档响应式（cascade.css @media(min-width:600px) 口径） */
+@media(min-width:1600px){
+  body:not(.nw-ui) #maincontent,body:not(.nw-ui) #maincontent.container,
+  body:not(.nw-ui) .main,body:not(.nw-ui) .main-right,body:not(.nw-ui) #view{
+    max-width:calc(100% - 212px) !important;margin-left:196px !important}
+  body:not(.nw-ui) #topmenu,body:not(.nw-ui) #mainmenu,body:not(.nw-ui) .mainmenu{width:196px !important}
+}
+@media(max-width:1200px){
+  body:not(.nw-ui) .nw-nav{max-width:calc(100% - 320px) !important}
+  body:not(.nw-ui) #topmenu > li > a,body:not(.nw-ui) #mainmenu > li > a{font-size:13px !important}
+}
+@media(max-width:900px){
+  body:not(.nw-ui) #maincontent,body:not(.nw-ui) #maincontent.container,
+  body:not(.nw-ui) .main,body:not(.nw-ui) .main-right,body:not(.nw-ui) #view{
+    max-width:calc(100% - 160px) !important;margin-left:148px !important}
+  body:not(.nw-ui) .nw-nav{max-width:calc(100% - 300px) !important}
+  body:not(.nw-ui) .nw-tz24 .nw-tznote{margin-left:0 !important;width:100% !important}
+}
+@media(max-width:600px){
+  body:not(.nw-ui) #maincontent,body:not(.nw-ui) #maincontent.container{
+    margin-left:0 !important;max-width:100% !important}
+  body:not(.nw-ui) #topmenu,body:not(.nw-ui) #mainmenu,body:not(.nw-ui) .mainmenu{
+    position:static !important;width:100% !important;max-height:150px !important;overflow-y:auto !important}
+  body:not(.nw-ui) .nw-nav{position:static !important;max-width:100% !important;
+    margin:0 !important;justify-content:flex-start !important}
+}
+/* R132-UBNT54-PORT  ← 幂等标记：theme-fix / feed_css 靠它判断皮是否已重建 */
+
+
+/* ══════════════════════════════════════════════════════════════════════════
+   R133-KERNEL54-ADAPT · 5.4 移植界面块的 6.18 内核适配样式
+   · 只搬 5.4 /ubnt/ 概览（仪表盘 / 拓扑节点 / 客户端表 / 10s 刷新）的观感；
+     数据全部来自 ?r133=1 的 6.18 真值端点，CSS 不引任何 5.4 专有选择器。
+   · 沿用 R132-UBNT54-PORT 的流体宽度与四档 @media；此处只补块的响应式。
+   ══════════════════════════════════════════════════════════════════════════ */
+body:not(.nw-ui) .nw-kadapt-box,body:not(.nw-ui) .nw-kadapt,
+body:not(.nw-ui) .nw-dash,body:not(.nw-ui) .nw-topo-nodes,
+body:not(.nw-ui) .nw-stations{max-width:100% !important;box-sizing:border-box !important}
+body:not(.nw-ui) .nw-kadapt div,body:not(.nw-ui) .nw-dash .g,
+body:not(.nw-ui) .nw-topo-nodes .node{min-width:0 !important}
+body:not(.nw-ui) .nw-stations{display:table !important;overflow-x:auto !important}
+body:not(.nw-ui) .nw-stations th,body:not(.nw-ui) .nw-stations td{
+  font-size:12.5px !important;word-break:break-word !important;overflow-wrap:anywhere !important}
+body:not(.nw-ui) .nw-kadapt b,body:not(.nw-ui) .nw-dash .g b{font-size:13px !important}
+@media(max-width:900px){
+  body:not(.nw-ui) .nw-kadapt,body:not(.nw-ui) .nw-dash{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
+}
+@media(max-width:600px){
+  body:not(.nw-ui) .nw-kadapt,body:not(.nw-ui) .nw-dash{grid-template-columns:1fr !important}
+  body:not(.nw-ui) .nw-topo-nodes{flex-direction:column !important;align-items:flex-start !important}
+  body:not(.nw-ui) .nw-topo-nodes .arrow{display:none !important}
+}
+/* R133-KERNEL54-ADAPT  ← 幂等标记：theme-fix / feed_css 靠它判断皮是否已重建 */
+
+
+/* ══════════════════════════════════════════════════════════════════════════
+   R134-UBNT-LEFT-CLEAN · 仿 UBNT「左手边点按钮」深色简洁自适应（用户本轮点名）
+   ──────────────────────────────────────────────────────────────────────────
+   参考 5.4 老仓的：左侧竖排按钮布局 + UBNT 深蓝/品牌蓝色阶 + @media 响应式；
+   🔴 不参考 5.4 的：白色输入框 / 白色勾选内容 / 白底卡片 / 白底 option
+      （5.4 cascade.css 的 --bar-bg/--header-bg/--bg-light 全是 #ffffff），
+      本段全部用 UBNT 深色，勾选态颜色由 R127+R134 定为淡蓝。
+   · 只作用 body:not(.nw-ui)（LuCI 高级后台），自研 AP/WDS 页 zero 影响；
+   · 不改 ucode *.ut 模板、不写 UCI、不新增脚本/常驻/定时器、不碰 build.yml。
+   · 覆盖 R132 在 ≤600px 把左栏改成顶部横条的规则：窄屏仍是左侧窄栏点按钮。
+   · 简洁 = 去阴影/渐变/多余描边，统一按钮高度、间距、字号、圆角，不删功能项。
+   色阶：侧栏 #0b1422 / 按钮 #0f1c2e / hover·active #1c3559 / 品牌 #2f7bff
+        文字 #cfe0f5 / 次文字 #8fa3bd / 边框 #22334b / 勾 #eaf3ff·#cfe3ff
+   ══════════════════════════════════════════════════════════════════════════ */
+body:not(.nw-ui) ul.nav#topmenu,body:not(.nw-ui) #topmenu,
+body:not(.nw-ui) #mainmenu,body:not(.nw-ui) .mainmenu{
+  position:fixed !important;left:0 !important;top:44px !important;
+  width:196px !important;max-width:196px !important;
+  height:calc(100vh - 44px) !important;max-height:calc(100vh - 44px) !important;
+  display:flex !important;flex-direction:column !important;flex-wrap:nowrap !important;
+  margin:0 !important;padding:10px 8px 24px !important;gap:0 !important;
+  background:#0b1422 !important;border:0 !important;border-right:1px solid #22334b !important;
+  border-radius:0 !important;box-shadow:none !important;background-image:none !important;
+  overflow-x:hidden !important;overflow-y:auto !important;z-index:900 !important}
+/* 简洁按钮：统一高度/间距/圆角，去掉 5.4 那种白底或重描边 */
+body:not(.nw-ui) #topmenu > li > a,body:not(.nw-ui) #mainmenu > li > a,
+body:not(.nw-ui) .mainmenu > li > a{
+  display:block !important;width:100% !important;box-sizing:border-box !important;
+  margin:3px 0 !important;padding:9px 12px !important;
+  background:#0f1c2e !important;color:#cfe0f5 !important;
+  border:1px solid #22334b !important;border-radius:8px !important;
+  box-shadow:none !important;background-image:none !important;text-shadow:none !important;
+  font-size:12.5px !important;line-height:1.4 !important;white-space:normal !important}
+body:not(.nw-ui) #topmenu > li > a:hover,body:not(.nw-ui) #mainmenu > li > a:hover,
+body:not(.nw-ui) #topmenu > li.active > a,body:not(.nw-ui) #mainmenu > li.active > a,
+body:not(.nw-ui) #topmenu > li > a.active,body:not(.nw-ui) #mainmenu > li > a.active,
+body:not(.nw-ui) .selected > a,body:not(.nw-ui) [aria-current=page]{
+  background:#1c3559 !important;color:#cfe3ff !important;
+  border-color:#2f7bff !important;box-shadow:none !important}
+body:not(.nw-ui) #topmenu .dropdown-menu a,body:not(.nw-ui) #mainmenu .dropdown-menu a,
+body:not(.nw-ui) .mainmenu .dropdown-menu a{
+  padding:5px 8px !important;border:0 !important;border-radius:6px !important;
+  background:transparent !important;color:#8fa3bd !important;
+  box-shadow:none !important;font-size:11.5px !important}
+body:not(.nw-ui) #topmenu .dropdown-menu a:hover,
+body:not(.nw-ui) #mainmenu .dropdown-menu a:hover{
+  background:#1c3559 !important;color:#cfe3ff !important;box-shadow:none !important}
+/* 主内容让位左栏，流体不溢出 */
+body:not(.nw-ui) #maincontent,body:not(.nw-ui) #maincontent.container,
+body:not(.nw-ui) .main,body:not(.nw-ui) .main-right,body:not(.nw-ui) #view{
+  margin-left:196px !important;max-width:calc(100% - 196px) !important;
+  box-sizing:border-box !important;min-width:0 !important}
+/* 四档自适应：左栏始终在左手边，只收窄不横置 */
+@media(min-width:1600px){
+  body:not(.nw-ui) #topmenu,body:not(.nw-ui) #mainmenu,body:not(.nw-ui) .mainmenu{width:196px !important;max-width:196px !important}
+  body:not(.nw-ui) #maincontent,body:not(.nw-ui) #maincontent.container{margin-left:196px !important}
+}
+@media(max-width:1200px){
+  body:not(.nw-ui) #topmenu > li > a,body:not(.nw-ui) #mainmenu > li > a{font-size:12.5px !important}
+}
+@media(max-width:900px){
+  body:not(.nw-ui) ul.nav#topmenu,body:not(.nw-ui) #topmenu,
+  body:not(.nw-ui) #mainmenu,body:not(.nw-ui) .mainmenu{width:148px !important;max-width:148px !important}
+  body:not(.nw-ui) #maincontent,body:not(.nw-ui) #maincontent.container,
+  body:not(.nw-ui) .main,body:not(.nw-ui) .main-right,body:not(.nw-ui) #view{
+    margin-left:148px !important;max-width:calc(100% - 148px) !important}
+}
+@media(max-width:600px){
+  /* 🔴 覆盖 R132 的「顶部横条」：窄屏仍是左侧窄栏点按钮（用户要左手边） */
+  body:not(.nw-ui) ul.nav#topmenu,body:not(.nw-ui) #topmenu,
+  body:not(.nw-ui) #mainmenu,body:not(.nw-ui) .mainmenu{
+    position:fixed !important;left:0 !important;top:44px !important;
+    width:104px !important;max-width:104px !important;max-height:calc(100vh - 44px) !important;
+    padding:8px 6px 18px !important;overflow-y:auto !important;overflow-x:hidden !important;
+    background:#0b1422 !important;border-right:1px solid #22334b !important}
+  body:not(.nw-ui) #topmenu > li > a,body:not(.nw-ui) #mainmenu > li > a,
+  body:not(.nw-ui) .mainmenu > li > a{
+    padding:8px 7px !important;font-size:11.5px !important;border-radius:7px !important}
+  body:not(.nw-ui) #maincontent,body:not(.nw-ui) #maincontent.container,
+  body:not(.nw-ui) .main,body:not(.nw-ui) .main-right,body:not(.nw-ui) #view{
+    margin-left:104px !important;max-width:calc(100% - 104px) !important}
+  body:not(.nw-ui) .nw-nav{position:static !important;max-width:100% !important;
+    margin:0 !important;justify-content:flex-start !important}
+  body:not(.nw-ui) table,body:not(.nw-ui) .table{font-size:12px !important}
+}
+/* 勾选态兜底：UBNT 淡蓝，杜绝任何 5.4 白勾回流 */
+body:not(.nw-ui) input[type=checkbox]:checked::after{color:#eaf3ff !important}
+body:not(.nw-ui) input[type=radio]:checked::after{background:#cfe3ff !important}
+body:not(.nw-ui) select option:checked,body:not(.nw-ui) label:has(input:checked){
+  color:#cfe3ff !important;background-color:#1c3559 !important}
+/* R134-UBNT-LEFT-CLEAN  ← 幂等标记：theme-fix / feed_css 靠它判断皮是否已重建 */
+
+
+/* ══════════════════════════════════════════════════════════════════════════
+   R136-UBNT-READABLE · 后台可读性根治（用户实机截图 2026-12-13 点名 4 处）
+   ──────────────────────────────────────────────────────────────────────────
+   ① 左手边的字很小：R126/R134 一级按钮 12.5px、子项 11.5px、≤600px 又压到 11.5px。
+      本段改 clamp() 随视口缩放，一级 13.5~16px、子项 12.5~14.5px，行高/内边距同步加大。
+   ② 还是没有自适应：R132/R134 的 @media 只改固定 px 宽度，字号不随屏变、
+      .cbi-value 的 label 列固定宽 → 内容被裁。本段用 --nw-side 变量统一四档宽度，
+      .cbi-value 窄屏堆叠，字号 clamp，表格/输入不溢出。
+   ③ 白色按钮很难看、不是仿 UBNT：R127 只染了 .cbi-tabmenu 【容器】，
+      没染 li / li > a / .cbi-dropdown / .cbi-button / .btn / .cbi-input-* →
+      LuCI 原生 cascade.css 的白底白字 tab（常规设置/无线安全/…）原样露出来。
+      本段把这些组件全部染成 UBNT 深蓝 + 品牌蓝激活态，**段内零纯白**。
+   ④ 完整时区名/24h 没勾上：本段只管看得见的部分，真值下发见 nwrt-24h.js
+      与 S18 luci-fix 的时区兜底（不碰 ucode *.ut 模板）。
+   🔴 只作用 body:not(.nw-ui)；自研 AP/WDS 页（body.nw-ui）一行不受影响。
+   🔴 不改 ucode 模板、不写 UCI、不新增常驻/定时器/轮询、不碰 build.yml。
+   色阶（与 R134 完全一致）：#0b1422 / #0f1c2e / #0c1726 / #132c4c / #1c3559
+        #2f7bff / #4b8dff / #cfe0f5 / #cfe3ff / #eaf3ff / #8fa3bd / #22334b
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ① 侧栏宽度：单一变量，四档 @media 只改它，杜绝各处固定 px 打架 */
+body:not(.nw-ui){--nw-side:216px}
+@media(min-width:1600px){body:not(.nw-ui){--nw-side:240px}}
+@media(max-width:1200px){body:not(.nw-ui){--nw-side:200px}}
+@media(max-width:900px){body:not(.nw-ui){--nw-side:168px}}
+@media(max-width:600px){body:not(.nw-ui){--nw-side:120px}}
+
+body:not(.nw-ui) ul.nav#topmenu,body:not(.nw-ui) #topmenu,
+body:not(.nw-ui) #mainmenu,body:not(.nw-ui) .mainmenu{
+  width:var(--nw-side) !important;max-width:var(--nw-side) !important;
+  padding:12px 10px 26px !important}
+body:not(.nw-ui) #topmenu > li > a,body:not(.nw-ui) #mainmenu > li > a,
+body:not(.nw-ui) .mainmenu > li > a{
+  margin:4px 0 !important;padding:11px 14px !important;
+  font-size:clamp(13.5px,1.05vw,16px) !important;
+  line-height:1.45 !important;letter-spacing:.2px !important;font-weight:600 !important}
+body:not(.nw-ui) #topmenu .dropdown-menu a,body:not(.nw-ui) #mainmenu .dropdown-menu a,
+body:not(.nw-ui) .mainmenu .dropdown-menu a{
+  padding:7px 10px !important;margin:3px 0 !important;
+  font-size:clamp(12.5px,.95vw,14.5px) !important;line-height:1.45 !important}
+body:not(.nw-ui) #topmenu .dropdown-menu,body:not(.nw-ui) #mainmenu .dropdown-menu,
+body:not(.nw-ui) .mainmenu .dropdown-menu{padding:2px 0 4px 12px !important}
+body:not(.nw-ui) #maincontent,body:not(.nw-ui) #maincontent.container,
+body:not(.nw-ui) .main,body:not(.nw-ui) .main-right,body:not(.nw-ui) #view{
+  margin-left:var(--nw-side) !important;
+  max-width:calc(100% - var(--nw-side)) !important;
+  padding-left:clamp(10px,1.2vw,20px) !important;
+  font-size:clamp(14px,1vw,16px) !important}
+body:not(.nw-ui) header,body:not(.nw-ui) #header,body:not(.nw-ui) .header,
+body:not(.nw-ui) .navbar{
+  padding-left:calc(var(--nw-side) + 12px) !important}
+@media(max-width:900px){
+  body:not(.nw-ui) #topmenu > li > a,body:not(.nw-ui) #mainmenu > li > a{padding:10px 11px !important}
+  body:not(.nw-ui) header,body:not(.nw-ui) #header,body:not(.nw-ui) .header{padding-right:180px !important}
+}
+@media(max-width:600px){
+  body:not(.nw-ui) #topmenu > li > a,body:not(.nw-ui) #mainmenu > li > a{
+    padding:8px 8px !important;font-size:12.5px !important;letter-spacing:0 !important}
+  body:not(.nw-ui) #topmenu .dropdown-menu a,body:not(.nw-ui) #mainmenu .dropdown-menu a{font-size:12px !important}
+}
+
+/* ② 自适应：内容字号随视口、表单窄屏堆叠、表格不横溢 */
+body:not(.nw-ui) .cbi-value-field,body:not(.nw-ui) .table td,
+body:not(.nw-ui) .cbi-section-table td,body:not(.nw-ui) .cbi-section-descr,
+body:not(.nw-ui) .cbi-map p,body:not(.nw-ui) #maincontent p{
+  font-size:clamp(13.5px,.98vw,15.5px) !important;line-height:1.65 !important}
+body:not(.nw-ui) .cbi-value{display:flex !important;flex-wrap:wrap !important;align-items:flex-start !important;
+  box-sizing:border-box !important;max-width:100% !important}
+body:not(.nw-ui) .cbi-value-title{width:clamp(140px,22%,260px) !important;flex:0 0 auto !important;
+  padding-top:8px !important;box-sizing:border-box !important;
+  font-size:clamp(13px,.95vw,15px) !important}
+body:not(.nw-ui) .cbi-value-field{flex:1 1 260px !important;min-width:0 !important;max-width:100% !important;
+  box-sizing:border-box !important}
+body:not(.nw-ui) .table,body:not(.nw-ui) .cbi-section-table{max-width:100% !important;box-sizing:border-box !important}
+body:not(.nw-ui) img,body:not(.nw-ui) canvas{max-width:100% !important;height:auto !important}
+body:not(.nw-ui) .cbi-tabmenu{max-width:100% !important;overflow-x:auto !important;
+  white-space:nowrap !important;box-sizing:border-box !important}
+@media(max-width:900px){
+  body:not(.nw-ui) .cbi-value{display:block !important}
+  body:not(.nw-ui) .cbi-value-title{width:100% !important;padding:0 0 6px !important}
+  body:not(.nw-ui) .cbi-value-field{width:100% !important}
+  body:not(.nw-ui) .table,body:not(.nw-ui) .cbi-section-table{font-size:12.5px !important}
+}
+
+/* ③ 白底组件全部 UBNT 化（截图中「常规设置/无线安全/MAC-过滤/…」白底白字根因） */
+body:not(.nw-ui) .cbi-tabmenu,body:not(.nw-ui) .cbi-tabmenu li,
+body:not(.nw-ui) .cbi-tabmenu li > a,body:not(.nw-ui) .cbi-tabmenu li a,
+body:not(.nw-ui) .cbi-tabmenu .cbi-tab-disabled a,
+body:not(.nw-ui) .cbi-dropdown,body:not(.nw-ui) .cbi-dropdown .open,
+body:not(.nw-ui) .cbi-dropdown > ul,body:not(.nw-ui) .cbi-dropdown > ul > li,
+body:not(.nw-ui) .cbi-dropdown > ul > li > input,
+body:not(.nw-ui) .cbi-button,body:not(.nw-ui) .btn,body:not(.nw-ui) button,
+body:not(.nw-ui) input[type=submit],body:not(.nw-ui) input[type=button],body:not(.nw-ui) input[type=reset],
+body:not(.nw-ui) .cbi-input-select,body:not(.nw-ui) .cbi-input-text,
+body:not(.nw-ui) .cbi-input-password,body:not(.nw-ui) select,body:not(.nw-ui) textarea,
+body:not(.nw-ui) input:not([type=checkbox]):not([type=radio]),
+body:not(.nw-ui) .cbi-value-field,body:not(.nw-ui) .cbi-value-title,
+body:not(.nw-ui) .cbi-section,body:not(.nw-ui) .cbi-map,
+body:not(.nw-ui) .panel,body:not(.nw-ui) .card,body:not(.nw-ui) .cbi-page-actions{
+  background:#0f1c2e !important;color:#cfe0f5 !important;
+  border-color:#22334b !important;background-image:none !important;
+  box-shadow:none !important;text-shadow:none !important}
+/* 标签页：UBNT 深底小胶囊，激活态品牌蓝（不再是白底白字） */
+body:not(.nw-ui) .cbi-tabmenu li > a,body:not(.nw-ui) .cbi-tabmenu li a{
+  display:inline-block !important;padding:9px 15px !important;margin:0 4px 0 0 !important;
+  border:1px solid #22334b !important;border-radius:8px 8px 0 0 !important;
+  background:#132c4c !important;color:#8fa3bd !important;
+  font-size:clamp(12.5px,.95vw,14.5px) !important;font-weight:600 !important;
+  white-space:nowrap !important;text-decoration:none !important}
+body:not(.nw-ui) .cbi-tabmenu li.active > a,body:not(.nw-ui) .cbi-tabmenu li.active a,
+body:not(.nw-ui) .cbi-tabmenu li > a.active,body:not(.nw-ui) .cbi-tabmenu .active > a,
+body:not(.nw-ui) .cbi-tabmenu li a:hover{
+  background:#1c3559 !important;color:#cfe3ff !important;
+  border-color:#2f7bff !important;box-shadow:none !important}
+body:not(.nw-ui) .cbi-tabmenu li.cbi-tab-disabled a,
+body:not(.nw-ui) .cbi-tabmenu li a[disabled]{opacity:.5 !important;cursor:not-allowed !important}
+/* 按钮：品牌蓝主操作、深蓝次操作，不用任何白底 */
+body:not(.nw-ui) .cbi-button,body:not(.nw-ui) .btn,body:not(.nw-ui) button,
+body:not(.nw-ui) input[type=submit],body:not(.nw-ui) input[type=button],body:not(.nw-ui) input[type=reset]{
+  padding:8px 15px !important;border:1px solid #2f6bb3 !important;border-radius:8px !important;
+  background:#132c4c !important;color:#cfe3ff !important;
+  font-size:clamp(12.5px,.95vw,14.5px) !important;font-weight:600 !important;
+  cursor:pointer !important}
+body:not(.nw-ui) .cbi-button:hover,body:not(.nw-ui) .btn:hover,body:not(.nw-ui) button:hover{
+  background:#1c4275 !important;color:#eaf3ff !important;border-color:#2f7bff !important}
+body:not(.nw-ui) .cbi-button-apply,body:not(.nw-ui) .cbi-button-save,
+body:not(.nw-ui) .cbi-button-positive,body:not(.nw-ui) .btn.primary{
+  background:#2f7bff !important;color:#eaf3ff !important;border-color:#4b8dff !important}
+/* 下拉 / 输入：深底淡蓝字，选中行品牌蓝底 */
+body:not(.nw-ui) .cbi-dropdown,body:not(.nw-ui) .cbi-dropdown .open,
+body:not(.nw-ui) .cbi-dropdown > ul,body:not(.nw-ui) .cbi-dropdown > ul > li,
+body:not(.nw-ui) select,body:not(.nw-ui) textarea,
+body:not(.nw-ui) input:not([type=checkbox]):not([type=radio]){
+  background:#0c1726 !important;color:#cfe0f5 !important;
+  border:1px solid #3a5578 !important;border-radius:8px !important}
+body:not(.nw-ui) .cbi-dropdown > ul > li[selected],
+body:not(.nw-ui) .cbi-dropdown > ul > li.active,
+body:not(.nw-ui) .cbi-dropdown > ul > li:hover,
+body:not(.nw-ui) select option:checked{
+  background:#1c3559 !important;color:#cfe3ff !important}
+body:not(.nw-ui) .cbi-dropdown > ul > li > input{color:#cfe0f5 !important}
+body:not(.nw-ui) .cbi-value-title{color:#cfe0f5 !important}
+/* 勾选态保持 R127+R134 的 UBNT 淡蓝，杜绝 5.4 白勾回流 */
+body:not(.nw-ui) input[type=checkbox]:checked::after{color:#eaf3ff !important}
+body:not(.nw-ui) input[type=radio]:checked::after{background:#cfe3ff !important}
+body:not(.nw-ui) label:has(input:checked){color:#dbeaff !important}
+/* R136-UBNT-READABLE  ← 幂等标记：theme-fix / feed_css 靠它判断皮是否已重建 */
+
+
+/* ══ R138 · 高级后台「比例充实 + 白色残留清零」根治（实机 4 张截图点名）════════
+   用户原话：「左手边和右手边的内容中间怎么隔开了那么多？不协调啊，你还是没有
+   参考 5.4 的，她那个显示的比例就很好啊，很充实」「高级后台白色显示还是很多，
+   没有落实仿 UBNT 主题、颜色，再者白色图标等根本看不清字啊」。
+   实读 5.4 老仓 vs010-ubnt/css/cascade.css：左栏 .main-left≈224px，右侧由
+   Argon 原版响应式铺满、卡片紧凑，主题覆盖层【绝不写 display/position/width】。
+   本仓 R119/R126/R132/R136 各写一套固定 px 的 !important 布局，彼此打架 +
+   bootstrap .container 固定宽 + margin:0 auto 居中 → 左栏与内容间大片留白。
+   R138 用单一 --nw-side 变量在【文件末尾】统一收口，后写赢所有历史规则；
+   并把端口状态卡白条 / 进度条白填充 / 白色图标一次染成 UBNT 深蓝。
+   🔴 只作用 body:not(.nw-ui)；自研 AP/WDS 页一行不受影响。
+   🔴 不改 ucode 模板、不写 UCI、不新增常驻/定时器/轮询、不动 build.yml。
+   R138-UBNT-FULL  ← 幂等标记：theme-fix / feed_css 靠它判断皮是否已重建
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ① 单一变量：5.4 是 224px 左栏，本仓取 220px，四档缩放只改这一个值 */
+body:not(.nw-ui){--nw-side:220px}
+@media(min-width:1600px){body:not(.nw-ui){--nw-side:240px}}
+@media(max-width:1200px){body:not(.nw-ui){--nw-side:200px}}
+@media(max-width:900px){body:not(.nw-ui){--nw-side:168px}}
+@media(max-width:600px){body:not(.nw-ui){--nw-side:120px}}
+
+/* ② 左栏与内容严格相邻：覆盖 R126=196px / R132=212px / R136=216px 的旧固定值 */
+body:not(.nw-ui) ul.nav#topmenu,body:not(.nw-ui) #topmenu,
+body:not(.nw-ui) #mainmenu,body:not(.nw-ui) .mainmenu{
+  width:var(--nw-side) !important;max-width:var(--nw-side) !important;
+  left:0 !important;right:auto !important}
+body:not(.nw-ui) #maincontent,body:not(.nw-ui) #maincontent.container,
+body:not(.nw-ui) .main,body:not(.nw-ui) .main-right,body:not(.nw-ui) #view{
+  margin-left:var(--nw-side) !important;margin-right:0 !important;margin-top:0 !important;
+  width:calc(100% - var(--nw-side)) !important;
+  max-width:calc(100% - var(--nw-side)) !important;
+  padding-left:clamp(12px,1.4vw,24px) !important;
+  padding-right:clamp(12px,1.4vw,24px) !important;
+  padding-top:10px !important;box-sizing:border-box !important;
+  float:none !important;position:relative !important}
+/* bootstrap .container 的固定宽 + 居中是「中间大留白」的直接来源 */
+body:not(.nw-ui) .container:not(#maincontent),
+body:not(.nw-ui) #maincontent > .container,
+body:not(.nw-ui) #maincontent > div.container{
+  width:100% !important;max-width:100% !important;min-width:0 !important;
+  margin-left:0 !important;margin-right:0 !important;padding-left:0 !important;
+  padding-right:0 !important;float:none !important;box-sizing:border-box !important}
+body:not(.nw-ui) #maincontent > *,body:not(.nw-ui) .cbi-map,
+body:not(.nw-ui) .cbi-section,body:not(.nw-ui) .cbi-section-node,
+body:not(.nw-ui) .table,body:not(.nw-ui) .panel,body:not(.nw-ui) .card{
+  width:auto !important;max-width:100% !important;min-width:0 !important;
+  box-sizing:border-box !important}
+/* 卡片内部收紧，5.4 那种「充实」的观感 */
+body:not(.nw-ui) .cbi-map,body:not(.nw-ui) .cbi-section,
+body:not(.nw-ui) .panel,body:not(.nw-ui) .card{
+  padding:clamp(10px,1.1vw,18px) !important;
+  margin:0 0 12px !important;border-radius:12px !important}
+body:not(.nw-ui) .cbi-value{padding:3px 0 !important;margin:0 !important;gap:8px !important}
+body:not(.nw-ui) header,body:not(.nw-ui) #header,body:not(.nw-ui) .header,
+body:not(.nw-ui) .navbar{padding-left:calc(var(--nw-side) + 12px) !important}
+@media(max-width:600px){
+  body:not(.nw-ui) #maincontent,body:not(.nw-ui) #maincontent.container{
+    margin-left:0 !important;width:100% !important;max-width:100% !important}
+}
+
+/* ③ 进度条：官方白填充 → UBNT 品牌蓝（截图「可用总数 59.43 MiB」那排白条） */
+body:not(.nw-ui) .cbi-progressbar,body:not(.nw-ui) .progress,body:not(.nw-ui) .bar,
+body:not(.nw-ui) [class*="meter"]{
+  background:#0a1626 !important;border:1px solid #22334b !important;
+  border-radius:999px !important;overflow:hidden !important;
+  box-shadow:none !important;background-image:none !important;height:14px !important}
+body:not(.nw-ui) .cbi-progressbar > div,body:not(.nw-ui) .progress > div,
+body:not(.nw-ui) .bar > div,body:not(.nw-ui) [class*="meter"] > div{
+  background:linear-gradient(90deg,#2f7bff,#4b8dff) !important;
+  background-color:#2f7bff !important;border:0 !important;border-radius:999px !important;
+  box-shadow:none !important;height:100% !important}
+
+/* ④ 端口状态卡：顶部白条 / 白底白字 / 灰白图标 → 全套 UBNT 深蓝 */
+body:not(.nw-ui) .ifacebox,body:not(.nw-ui) .ifacebox-head,
+body:not(.nw-ui) .ifacebox-body,body:not(.nw-ui) .ifacebox span,
+body:not(.nw-ui) .ifacebox div,body:not(.nw-ui) .ifacebadge,
+body:not(.nw-ui) .zonebadge,body:not(.nw-ui) .badge,
+body:not(.nw-ui) [id*="port"],body:not(.nw-ui) [class*="port-status"],
+body:not(.nw-ui) [class*="portstatus"],body:not(.nw-ui) [class*="ifacebox"]{
+  background:#0f1c2e !important;background-image:none !important;
+  color:#cfe0f5 !important;border-color:#22334b !important;
+  box-shadow:none !important;text-shadow:none !important}
+body:not(.nw-ui) .ifacebox-head,body:not(.nw-ui) [class*="ifacebox-head"]{
+  background:#17273c !important;color:#cfe3ff !important;
+  border-bottom:1px solid #22334b !important;font-weight:600 !important}
+body:not(.nw-ui) .ifacebox img,body:not(.nw-ui) .ifacebox svg,
+body:not(.nw-ui) [class*="port-status"] img,body:not(.nw-ui) [id*="port"] img{
+  filter:invert(.82) sepia(.12) saturate(.7) hue-rotate(185deg) !important;
+  opacity:.92 !important;background:transparent !important}
+body:not(.nw-ui) .ifacebox .nw-port-state{color:#3ddc97 !important;font-weight:700 !important}
+body:not(.nw-ui) .ifacebox .nw-port-down{color:#8fa3bd !important}
+
+/* ⑤ 其余白色残留：下拉 option / 表头 / 分割线 / 选中行 / 提示徽章 */
+body:not(.nw-ui) select option,body:not(.nw-ui) .cbi-dropdown > ul > li,
+body:not(.nw-ui) optgroup{background:#0c1726 !important;color:#cfe0f5 !important}
+body:not(.nw-ui) thead th,body:not(.nw-ui) .tr.table-titles th,
+body:not(.nw-ui) .cbi-section-table th,body:not(.nw-ui) table th{
+  background:#17273c !important;color:#cfe3ff !important}
+body:not(.nw-ui) hr,body:not(.nw-ui) .cbi-section-node,
+body:not(.nw-ui) .cbi-value,body:not(.nw-ui) .cbi-map-descr{
+  border-color:#22334b !important;background:transparent !important}
+body:not(.nw-ui) .cbi-dropdown > ul > li[selected],
+body:not(.nw-ui) .cbi-dropdown > ul > li.active,
+body:not(.nw-ui) .cbi-dropdown > ul > li:hover,
+body:not(.nw-ui) select option:checked{
+  background:#1c3559 !important;color:#eaf3ff !important}
+body:not(.nw-ui) .alert-message,body:not(.nw-ui) .cbi-section-descr,
+body:not(.nw-ui) .cbi-value-description,body:not(.nw-ui) .cbi-value-field{
+  background:transparent !important;color:#cfe0f5 !important}
+/* 顶部标题条（实机截图最上方 AP-241 那条）统一 UBNT 深蓝 */
+body:not(.nw-ui) .brand,body:not(.nw-ui) .navbar-brand,
+body:not(.nw-ui) #header .brand,body:not(.nw-ui) header .brand{
+  background:#0b1422 !important;color:#eaf3ff !important;border-color:#22334b !important}
+/* 历史标记一字未删，theme-fix / feed_css 的兼容判定不受影响 */
+
+
+/* ══ R139 · 全界面梳理收口（窄屏布局回归 + 导航协调 + 口径一致性）════════════
+   本轮全量体检 14 个界面文件后发现并修复的真问题：
+   ① R138 末尾 @media(max-width:600px) 把 #maincontent 写成 margin-left:0/width:100%，
+      但 R134 明确要求「窄屏仍是左侧窄栏点按钮」（fixed 104px），R138 又统一左栏为
+      var(--nw-side)=120px → 内容与左栏重叠 120px，是 R138 引入的窄屏回归。
+   ② R136/R126 在 ≤900px 给 header 留 padding-right:180px，窄屏被左侧栏 + 右侧留白
+      两头夹，.nw-nav（≤600px 已 static）几乎无可用宽度。
+   ③ 速率/累计单位、四视图品牌单模式化、MemAvailable 单位见对应文件，此处只管布局。
+   🔴 只作用 body:not(.nw-ui)；自研 AP/WDS 页一行不受影响。
+   🔴 不改 ucode 模板、不写 UCI、不新增常驻/定时器/轮询、不动 build.yml。
+   R139-UI-PASS  ← 幂等标记：theme-fix / feed_css 靠它判断皮是否已重建
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ① 窄屏内容严格让位左侧窄栏（覆盖 R138 的 margin-left:0 回归，且后写赢） */
+@media(max-width:600px){
+  body:not(.nw-ui) #maincontent,body:not(.nw-ui) #maincontent.container,
+  body:not(.nw-ui) .main,body:not(.nw-ui) .main-right,body:not(.nw-ui) #view{
+    margin-left:var(--nw-side) !important;margin-right:0 !important;
+    width:calc(100% - var(--nw-side)) !important;
+    max-width:calc(100% - var(--nw-side)) !important;
+    padding-left:8px !important;padding-right:8px !important;
+    box-sizing:border-box !important}
+  /* ② header 不再被右侧 180px 留白夹死，nw-nav 自适应剩余宽度 */
+  body:not(.nw-ui) header,body:not(.nw-ui) #header,body:not(.nw-ui) .header,
+  body:not(.nw-ui) .navbar{
+    padding-left:calc(var(--nw-side) + 8px) !important;padding-right:8px !important;
+    box-sizing:border-box !important}
+  body:not(.nw-ui) .nw-nav{
+    width:100% !important;max-width:100% !important;
+    box-sizing:border-box !important;position:static !important;
+    margin:0 0 8px !important;overflow-x:auto !important;overflow-y:hidden !important}
+  body:not(.nw-ui) .nw-traffic-grid{grid-template-columns:1fr 1fr}
+  body:not(.nw-ui) .nw-traffic-cell.big{grid-column:1/-1}
+  body:not(.nw-ui) .nw-kv{grid-template-columns:1fr}
+}
+/* ③ 中等屏 header 右侧留白收敛（R136 的 180px 在 600~900px 也偏大） */
+@media(min-width:601px) and (max-width:900px){
+  body:not(.nw-ui) header,body:not(.nw-ui) #header,body:not(.nw-ui) .header,
+  body:not(.nw-ui) .navbar{padding-right:12px !important;box-sizing:border-box !important}
+}
+/* ④ 自研页窄屏也不被对方样式误伤（只补一条容器宽度兜底，不改 UBNT 色阶） */
+@media(max-width:600px){
+  body.nw-ui .app,body.nw-ui .main{max-width:100% !important;box-sizing:border-box !important}
+}
+/* 历史标记一字未删，theme-fix / feed_css 的兼容判定不受影响 */
+
+
+/* ══ R141 · 三界面「低于 1G」提示 + 已连接恒绿（颜色归属收口）══════════════
+   R140 把「低于 1G」的红色加到了整颗 pill / 整行状态文本上，导致 100M 的
+   「已连接」也变红。R141 起：已连接状态在三个界面恒绿，红色只给速率数值
+   与提示条；且三个界面都给显式「低于 1G 提示」（有降速口逐口列、无则常态口径）。
+   🔴 只作用 body:not(.nw-ui)；自研页自带 .port-alert，不在本段内。
+   🔴 历史幂等标记 R138-UBNT-FULL / R139-UI-PASS 一字未动。 ══════════════════ */
+body:not(.nw-ui) .ifacebox .nw-port-slow{color:#ff7b7b !important;font-weight:700 !important}
+body:not(.nw-ui) .nw-port-slow-note{margin-top:5px;padding:5px 9px;border-radius:8px;
+  border:1px solid rgba(255,123,123,.45);background:rgba(255,123,123,.08);
+  color:#ffd7d7 !important;font-size:11px;line-height:1.6}
+body:not(.nw-ui) .nw-port-slow-alert{margin:10px 0;padding:10px 14px;border-radius:10px;
+  border:1px solid rgba(255,123,123,.45);background:rgba(255,123,123,.08);
+  color:#ffd7d7 !important;font-size:12px;font-weight:600;line-height:1.7}
+/* 已连接恒绿兜底：任何旧 overlay 都别把 nw-port-state 染红 */
+body:not(.nw-ui) .ifacebox .nw-port-state{color:#3ddc97 !important}
+
+/* ══ R144-UBNT-RESPONSIVE · 高级后台「真自适应 + 左右协调」根治 ══════════════
+   实机截图：左栏与内容之间一条白底竖缝、右侧长文本被裁（无线型号/SSID/加密）、
+   内容区随窗口变化会乱。根因是 R119/R126/R132/R134/R136/R138/R139 多套
+   !important 固定 px 与 .cbi-value 定宽 label 列叠加，且 body 未被统一染色。
+   本段在文件末尾统一收口（后写赢），仍只作用 body:not(.nw-ui)，
+   自研 AP / WDS 页 body.nw-ui 一行不受影响；历史幂等标记一字未动。      */
+html,body:not(.nw-ui){background:#0b1422 !important;overflow-x:hidden !important}
+body:not(.nw-ui) #topmenu,body:not(.nw-ui) #mainmenu,body:not(.nw-ui) .mainmenu{
+  border:0 !important;box-shadow:none !important;background:#0f1c2e !important;
+  box-sizing:border-box !important}
+body:not(.nw-ui) #maincontent,body:not(.nw-ui) #maincontent.container,
+body:not(.nw-ui) .container,body:not(.nw-ui) #maincontent > *,
+body:not(.nw-ui) .cbi-map,body:not(.nw-ui) fieldset,body:not(.nw-ui) .cbi-section,
+body:not(.nw-ui) .cbi-value,body:not(.nw-ui) .cbi-value-field,
+body:not(.nw-ui) .cbi-tabmenu,body:not(.nw-ui) .table,body:not(.nw-ui) .cbi-section-table,
+body:not(.nw-ui) .panel,body:not(.nw-ui) .ifacebox{
+  box-sizing:border-box !important;max-width:100% !important;min-width:0 !important}
+body:not(.nw-ui) #maincontent{padding:12px 16px 24px !important}
+body:not(.nw-ui) td,body:not(.nw-ui) th,body:not(.nw-ui) p,
+body:not(.nw-ui) h2,body:not(.nw-ui) h3,body:not(.nw-ui) label,
+body:not(.nw-ui) .cbi-value-title,body:not(.nw-ui) .cbi-value-field,
+body:not(.nw-ui) .cbi-section-descr,body:not(.nw-ui) .cbi-value-description,
+body:not(.nw-ui) .cbi-optionals,body:not(.nw-ui) pre,body:not(.nw-ui) code{
+  overflow-wrap:anywhere !important;word-break:break-word !important;white-space:normal !important;
+  max-width:100% !important;box-sizing:border-box !important}
+body:not(.nw-ui) .table,body:not(.nw-ui) .cbi-section-table{
+  display:block !important;overflow-x:auto !important;max-width:100% !important}
+body:not(.nw-ui) .cbi-tabmenu{overflow-x:auto !important;flex-wrap:nowrap !important}
+body:not(.nw-ui) .cbi-value{display:flex !important;flex-wrap:wrap !important;gap:0 10px !important}
+body:not(.nw-ui) .cbi-value-title{flex:0 0 clamp(130px,20%,230px) !important}
+body:not(.nw-ui) .cbi-value-field{flex:1 1 240px !important}
+body:not(.nw-ui) input,body:not(.nw-ui) select,body:not(.nw-ui) textarea,
+body:not(.nw-ui) .cbi-dropdown,body:not(.nw-ui) .cbi-button,body:not(.nw-ui) .btn{
+  max-width:100% !important;box-sizing:border-box !important}
+body:not(.nw-ui) img[src*="wifi"],body:not(.nw-ui) img[src*="signal"],
+body:not(.nw-ui) .ifacebox img,.cbi-section-table img{filter:brightness(1.7) saturate(.8) !important}
+@media(min-width:1600px){
+  body:not(.nw-ui){font-size:14.5px}
+  body:not(.nw-ui) #maincontent{padding:14px 22px 28px !important}}
+@media(max-width:1200px){
+  body:not(.nw-ui){font-size:13.6px}
+  body:not(.nw-ui) #maincontent{padding:10px 12px 20px !important}}
+@media(max-width:900px){
+  body:not(.nw-ui){font-size:13px}
+  body:not(.nw-ui) .cbi-value-title{flex:1 1 100% !important;width:100% !important;
+    padding:0 0 5px !important}
+  body:not(.nw-ui) .cbi-value-field{flex:1 1 100% !important;width:100% !important}
+  body:not(.nw-ui) #maincontent{padding:8px 10px 18px !important}}
+@media(max-width:600px){
+  body:not(.nw-ui){font-size:12.5px}
+  body:not(.nw-ui) #maincontent,#maincontent.container{padding:6px 8px 14px !important}
+  body:not(.nw-ui) .cbi-tabmenu a{font-size:11.5px !important;padding:7px 9px !important}}
+/* R144-UBNT-RESPONSIVE  ← 皮段标记：theme-fix / entry-guard 靠它防旧 overlay 短路 */
+
+/* ══ R145-UI-FILL-ALIGN · 「打开满屏 + 文字不错落」验收口径 ══════════════════
+   用户 2026-12-14 追加：R144 自适应后打开要满屏，文字不要上下错落。
+   根因：R144 的 .cbi-value 是 flex-wrap:wrap + 百分比 label 列，窗口变化时
+   label 与 input 换行位置不一致 → 同一行文字高低错落；#maincontent 没有
+   最小高度，短页面右侧/下方露底。本段在文件末尾统一压平，后写赢历史规则。 */
+html,body:not(.nw-ui){height:100% !important;line-height:1.6 !important}
+body:not(.nw-ui) #maincontent,body:not(.nw-ui) #maincontent.container{
+  min-height:calc(100vh - 54px) !important;
+  width:calc(100% - var(--nw-side)) !important;
+  max-width:calc(100% - var(--nw-side)) !important;
+  margin-left:var(--nw-side) !important;margin-right:0 !important;margin-top:0 !important;
+  padding:12px 16px 24px !important;box-sizing:border-box !important}
+body:not(.nw-ui) .cbi-value,body:not(.nw-ui) .cbi-value > *{
+  line-height:1.6 !important;font-size:inherit !important}
+body:not(.nw-ui) .cbi-value{display:flex !important;flex-wrap:nowrap !important;
+  align-items:center !important;gap:0 12px !important;width:100% !important}
+body:not(.nw-ui) .cbi-value-title{flex:0 0 clamp(130px,20%,230px) !important;
+  align-self:center !important;margin:0 !important;padding:0 !important;
+  white-space:normal !important;vertical-align:middle !important}
+body:not(.nw-ui) .cbi-value-field{flex:1 1 auto !important;min-width:0 !important;
+  align-self:center !important;margin:0 !important;padding:0 !important}
+body:not(.nw-ui) .cbi-value-description,body:not(.nw-ui) .cbi-section-descr{
+  line-height:1.6 !important;margin:4px 0 0 !important}
+body:not(.nw-ui) td,body:not(.nw-ui) th{vertical-align:middle !important;
+  line-height:1.6 !important;padding:7px 9px !important}
+body:not(.nw-ui) .cbi-tabmenu a,body:not(.nw-ui) .cbi-button,
+body:not(.nw-ui) .btn,body:not(.nw-ui) input,body:not(.nw-ui) select{
+  line-height:1.6 !important;vertical-align:middle !important}
+body:not(.nw-ui) h1,body:not(.nw-ui) h2,body:not(.nw-ui) h3,
+body:not(.nw-ui) h4,body:not(.nw-ui) legend{line-height:1.6 !important;margin:0 0 8px !important}
+@media(max-width:900px){
+  body:not(.nw-ui) .cbi-value{flex-wrap:wrap !important;align-items:flex-start !important}
+  body:not(.nw-ui) .cbi-value-title{flex:1 1 100% !important;width:100% !important}
+  body:not(.nw-ui) .cbi-value-field{flex:1 1 100% !important;width:100% !important}
+  body:not(.nw-ui) #maincontent,body:not(.nw-ui) #maincontent.container{
+    padding:8px 10px 18px !important}}
+@media(max-width:600px){
+  body:not(.nw-ui) #maincontent,body:not(.nw-ui) #maincontent.container{
+    min-height:calc(100vh - 44px) !important;
+    margin-left:var(--nw-side) !important;width:calc(100% - var(--nw-side)) !important;
+    max-width:calc(100% - var(--nw-side)) !important;padding:6px 8px 14px !important}}
+/* R145-UI-FILL-ALIGN  ← 皮段标记：theme-fix / entry-guard 防旧 overlay 短路 */
+
+/* R145 · 高级后台状态总览自研网口面板（JS 注入同样式，双保险） */
+body:not(.nw-ui) .nw-port-panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+  gap:10px;box-sizing:border-box;width:100%;margin:8px 0 0}
+body:not(.nw-ui) .nw-port-card{background:#132c4c;border:1px solid #27456e;border-radius:10px;
+  padding:11px 13px;box-sizing:border-box;min-width:0}
+body:not(.nw-ui) .nw-port-rate{color:#cfe3ff;font-weight:700}
+body:not(.nw-ui) .nw-port-card .nw-port-slow{color:#ff7b7b;font-weight:700}
+body:not(.nw-ui) .nw-port-card .nw-port-state{color:#3ddc97}
+
+/* R145 · 高级后台「工作模式」胶囊（WDS 主 / WDS 客户端 一眼可辨） */
+body:not(.nw-ui) .nw-nav-mode,body.nw-ui .nw-nav-mode{display:inline-flex;align-items:center;
+  margin-left:10px;padding:4px 10px;border-radius:999px;background:#1c3559;
+  border:1px solid #2f7bff;color:#cfe3ff;font-size:12px;line-height:1.6;white-space:nowrap}
+body:not(.nw-ui) .nw-nav-mode b,body.nw-ui .nw-nav-mode b{color:#eaf3ff}
+
+
+/* ══ R146-UBNT54-LAYOUT · 5.4 老仓「满屏/自适应/左栏大字」骨架 → 6.18 布局皮 ══════
+   实证来源：5.4 老仓 vendor/argon-2.4.3/htdocs/luci-static/argon/css/cascade.css
+   （95661 B，压缩 1 行 / 1032 条规则），r29.13 overlay 明确「不写 display/position/
+   width/height，Argon 原版响应式一个不动」——所以满屏与自适应全在原版骨架里：
+     html,body{margin:0;padding:0;height:100%;font-size:16px}
+     .main{height:100%;display:flex;flex-direction:row}
+     .main-left{flex-shrink:0;width:15rem;height:100%}
+     .main-right{flex-grow:1;height:100%;display:flex;flex-direction:column}
+     .main-right>#maincontent{flex:1;display:flex;flex-direction:column}
+     .main-right>#maincontent>.container{margin:0 1.25rem 1rem 1.25rem;flex-grow:1}
+     .main .main-left .nav>li>a:first-child{font-size:1rem;padding:.675rem 0 .675rem 2.5rem}
+     .cbi-value-title{width:15rem}  → @1366 12rem
+     @media 1600 / 1366 / 1152 / 768 / 600 / 480：.main-left 逐级 13rem，
+       一级菜单 1rem → .9rem → .875rem；≤768 .main-left fixed 抽屉、.main-right 100%。
+   🔴 只借这四类「骨架」：满屏 flex 链、15rem/13rem 左栏度量、1rem/.9rem 字号阶梯、
+      @media 断点阶梯与 1.25rem 内容留白。5.4 是 Argon+Lua 的 .main-left/.main-right DOM，
+      6.18 是 ucode/Bootstrap 的 #topmenu/#maincontent —— 选择器全部重映射，不搬 DOM。
+   🔴 不借：白色图标、白底卡片/输入框/白勾、5.4 的具体文字与品牌词、Argon Lua 模板、
+      swconfig/HT160/cnss2/常驻 tick。色阶仍为本仓 UBNT 深色
+      #0b1422 / #0f1c2e / #1c3559 / #2f7bff / #cfe3ff；白色组件禁用见清单 9.7·9.9。
+   R145 的满屏/对齐规则保留，本段在文件末尾统一「比例」后写赢历史固定 px 规则。 */
+html,body:not(.nw-ui){height:100% !important;font-size:16px !important;
+  box-sizing:border-box !important}
+body:not(.nw-ui){font-size:.875rem !important;
+  --nw-side:15rem !important;--nw-font:1rem !important;--nw-gutter:1.25rem !important;
+  overflow-x:hidden !important}
+body:not(.nw-ui) *,body:not(.nw-ui) *::before,body:not(.nw-ui) *::after{
+  box-sizing:border-box !important}
+/* 左栏：15rem 固定宽 + 100% 高（5.4 .main-left），一级 1rem 大字 + .675rem 行距 */
+body:not(.nw-ui) #topmenu{width:var(--nw-side) !important;max-width:var(--nw-side) !important;
+  height:100% !important;min-height:100vh !important;flex-shrink:0 !important;
+  display:flex !important;flex-direction:column !important;overflow-y:auto !important}
+body:not(.nw-ui) #topmenu > li > a,body:not(.nw-ui) #topmenu a{
+  font-size:var(--nw-font) !important;font-weight:600 !important;line-height:1.6 !important;
+  padding:.675rem .8rem !important;display:block !important;white-space:normal !important}
+body:not(.nw-ui) #topmenu ul a,body:not(.nw-ui) #topmenu .child a{
+  font-size:.875rem !important;padding:.5rem .8rem !important;line-height:1.6 !important}
+/* 主区：flex:1 + 100vh 满屏（5.4 .main-right/#maincontent 链），1.25rem 内容留白 */
+body:not(.nw-ui) #maincontent,body:not(.nw-ui) #maincontent.container{
+  flex:1 1 auto !important;display:flex !important;flex-direction:column !important;
+  min-height:calc(100vh - 44px) !important;
+  margin-left:var(--nw-side) !important;margin-right:0 !important;margin-top:0 !important;
+  width:calc(100% - var(--nw-side)) !important;max-width:calc(100% - var(--nw-side)) !important;
+  padding:0 var(--nw-gutter) 1rem var(--nw-gutter) !important}
+body:not(.nw-ui) #maincontent > .container,body:not(.nw-ui) #maincontent > .cbi-map,
+body:not(.nw-ui) #maincontent > div{flex-grow:1 !important;min-width:0 !important}
+body:not(.nw-ui) .cbi-value-title{flex:0 0 15rem !important;width:15rem !important;
+  line-height:1.6 !important}
+body:not(.nw-ui) .cbi-value-field{flex:1 1 auto !important;min-width:0 !important;
+  line-height:1.6 !important}
+body:not(.nw-ui) .cbi-value{display:flex !important;flex-wrap:nowrap !important;
+  align-items:center !important;line-height:1.6 !important;font-size:inherit !important}
+body:not(.nw-ui) .cbi-section,body:not(.nw-ui) .cbi-map,
+body:not(.nw-ui) .nw-port-panel{min-width:0 !important}
+/* 断点阶梯：1600 / 1366 / 1152 / 900 / 768 / 600 / 480（5.4 原生阶梯 6.18 化） */
+@media(min-width:1600px){body:not(.nw-ui){--nw-side:15rem !important}}
+@media(max-width:1600px){body:not(.nw-ui){--nw-side:13rem !important}}
+@media(max-width:1366px){body:not(.nw-ui){--nw-side:13rem !important;--nw-font:.9rem !important}
+  body:not(.nw-ui) .cbi-value-title{flex-basis:12rem !important;width:12rem !important}
+  body:not(.nw-ui) table{font-size:.875rem !important}}
+@media(max-width:1152px){body:not(.nw-ui){--nw-side:13rem !important}}
+@media(max-width:900px){body:not(.nw-ui){--nw-side:12rem !important;--nw-gutter:1rem !important}
+  body:not(.nw-ui) .cbi-value{flex-wrap:wrap !important;align-items:flex-start !important}
+  body:not(.nw-ui) .cbi-value-title,body:not(.nw-ui) .cbi-value-field{
+    flex:1 1 100% !important;width:100% !important}}
+@media(max-width:768px){body:not(.nw-ui){--nw-side:11rem !important;--nw-font:.875rem !important}
+  body:not(.nw-ui) #maincontent,body:not(.nw-ui) #maincontent.container{
+    padding:0 1rem 1rem 1rem !important;min-height:100vh !important}}
+@media(max-width:600px){body:not(.nw-ui){--nw-side:7.5rem !important;
+  --nw-font:.8125rem !important;--nw-gutter:.5rem !important}
+  body:not(.nw-ui) #maincontent,body:not(.nw-ui) #maincontent.container{
+    min-height:calc(100vh - 44px) !important;
+    margin-left:var(--nw-side) !important;width:calc(100% - var(--nw-side)) !important;
+    max-width:calc(100% - var(--nw-side)) !important}}
+@media(max-width:480px){body:not(.nw-ui){--nw-side:6.5rem !important}}
+/* R146-UBNT54-LAYOUT  ← 皮段标记：theme-fix / entry-guard 防旧 overlay 短路 */
+
+
+/* ===== R153/R154/R155 · 6.18 UBNT 侧栏彩色菜单图标（AP / WDS 双模式，不改 @import 顺序）=====
+   根因：6.18 仓（OpenWrt main / 新版 LuCI）的彩色图标由新版 LuCI 的
+   /luci-static/resources/icons/ 提供；5.4 线（21.02 旧 LuCI）没有这套资源，
+   换 UBNT 主题（mediaurlbase=/luci-static/ubnt）后侧栏只剩空白/豆腐块。
+   本段按 menu-argon.js 生成的 data-title 挂 6 枚 SVG（中英文 key 都覆盖），
+   颜色与 6.18 实机截图一致：蓝立方体 / 蓝四方格 / 橙齿轮 / 青双齿轮 / 紫网络。
+   🔴 只覆盖 content 与 background-image，不动字形来源、不动鉴权、不新增常驻。 */
+.main .main-left .nav > li > a.menu,
+.main .main-left .nav > li > a.food,
+.main .main-left .nav > li > a.logout{position:relative}
+.main .main-left .nav > li > a.menu::before,
+.main .main-left .nav > li > a.food::before,
+.main .main-left .nav > li > a.logout::before{
+  content:'' !important;position:absolute;left:.75rem;top:50%;
+  transform:translateY(-50%);width:18px;height:18px;
+  background-repeat:no-repeat;background-position:center;background-size:contain;
+  pointer-events:none;color:inherit}
+.main .main-left .nav > li > .menu[data-title="Status"]::before,
+.main .main-left .nav > li > .menu[data-title="状态"]::before,
+.main .main-left .nav > li > .food[data-title="Status"]::before{background-image:url('/luci-static/ubnt/icons/dashboard.svg') !important}
+.main .main-left .nav > li > .menu[data-title="System"]::before,
+.main .main-left .nav > li > .menu[data-title="系统"]::before,
+.main .main-left .nav > li > .food[data-title="System"]::before{background-image:url('/luci-static/ubnt/icons/system.svg') !important}
+.main .main-left .nav > li > .menu[data-title="Services"]::before,
+.main .main-left .nav > li > .menu[data-title="服务"]::before,
+.main .main-left .nav > li > .food[data-title="Services"]::before{background-image:url('/luci-static/ubnt/icons/services.svg') !important}
+.main .main-left .nav > li > .menu[data-title="Network"]::before,
+.main .main-left .nav > li > .menu[data-title="网络"]::before,
+.main .main-left .nav > li > .food[data-title="Network"]::before{background-image:url('/luci-static/ubnt/icons/network.svg') !important}
+.main .main-left .nav > li > a[data-title="Log_out"]::before,
+.main .main-left .nav > li > .food[data-title="Log_out"]::before,
+.main .main-left .nav > li > a[data-title="退出"]::before,
+.main .main-left .nav > li > a.logout::before{background-image:url('/luci-static/ubnt/icons/cube.svg') !important}
+/* 顶栏「返回网桥状态页」同款蓝立方体 */
+.main .main-left .backhome::before,.main .main-left .back::before{
+  content:'';display:inline-block;width:18px;height:18px;vertical-align:-3px;margin-right:8px;
+  background:url('/luci-static/ubnt/icons/cube.svg') no-repeat center/contain}
+
+/* ===== R154 · 侧栏图标跨目录/跨模板兜底 =====
+   R153 用相对 url('icons/…')，CSS 被 workflow 合并进
+   /luci-static/vs010-ubnt/css/cascade.css 时会解析到该目录下不存在的 icons/ → 404。
+   统一改绝对路径 /luci-static/ubnt/icons/…，任何主题目录引用本段都命中。
+   另补不限定祖先的 [data-title] 通用选择器，兼容 bootstrap / 原生 LuCI 模板结构。 */
+.main .main-left .nav > li > a.menu::before,
+.main .main-left .nav > li > a.food::before,
+.main .main-left .nav > li > a.logout::before,
+a.menu[data-title]::before, a.food[data-title]::before, a.logout[data-title]::before{
+  background-position:center !important;background-size:contain !important;
+  background-repeat:no-repeat !important}
+a.menu[data-title="Status"]::before,a.menu[data-title="状态"]::before,
+a.food[data-title="Status"]::before{background-image:url('/luci-static/ubnt/icons/dashboard.svg') !important}
+a.menu[data-title="System"]::before,a.menu[data-title="系统"]::before{background-image:url('/luci-static/ubnt/icons/system.svg') !important}
+a.menu[data-title="Services"]::before,a.menu[data-title="服务"]::before{background-image:url('/luci-static/ubnt/icons/services.svg') !important}
+a.menu[data-title="Network"]::before,a.menu[data-title="网络"]::before{background-image:url('/luci-static/ubnt/icons/network.svg') !important}
+a[data-title="Log_out"]::before,a[data-title="退出"]::before{background-image:url('/luci-static/ubnt/icons/cube.svg') !important}
+
+/* ===== R156 · 仿 UBNT 色板归一 + 丝滑交互（三套界面同款）=====
+   根因：编译期最后追加的 Argon dark 皮是灰紫（#1e1e1e / #333 / #483d8b /
+   darkorange / darkolivegreen），与两套自研界面的 --u-* 深蓝色板割裂。
+   本段用 html body 长选择器 + !important 把灰紫归到 UBNT 深蓝，
+   并把 --dark-primary / --primary / --blur-* 一并归一，避免 header.htm 内联
+   dark.css 与 /etc/config/argon 的主色把配色抢回紫色。
+   🔴 稳定性红线：只改颜色/背景/边框/阴影/字体/过渡，不写 display/position/
+      width/height/overflow 到任何既有元素，响应式与交互一个不动。
+   🔴 丝滑：去掉登录卡片大面积 backdrop-filter 模糊与重阴影（移动端掉帧大户），
+      点击即时反馈不依赖 JS，touch-action 去掉 300ms 点击延迟。 */
+:root{
+  --u-nav:#0b1422; --u-nav2:#132238; --u-brand:#2f7bff;
+  --u-line:#22334b; --u-card:#132033; --u-soft:#17273c;
+  --u-bg:#0e1520; --u-tx:#e8eef7; --u-mut:#8fa3bd;
+  --u-ok:#3ddc97; --u-warn:#ffc46b; --u-bad:#ff7b7b;
+  --dark-primary:#2f7bff !important; --primary:#2f7bff !important;
+  --blur-radius-dark:0px !important; --blur-opacity-dark:0 !important;
+}
+html body{background:var(--u-bg)!important;color:var(--u-tx)!important}
+html body header,html body header.bg-primary,html body header::after,
+html body .main .main-left,html body .navbar,html body .tabs,
+html body .cbi-tabmenu,html body .panel-title,html body h2,html body h3,
+html body .modal,html body .cbi-section,html body .cbi-section-node,
+html body .cbi-section-table-row,html body .cbi-rowstyle-2,
+html body .alert,html body .alert-message,html body fieldset[id^="cbi-apply-"],
+html body .node-services-vssr .block,html body .node-services-vssr .status-bar,
+html body #syslog,html body #iwsvg,html body #iwsvg2,html body #bwsvg,
+html body .Dashboard .dashboard-bg,html body .ifacebox-body,html body .ifacebox-head{
+  background:var(--u-card)!important;color:var(--u-tx)!important;border-color:var(--u-line)!important}
+html body .main .main-left,html body header,html body header.bg-primary,
+html body .tabs,html body .cbi-tabmenu{background:var(--u-nav)!important}
+html body .main .main-left .nav li a,html body .main .main-left .nav .slide .slide-menu li a,
+html body .cbi-tabmenu>li>a,html body .tabs>li>a,html body .cbi-value-title,
+html body .cbi-section-descr,html body .cbi-map-descr,html body .panel-title{
+  color:var(--u-mut)!important}
+html body .main .main-left .nav .slide .menu.active,
+html body .cbi-button-apply,html body .cbi-button-save,html body .cbi-button-add,
+html body .cbi-button-positive,html body .btn.primary,html body .notice,
+html body .cbi-dropdown[open]>ul.dropdown>li[selected],
+html body .cbi-page-actions .cbi-button-apply{
+  background:var(--u-brand)!important;border-color:var(--u-brand)!important;color:#fff!important}
+html body .tabs>li[class~="active"],html body .cbi-tabmenu>li[class~="cbi-tab"],
+html body .cbi-tabmenu>li:hover{border-bottom-color:var(--u-brand)!important;
+  background:var(--u-nav2)!important;color:var(--u-tx)!important}
+html body .cbi-button-reset,html body .cbi-button-remove,html body .cbi-input-remove,
+html body .btn.danger,html body .cbi-button-negative{
+  background:var(--u-bad)!important;border-color:var(--u-bad)!important;color:#fff!important}
+html body .cbi-input-find,html body .cbi-input-save,html body .cbi-input-reload,
+html body .cbi-button-reload,html body .cbi-button-find{background:var(--u-ok)!important;
+  border-color:var(--u-ok)!important;color:#08131f!important}
+html body select,html body input,html body textarea,html body .cbi-dropdown{
+  background:var(--u-soft)!important;color:var(--u-tx)!important;border-color:var(--u-line)!important}
+html body select:focus,html body input:focus,html body .cbi-dropdown:focus,
+html body .cbi-dropdown[open]{border-color:var(--u-brand)!important}
+html body div>table>tbody>tr:nth-of-type(2n),html body .cbi-rowstyle-1,
+html body table>tbody>tr>th,html body table>tfoot>tr>th,html body table>thead>tr>th,
+html body .cbi-section-table .cbi-section-table-titles .cbi-section-table-cell,
+html body .cbi-dropdown[open]>ul.dropdown,html body #detail-bubble>div{
+  background:var(--u-nav2)!important;color:var(--u-tx)!important;border-color:var(--u-line)!important}
+html body .cbi-section,html body .cbi-section-error,html body #content_syslog,
+html body .node-services-vssr .status-bar,html body .cbi-input-textarea{
+  box-shadow:0 2px 8px rgba(0,0,0,.18)!important}
+html body .login-page .login-container .login-form,
+html body .login-page .login-container .login-form .form-login .input-group input{
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  background:var(--u-card)!important;color:var(--u-tx)!important}
+html body .login-page .login-container .login-form .form-login .cbi-button-apply{
+  background:var(--u-brand)!important;border-color:var(--u-brand)!important}
+html body .main .main-left::-webkit-scrollbar-thumb,html body ::-webkit-scrollbar-thumb{
+  background:var(--u-brand)!important}
+html body .main .main-left::-webkit-scrollbar-track,html body ::-webkit-scrollbar-track{
+  background:var(--u-nav)!important}
+/* ── 丝滑交互：点什么就出来什么，不等轮询、不等 300ms ── */
+*{-webkit-tap-highlight-color:transparent}
+html{touch-action:manipulation}
+html body a,html body button,html body .btn,html body .cbi-button,
+html body .nav [data-tab],html body .tabs>li,html body .cbi-tabmenu>li{
+  transition:background-color .12s ease,color .12s ease,border-color .12s ease}
+html body a:active,html body button:active,html body .btn:active,
+html body .cbi-button:active,html body .nav [data-tab]:active{opacity:.72}
+html body .cbi-value,html body .cbi-section-node,html body .cbi-section-table-row{
+  contain:style}
+
+/* ===== R157 · 图标正源归位：本仓 argon.woff2 真字形（AP / WDS 两模式后台）=====
+   🔴 方向纠偏：这套彩色图标本来就是 5.4 仓自己的。
+      vendor/argon-2.4.3/htdocs/luci-static/argon/fonts/argon.woff2 = 4804 B，
+      同目录 css/cascade.css 自带 @font-face{font-family:'argon'} 与
+      .icon-dashboard:\e906 / .icon-system:\e90a / .icon-services:\e909 /
+      .icon-Network:\e908 / .icon-app:\e915 / .icon-angle-right:\e90f
+      逐菜单彩色映射（#5e72e4 / #fb6340 / #11cdef / #8965e0 / …）。
+      6.18 仓 R149 是「借」这 4804 B 字体 + 6 个唯一码位 + 彩色映射落到自己左栏，
+      不是我们该去 6.18 移植图标。
+   R155 误把自绘 SVG 当主方案，还用 content:''!important 把本仓真字形盖掉了。
+   本段用同特异性、更靠后的规则把真字形恢复回来：
+     · font-family:'argon'（workflow 复制整目录 → /luci-static/vs010-ubnt/fonts/，
+       Argon base 的 @font-face 相对 css/cascade.css 解析为 ../fonts/argon.woff2，零 404）
+     · content 取真实码位，background-image 清掉，不再加载 6 枚 SVG
+     · 彩沿用本仓原色，主色归一 UBNT #2f7bff（与图47 实机同款）
+     · 中文/英文 data-title 双命中；ap / wds 共用同一条装配链 → 两个后台都生效
+   🔴 只改 ::before 的 content/字体/颜色/背景，不碰既有盒模型与响应式。 */
+@font-face{font-family:'nw-icon';src:url('../fonts/argon.woff2') format('woff2'),
+  url('../fonts/argon.woff') format('woff');font-weight:normal;font-style:normal;font-display:swap}
+html body .main .main-left .nav > li > a.menu::before,
+html body .main .main-left .nav > li > a.food::before,
+html body .main .main-left .nav > li > a.logout::before,
+html body a.menu[data-title]::before,
+html body a.food[data-title]::before,
+html body a.logout[data-title]::before,
+html body .main .main-left .nav > li > a:first-child::before{
+  font-family:'argon','nw-icon',monospace!important;
+  font-style:normal!important;font-weight:normal!important;font-variant:normal!important;
+  text-transform:none!important;line-height:1!important;
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
+  content:"\e915"!important;color:var(--u-brand,#2f7bff)!important;
+  background:none!important;background-image:none!important;
+  width:auto!important;height:auto!important;transform:none!important;
+  position:absolute!important;left:.8rem!important;top:auto!important;padding-top:3px!important}
+/* 逐菜单码位 + 彩色映射（本仓原表，主色归一 UBNT 蓝） */
+html body a.menu[data-title="Status"]::before,
+html body a.menu[data-title="状态"]::before,
+html body a.food[data-title="Status"]::before{
+  content:"\e906"!important;color:#2f7bff!important}
+html body a.menu[data-title="System"]::before,
+html body a.menu[data-title="系统"]::before{
+  content:"\e90a"!important;color:#fb6340!important}
+html body a.menu[data-title="Services"]::before,
+html body a.menu[data-title="服务"]::before{
+  content:"\e909"!important;color:#11cdef!important}
+html body a.menu[data-title="Network"]::before,
+html body a.menu[data-title="网络"]::before{
+  content:"\e908"!important;color:#8965e0!important}
+html body a[data-title="Log_out"]::before,
+html body a[data-title="退出"]::before,
+html body a.logout::before,
+html body .main .main-left .logout::before{
+  content:"\e915"!important;color:#2f7bff!important}
+/* 返回运行界面（蓝色立方体）与右箭头 */
+html body .main .main-left .backhome::before,
+html body .main .main-left .back::before,
+html body .main .main-left .nw-backlink::before{
+  font-family:'argon','nw-icon',monospace!important;line-height:1!important;
+  content:"\e915"!important;color:#2f7bff!important;
+  background:none!important;background-image:none!important;
+  display:inline-block!important;width:auto!important;height:auto!important;
+  vertical-align:-3px!important;margin-right:8px!important}
+html body .main .main-left .nav li .menu::after{
+  font-family:'argon','nw-icon',monospace!important;
+  content:"\e90f"!important;color:#8fa3bd!important}

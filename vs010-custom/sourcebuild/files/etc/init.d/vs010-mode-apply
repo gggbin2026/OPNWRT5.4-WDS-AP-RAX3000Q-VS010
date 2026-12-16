@@ -1,0 +1,65 @@
+#!/bin/sh /etc/rc.common
+# VS010-5.4 · 模式原子提交（AP / WDS 共用）
+# 修：界面把「接入点AP（WDS）」改成「接入点AP」就死机
+# 成因：vs010-wds-pair converge 写 UCI 与 wifi reload 重建 VAP 对撞，
+#       WDS(5G 单 VAP) → AP(双频) 在 ath11k + nss_wifi_meshmgr / ECM 重建路径上撞车。
+# 做法：前端只写 vs010.main.mode；本脚本串行渲染整份档 → uci commit → 唯一一次 wifi reload。
+USE_PROCD=1
+START=99
+LOCK=/var/lock/vs010-mode-apply.lock
+TAG=vs010-mode-apply
+RUN=/run/vs010
+
+log(){ logger -t "$TAG" "$*"; }
+
+rollback(){
+	[ -f "$RUN/wireless.backup" ] || return 0
+	cp "$RUN/wireless.backup" /etc/config/wireless
+	uci commit wireless
+	timeout 15 wifi reload >/dev/null 2>&1
+	log "rolled back to previous wireless"
+}
+
+apply_mode(){
+	mkdir -p "$RUN"
+	local mode rc
+	mode=$(uci -q get vs010.main.mode 2>/dev/null || echo ap)
+	case "$mode" in ap|wds) ;; *) log "unknown mode=$mode"; return 1 ;; esac
+
+	cp /etc/config/wireless "$RUN/wireless.backup" 2>/dev/null
+	echo "$mode" > "$RUN/mode"
+	echo "$mode" > /etc/vs010/mode
+
+	# 收敛锁：期间禁止 vs010-wds-pair / converge 再写 UCI
+	touch "$RUN/converge.lock"
+	/usr/sbin/vs010-apply-wireless-preset "$mode" || {
+		rm -f "$RUN/converge.lock"; rollback; return 1
+	}
+	uci commit wireless
+	timeout 15 wifi reload
+	rc=$?
+	rm -f "$RUN/converge.lock"
+
+	if [ "$rc" -ne 0 ] || [ "$rc" -eq 124 ]; then
+		log "wifi reload FAILED rc=$rc"
+		rollback
+		return 1
+	fi
+	# 闭环：UCI 期望与运行时 VAP 不一致才再下发一次（内部自带 2s 防抖 + flock）
+	/usr/sbin/vs010-uci-converge --once
+	log "mode=$mode applied ok"
+	return 0
+}
+
+boot(){
+	(
+		flock -n 9 || { log "another instance, skip"; exit 0; }
+		# 等 br-lan / VAP 首启完成再判定，避免与首启收敛对撞
+		local i=0
+		while [ ! -d /sys/class/net/br-lan ] && [ $i -lt 120 ]; do i=$((i+1)); sleep 0.25; done
+		sleep 2
+		apply_mode
+	) 9>"$LOCK"
+}
+
+start(){ boot; }

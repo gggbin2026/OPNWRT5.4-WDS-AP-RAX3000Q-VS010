@@ -1,0 +1,5 @@
+# r29.59.1：仓库级禁止换行符转换。
+# Windows 全局 core.autocrlf=true 时，GitHub Desktop 会把 LF 改成 CRLF，
+# 导致 sha256 冻结表 / MANIFEST 全部漂移（r29.34 曾因此编译失败）。
+# `* -text` 只关闭 eol 转换，不改变任何已提交 blob 内容。
+* -text

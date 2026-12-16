@@ -1,0 +1,111 @@
+#!/bin/sh
+# r29.64c · 同 variant 系统内升级助手（WEB 升级保模式 / 角色 / 配置）
+# ★ r29.64c：/tmp 是 tmpfs（占 RAM），升级暂存必须可清理 + 限额 32 MiB，
+#   不能让 256 MiB 板子因一个没确认的上传包长期吃掉几十 MiB。
+# 🔴 只走 sysupgrade -c（保留 overlay：/etc/vs010/ 的 variant/mode/role/user.cfg/
+#    SSID/IP/peer 全留）。客户端(sta)升级后绝不能被缺省 ap 覆盖变回 WDS 主 —— 网桥会断。
+#    U-Boot web failsafe 刷 factory 会重建 rootfs_data，必然清配置 —— 页面上如实写明。
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+TMP=/tmp/vs010-upgrade.ubi
+SNAP=/tmp/vs010-preupgrade.tar.gz
+CFG=/etc/vs010
+say(){ printf '%s\n' "$1"; }
+html_head(){ printf 'Content-Type: text/html; charset=utf-8\nCache-Control: no-store\n\n'; }
+json(){ printf 'Content-Type: application/json; charset=utf-8\n\n%s\n' "$1"; }
+cur_variant(){ cat "$CFG/variant" 2>/dev/null || cat "$CFG/mode" 2>/dev/null || echo wds; }
+cur_role(){ cat "$CFG/role" 2>/dev/null || echo ap; }
+
+case "${QUERY_STRING:-}" in
+  purge=1)
+    # ★ r29.64c：手动释放 tmpfs 暂存（上传后不升级 / 上传失败时用）
+    rm -f "$TMP" "$SNAP"
+    json '{"ok":1,"msg":"已清理升级暂存，tmpfs 内存立即释放"}'
+    exit 0 ;;
+  backup=1)
+    printf 'Content-Type: application/octet-stream\n'
+    printf 'Content-Disposition: attachment; filename="vs010-config.tar.gz"\n\n'
+    tar czf - -C "$CFG" . 2>/dev/null || true
+    exit 0 ;;
+  upload=1*)
+    # ★ 先校验「刷的是不是同 variant 固件」：把 AP 包刷进 WDS 机会直接换模式、断桥。
+    V=$(cur_variant)
+    case "$QUERY_STRING" in *variant=*) RV=$(printf '%s' "$QUERY_STRING" | sed -n 's/.*variant=\([a-z]*\).*/\1/p') ;; *) RV=$V ;; esac
+    [ "$RV" = "$V" ] || { json "{\"ok\":0,\"msg\":\"固件模式不符：本机是 $V，收到的是 $RV；请刷同模式固件\"}"; exit 0; }
+    LEN=${CONTENT_LENGTH:-0}
+    case "$LEN" in ''|*[!0-9]*) json '{"ok":0,"msg":"bad length"}'; exit 0 ;; esac
+    [ "$LEN" -gt 8000000 ] && [ "$LEN" -lt 33554432 ] || { json '{"ok":0,"msg":"固件大小须在 8~32 MiB（256 MiB 板子 /tmp 是内存，超限拒绝）"}'; exit 0; }
+    dd of="$TMP" bs=4096 count=$(( (LEN+4095)/4096 )) 2>/dev/null
+    MAGIC=$(dd if="$TMP" bs=1 count=4 2>/dev/null | od -An -tx1 | tr -d ' \n')
+    SZ=$(wc -c < "$TMP" 2>/dev/null || echo 0)
+    [ "$MAGIC" = '55424923' ] || { rm -f "$TMP"; json '{"ok":0,"msg":"不是 UBI 卷镜像（UBI#）"}'; exit 0; }
+    json "{\"ok\":1,\"msg\":\"已接收 ${SZ} B，未刷入；本机模式 $V / 角色 $(cur_role) 将保留\",\"size\":$SZ,\"variant\":\"$V\",\"role\":\"$(cur_role)\"}"
+    exit 0 ;;
+  flash=1*)
+    # ★ 三道闸：同 variant / 二次确认 / 角色快照，之后才允许 sysupgrade -c（绝不带 -n）
+    V=$(cur_variant); R=$(cur_role)
+    case "$QUERY_STRING" in *variant=*) RV=$(printf '%s' "$QUERY_STRING" | sed -n 's/.*variant=\([a-z]*\).*/\1/p') ;; *) RV=$V ;; esac
+    [ "$RV" = "$V" ] || { json "{\"ok\":0,\"msg\":\"固件模式不符：本机 $V / 请求 $RV，拒绝刷入（会换模式断桥）\"}"; exit 0; }
+    case "$QUERY_STRING" in *confirm=yes*) ;; *) json '{"ok":0,"msg":"需二次确认"}'; exit 0 ;; esac
+    [ -s "$TMP" ] || { json '{"ok":0,"msg":"请先上传固件"}'; exit 0; }
+    command -v sysupgrade >/dev/null 2>&1 || { json '{"ok":0,"msg":"本固件无 sysupgrade，请用 U-Boot web"}'; exit 0; }
+    # 升级前把 /etc/vs010/ 全量快照（含 role=sta），sysupgrade -c 不清 overlay，双保险
+    tar czf "$SNAP" -C "$CFG" . 2>/dev/null || true
+    ROLE_TXT=主端; [ "$R" = sta ] && ROLE_TXT=客户端
+    json "{\"ok\":1,\"msg\":\"开始升级：sysupgrade -c 保配置；模式 $V / WDS $ROLE_TXT(role=$R) 升级后原样不变，设备将自动重启\",\"variant\":\"$V\",\"role\":\"$R\"}"
+    ( sleep 1; sysupgrade -c "$TMP" ) >/dev/null 2>&1 &
+    exit 0 ;;
+  state=1)
+    M=$(cat "$CFG/mode" 2>/dev/null || echo wds)
+    V=$(cur_variant); R=$(cur_role)
+    printf 'Content-Type: application/json; charset=utf-8\n\n'
+    printf '{"ok":1,"mode":"%s","variant":"%s","role":"%s","keep":["variant","mode","role","user.cfg","ap.ssid","ipaddr","netmask","peer"]}\n' "$M" "$V" "$R"
+    exit 0 ;;
+esac
+
+html_head
+cat <<'HTML'
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>固件升级 · WDS/AP（仿UBNT）</title>
+<style>body{margin:0;background:#0f1724;color:#e8eef8;font:14px/1.75 -apple-system,"WenQuanYi Micro Hei",sans-serif;padding:20px}
+h2{font-size:17px;margin:0 0 10px}.c{background:#172033;border:1px solid #26334a;border-radius:11px;padding:14px;margin:11px 0}
+.ok{color:#86efac}.warn{color:#fde68a}.dim{color:#93a3bd;font-size:12px}
+button,a.btn{display:inline-block;background:rgba(138,180,255,.16);border:1px solid rgba(138,180,255,.35);
+ color:#cfe0ff;border-radius:8px;padding:8px 15px;font-weight:700;cursor:pointer;text-decoration:none;font-size:13px}
+button.red{background:rgba(248,113,113,.14);border-color:rgba(248,113,113,.4);color:#fca5a5}
+input[type=file]{font-size:12px}pre{white-space:pre-wrap;font-size:11px;color:#93a3bd}</style></head><body>
+<h2>⬆ 固件升级 · 保留模式、角色与配置</h2>
+<div class="c"><b class="ok">同 variant 系统内升级 = 全保</b><br>
+<span class="dim">升级走 <code>sysupgrade -c</code>（<b>不带 -n</b>），overlay 不清：<code>/etc/vs010/</code> 的
+模式、<b>WDS 主 / 客户端角色</b>、SSID、密码、管理 IP、对端参数全部原样保留。<br>
+🔴 <b>当前是 WDS 客户端的机器，升级后仍是客户端</b>，不会被缺省值改回 WDS 主 —— 网桥不会断。</span></div>
+<div class="c warn"><b>⚠️ 两种刷法不一样，别搞混</b><br>
+<span class="dim">· 本页 / SSH <code>sysupgrade -c</code>：<b class="ok">保配置</b><br>
+· <b>U-Boot web failsafe 刷 <code>*-factory.ubi</code></b>：会重建 rootfs_data，<b>配置必然清空</b>
+（串口可见 <code>rootfs_data re-sized</code>）。没有 TTL 线时，救砖才用它。</span></div>
+<div class="c"><b>① 先备份配置</b><br><a class="btn" href="?backup=1">下载 vs010-config.tar.gz</a></div>
+<div class="c"><b>② 选择同 variant 固件</b><br><input type="file" id="f" accept=".ubi"><br><br>
+<button onclick="up()">上传（不刷入）</button> <a class="btn" href="?purge=1" onclick="return confirm('清理暂存？')">🧹 清理暂存</a> <span id="m" class="dim"></span>
+<div class="dim" style="margin-top:8px">⚠️ 固件暂存在 <code>/tmp</code>（tmpfs = 内存，上限 32 MiB）。<b>上传后若不升级，请点「清理暂存」</b>；设备重启后也会自动释放。</div></div>
+<div class="c"><b>③ 确认刷入</b><br><button class="red" onclick="flash()">保配置升级 · sysupgrade -c</button>
+ <span class="dim">设备会自动重启，约 1 分钟</span></div>
+<div class="c"><b>当前状态</b><pre id="st">读取中…</pre></div>
+<script>
+var $=function(i){return document.getElementById(i)},ST={variant:'wds',role:'ap'};
+fetch('?state=1&_='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()})
+ .then(function(j){ST=j;$('st').textContent='variant='+j.variant+'  mode='+j.mode+'  role='+j.role+
+   (j.role==='sta'?'（WDS 客户端 · 升级后保持）':'（WDS 主 / AP）')+
+   '\n保配置清单: '+j.keep.join(', ')})
+ .catch(function(){$('st').textContent='状态接口暂不可用'});
+function up(){var f=$('f').files[0];if(!f){$('m').textContent='先选文件';return}
+ $('m').textContent='上传中…';fetch('?upload=1&variant='+ST.variant,
+  {method:'POST',headers:{'Content-Type':'application/octet-stream'},body:f})
+ .then(function(r){return r.json()}).then(function(j){$('m').textContent=j.msg})
+ .catch(function(e){$('m').textContent='上传失败 '+e})}
+function flash(){var rt=ST.role==='sta'?'WDS 客户端':'WDS 主 / AP 模式';
+ if(!confirm('确认用刚上传的固件升级？\n本机 variant='+ST.variant+' / '+rt+'\n升级后模式与角色原样不变，将自动重启。'))return;
+ fetch('?flash=1&confirm=yes&variant='+ST.variant+'&role='+ST.role)
+  .then(function(r){return r.json()}).then(function(j){alert(j.msg)})}
+</script></body></html>
+HTML
+exit 0

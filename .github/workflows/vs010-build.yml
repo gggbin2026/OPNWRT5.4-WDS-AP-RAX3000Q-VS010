@@ -458,6 +458,13 @@ jobs:
         grep -n 'PKG_VERSION\|PKG_RELEASE' /tmp/argon243/Makefile
         echo "[theme] ✅ 仅取 v2.4.3 Lua .htm 模板与静态资源；luci-theme-argon 包不编入"
 
+    - name: Pull AP-WDS-ZTJM theme (5.4 kernel · R190 layout · live)
+      if: steps.gate.outputs.go == 'true'
+      shell: bash
+      run: |
+        sh "$GITHUB_WORKSPACE/vs010-custom/sourcebuild/tools/pull-theme-ztjm.sh" \
+           "$GITHUB_WORKSPACE" "${{ matrix.variant }}" \
+        || echo "::warning::主题拉取异常,回退 vendored 皮(不判红)"
     - name: Assemble files (manifest + mode marker)
       if: steps.gate.outputs.go == 'true'
       run: |
@@ -509,15 +516,14 @@ jobs:
           case "$e" in \#*) continue ;; esac
           rm -f "openwrt/files/$e"
         done < "$EX"
-        # ★ r29.65ct：只留「AP 界面 / WDS 界面（根页按 variant）+ 高级后台」；
-        #   高级后台 /cgi-bin/luci/ 本身就是 UBNT 深蓝界面，二者合一，不再有独立仿 UBNT 概览页。
+        # ★ r29.64b：只留「本模式普通界面 + 系统界面（仿UBNT）」两套，互相能跳、
+        #   共享 LuCI 登录态；清掉另一模式的残留链接，设置台隐藏模式切换、保留主客切换。
         python3 sourcebuild/variant/variant-tune.py openwrt/files "$V"
-        echo "[variant] $D/$V：mode=$V 固化 / 根页按模式出 AP 或 WDS 界面 / 高级后台=UBNT 界面（合一）"
+        echo "[variant] $D/$V：mode=$V 固化 / 门户首屏 / 另一模式界面+CGI 已裁 / 两界面互访登录 / 仓库源未删"
         # ★ r29.65ci：三套旧界面（普通 AP / 普通网桥 / 仿UBNT 概览）整目录不进固件，
-        #   杜绝「套娃」；r29.65ct 起仿 UBNT 概览页连仓库源一并删除，高级后台即 UBNT 界面。
-        #   高级后台 /cgi-bin/luci/ 保持 5.4 原样布局，只换 UBNT 深蓝皮，不移植 6.18。
+        #   杜绝「套娃」；高级后台 /cgi-bin/luci/ 保持 5.4 原样，不移植 6.18。
         rm -rf openwrt/files/www/ap openwrt/files/www/bridge openwrt/files/www/ubnt
-        # ★ r29.65ci/ct：高级后台白色 → 追加 UBNT 深蓝皮；高级后台就是 UBNT 界面，不再单开一个
+        # ★ r29.65ci：高级后台白色 → 追加 Argon 自带官方深色皮（不改布局 / 不参考 6.18 后台）
         printf '\n/* ===== UBNT 深色皮 r29.65ci ===== */\n' >> openwrt/files/www/luci-static/vs010-ubnt/css/cascade.css
         cat sourcebuild/variant/ubnt-dark.css >> openwrt/files/www/luci-static/vs010-ubnt/css/cascade.css
 
@@ -683,72 +689,6 @@ jobs:
       run: |
         python3 sourcebuild/tools/inject-vs010-caldata.py openwrt
 
-    # ★ R162 · 用户定调：以后改主题/界面只推 AP-WDS-ZTJM 仓库，编固件时自动拉最新版
-    #   装进装配树，刷机即最新界面；不用为改皮重编/重传固件仓库。
-    #   🔴 只取 主题包源码-5.4/（适合本 5.4 内核的口径），一个 6.18 资源都不碰；
-    #      拉不到/目录缺失只 ::warning:: + exit 0，绝不判红编译。
-    #   🔴 独立 step，不插进 Assemble files 的 PYREWRITE heredoc 中间（#33 同类护栏）。
-    - name: Pull AP-WDS-ZTJM theme (5.4 kernel · live)
-      if: steps.gate.outputs.go == 'true'
-      run: |
-        set -eu
-        Z=/tmp/ztjm-theme
-        rm -rf "$Z"
-        # ★ R164：克隆加 3 次重试（--depth 1 失败退 --depth 50，再退 no-retry），
-        #   全失败才 warning 回退 vendored 皮，绝不判红。避免一次网络抖动就静默编成旧皮。
-        OK=0
-        for attempt in 1 2 3; do
-          case $attempt in
-            1) D=1 ;; 2) D=50 ;; 3) D=0 ;;
-          esac
-          rm -rf "$Z"
-          if [ "$D" = 0 ]; then
-            git clone https://github.com/gggbin2026/AP-WDS-ZTJM.git "$Z" && OK=1 && break
-          else
-            git clone --depth "$D" https://github.com/gggbin2026/AP-WDS-ZTJM.git "$Z" && OK=1 && break
-          fi
-          echo "::warning::[ztjm] 第 $attempt 次克隆失败，重试…"
-          sleep 3
-        done
-        if [ "$OK" != 1 ]; then
-          echo "::warning::[ztjm] 主题仓库拉取失败（3次），沿用仓库内置 5.4 皮（不判红）"; exit 0
-        fi
-        S="$Z/主题包源码-5.4/resources"
-        # ★ R164：解析 symlink 真实路径（路径含中文，资源若改成软链 cp -r 会断）
-        if [ -L "$S" ]; then S="$(cd "$(dirname "$S")" && pwd -P)/$(basename "$S")"; fi
-        S="$(cd "$S" 2>/dev/null && pwd -P || echo "$S")"
-        [ -d "$S" ] || { echo "::warning::[ztjm] 未找到 5.4 资源目录($S)，沿用内置皮"; exit 0; }
-        case '${{ matrix.variant }}' in ap) V=ap ;; *) V=wds ;; esac
-        W=openwrt/files/www
-        # ① 运行界面（按本固件 variant 固化 meta，杜绝错跳另一模式）
-        if [ -f "$S/ubnt-index.html" ]; then
-          for d in "$W/index.html" "$W/portal.html"; do
-            sed "s/VARIANT_FALLBACK/$V/g" "$S/ubnt-index.html" > "$d"
-          done
-        fi
-        # ② UBNT 深蓝皮：幂等追加（守卫多标记固定串匹配，命中任一即跳过，不重复叠加）
-        C="$W/luci-static/vs010-ubnt/css/cascade.css"
-        if [ -f "$S/ubnt-dark.css" ] && ! sh "$GITHUB_WORKSPACE/sourcebuild/tools/theme-append-guard.sh" "$C"; then
-          cat "$S/ubnt-dark.css" >> "$C"
-          # ★ R164：追加后回写标记并二次校验，写失败 rm 半成品，不带病进编译
-          printf '\n/* R163-THEME-BUNDLE appended */\n' >> "$C" || { rm -f "$C"; echo "::warning::[ztjm] 皮写入失败，已清理"; }
-        fi
-        [ -f "$S/vs010-ubnt-cascade.css" ] && cp -f "$S/vs010-ubnt-cascade.css" "$W/luci-static/vs010-ubnt/css/vs010-ubnt-cascade.css" || true
-        [ -f "$S/ubnt-skin.css" ] && cp -f "$S/ubnt-skin.css" "$W/luci-static/ubnt/ubnt-skin.css" || true
-        [ -f "$S/fonts/argon.woff2" ] && cp -f "$S/fonts/argon.woff2" "$W/luci-static/vs010-ubnt/fonts/argon.woff2" || true
-        if [ -f "$S/vs010-nwrt-state" ]; then
-          cp -f "$S/vs010-nwrt-state" "$W/cgi-bin/vs010-nwrt-state"
-          chmod 755 "$W/cgi-bin/vs010-nwrt-state"
-        fi
-        # ③ 覆盖后重新归一（幂等）：品牌 / footer 回链 / 死链 / 另一模式 iframe
-        if [ -f sourcebuild/variant/variant-tune.py ]; then
-          python3 sourcebuild/variant/variant-tune.py openwrt/files "$V" brand-only
-        fi
-        # ★ R164：拉完写清单（每文件 sha256 + 来源 commit），刷机后可核对设备界面版本
-        THASH="$(git -C "$Z" rev-parse HEAD 2>/dev/null || echo unknown)"
-        python3 "$GITHUB_WORKSPACE/sourcebuild/tools/write-theme-manifest.py" "$W" "$THASH" "$S" || true
-        echo "[ztjm] ✅ 5.4 内核主题与界面已拉入装配树（$(git -C "$Z" rev-parse --short HEAD)）"
-
     - name: Load custom configuration + DIY part 2
       if: steps.gate.outputs.go == 'true'
       run: |
@@ -787,19 +727,16 @@ jobs:
         # ★ r29.65cj：候选档 A/B 接入（r29.65ch 重新研究的 8 份整份自洽档）。
         #   注释整段放在命令之前，续行符后不插注释，防 #33 的 exit 127 回潮。
         #   false 零动作；选档时只替换 VS010 两份 BDF，marker 写 candidate-<档>。
-        # ★ r29.65cp：出厂 MTD19 档实机判负，默认档回退为稳定档 false。
-        #   #41 实机：qmi caldata downloaded 后 0.135s，Q6 抛 phyrf_bdf.c:6245
-        #   Assertion axis_value == ANTENNACHAIN_AXIS_Z failed（wlan_platform/wlan1），
-        #   触发 SSR → ath11k core.c:1313 BUG_ON → Kernel panic → 自动重启循环。
-        #   根因是 MTD19 body 的 0K 天线链轴结构区与 16K 大片结构，不是 @493 单字节。
-        #   全默认即 5.4 已验证共用档（不重启）；8 份候选档仅作取证保留。
+        # ★ r29.65cm：默认档固定为 mtd19-clamp —— VS010 出厂 mtd19 wifi_fw 卷里的
+        #   本机板级数据（2.7 容器头不动、@493 钳回 5/3、0xa 重算），全默认即生效。
+        #   回退：把本行 fallback 改回 'false' 重编，产物立刻回到 5.4 已验证共用档。
         # ★ r29.65cl：候选档脚本/资产若未落位，打 warning 跳过，绝不 exit 2 毁整轮编译。
         #   护栏 verify-candidate-bdf.py 仍逐份锁定 8 档 sha，资产完整性由自检保证。
         CAND="$GITHUB_WORKSPACE/sourcebuild/tools/apply-candidate-bdf.py"
         CAND_BR="$GITHUB_WORKSPACE/vs010-custom/reference/boards/vs010/candidates-r29.65ch"
         if [ -f "$CAND" ] && [ -d "$CAND_BR" ]; then
           python3 "$CAND" "$GITHUB_WORKSPACE/openwrt" \
-            --profile '${{ github.event.inputs.vs010_candidate_bdf || 'false' }}' \
+            --profile '${{ github.event.inputs.vs010_candidate_bdf || 'mtd19-clamp' }}' \
             --boards "$CAND_BR" \
             --marker /tmp/vs010-bdf-mode.txt
         else

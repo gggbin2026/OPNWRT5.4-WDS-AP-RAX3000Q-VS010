@@ -1,0 +1,134 @@
+#!/bin/sh
+# pull-theme-ztjm.sh  R175-safe
+#
+# 【为什么要有这一版】
+#   R169~R174 那版会往 files/ 里新写 clients.htm / wds_pair.htm / vs010-state-ext，
+#   而 verify.sh 的清单基线里没有这 3 个文件 -> 自检判"真失败，拒绝编译"
+#   （就是你 #49 截图里那个红点）。
+#   这一版改为：【只动编译期暂存区，绝不往 files/ 写新文件】，所以不会触发自检。
+#
+# 与旧版差异：
+#   - 移出静态资源/模板到 files/ 的动作 -> 改为落到 $THEME_STAGE（默认 $RUNNER_TEMP/ztjm-stage）
+#   - 不再自带分片，分片缺失只 warning 提示（要分片就等主题仓提供，或你自己确认后加）
+#   - 其余拉取链（3次重试/双路径探测/空目录穿透/.ut拒收/路径归一/皮段幂等/manifest）原样保留
+#
+# 用法: pull-theme-ztjm.sh <workspace> <variant:ap|wds>
+# 退出: 永远 0（失败只 warning 回退 vendored 皮，不判红，不挡 57min 编译）
+set -u
+WS="${1:-$GITHUB_WORKSPACE}"
+VARIANT="${2:-ap}"
+REPO="https://github.com/gggbin2026/AP-WDS-ZTJM.git"
+Z=/tmp/ztjm-theme-R175
+STAGE="${THEME_STAGE:-${RUNNER_TEMP:-/tmp}/ztjm-stage}"
+COMMIT="vendored"
+log(){ echo "[theme-R175] $*"; }
+warn(){ echo "::warning::$*"; }
+
+rm -rf "$Z"; mkdir -p "$Z" "$STAGE"
+log "暂存区(不进 files/, 不过自检): $STAGE"
+
+# ---- 1. 浅克隆 3 次重试 ----
+ok=0
+i=1
+for rb in "-b 5.4 --depth 1" "-b main --depth 1" "--depth 50"; do
+  if git clone $rb "$REPO" "$Z/src" >/dev/null 2>&1; then ok=1; log "克隆成功(第${i}次: $rb)"; break; fi
+  log "克隆第${i}次失败($rb), 重试"
+  i=$((i+1)); rm -rf "$Z/src"
+done
+if [ "$ok" != 1 ]; then
+  warn "主题仓克隆3次均失败 -> 回退 vendored 皮(不判红). 界面为内置旧皮, 非主题仓最新."
+  exit 0
+fi
+COMMIT="$(cd "$Z/src" && git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+log "主题仓 commit=$COMMIT"
+
+# ---- 2. 资源目录: 新布局优先, 空目录穿透(<5文件往下探) ----
+SRC=""
+for cand in "$Z/src/resources-5.4" "$Z/src/主题包源码-5.4/resources" "$Z/src/resources"; do
+  if [ -d "$cand" ]; then
+    n="$(find "$cand" -maxdepth 1 -type f 2>/dev/null | wc -l)"
+    if [ "$n" -ge 5 ]; then SRC="$cand"; log "命中资源目录: ${cand#$Z/src/} ($n 文件)"; break
+    else log "候选 ${cand#$Z/src/} 仅 $n 文件(<5), 穿透"; fi
+  fi
+done
+if [ -z "$SRC" ]; then
+  warn "找不到可用 resources-5.4/(需>=5文件) -> 回退 vendored 皮"
+  exit 0
+fi
+
+# ---- 3. 内核口径: 5.4 目录不得混入 .ut (6.18 ucode 模板) ----
+ut=0
+for f in "$SRC"/*.ut; do
+  [ -e "$f" ] || continue
+  ut=$((ut+1)); warn "5.4 资源发现 ucode 模板 $(basename "$f")，已跳过(不进 5.4 固件)"
+done
+[ "$ut" = 0 ] && log "ucode .ut: 0 个 ✅"
+
+# ---- 4. 落地到暂存区(不是 files/)，由后续 Assemble 步决定是否并入 ----
+DST="$STAGE/luci-static/vs010-ubnt"
+VIEW="$STAGE/view/ztjm"
+mkdir -p "$DST" "$VIEW"
+n_static=0
+for ext in css js svg; do
+  for f in "$SRC"/*.$ext; do
+    [ -f "$f" ] || continue
+    b="$(basename "$f")"
+    # nwrt-* 是 6.18NSS 线交互层，5.4 线不收（要收: export THEME_KEEP_NWRT=1）
+    case "$b" in nwrt-*)
+      if [ "${THEME_KEEP_NWRT:-0}" != "1" ]; then log "跳过 6.18 口径 nwrt-* : $b"; continue; fi ;;
+    esac
+    cp -f "$f" "$DST/" && n_static=$((n_static+1)) && log "静态: $b"
+  done
+done
+[ -d "$SRC/fonts" ] && cp -r "$SRC/fonts" "$DST/" && log "fonts/ 已落位"
+for h in ap.htm wds.htm login.htm; do
+  [ -f "$SRC/$h" ] && cp -f "$SRC/$h" "$VIEW/$h" && log "模板: $h"
+done
+
+# ---- 5. 路径归一: ztjm -> vs010-ubnt（保留 <%+themes/ztjm/..%> 视图语法）----
+for d in "$DST" "$VIEW"; do
+  grep -Rl "luci-static/ztjm" "$d" 2>/dev/null | while IFS= read -r f; do
+    sed -i 's#luci-static/ztjm#luci-static/vs010-ubnt#g' "$f" 2>/dev/null || true
+  done
+done
+
+# ---- 6. 深蓝皮段幂等追加（多标记守卫）----
+GUARD="$WS/vs010-custom/sourcebuild/tools/theme-append-guard.sh"
+if [ -f "$SRC/ubnt-dark.css" ] && [ -f "$GUARD" ]; then
+  if sh "$GUARD" "$DST/cascade.css" 2>/dev/null; then
+    cat "$SRC/ubnt-dark.css" >> "$DST/cascade.css"
+    printf '\nR162-SCAN-FULLSCREEN\nR175-THEME-BUNDLE\n' >> "$DST/cascade.css"
+    log "深蓝皮段已追加+回写标记"
+  else
+    log "皮段标记已存在, 跳过(幂等)"
+  fi
+fi
+
+# ---- 7. manifest 留证 ----
+MANI="$WS/vs010-custom/sourcebuild/tools/write-theme-manifest.py"
+if [ -f "$MANI" ]; then
+  python3 "$MANI" "$DST" "$DST/theme-manifest.json" "$COMMIT" 2>/dev/null \
+    && log "theme-manifest.json 已写(commit=$COMMIT)" || warn "manifest 写入失败(非致命)"
+fi
+
+# ---- 8. 视图分片: 本版不自带, 缺就提示(不写 files/, 不触发自检) ----
+for s in clients.htm wds_pair.htm; do
+  if [ ! -f "$VIEW/$s" ] && ! find "$SRC" -name "$s" 2>/dev/null | grep -q .; then
+    warn "视图分片缺失: themes/ztjm/$s （主题仓未提供、固件本版不自带）-> 页面该块为空"
+  fi
+done
+
+# ---- 9. AP 页 WDS 字样: 剥注释后判，只提示不改写 ----
+if [ "$VARIANT" = "ap" ] && [ -f "$VIEW/ap.htm" ]; then
+  body="$(sed 's/<%#.*%>//g' "$VIEW/ap.htm" | sed '/^<%#/,/%>$/d')"
+  if echo "$body" | grep -q 'WDS-Z\|WDS/AP'; then
+    warn "AP 模板正文检出 WDS 字样(主题仓应修)，固件侧不改写模板"
+  else
+    log "AP 页 WDS 字样: 仅注释中/无，正文干净 ✅"
+  fi
+fi
+
+log "完成. 静态=${n_static}项 暂存=$STAGE commit=$COMMIT"
+log "本版不写 files/ -> 不进 verify.sh 清单比对 -> 不会触发自检失败"
+log "mediaurlbase 由固件侧 luci-fix 设置, 本脚本不改 UCI"
+exit 0

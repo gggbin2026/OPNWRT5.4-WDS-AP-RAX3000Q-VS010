@@ -1,0 +1,18 @@
+[
+  {
+    "file": "board-cmcc_mr3000d-ci.ipq5018.native-5.4",
+    "sha256": "be022713553b90504a8f17beb5f03fe7240f234e6a6f783cc565ee8ea18b02f3",
+    "bytes": 131156,
+    "at493": 5,
+    "checksum": "0x3710",
+    "source": "mr3000d-ci/5.4-native/mr3000d-hybrid.ipq5018"
+  },
+  {
+    "file": "board-cmcc_mr3000d-ci.qcn6122.native-5.4",
+    "sha256": "851f25936eb07bbe16a10e4278f37e32b889b7ac743a7612022f3cb526d480b5",
+    "bytes": 131156,
+    "at493": 3,
+    "checksum": "0x6f4c",
+    "source": "mr3000d-ci/5.4-native/mr3000d-hybrid.qcn6122"
+  }
+]

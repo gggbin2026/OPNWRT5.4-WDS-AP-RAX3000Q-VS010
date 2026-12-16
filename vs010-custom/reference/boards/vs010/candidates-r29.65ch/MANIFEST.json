@@ -1,0 +1,90 @@
+[
+  {
+    "file": "board-cucc_vs010.ipq5018.mtd19-native",
+    "sha256": "d778d9e9517a7a921622d985299643fd33f18509809311a1357964f3c34b12d3",
+    "bytes": 131156,
+    "at493": 6,
+    "checksum": "0x1b67",
+    "diff_to_current": 688,
+    "source": "mtd19",
+    "clamp493": false,
+    "band": "ipq5018"
+  },
+  {
+    "file": "board-cucc_vs010.qcn6122.mtd19-native",
+    "sha256": "6f7a371515e259c0c6c0ea0a31285377741eb9fb3034c019ca1c12e3cc3f15e1",
+    "bytes": 131156,
+    "at493": 6,
+    "checksum": "0xd665",
+    "diff_to_current": 2216,
+    "source": "mtd19",
+    "clamp493": false,
+    "band": "qcn6122"
+  },
+  {
+    "file": "board-cucc_vs010.ipq5018.mtd19-clamp",
+    "sha256": "6f6121941f620d3afb86995f0221f1db4dffa95bff178b68133493aa71b95411",
+    "bytes": 131156,
+    "at493": 5,
+    "checksum": "0x1867",
+    "diff_to_current": 687,
+    "source": "mtd19",
+    "clamp493": true,
+    "band": "ipq5018"
+  },
+  {
+    "file": "board-cucc_vs010.qcn6122.mtd19-clamp",
+    "sha256": "25af995e10ca43586ad761db9ccb6138decd3bfba446e93de0a3b1fa5f82e10c",
+    "bytes": 131156,
+    "at493": 3,
+    "checksum": "0xd365",
+    "diff_to_current": 2215,
+    "source": "mtd19",
+    "clamp493": true,
+    "band": "qcn6122"
+  },
+  {
+    "file": "board-cucc_vs010.ipq5018.rootfs-native",
+    "sha256": "aa752cab46fcbe41f5ac3280f4a350733d5a094e9d316e062198a345d5c0b5fd",
+    "bytes": 131156,
+    "at493": 0,
+    "checksum": "0x2ac4",
+    "diff_to_current": 1867,
+    "source": "rootfs",
+    "clamp493": false,
+    "band": "ipq5018"
+  },
+  {
+    "file": "board-cucc_vs010.qcn6122.rootfs-native",
+    "sha256": "2f4db7db465423c54fbadc97138b0dd3fd8cb73acb7cd53b92392678b72649e4",
+    "bytes": 131156,
+    "at493": 0,
+    "checksum": "0x9f6e",
+    "diff_to_current": 2723,
+    "source": "rootfs",
+    "clamp493": false,
+    "band": "qcn6122"
+  },
+  {
+    "file": "board-cucc_vs010.ipq5018.rootfs-clamp",
+    "sha256": "c2cd9973c58af1f8b0a129e306658b8198973a572008278b6fe85a4ed3d1d3c8",
+    "bytes": 131156,
+    "at493": 5,
+    "checksum": "0x2fc4",
+    "diff_to_current": 1866,
+    "source": "rootfs",
+    "clamp493": true,
+    "band": "ipq5018"
+  },
+  {
+    "file": "board-cucc_vs010.qcn6122.rootfs-clamp",
+    "sha256": "53c912f61a2015dce01f0f1cf3e957da045e7ed9e68f9a6ebfd4e87295c09708",
+    "bytes": 131156,
+    "at493": 3,
+    "checksum": "0x9c6e",
+    "diff_to_current": 2722,
+    "source": "rootfs",
+    "clamp493": true,
+    "band": "qcn6122"
+  }
+]

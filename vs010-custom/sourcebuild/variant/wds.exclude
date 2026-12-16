@@ -1,4 +1,0 @@
-# r29.64b · WDS 网桥固件不装这些（仓库源文件保留，只裁 openwrt/files/ 装配树）
-# 保留：www/bridge/index.html（普通界面）+ www/ubnt/index.html（系统界面·仿UBNT）+ LuCI UBNT 后台
-www/ap/index.html
-www/cgi-bin/apstatus

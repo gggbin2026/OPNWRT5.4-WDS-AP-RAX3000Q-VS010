@@ -1,3 +1,0 @@
-aa586a032a4ed8a9988ed02f3b93fad62813c68759a9a32d91c3371a87690b5d  .github/workflows/vs010-build.yml
-d35b21421817e5bd06dc5e339166d2c7a2c833ea24105ca58b12a01542409c2e  vs010-custom/sourcebuild/tools/theme-append-guard.sh
-9365646418d7f994a74d9f429e689738d27acd1be7c618b3d7ac63c392ea8a03  vs010-custom/sourcebuild/tools/write-theme-manifest.py

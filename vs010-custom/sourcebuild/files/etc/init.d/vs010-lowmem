@@ -1,0 +1,18 @@
+#!/bin/sh /etc/rc.common
+# r29.41 / r29.65m · 低内存档（256 / 512 MiB DRAM 自适应）
+# 只做【运行期】调优，绝不 swapoff / 绝不 rmmod / 绝不改 .config 与内核：
+#   · vm.swappiness=10        少把匿名页搬进 zram，降低压缩缓存抖动
+#   · vfs_cache_pressure=150  早点回收 dentry/inode
+#   · 页面 10s → 20s 刷新、CGI 重查询 30s 缓存、tick 30s → 60s
+# 上游 QSDK zram0 容量按实机 /proc/swaps 动态 swap：那是【换出时才吃压缩内存】，不是常驻占用，
+# 强行 swapoff 反而可能 OOM；这里保留它，只压低换出倾向。
+START=97
+USE_PROCD=0
+start(){
+  [ -f /etc/sysctl.d/99-vs010-lowmem.conf ] && \
+    sysctl -p /etc/sysctl.d/99-vs010-lowmem.conf >/dev/null 2>&1 || true
+  # 只清一次页缓存回收倾向，不 drop_caches（那会造成瞬时卡顿）
+  T=$(sed -n 's/^MemTotal:[[:space:]]*\([0-9]*\).*/\1/p' /proc/meminfo 2>/dev/null | head -1)
+  [ "${T:-0}" -ge 409600 ] && DDR=512 || DDR=256
+  logger -t vs010-lowmem "低内存档已启用（${DDR}MiB 档）：swappiness=10 / vfs_cache_pressure=150 / 刷新20s / 诊断缓存30s / tick60s" 2>/dev/null || true
+}

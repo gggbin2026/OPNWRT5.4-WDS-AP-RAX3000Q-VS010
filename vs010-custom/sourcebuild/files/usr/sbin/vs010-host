@@ -1,0 +1,28 @@
+#!/bin/sh
+# r29.62 HOST_AUTO · 设备名唯一真源（开机 / 切模式 / 切角色 / 面板保存 都调这里）
+#   AP 模式            → AP
+#   WDS 主（默认）     → WDS-Z
+#   WDS 客户端         → WDS-K
+#   🔴 面板不再允许手改设备名；/etc/vs010/user.cfg 里的 hostname 也只落自动值。
+PATH=${VS010_PATH:-/usr/sbin:/usr/bin:/sbin:/bin}; export PATH
+D=${VS010_DIR:-/etc/vs010}
+HF=${VS010_HOSTNAME_FILE:-/proc/sys/kernel/hostname}
+EH=${VS010_ETC_HOSTNAME:-/etc/hostname}
+M=$(cat "$D/mode" 2>/dev/null || echo wds)
+R=$(cat "$D/role" 2>/dev/null || echo ap)
+if [ "$M" = ap ]; then
+  # ★ r29.64o：AP 名跟 IP 末段（租约变化由 vs010-tick 同步，零新增常驻）
+  #   租约 192.168.1.37 → AP-37；无地址回落 172.10.10.241 → AP-241。
+  S=$(ip -4 -o addr show br-lan scope global 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | grep -v '^169\\.254\\.' | head -1)
+  [ -z "$S" ] && S=172.10.10.241
+  H="AP-${S##*.}"
+elif [ "$R" = sta ]; then H=WDS-K
+else H=WDS-Z; fi
+uci(){ command uci "$@" 2>/dev/null; }
+[ "$(uci -q get system.@system[0].hostname 2>/dev/null)" = "$H" ] \
+  || { uci -q set system.@system[0].hostname="$H"; uci -q commit system; }
+# 直接写并容错：注入自检路径时文件可能还不存在（-w 会误判为不可写），
+# 真机 /proc/sys/kernel/hostname 不可写时也只是静默跳过，不影响其余逻辑。
+printf '%s\n' "$H" > "$HF" 2>/dev/null || true
+printf '%s\n' "$H" > "$EH" 2>/dev/null || true
+echo "$H"

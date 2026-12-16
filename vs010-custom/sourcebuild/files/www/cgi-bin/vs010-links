@@ -1,0 +1,205 @@
+#!/bin/sh
+# 第 15 次：/bridge/ 与 /ap/ 共用的精简数据源。
+# 只返回【已插网线（link up）】的网口速率，和「网络与本机 / 地址分配」三卡字段。
+# 全程只读：不写配置、不启停服务、不碰无线。
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
+jesc(){ printf '%s' "${1:-}" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | tr -d '\n\r\t'; }
+num(){ v=$(printf '%s' "${1:-}" | tr -cd '0-9-'); case "$v" in ''|'-') printf '0' ;; *) printf '%s' "$v" ;; esac; }
+
+PHYS=''; PHYDUP=''; PHYDEV=''
+if command -v swconfig >/dev/null 2>&1; then
+  for _d in $(swconfig list 2>/dev/null \
+      | sed -n 's/.*Found:[[:space:]]*\([^[:space:],]*\).*/\1/p'); do
+    _o=$(swconfig dev "$_d" show 2>/dev/null) || continue
+    _s=$(printf '%s\n' "$_o" | grep -oE 'speed:[[:space:]]*[0-9]+' | grep -oE '[0-9]+' | sort -n | tail -n 1)
+    # r29.65bn：QSDK ssdk 的 swconfig 常写「link:up speed:1000BaseT full-duplex」
+    # 或直接「1000BaseT」，旧正则只认 speed:<数字>，会漏掉 → 补两种格式。
+    [ -n "$_s" ] || _s=$(printf '%s\n' "$_o" | grep -oE '[0-9]+BaseT[X]?' | grep -oE '[0-9]+' | sort -n | tail -n 1)
+    _u=$(printf '%s\n' "$_o" | grep -oE 'duplex:[[:space:]]*(full|half)' | head -n 1 | sed 's/.*://;s/[[:space:]]//g')
+    [ -n "$_u" ] || _u=$(printf '%s\n' "$_o" | grep -oE '(full|half)-duplex' | head -n 1 | sed 's/-duplex//')
+    case "$_s" in ''|*[!0-9]*) continue ;; esac
+    [ "$_s" -gt 0 ] 2>/dev/null || continue
+    PHYS=$_s; PHYDUP=${_u:-full}; PHYDEV=$_d; break
+  done
+fi
+
+# ── r29.65bu · RJ45 侧【逐口】协商速率（修「插 100M 显示 1G」）────────────
+#   旧实现取 swconfig dev X show 全局输出里 speed 的最大值，那里面混着
+#   CPU/GMAC 口固定的 1000BaseT；再叠加 ethtool 的 Speed:1000Mb/s（QSDK
+#   GMAC↔交换芯片固定链路，不等于 RJ45 对端协商），于是 100M 对端也显示 1G。
+#   现在逐 port 查 swconfig dev X port N show，只采信明确带 port:N 标记且
+#   link:up 的段；所有 up 口速率一致才应用，混合速率则如实不覆盖。
+#   输出格式：每行 "port号 速率"，供调用方聚合；全程只读。
+per_port_rates(){
+  command -v swconfig >/dev/null 2>&1 || return 0
+  for _d in $(swconfig list 2>/dev/null \
+      | sed -n 's/.*Found:[[:space:]]*\([^[:space:],]*\).*/\1/p'); do
+    for _n in 0 1 2 3 4 5 6 7; do
+      _o=$(swconfig dev "$_d" port "$_n" show 2>/dev/null) || continue
+      # 没有 port:N 标记 → 是全局 show 输出（或 mock），不能当逐口值
+      printf '%s\n' "$_o" | grep -qE "port:[[:space:]]*$_n([^0-9]|\$)" || continue
+      printf '%s\n' "$_o" | grep -qiE 'link:[[:space:]]*up' || continue
+      _s=$(printf '%s\n' "$_o" | grep -oE '[0-9]+BaseT[X]?' | grep -oE '[0-9]+' | head -n 1)
+      [ -n "$_s" ] || _s=$(printf '%s\n' "$_o" \
+          | grep -oE 'speed:[[:space:]]*[0-9]+' | grep -oE '[0-9]+' | head -n 1)
+      case "$_s" in ''|*[!0-9]*) continue ;; esac
+      [ "$_s" -gt 0 ] 2>/dev/null || continue
+      printf '%s %s\n' "$_n" "$_s"
+    done
+  done
+}
+# 聚合：所有 up 口同速 → 返回该值；混合或无 → 返回空（调用方保留原值）
+PP_UNIQ=''
+pp_aggregate(){
+  _all=$(per_port_rates 2>/dev/null | awk '{print $2}' | sort -u)
+  _n=$(printf '%s\n' "$_all" | grep -c '[0-9]' 2>/dev/null || echo 0)
+  case "$_n" in
+    1) PP_UNIQ=$(printf '%s\n' "$_all" | grep -oE '[0-9]+' | head -n 1) ;;
+    *) PP_UNIQ='' ;;
+  esac
+}
+
+# ── r29.65bn · 多源速率探测（不编造，逐级取真值）──────────────────────
+# 5.4.164 开源 ath11k + qca-nss-dp：/sys/class/net/ethX/speed 常报 -1 或缺文件。
+# 旧 CGI 只在 5.4.213 闭源栈才读交换芯片 PHY，5.4.164 上整条探测被跳过
+# → 界面「链接速率」列只剩「已连接 / —」。现在无条件按四级取真值：
+#   ① /sys/speed  ② ethtool Speed:  ③ 交换芯片 PHY 全局  ④ 如实标注未上报
+# 全部只读，不写配置、不启停服务、不碰无线、不写死 1000 冒充。
+ethtool_speed(){
+  command -v ethtool >/dev/null 2>&1 || return 0
+  ethtool "$1" 2>/dev/null \
+    | sed -n 's/.*Speed:[[:space:]]*\([0-9][0-9]*\)Mb\/s.*/\1/p' | head -1
+}
+
+pp_aggregate
+LINKS=''
+for d in eth0 eth1 eth2 eth3 lan1 lan2 lan3 lan4 br-lan; do
+  [ -d "/sys/class/net/$d" ] || continue
+  # ★ r28 核验修复：LAN 名对应【实际物理网口】，不是「第几个已插线的口」。
+  #   旧写法按保留顺序递增，只插第 3 个口会错显示成 内网LAN1。
+  #   br-lan 是二层桥，不是物理 LAN 口，直接不进表格。
+  case "$d" in
+    eth0|lan1) LAN_NAME='内网LAN1' ;;
+    eth1|lan2) LAN_NAME='内网LAN2' ;;
+    eth2|lan3) LAN_NAME='内网LAN3' ;;
+    eth3|lan4) LAN_NAME='内网LAN4' ;;
+    *) continue ;;
+  esac
+  carrier=$(cat "/sys/class/net/$d/carrier" 2>/dev/null || echo 0)
+  oper=$(cat "/sys/class/net/$d/operstate" 2>/dev/null || echo unknown)
+  lk=$(ethtool "$d" 2>/dev/null | sed -n 's/.*Link detected: *//p' | head -1)
+  # 只保留已插网线的口：carrier=1 / operstate=up / ethtool 说 yes
+  case "$carrier:$oper:$lk" in
+    *1*|*up*|*yes*) ;; *) continue ;;
+  esac
+  sp=$(cat "/sys/class/net/$d/speed" 2>/dev/null || echo -1)
+  case "$sp" in ''|*[!0-9]*|'-1') sp=0 ;; esac
+  du=$(ethtool "$d" 2>/dev/null | sed -n 's/.*Duplex: *//p' | head -1)
+  [ -z "$du" ] && du='unknown'
+  src='netdev'; note='netdev ethtool 上报'; GMAC_NOTE=''
+  # ★ r29.65bn ②：ethtool 的 Speed: 1000Mb/s 是 QSDK 固定 GMAC 链路真值，
+  #   /sys 不上报时优先用它，且明确标注来源，不假装是物理口协商值。
+  if [ "$sp" -eq 0 ] 2>/dev/null; then
+    _es=$(ethtool_speed "$d")
+    case "$_es" in ''|*[!0-9]*) ;; *)
+      # ★ r29.65bw：ethtool Speed 是 GMAC↔交换芯片固定链路，不是 RJ45 协商，
+      #   绝不写进 speed（否则 100M 对端被显示成 1G），只作口径说明。
+      [ "$_es" -gt 0 ] 2>/dev/null && {
+        src='none'; GMAC_NOTE="GMAC↔交换芯片固定链路 ${_es}Mb/s（非 RJ45 对端协商速率，不显示为网口速率）"; note="$GMAC_NOTE"; }
+      ;;
+    esac
+  fi
+  if [ "$d" != br-lan ]; then
+    if [ "$sp" -eq 0 ] 2>/dev/null || { [ "$sp" -le 10 ] 2>/dev/null && [ "$du" = half ]; }; then
+      # ★ r29.65bw：全局 swconfig show 的最大值混着 CPU/GMAC 口，不冒充 RJ45 速率
+      if [ -n "$PHYS" ]; then
+        src='none'; note="仅读到交换芯片全局 ${PHYS}Mb/s（含 CPU/GMAC 固定链路，非 RJ45 对端协商，不显示为网口速率）"
+      else src='none'; note="${GMAC_NOTE:-netdev / ethtool / 交换芯片均未上报 RJ45 协商速率；链路正常，以实测吞吐为准}"; fi
+    fi
+  fi
+  [ "$d" = br-lan ] && { du='-'; sp=0; src='bridge'; note='二层桥，速率看成员口'; }
+  # ★ r29.65bu：逐口 RJ45 协商值优先覆盖 GMAC 固定值（修 100M 显示 1G）
+  if [ "$d" != br-lan ] && [ -n "$PP_UNIQ" ]; then
+    sp=$PP_UNIQ; src='phy'; du='full'
+    note="RJ45 侧逐口 PHY 协商 ${PP_UNIQ}Mb/s（swconfig port show，非 GMAC 固定链路）"
+  fi
+  # r29.65bn：给前端一个「速率列不空白」的兜底文本（sp=0 时显示，不编造数值）
+  case "$sp" in ''|0|*[!0-9]*) rate_txt='协商速率未上报（不以 GMAC 固定值冒充）';;
+    *) rate_txt='' ;; esac
+  [ -n "$LINKS" ] && LINKS="$LINKS,"
+  LINKS="$LINKS{\"lan\":\"$(jesc "$LAN_NAME")\",\"if\":\"$(jesc "$d")\",\"speed\":$(num "$sp"),\"duplex\":\"$(jesc "$du")\",\"src\":\"$src\",\"note\":\"$(jesc "$note")\",\"rate_txt\":\"$(jesc "$rate_txt")\"}"
+done
+
+ADMIN_IP=$(uci -q get network.lan.ipaddr 2>/dev/null || echo 172.10.10.241)
+PROTO=$(uci -q get network.lan.proto 2>/dev/null || echo static)
+BR_NAME=br-lan
+BR_MEM=$(ls /sys/class/net/br-lan/brif 2>/dev/null | tr '\n' ' ' | sed 's/[[:space:]]*$//')
+[ -z "$BR_MEM" ] && BR_MEM=$(uci -q get network.lan.ifname 2>/dev/null || echo 'eth0 eth1')
+BR_STP=0   # r29.61 STP_PERMANENT_OFF：恒 0
+LINK_LOCAL=$(ip -4 addr show dev br-lan 2>/dev/null | awk '/169\.254\./{print $2;exit}')
+[ -z "$LINK_LOCAL" ] && LINK_LOCAL='-'
+IGNORE=$(uci -q get dhcp.lan.ignore 2>/dev/null || echo 1)
+[ "$IGNORE" = 1 ] && DHCP_SRV=off || DHCP_SRV=on
+GW=$(ip -4 route show default 2>/dev/null | awk '/default via/{print $3;exit}')
+[ -z "$GW" ] && GW='-'
+DNS=$(awk '/^nameserver/{print $2;exit}' /etc/resolv.conf 2>/dev/null)
+[ -z "$DNS" ] && DNS='-'
+HOST=$(cat /proc/sys/kernel/hostname 2>/dev/null || echo OpenWrt)
+BOARD=$(cat /tmp/sysinfo/board_name 2>/dev/null || echo unknown)
+MODE=$(cat /etc/firmware_mode 2>/dev/null || echo wds)
+ROLE=$(cat /etc/vs010/role 2>/dev/null || echo ap)
+IPV6=$(uci -q get network.lan.ipv6 2>/dev/null || echo 0)
+FW=$(/etc/init.d/firewall status 2>/dev/null | head -1)
+[ -z "$FW" ] && FW='未运行（已彻底关闭）'
+SNOOP=$(uci -q get dhcp-guard.main.mode 2>/dev/null || echo monitor)
+# 本机 MAC 由驱动按本机 ART 分区生成后写进 sysfs；这里只读，绝不手填
+MAC=$(cat /sys/class/net/br-lan/address 2>/dev/null \
+      || cat /sys/class/net/eth0/address 2>/dev/null || echo -)
+
+
+# ── r25：无线芯片温度（只读 /sys，无传感器时如实留白，不报错）────────────
+WIFI_T=0; WIFI_TSRC=''; WIFI_TZ=0; WIFI_HAS=0
+# ① ath11k / mac80211 的 phy 温度节点
+for _t in /sys/class/ieee80211/phy*/device/thermal/temp \
+          /sys/class/ieee80211/phy*/thermal/temp \
+          /sys/class/ieee80211/phy*/device/hwmon/hwmon*/temp1_input; do
+  [ -r "$_t" ] || continue
+  _v=$(cat "$_t" 2>/dev/null) || continue
+  case "$_v" in ''|*[!0-9-]*) continue ;; esac
+  [ "$_v" -gt 0 ] 2>/dev/null || continue
+  [ "$_v" -gt 1000 ] && _v=$((_v/1000))
+  WIFI_T=$_v; WIFI_TSRC='ath11k phy thermal (/sys/class/ieee80211)'
+  WIFI_TZ=$((WIFI_TZ+1)); WIFI_HAS=1; break
+done
+# ② thermal_zone 里 type 含 wifi/wlan/ath/q6/radio/pa/rf 的（无线相关，不含纯 CPU）
+if [ "$WIFI_HAS" = 0 ]; then
+  for _z in /sys/class/thermal/thermal_zone*; do
+    [ -r "$_z/type" ] && [ -r "$_z/temp" ] || continue
+    _ty=$(cat "$_z/type" 2>/dev/null)
+    case "$(printf '%s' "$_ty" | tr 'A-Z' 'a-z')" in
+      *wifi*|*wlan*|*ath11k*|*q6*|*radio*|*pa_therm*|*rf*) ;;
+      *) continue ;;
+    esac
+    _v=$(cat "$_z/temp" 2>/dev/null) || continue
+    case "$_v" in ''|*[!0-9-]*) continue ;; esac
+    [ "$_v" -gt 0 ] 2>/dev/null || continue
+    [ "$_v" -gt 1000 ] && _v=$((_v/1000))
+    WIFI_T=$_v; WIFI_TSRC="thermal_zone $(basename "$_z") ($_ty)"
+    WIFI_TZ=$((WIFI_TZ+1)); WIFI_HAS=1; break
+  done
+fi
+[ "$WIFI_HAS" = 0 ] && WIFI_TSRC='无线芯片无温度传感器（如实留白，链路不受影响）'
+WTJSON=$(printf '{"c":%s,"has":%s,"src":"%s","zones":%s}' \
+  "$(num "$WIFI_T")" "$WIFI_HAS" "$(jesc "$WIFI_TSRC")" "$(num "$WIFI_TZ")")
+
+printf '{"ok":1,"links":[%s],"wifi_temp":%s,"net":{"admin_ip":"%s","proto":"%s","link_local":"%s","bridge":{"name":"%s","members":"%s","stp":"%s"},"dhcp_server":"%s","gateway":"%s","dns":"%s","host":"%s","board":"%s","mode":"%s","role":"%s","ipv6":"%s","firewall":"%s","snooping":"%s","phy_speed":"%s","phy_dev":"%s","mac":"%s","mac_src":"%s","mgmt_entry":"%s"}}' \
+  "$LINKS" "$WTJSON" \
+  "$(jesc "$ADMIN_IP")" "$(jesc "$PROTO")" "$(jesc "$LINK_LOCAL")" \
+  "$BR_NAME" "$(jesc "$BR_MEM")" "$(jesc "$BR_STP")" \
+  "$DHCP_SRV" "$(jesc "$GW")" "$(jesc "$DNS")" \
+  "$(jesc "$HOST")" "$(jesc "$BOARD")" "$(jesc "$MODE")" "$(jesc "$ROLE")" \
+  "$(jesc "$IPV6")" "$(jesc "$FW")" "$(jesc "$SNOOP")" \
+  "$(num "$PHYS")" "$(jesc "$PHYDEV")" "$(jesc "$MAC")" \
+  "ART → sysfs（驱动按本机 ART 生成，零手写）" \
+  "$(jesc "$(uci -q get network.lan.ipaddr 2>/dev/null || echo 172.10.10.241)")"

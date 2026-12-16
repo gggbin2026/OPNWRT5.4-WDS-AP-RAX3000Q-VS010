@@ -1,0 +1,1012 @@
+#!/bin/sh /etc/rc.common
+# 5.4 融合固件 · 首启业务配置（幂等；只做 uci 增量，绝不重建 radio/iface）
+# 官方 board.d/uci-defaults 生成 network/wireless 之后才跑（# ★ r29.65bu：供 vs010-wifi-bringup 在「phy 已注册 / wifi-detect 已落盘」窗口重放。
+#   根因：apply() 跑在 S99(~9s)，而 QSDK wifi-detect 要等 ath11k phy(~16.6s) 才生成
+#   /etc/config/wireless；且 apply() 里 wifi_single_5g / converge 受
+#   STAMP_OK + /etc/vs010/finalized 双重门禁（uci-defaults 已写 finalized）→ 永远不跑。
+#   结果出厂 wireless 停在 wifi-detect 默认值：SSID=OpenWrt / wifi-iface disabled=1
+#   / radio 未激活，wlan0/wlan1 存在却 DOWN、无 master。此 action 绕过 stamp，
+#   只重放无线收敛，不碰网络/密码/DHCP/防火墙，幂等可重复调用。
+EXTRA_COMMANDS="wireless_replay"
+START=99）。
+START=99
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+STAMP=/etc/vs010/applied
+BID=$(cat /etc/firmware_build 2>/dev/null || echo unknown)
+# ★ r29.64 VARIANT_LOCK：r29.64 起刷 AP 包 / WDS 包是两套独立固件，
+#   /etc/vs010/variant 在 squashfs 里只读，模式由所刷固件固化，界面不再切换。
+#   旧固件没有这个文件 → 下面两段追加判断整段跳过，行为与 r29.63 完全一致。
+VARIANT=$(cat /etc/vs010/variant 2>/dev/null || echo '')
+case "$VARIANT" in ap|wds) ;; *) VARIANT='' ;; esac
+
+log(){ logger -t vs010-mode "$*" 2>/dev/null || true; }
+# ★ r26：界面「常用设置」持久化在 /etc/vs010/user.cfg；开机/切模式都重读，重启不丢
+cfg_get(){ [ -f /etc/vs010/user.cfg ] || { printf ''; return; }; \
+           sed -n "s/^$1=//p" /etc/vs010/user.cfg 2>/dev/null | head -n 1; }
+# ★★ r29.65h：AX 出厂归一（认账修复）★★
+#   用户实机在 LuCI 无线页看到默认「N 模式 / 20·40MHz」，且能手动改成 AX。
+#   这不是 LuCI 显示层问题 —— 是 uci 里 hwmode 真的还是 wifi-detect 生成的
+#   11ng(2.4G) / 11na(5G)，htmode 是 HT20/HT40。根因三条：
+#     ① 仓库不带 /etc/config/wireless，出厂由 QSDK wifi-detect 首启生成；
+#     ② 旧 apply_radio() 只写 htmode，【从不写 hwmode】；
+#     ③ apply_channels 在 apply() 内，受 `[ stamp = BID ] && return 0` 保护，
+#        只有首启跑一次，之后每次开机都不再碰无线 uci。
+#   本函数【每次开机、stamp 之前】跑；只在 hwmode 是 legacy/N 时才写 uci，
+#   已是 11axa/11axg 或用户手动降级的 11ac 一律保留 → 幂等、零漂移、零 reload。
+#   🔴 只写 uci，绝不 wifi reload / down / up（整桥 flap 会毁 NSS VIF）。
+ax_normalize(){
+  [ -f /etc/config/wireless ] || return 0
+  FIX=0   # ★ r29.65i：已是 AX 时零 uci commit（每次开机写 overlay 会累积 Flash 擦写）
+  for x in $(uci show wireless 2>/dev/null \
+            | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+    HWX=$(uci -q get "wireless.$x.hwmode" 2>/dev/null | tr 'A-Z' 'a-z')
+    case "$HWX" in
+      *axa*|*axg*|*ac*) continue ;;   # 已是 AX / 用户手动 AC，保留
+    esac
+    FIX=1
+    # 频段判定沿用 apply_radio 的 is5g 口径（结尾 a / ac / axa）
+    case "$HWX" in *axa*|*ac*|*a) I5=1 ;; *) I5=0 ;; esac
+    # 🔴 判据：hwmode 是 N/legacy = 出厂未归一状态 → 模式 + 频宽一起写成
+    #    默认（5G AX160 / 2.4G AX40）；hwmode 已是 AX/AC = 用户动过 →
+    #    整套 htmode 一律不碰（面板 / LuCI 手动降级 HT80、AC 都保留）。
+    if [ "$I5" = 1 ]; then
+      uci -q set "wireless.$x.hwmode=11axa"
+      uci -q set "wireless.$x.htmode=HT160"
+    else
+      uci -q set "wireless.$x.hwmode=11axg"
+      uci -q set "wireless.$x.htmode=HT40"
+    fi
+  done
+  # ★ r29.65i：只在真纠偏过才落盘。已是 AX/AC 时状态零变化、零 commit，
+  #   「配置被加载很多次 / overlay 反复写」从这里收口；行为与护栏完全不变。
+  [ "$FIX" = 1 ] && uci -q commit wireless 2>/dev/null || true
+}
+
+# 信道联动：5G/2.4G 分别按 hwmode 探测，不硬编码 wifi0/wifi1
+apply_radio(){
+  ax_normalize    # ★ r29.65h：首启路径也兜一次（与 scrub 的同一次开机幂等）
+  [ -f /etc/config/wireless ] || return 0
+  C5=$(cfg_get ch5g);       [ -n "$C5" ]  || C5=auto
+  C2=$(cfg_get ch24g);      [ -n "$C2" ]  || C2=auto
+  # HT160 是 QSDK qcawifi.sh 的 HE160 别名（vs010-wds-pair 同款，已验证），勿改 HE160
+  # ★ r29.11：5.8G 默认 HT160 = 160MHz 满速；HT160 是 QSDK qcawifi.sh 的 HE160
+  #   别名（vs010-wds-pair 同款，已验证），勿改 HE160
+  HT=$(cfg_get htmode);     [ -n "$HT" ]  || HT=HT160
+  # 2.4G 默认 HT40（20/40 共存）；HT20 = 强制仅 20MHz
+  HT2=$(cfg_get ht24);      [ -n "$HT2" ] || HT2=HT40
+  # ★ r29.65ax：出厂默认 28 dBm；user.cfg 里用户改过 1–30 一律保留，绝不回退；
+  #   auto 是用户显式「恢复驱动默认」→ 删 uci option，不写 28。
+  TX=$(cfg_get txpower)
+  case "$TX" in
+    auto) TX=auto ;;
+    ''|0|*[!0-9]*) TX=28 ;;
+    *) [ "$TX" -ge 1 ] && [ "$TX" -le 30 ] || TX=28 ;;
+  esac
+  WEAK=$(cat /etc/vs010/weak.rssi 2>/dev/null || echo -70)
+  TOUT=$(cat /etc/vs010/weak.timeout 2>/dev/null || echo 10)
+  WMM=$(cfg_get wmm);       [ -n "$WMM" ] || WMM=1
+  MU=$(cfg_get mumimo);     [ -n "$MU" ]  || MU=1
+  is5g(){ case "$(uci -q get "wireless.$1.hwmode" 2>/dev/null | tr 'A-Z' 'a-z')" in
+            *axa*|*ac*|*a) return 0 ;; *) return 1 ;; esac; }
+  for x in $(uci show wireless 2>/dev/null \
+            | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+    if is5g "$x"; then
+      uci -q set "wireless.$x.channel=$C5"
+      # ★ r28：只写 qcawifi.sh 认的值；旧配置残留 HE160 也跳过，绝不写非法 htmode
+      case "$HT" in HT160|HT80|HT40) uci -q set "wireless.$x.htmode=$HT" ;;
+                    *) log "跳过非法 htmode=$HT（保留编译期默认）" ;; esac
+    else
+      uci -q set "wireless.$x.channel=$C2"
+      # ★ r29.12：2.4G 单独写 20/40 共存；旧配置残留 HT160/HE160 一律跳过，绝不写非法值
+      case "$HT2" in HT40|HT20) uci -q set "wireless.$x.htmode=$HT2" ;;
+                    *) log "跳过非法 ht24=$HT2（保留编译期默认）" ;; esac
+    fi
+    case "$TX" in auto) uci -q delete "wireless.$x.txpower" ;;
+                 *) uci -q set "wireless.$x.txpower=$TX" ;; esac
+    # ★ r29.65bm：法规域 CN（持久 uci，开机 / 界面保存都生效）。
+    #   来源：Nwrt-2025-01-01 好固件 lib/wifi/qcawifi_countrycode.txt 第 45 行「CN 156」；
+    #   本仓 6.18 线三份 etc/config/wireless 全写 option country 'CN' + txpower 28；
+    #   本仓 nwrt/docs/修复日志 R78.1 实证「country 为空 → wifi-scripts 把 5G wifi-iface 置 disabled=1」。
+    #   5.4 定制层此前一处都没写 → country 00(world) 钳 5G 到 20 dBm / DFS 不可用。
+    #   只写 uci option，不碰 BDF、不 reload、不 flap 桥、零新增进程。
+    [ "$(uci -q get "wireless.$x.country" 2>/dev/null)" = CN ] || uci -q set "wireless.$x.country=CN"
+  done
+  for sec in $(uci show wireless 2>/dev/null \
+              | sed -n 's/^wireless\.\([^.=]*\)=wifi-iface$/\1/p'); do
+    [ "$(uci -q get "wireless.$sec.disabled" 2>/dev/null)" = 1 ] && continue
+    uci -q set "wireless.$sec.wmm=$WMM"
+    uci -q set "wireless.$sec.he_ulmumimo=$MU"
+    uci -q set "wireless.$sec.he_mubfer=$MU"
+    uci -q set "wireless.$sec.db_rssi_thr=$WEAK"
+    uci -q set "wireless.$sec.db_timeout=$TOUT"
+  done
+  uci -q commit wireless 2>/dev/null || true
+  log "r27 射频联动：5G=$C5 / 2.4G=$C2 / htmode(5.8G)=$HT / ht24(2.4G)=$HT2 / txpower=$TX / country=CN / wmm=$WMM / mu=$MU / weak=$WEAK/$TOUT"
+}
+apply_channels(){ apply_radio; }   # 兼容 r26 称呼
+uci(){ command uci "$@" 2>/dev/null; }   # 缺 uci 时静默，不刷屏
+
+# ★★ 出厂密码 admin（r29.63 起按用户要求【强制归一】）★★
+#   r29.17~r29.62 曾「用户改过就不再覆盖」；用户 2026-12-01 明确要求登录密码
+#   固定为 admin，故去掉该保护：每次开机无条件写回 admin。
+#   🔴 想保留自设密码：开机前 export VS010_KEEP_PASSWORD=1（或写 /etc/vs010/keep_password）。
+#   官方 /etc/shadow 是 root::（空密码）。旧写法 `printf 'admin\nadmin\n' | passwd root`
+#   在 squashfs 只读底层 + 非 tty 下静默失败，且旧 apply() 不管成败都写 stamp，
+#   之后每次开机见 stamp 就 return → 密码永久没设上；LuCI 首登还会强制自己设一个。
+#   🔴 更硬的坑：上一版 PW_HASH 是带 ... 的占位串，根本不是合法 MD5-crypt，
+#      写进 shadow 也验不过。现在换成 openssl passwd -1 -salt VS010Z admin 的真实值，
+#      由 verify.sh 每次自检用 openssl 反算校验，杜绝再写占位符。
+#   SSH / LuCI / 串口三处同读 /etc/shadow，一次修好。
+PW_HASH='$1$VS010Z$UZ4qew78etSeRS5gXbjrR1'
+fix_login(){
+  SH=${VS010_SHADOW:-/etc/shadow}        # 仅 mock 时覆盖；生产恒为 /etc/shadow
+  [ -r "$SH" ] || { log 'shadow 不可读，跳过'; return 0; }
+  cur=$(sed -n 's/^root:\([^:]*\):.*/\1/p' "$SH" 2>/dev/null | head -n 1)
+  # ★ r29.63：用户明确要求「登录密码修改为 admin」→ 无条件归一。
+  #   仅当显式声明保留（环境变量 / 标记文件）时跳过，默认一定写回 admin。
+  if [ "${VS010_KEEP_PASSWORD:-0}" = 1 ] || [ -f /etc/vs010/keep_password ]; then
+    log 'VS010_KEEP_PASSWORD 已设：保留用户自设 root 密码'
+    return 0
+  fi
+  # ★ r29.65ap：出厂默认口令安全提示（用户 2026-12-08 要求）
+  #   日志（syslog / logread）+ 串口控制台 /dev/console 双通道都提醒改口令；
+  #   界面侧另见登录页 / 根跳转页 / UBNT 三页皮肤 / SSH 横幅 / 日志采集脚本。
+  #   🔴 只加提示，r29.63「每次开机归一 admin」口径与显式保留开关一字不改。
+  if [ "$cur" = "$PW_HASH" ]; then
+    log '⚠ 安全提示：root 仍为出厂默认口令 admin，请立即修改，避免他人用默认口令改动配置'
+    printf '%s\n' '⚠ [VS010 安全提示] root 仍为出厂默认口令 admin，请立即修改：LuCI 系统→管理权 或 SSH 执行 touch /etc/vs010/keep_password && passwd root' > /dev/console 2>/dev/null || true
+    return 0   # 已是 admin，无需重写（避免每次 copy-up）
+  fi
+  T=/tmp/.vs010-shadow.$$
+  awk -v h="$PW_HASH" 'BEGIN{FS=OFS=":"} /^root:/{$2=h} {print}' "$SH" > "$T" 2>/dev/null \
+    || { rm -f "$T"; return 0; }
+  # cat > 触发 overlay copy-up；失败再走同目录临时文件 + mv（rename 同样 copy-up）
+  if ! cat "$T" > "$SH" 2>/dev/null; then
+    cp -f "$T" "${SH}.vs010" 2>/dev/null && mv -f "${SH}.vs010" "$SH" 2>/dev/null || true
+  fi
+  chmod 600 "$SH" 2>/dev/null || true
+  rm -f "$T"
+  now=$(sed -n 's/^root:\([^:]*\):.*/\1/p' "$SH" 2>/dev/null | head -n 1)
+  if [ "$now" = "$PW_HASH" ]; then
+    log 'root/admin 已写入 shadow（SSH/LuCI/串口同密）'
+    log '⚠ 安全提示：root 仍为出厂默认口令 admin，请立即修改，避免他人用默认口令改动配置'
+    printf '%s\n' '⚠ [VS010 安全提示] root 仍为出厂默认口令 admin，请立即修改：LuCI 系统→管理权 或 SSH 执行 touch /etc/vs010/keep_password && passwd root' > /dev/console 2>/dev/null || true
+  else
+    log 'shadow 写入未生效（overlay 不可写？可串口 passwd root）'
+  fi
+}
+
+# ★★ 第 15 次：IPv6 全关（每次开机，不受 stamp 限制）★★
+#   LuCI「接口 LAN → 高级设置 → 使用内置的 IPv6 管理」读的就是 network.lan.ipv6，
+#   旧版只在 apply() 里设一次，board.d 每次开机重新生成后又被打回 1。
+kill_ipv6(){
+  if uci -q get network.lan >/dev/null 2>&1; then
+    uci -q set network.lan.ipv6='0'
+    for o in ip6assign ip6prefix ip6class ip6hint ip6ifaceid ip6weight; do
+      uci -q delete "network.lan.$o" 2>/dev/null || true
+    done
+    uci -q set network.globals.ula_prefix='' 2>/dev/null || true
+    uci -q delete network.wan6  2>/dev/null || true
+    uci -q delete network.globals.ula_prefix 2>/dev/null || true
+    uci -q commit network 2>/dev/null || true
+  fi
+  uci -q get dhcp.lan >/dev/null 2>&1 || uci -q set dhcp.lan=dhcp
+  uci -q set dhcp.lan.ra=off
+  uci -q set dhcp.lan.dhcpv6=off
+  uci -q set dhcp.lan.ndp=off
+  for o in ra_management ra_default ra_slaac dhcpv6_passthrough; do
+    uci -q delete "dhcp.lan.$o" 2>/dev/null || true
+  done
+  uci -q delete dhcp.wan6 2>/dev/null || true
+  uci -q commit dhcp 2>/dev/null || true
+  sysctl -p /etc/sysctl.d/99-vs010-no-ipv6.conf >/dev/null 2>&1 || true
+  # r29.63：所有已存在网卡逐个封死 v6 的【全部】开关，不只 disable_ipv6
+  for d in /proc/sys/net/ipv6/conf/*; do
+    [ -d "$d" ] || continue
+    for k in disable_ipv6 accept_ra accept_ra_defrtr accept_ra_pinfo autoconf forwarding accept_redirects use_tempaddr dad_transmits router_solicitations max_addresses proxy_ndp; do
+      [ -w "$d/$k" ] || continue
+      case "$k" in
+        disable_ipv6) printf '1\n' > "$d/$k" 2>/dev/null || true ;;
+        *)           printf '0\n' > "$d/$k" 2>/dev/null || true ;;
+      esac
+    done
+  done
+  # 清掉已自动配上的全局 v6 地址 / 路由（只动 v6，绝不 flap IPv4 桥与 NSS 虚拟接口）
+  if command -v ip >/dev/null 2>&1; then
+    for n in /proc/sys/net/ipv6/conf/*; do
+      [ -d "$n" ] || continue
+      i=${n##*/}
+      ip -6 addr flush dev "$i" scope global 2>/dev/null || true
+      ip -6 route flush dev "$i" 2>/dev/null || true
+    done
+  fi
+  # /etc/hosts 里的 IPv6 主机项注释（LuCI/命令行不再出现 ::1 等）
+  if [ -w /etc/hosts ]; then
+    sed -i 's/^\([[:space:]]*\)\([0-9a-fA-F:]*:[0-9a-fA-F:]*\)/\1# \2/' /etc/hosts 2>/dev/null || true
+  fi
+  /etc/init.d/odhcpd stop    2>/dev/null || true
+  /etc/init.d/odhcpd disable 2>/dev/null || true
+}
+
+# ★★ r29.64p：本机 DHCP **服务端**全模式永久关闭（AP、WDS 都不发地址）★★
+#   r29.7 曾有「AP 可选 DHCP 服务端」入口；用户要求 AP 模式也全部关闭，
+#   避免一个局域网里多台 AP 各自发地址互相冲突。DHCP **客户端**（自动获取）保留，
+#   那是上级给本机发地址，不是本机发地址，两者不矛盾。
+#   🔴 注释保留 r29.7 字样仅为历史沿革；旧的开关读取与 AP 开启分支已整体删除。
+kill_dhcp(){
+  uci -q get dhcp.lan >/dev/null 2>&1 || uci -q set dhcp.lan=dhcp
+  uci -q set dhcp.lan.ignore='1'
+  uci -q set dhcp.lan.dhcpv6='off'
+  uci -q set dhcp.lan.ra='off'
+  uci -q set dhcp.lan.ndp='off'
+  uci -q delete dhcp.wan6 2>/dev/null || true
+  uci -q delete dhcp.lan.start 2>/dev/null || true
+  uci -q delete dhcp.lan.limit 2>/dev/null || true
+  uci -q delete dhcp.lan.leasetime 2>/dev/null || true
+  uci -q commit dhcp 2>/dev/null || true
+  /etc/init.d/dnsmasq stop    >/dev/null 2>&1 || true
+  /etc/init.d/dnsmasq disable >/dev/null 2>&1 || true
+  /etc/init.d/odhcpd  stop    >/dev/null 2>&1 || true
+  /etc/init.d/odhcpd  disable >/dev/null 2>&1 || true
+  log '[!!! DHCP !!!] 本机 DHCP 服务端全模式永久关闭（内网只允许上级一台 DHCP）'
+}
+
+# ★★ 第 15 次：防火墙彻底关（服务 + 自启 + 规则）★★
+#   纯二层桥不需要任何 iptables/nft 规则；构建期已删配置/控制器/S19 链接。
+kill_firewall(){
+  /etc/init.d/firewall stop    2>/dev/null || true
+  /etc/init.d/firewall disable 2>/dev/null || true
+  /etc/init.d/fw3       stop    2>/dev/null || true
+  # 清掉残留规则（有工具才执行，缺工具静默跳过）
+  if command -v iptables >/dev/null 2>&1; then
+    iptables -F 2>/dev/null || true; iptables -X 2>/dev/null || true
+    iptables -t nat -F 2>/dev/null || true; iptables -t nat -X 2>/dev/null || true
+  fi
+  if command -v ip6tables >/dev/null 2>&1; then
+    ip6tables -F 2>/dev/null || true; ip6tables -X 2>/dev/null || true
+  fi
+  if command -v nft >/dev/null 2>&1; then nft flush ruleset 2>/dev/null || true; fi
+}
+
+# ★★ 第 16 次：所有无线信道【自动】★★
+#   官方 board.d 每次开机可能重新生成固定 channel；这里统一写 auto。
+#   qcawifi.sh:1846 `[ auto = "$channel" ] && channel=0` → ACS 自动选道，合法。
+# ★★ r29.65e：四口全通 —— 把 eth0（GMAC0 / 原 WAN 物理口）软件入 br-lan ★★
+#   实机串口：eth0 state DOWN / qdisc noop，eth1 master br-lan UP。
+#   DTS switch_wan_bmp=0x02 把 port 1 划给 CPU port 3 → eth0；
+#   lan_bmp=0x34（port 2/4/5）走 CPU port 6 → eth1。
+#   board.d 的 1:wan 是冻结基线（r29.50 实证，动则其它口全灭），
+#   「删 network.wan 逻辑接口」≠ 物理口进桥 —— 所以之前有一口 ping 不通。
+#   这里用纯二层 ip link 把 eth0 也挂进 br-lan：四个 RJ45 全可用，
+#   靠电源第 1 / 第 2 个都能插，不必再把「废口」挪来挪去。
+#   🔴 绝不 network reload / wifi 命令 / 不 flap 已有端口（NSS VIF 护栏）；
+#      只是给桥加一个 slave，已有 br-lan 端口一个都不动。
+#   开关：写 /etc/vs010/lan4=0 一键关闭（默认 1）；失败仅告警，不影响其余三口。
+lan4_bridge(){
+  [ "$(cat /etc/vs010/lan4 2>/dev/null || echo 1)" = 0 ] && return 0
+  command -v ip >/dev/null 2>&1 || return 0
+  [ -d /sys/class/net/br-lan ] || return 0
+  [ -e /sys/class/net/eth0 ]   || return 0
+  # 已在桥 → 幂等零动作、零日志（每次开机都不累积）
+  if [ -L /sys/class/net/eth0/master ]; then
+    case "$(readlink /sys/class/net/eth0/master 2>/dev/null)" in *br-lan) return 0 ;; esac
+  fi
+  ip link set eth0 up >/dev/null 2>&1 || true
+  if ip link set eth0 master br-lan >/dev/null 2>&1; then
+    log 'r29.65e 四口全通：eth0（原 WAN 物理口）已入 br-lan（零 reload / 不 flap 已有端口）'
+  else
+    log 'r29.65e：eth0 入桥未成功，本口仍不可用（其余三口不受影响；写 /etc/vs010/lan4=0 可关闭）'
+  fi
+}
+
+# ★★ r29.65ba：AP / WDS 出厂信道【自动】，用户显式值优先、开机不被改回 ★★
+#   口径：QSDK qcawifi.sh:1846 `[ auto = "$channel" ] && channel=0` → ACS 自动选道。
+#   ① 出厂（user.cfg 无 ch5g / ch24g）→ 5G / 2.4G 全部 auto，两套固件同口径；
+#   ② 用户在面板手选、或 WDS「扫描选用主端」锁了具体信道 → 每次开机都保留，
+#      不再被无脑归一 auto 抹掉（4addr 网桥两端必须同信道，auto 各自 ACS 会飘）；
+#   ③ 与 apply_radio()/vs010-wds-pair converge 同一判据（hwmode 结尾 a/ac/axa = 5G）；
+#   ④ WDS 模式 2.4G radio 依旧 disabled=1，本函数【只写 channel，不碰 disabled】，
+#      「2.4G 不启用」由 strip-protocols.sh / wifi_single_5g / wds-pair converge 三处保证；
+#   ⑤ 已是目标值 → 零 uci commit、零日志，长时间不累积 overlay 擦写。
+#   WCFG 仅作存在性门禁，默认 /etc/config/wireless；护栏真跑可指向临时文件。
+auto_channel(){
+  WCFG=${WCFG:-/etc/config/wireless}
+  [ -f "$WCFG" ] || return 0
+  C5=$(cfg_get ch5g); [ -n "$C5" ] || C5=auto
+  C2=$(cfg_get ch24g); [ -n "$C2" ] || C2=auto
+  # ★ r29.65bb：WDS 客户端跟随值开机不被写回 auto（与 wds-pair resolve_wds 同优先级：
+  #   用户显式 > follow_ch > auto）。MODE_FILE / FOLLOW_FILE 仅供护栏真跑注入临时路径。
+  if [ "$C5" = auto ] && [ "$(cat "${MODE_FILE:-/etc/vs010/mode}" 2>/dev/null || echo wds)" = wds ]; then
+    _F=$(cat "${FOLLOW_FILE:-/etc/vs010/wds.follow_ch}" 2>/dev/null || echo '')
+    case "$_F" in ''|*[!0-9]*) ;; *) C5=$_F ;; esac
+  fi
+  n=0
+  for x in $(uci show wireless 2>/dev/null \
+             | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+    [ -n "$x" ] || continue
+    case "$(uci -q get "wireless.$x.hwmode" 2>/dev/null | tr 'A-Z' 'a-z')" in
+      *axa*|*ac*|*a) WANT=$C5 ;;      # 5G ← ch5g
+      *)              WANT=$C2 ;;      # 2.4G ← ch24g
+    esac
+    [ "$(uci -q get "wireless.$x.channel" 2>/dev/null)" = "$WANT" ] || {
+      uci -q set "wireless.$x.channel=$WANT"; n=$((n+1)); }
+  done
+  # ★ r29.65d：归一化后一个都不用改 → 零 overlay 写、零日志，长时间不累积
+  [ "$n" = 0 ] || { uci -q commit wireless 2>/dev/null || true
+                    log "信道归一：5G=$C5 / 2.4G=$C2（改 $n 个 radio，显式用户值优先）"; }
+}
+
+# ★★ 第 15 次：5G 单 SSID 兜底（不依赖 /usr/sbin/vs010-wds-pair 是否存在）★★
+#   图里实机 5G 同时广播 Nwrt_5G + WDS-Bridge-Z，就是旧版「新增 wds_z」的行为。
+#   这里每次开机再收一次：5G 上只留 ssid=WDS-Bridge-Z 的那个，其余 disabled=1。
+wifi_single_5g(){
+  [ -f /etc/config/wireless ] || return 0
+  # 找 5G radio：channel 优先，其次 hwmode 结尾 a/acaxa
+  d=''
+  for x in $(uci show wireless 2>/dev/null \
+             | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+    ch=$(uci -q get "wireless.$x.channel" 2>/dev/null)
+    hw=$(uci -q get "wireless.$x.hwmode" 2>/dev/null)
+    case "$ch" in 36|40|44|48|52|56|60|64|100|104|108|112|116|120|124|128|132|136|140|144|149|153|157|161|165) d=$x; break ;; esac
+    case "$hw" in *a|*ac*|*axa*) d=$x; break ;; esac
+  done
+  [ -n "$d" ] || d=wifi1
+  # ★ r26：不再写死 WDS-Bridge-Z —— 主端读 wds_ssid，客户端读 peer_ssid
+  WS=$(cfg_get wds_ssid); [ -n "$WS" ] || WS=WDS-Z   # r29.62：出厂名随设备名 WDS-Z；主客同名才能关联
+  if [ "$(cat /etc/vs010/role 2>/dev/null || echo ap)" = sta ]; then
+    PS=$(cfg_get peer_ssid); [ -n "$PS" ] && WS=$PS
+  fi
+  keep=''; first=''
+  for s in $(uci show wireless 2>/dev/null \
+            | sed -n 's/^wireless\.\([^.=]*\)=wifi-iface$/\1/p'); do
+    [ "$(uci -q get "wireless.$s.device" 2>/dev/null)" = "$d" ] || continue
+    [ -z "$first" ] && first=$s
+    [ "$(uci -q get "wireless.$s.ssid" 2>/dev/null)" = "$WS" ] && keep=$s
+  done
+  [ -z "$keep" ] && keep=$first
+  [ -z "$keep" ] && return 0
+  for s in $(uci show wireless 2>/dev/null \
+            | sed -n 's/^wireless\.\([^.=]*\)=wifi-iface$/\1/p'); do
+    [ "$(uci -q get "wireless.$s.device" 2>/dev/null)" = "$d" ] || continue
+    [ "$s" = "$keep" ] && uci -q set "wireless.$s.disabled=0" \
+                       || uci -q set "wireless.$s.disabled=1"
+  done
+  uci -q commit wireless 2>/dev/null || true
+  log "5G 单 SSID 兜底：仅 wireless.$keep 广播 $WS，其余同 radio VAP disabled=1"
+}
+ensure(){ # ensure <section-type> <section-name>
+  uci -q get "$2" >/dev/null 2>&1 || uci -q set "$2=$1"
+}
+setv(){ # setv <section> <option> <value>
+  [ -z "$3" ] && return 0
+  [ "$(uci -q get "$1.$2" 2>/dev/null)" = "$3" ] && return 0
+  uci -q set "$1.$2=$3"
+}
+
+# ★ 每次开机都跑（不受 applied stamp 限制）：删 WAN/WAN6 + 关 IPv6/防火墙
+#   官方 board.d 每次都会重新生成 wan/wan6，光首启删一次不够。
+scrub(){
+  # ★ r29.64v：日志精简（纯日志等级 / 环形缓冲，不动任何开关逻辑）
+  #   实机「日志太多」的根因：内核 console_loglevel 默认 7/8，QSDK cnss/ath11k/NSS
+  #   驱动 debug 全量灌进 logd 与串口；logd 环形缓冲默认 64K 且 conloglevel 不收口。
+  #   这里每次开机幂等收口：内核控制台只留 warning 以上、缓冲 64K→32K、
+  #   控制台等级 7→4；NTP 成败日志在 vs010-tick 里同步降频。
+  #   🔴 只写日志等级与缓冲，不碰 STP / DHCP / IPv6 / 无线 / 服务开关；
+  #      重启 logd 只为让新缓冲/等级本轮即生效（开机阶段日志本就没几条）。
+  # ★ r29.65c：console_loglevel 回到 6（KERN_INFO 可见），不再一刀切 4。
+  #   实机教训：4 会连 `Created a NSS virtual interface` / `br-lan: port N(wlanX)`
+  #   / `bss color` / `zram swap` / `ECM init` 这些【一次性开机状态】一起吞掉，
+  #   重启后串口 18s→83s 一片空白，只剩 WARNING 级的 debugfs 提示，
+  #   用户据此判断「无线没有了」，无法排障。KERN_DEBUG(7) 仍被过滤，
+  #   log_size=32 / NTP·RSSI·DHCP 降频全部保留 → 日志依旧精简，不回潮刷屏。
+  printf '6 4 1 7\n' > /proc/sys/kernel/printk 2>/dev/null || true
+  uci -q set system.@system[0].conloglevel=6 2>/dev/null || true
+  uci -q set system.@system[0].log_size=32 2>/dev/null || true
+  uci -q commit system 2>/dev/null || true
+  [ -x /etc/init.d/log ] && /etc/init.d/log restart >/dev/null 2>&1 || true
+  MODE_S=$(cat /etc/vs010/mode 2>/dev/null || echo wds)
+  [ -z "$VARIANT" ] || MODE_S=$VARIANT   # r29.64 variant 固化
+  printf '%s\n' "$MODE_S" > /etc/firmware_mode 2>/dev/null || true   # 旧版 AP 状态页读
+  # ★ r29.65i 链路修复：/cgi-bin/vs010（门户 + 系统界面共用状态源）读的是
+  #   /etc/vs010/mode。原 apply() 里按 VARIANT 纠正它的代码在
+  #   `[ stamp = BID ] && return 0` 【之后】，sysupgrade -c 保配置若 stamp 命中
+  #   就直接 return → overlay 残留旧模式（WDS 刷 AP 仍显示 WDS）。
+  #   挪到 scrub()（每次开机、stamp 之前）按固件固化的 variant 无条件纠正。
+  printf '%s\n' "$MODE_S" > /etc/vs010/mode 2>/dev/null || true
+  if uci -q get network.lan >/dev/null 2>&1; then
+    uci -q delete network.wan   2>/dev/null || true
+    uci -q delete network.wan6  2>/dev/null || true
+    uci -q delete dhcp.wan6     2>/dev/null || true
+    # ★ r29.65d：与 apply() 同口径 —— 不再自建桥、只引用唯一 br-lan；
+    #   并兜底去重（从旧固件 sysupgrade -c 升级、uci-defaults 没跑到的机器）。
+    uci -q delete network.lan.type   2>/dev/null || true
+    uci -q delete network.lan.ifname 2>/dev/null || true
+    uci -q set network.lan.device='br-lan'
+    KEEP=''
+    for s in $(uci show network 2>/dev/null | sed -n 's/^network\.\([^.=]*\)=device$/\1/p'); do
+      [ "$(uci -q get "network.$s.name" 2>/dev/null)" = br-lan ] || continue
+      if [ -z "$KEEP" ]; then KEEP=$s; else uci -q delete "network.$s" 2>/dev/null || true; fi
+    done
+    uci -q set network.@switch[0].enable_vlan='0' 2>/dev/null || true
+    uci -q commit network 2>/dev/null || true
+  fi
+  # ★ 第 15 次：四项全关每次开机都跑，绝不受 applied stamp 影响
+  kill_ipv6
+  kill_dhcp
+  kill_firewall
+  fix_login
+  auto_channel
+  lan4_bridge     # ★ r29.65e：四口全通（纯二层，零 reload / 不碰无线）
+  ax_normalize    # ★ r29.65h：AX 出厂归一每次开机跑（stamp 前），修 LuCI 默认 N 模式
+  # ★ r29.64r 实机定因：原逻辑【每次开机】都跑 wifi_single_5g + wds-pair converge，
+  #   把 5G 单 VAP / disabled=1 / 11axa+HT160 / he_* / wds_bridge 写进 overlay 的
+  #   /etc/config/wireless。首启运行期不 reload 所以 VAP 正常；第二次开机 netifd
+  #   按这份收敛后的配置没能带起 iface（串口实证 wlan0/wlan1 存在但 DOWN、不在 br-lan）
+  #   → 无线全断。改为只在【首启】收敛一次，之后不再反复改 uci 造成配置漂移；
+  #   已建但未入桥的 VAP 由 vs010-tick 的 wlan_bridge_heal() 纯二层自愈。
+  STAMP_OK=0
+  [ -f "$STAMP" ] && [ "$(sed -n '1p' "$STAMP" 2>/dev/null)" = "$BID" ] && STAMP_OK=1
+  # ★ r29.65d：uci-defaults 已在 netifd 之前归一（/etc/vs010/finalized），
+  #   这类机器不再反复收敛 wireless，避免「配置被加载很多次」造成漂移。
+  #   旧固件升级上来、没跑过 uci-defaults 的，仍走原来的首启兜底。
+  if [ "$MODE_S" = wds ] && [ "$STAMP_OK" = 0 ] && [ ! -f /etc/vs010/finalized ]; then
+    wifi_single_5g
+    if [ -x /usr/sbin/vs010-wds-pair ]; then
+      /usr/sbin/vs010-wds-pair converge >/dev/null 2>&1 || true
+    fi
+  fi
+  [ -x /usr/sbin/vs010-host ] && /usr/sbin/vs010-host >/dev/null 2>&1 || true
+}
+
+# ★ AP 模式 SSID 按机型区分；密码 AP123456（只改现有 wifi-iface，不重建 radio）
+set_ap_ssid(){
+  MODEL=$(cat /etc/firmware_model 2>/dev/null || echo unknown)
+  case "$MODEL" in
+    # ★ r29.62：AP 模式出厂 SSID = AP（设备名同步为 AP）；机型名不再拼进 SSID。
+    #   旧值 VS010-AP / RAX3000Q-AP 仍可在面板「统一 SSID」里手动填回。
+    *) SSID='AP' ;;
+  esac
+  # ★ r26：界面改过就优先用用户值，否则出厂默认
+  US=$(cfg_get ap_ssid); [ -n "$US" ] && SSID=$US
+  UK=$(cfg_get ap_key);  [ -n "$UK" ] || UK=AP123456
+  S2=$(cfg_get ap2_ssid); K2=$(cfg_get ap2_key)
+  S5=$(cfg_get ap5_ssid); K5=$(cfg_get ap5_key)
+  WT=$(cat /etc/vs010/weak.timeout 2>/dev/null || echo 10)
+  # ★ 第 13 次：按 radio 分组，每个 radio 只留【一个】enabled wifi-iface，
+  #   其余 disabled=1（不删段，避免闭源 qca-wifi 的 VAP 索引错乱）。
+  #   官方 QSDK 首启会给 5G 生成多个 VAP，之前全开就出现两个 SSID。
+  seen=''
+  for sec in $(uci show wireless 2>/dev/null \
+               | sed -n 's/^wireless\.\([^.=]*\)=wifi-iface$/\1/p'); do
+    [ -n "$sec" ] || continue
+    dev=$(uci -q get "wireless.$sec.device" 2>/dev/null || echo '')
+    case " $seen " in
+      *" $dev "*) uci -q set "wireless.$sec.disabled=1"; continue ;;
+    esac
+    seen="$seen $dev"
+    # ★ r27：2.4G / 5G 可各用各的 SSID 与密码（界面分开填；留空则回落到统一值）
+    _ss=$SSID; _kk=$UK
+    case "$(uci -q get "wireless.$dev.hwmode" 2>/dev/null | tr 'A-Z' 'a-z')" in
+      *axa*|*ac*|*a) [ -n "$S5" ] && _ss=$S5; [ -n "$K5" ] && _kk=$K5 ;;
+      *)              [ -n "$S2" ] && _ss=$S2; [ -n "$K2" ] && _kk=$K2 ;;
+    esac
+    uci -q set "wireless.$sec.ssid=$_ss"
+    uci -q set "wireless.$sec.encryption=psk2+ccmp"
+    uci -q set "wireless.$sec.key=$_kk"
+    uci -q set "wireless.$sec.network=lan"
+    uci -q set "wireless.$sec.disabled=0"
+    # ★ 第 15 次：网桥/AP 都开 MU-MIMO + WMM（字段取自官方 lib/wifi/qcawifi.sh：
+    #   wmm=config_get_bool wmm "$vif"、he_ulmumimo / he_mubfer / he_dlofdma /
+    #   he_ulofdma 均为 config_get "$vif"，全部走 iwpriv 下发，不是我编的名字）
+    uci -q set "wireless.$sec.wmm=1"
+    uci -q set "wireless.$sec.he_ulmumimo=1"
+    uci -q set "wireless.$sec.he_mubfer=1"
+    uci -q set "wireless.$sec.he_dlofdma=1"
+    uci -q set "wireless.$sec.he_ulofdma=1"
+    # ★ AP 弱信号：剔除 + 拒绝连接（QSDK 私有 iwpriv db_rssi_thr / db_timeout）
+    #   阈值可在设备改 /etc/vs010/weak.rssi（默认 -70 dBm），db_timeout 默认 10s
+    WEAK=$(cat /etc/vs010/weak.rssi 2>/dev/null || echo -70)
+    uci -q set "wireless.$sec.db_rssi_thr=$WEAK"
+    uci -q set "wireless.$sec.db_timeout=$WT"
+  done
+  uci -q commit wireless 2>/dev/null || true
+  printf '%s\n' "$SSID" > /etc/vs010/ap.ssid 2>/dev/null || true
+  log "AP SSID 联动设置 $SSID（用户密码=${UK:+已设}）"
+}
+
+# ★ r29.62 IP_SYNC：把 uci 里的管理地址同步到【正在运行】的 br-lan。
+#   r29.60 为保护 NSS 虚拟接口撤掉了 network reload 之后，uci 写了 .241/.242
+#   但 netifd 仍按编译期默认 192.168.1.1 起桥 —— 串口 ip a / banner 都显示
+#   192.168.1.1。这里直接用 ip(8) 加地址：不 reload、不重建桥、不碰无线驱动。
+#   r29.62 曾「不 flush」192.168.1.1/24、保留为兼容别名，刷完用 192.168.1.100
+#   或 172.10.10.x/22 都能进页面；★ r29.64s 起按用户实机要求改为【显式清除】，
+#   首启 / 重启 ip a 都只留 uci 主地址（172.10.10.241/22），不再出现 192.168.1.1。
+mask2pfx(){
+  case "${1:-255.255.252.0}" in
+    255.255.255.0) echo 24 ;; 255.255.252.0) echo 22 ;; 255.255.254.0) echo 23 ;;
+    255.255.0.0)   echo 16 ;; 255.0.0.0)     echo 8  ;;
+    255.255.255.252) echo 30 ;; 255.255.255.248) echo 29 ;;
+    255.255.255.240) echo 28 ;; 255.255.255.224) echo 27 ;;
+    255.255.255.192) echo 26 ;; 255.255.255.128) echo 25 ;;
+    *) echo 22 ;;
+  esac
+}
+# ★ r29.64o：IP 获取方式唯一真源（user.cfg 的 mgmt_proto）
+#   缺省：AP 固件 = dhcp（刷完零操作、多台不冲突）；WDS 固件 = static（主 .241 / 客 .242）。
+#   WDS 一对一使用，不走这条分支，行为与 r29.64n 逐字节一致。
+mgmt_proto_eff(){
+  # 直读 user.cfg（不依赖 cfg_get 的硬编码路径，便于自检注入 VS010_DIR 真跑）
+  U=${VS010_DIR:-/etc/vs010}/user.cfg
+  P=$(sed -n 's/^mgmt_proto=//p' "$U" 2>/dev/null | head -n 1)
+  case "$P" in dhcp|static) printf '%s' "$P"; return 0 ;; esac
+  [ "$(cat "${VS010_DIR:-/etc/vs010}/mode" 2>/dev/null || echo wds)" = ap ] && printf 'dhcp' || printf 'static'
+}
+sync_mgmt_ip(){
+  # DHCP 客户端模式：地址由 netifd/udhcpc 管，绝不再 replace 静态地址（回落由 tick 做）
+  [ "$(mgmt_proto_eff)" = dhcp ] && return 0
+  command -v ip >/dev/null 2>&1 || return 0
+  NETD=${VS010_NETDIR:-/sys/class/net/br-lan}
+  # ★ r29.64r 实机定因：原判断是 [ -d "$NETD/br-lan" ]，实机 NETD 本身
+  #   已是 /sys/class/net/br-lan，拼一次变成 br-lan/br-lan 永远不存在 →
+  #   整个函数静默 return，首启运行态永远停在编译期默认 192.168.1.1/24，
+  #   banner 却写 .241；重启后 netifd 才按 uci 的 .241/22 起桥 → 地址漂移。
+  #   兼容自检注入点（VS010_NETDIR 下再放一层 br-lan），实机直接判自身。
+  [ -d "$NETD/br-lan" ] && NETD="$NETD/br-lan"
+  [ -d "$NETD" ] || return 0                   # 桥还没建好就等下次，绝不去创建
+  W=$(uci -q get network.lan.ipaddr 2>/dev/null) || return 0
+  case "$W" in ''|*[!0-9.]*) return 0 ;; esac
+  M=$(uci -q get network.lan.netmask 2>/dev/null || echo 255.255.252.0)
+  P=$(mask2pfx "$M")
+  ip -4 addr replace "$W/$P" dev br-lan 2>/dev/null || return 0
+  # ★ r29.64s：编译期默认 192.168.1.1/24 不再保留为兼容别名（用户实机要求）。
+  #   首启 netifd 按出厂默认起 192.168.1.1/24、重启才变 .241/22 —— 地址漂移，
+  #   按 172.10.10.x/22 配的电脑跨网段自然 ping 不通。这里显式删掉这个精确前缀，
+  #   首启 / 重启 ip a 完全一致。绝不 flush、不碰租约 / 回落别名 / NSS 虚拟接口；
+  #   用户自定义地址恰为 192.168.1.1 时不删，避免把主地址误删。
+  #   AP 自动获取模式在上面已 return（零 ip 调用，多台不撞地址），由 tick 兜底清。
+  [ "$W" = '192.168.1.1' ] || ip -4 addr del 192.168.1.1/24 dev br-lan 2>/dev/null || true
+  return 0
+}
+
+# ★ r29.65am：AP 管理别名 172.10.10.241/22 常驻（开机早期第一层兜底）
+#   与 vs010-tick 的 dhcp_fallback 同口径：主地址仍由 DHCP 客户端管，
+#   但 br-lan 上永远挂一个管理入口。放在 stamp 检查之前，每次开机都跑；
+#   桥还没建好就静默返回，由 tick 首轮 / 60s 循环补齐，绝不创建桥、绝不 reload。
+#   用户在「⑤ 网络与本机」显式改过 mgmt_ip 时跟随用户值，否则固定 .241。
+#   WDS 静态主/客 .241/.242 不参与（避免两台 WDS 都占 .241 冲突）。
+ensure_mgmt_alias(){
+  [ "$(cat "${VS010_DIR:-/etc/vs010}/mode" 2>/dev/null || echo wds)" = ap ] || return 0
+  [ "$(mgmt_proto_eff)" = dhcp ] || return 0
+  command -v ip >/dev/null 2>&1 || return 0
+  # 与 sync_mgmt_ip 同款自检注入点（VS010_NETDIR），实机直接判 br-lan 自身
+  NETD=${VS010_NETDIR:-/sys/class/net/br-lan}
+  [ -d "$NETD/br-lan" ] && NETD="$NETD/br-lan"
+  [ -d "$NETD" ] || return 0
+  A=$(cfg_get mgmt_ip)
+  case "$A" in ''|*[!0-9.]*|172.10.10.241|172.10.10.242) A=172.10.10.241 ;; esac
+  M=$(cfg_get mgmt_mask)
+  [ -n "$M" ] || M=$(cat "${VS010_DIR:-/etc/vs010}/netmask" 2>/dev/null || echo 255.255.252.0)
+  ip -4 addr replace "$A/$(mask2pfx "$M")" dev br-lan 2>/dev/null || true
+  return 0
+}
+
+apply(){
+  fix_login        # ★ 放在 stamp 检查之前：即使本次 apply 直接 return 也保证 password
+  # ★ r29.62 HOST_AUTO：设备名随模式/角色自动，开机每次同步（stamp 已在也跑）。
+  #   AP 模式 = AP；WDS 主 = WDS-Z；WDS 客户端 = WDS-K；出厂默认 wds/ap → WDS-Z。
+  [ -x /usr/sbin/vs010-host ] && /usr/sbin/vs010-host >/dev/null 2>&1 || true
+  # ★ r29.61 STP_PERMANENT_OFF：无论本次是否首启（stamp 已在也跑），每次开机都强制 0。
+  #   用户实机：stp=1 → br-lan listening 15s + learning 15s 才 forwarding，
+  #   有线慢 30 秒 / 无线桥接与 AP 模式客户端卡住拿不到地址。面板已无开启入口，
+  #   user.cfg / 旧 CGI / 手工 uci set 1 也一律在开机被压回 0。
+  uci -q set network.lan.stp=0 2>/dev/null || true
+  uci -q commit network 2>/dev/null || true
+  # ★ r29.63 STP_RUNTIME_OFF：uci 本次启动可能不生效（r29.60 起零 reload），
+  #   直接压内核桥 sysfs —— 纯写属性，不 flap 端口、不碰 NSS 虚拟接口。
+  for b in /sys/class/net/br-*/bridge/stp; do
+    [ -w "$b" ] && printf '0\n' > "$b" 2>/dev/null || true
+  done
+  # ★ r29.64i IGMP_PERMANENT_OFF：桥的 IGMP/MLD Snooping 全入口永久关闭。
+  #   5.4 QSDK 内核的 CONFIG_BRIDGE_IGMP_SNOOPING 编在上游内核树（本仓库不动内核
+  #   配置，避免引入编译变量），开着会维护组播 MDB + 查询/老化定时器；WDS/AP
+  #   纯二层桥不需要，关掉少一份常驻表与定时器，也避免长时间运行后组播表膨胀。
+  #   与 STP 同款双保险：uci 管「下次 netifd 建桥」，sysfs 管「本次已建好的桥」
+  #   （r29.60 起零 network reload，光写 uci 本次启动不生效）。纯写属性，
+  #   不 flap 端口、不碰 NSS 虚拟接口、零常驻进程。
+  uci -q set network.lan.igmp_snooping=0 2>/dev/null || true
+  uci -q commit network 2>/dev/null || true
+  for b in /sys/class/net/br-*/bridge/multicast_snooping; do
+    [ -w "$b" ] && printf '0\n' > "$b" 2>/dev/null || true
+  done
+  # ★ r29.64j BRIDGE_SYSCTL：纯二层桥运行期收口，开机每次都跑（stamp 前），
+  #   与「关 STP / 关 IGMP Snooping」同层，零 reload、零 flap、零常驻进程。
+  #   ① 21.02 不自动遍历 /etc/sysctl.d/，必须显式 sysctl -p 才生效；
+  #   ② br_netfilter 未编/未加载时那 3 个键不存在，sysctl -p 会跳过，
+  #      这里再直写 /proc/sys 双保险（键不存在就静默跳过，不报错）；
+  #   ③ IGMP Snooping 已关，querier / router 角色也一并归 0，少一组定时器。
+  [ -f /etc/sysctl.d/99-vs010-bridge.conf ] && \
+    sysctl -p /etc/sysctl.d/99-vs010-bridge.conf >/dev/null 2>&1 || true
+  for k in bridge-nf-call-iptables bridge-nf-call-ip6tables bridge-nf-call-arptables; do
+    [ -w "/proc/sys/net/bridge/$k" ] && printf '0\n' > "/proc/sys/net/bridge/$k" 2>/dev/null || true
+  done
+  for b in /sys/class/net/br-*/bridge; do
+    for k in multicast_querier multicast_router; do
+      [ -w "$b/$k" ] && printf '0\n' > "$b/$k" 2>/dev/null || true
+    done
+  done
+  # ★ r29.62 IP_SYNC：stamp 已在（U-Boot web 刷机保留 overlay）也要同步运行态地址
+  ensure_mgmt_alias   # ★ r29.65am：AP 管理别名常驻第一层
+  sync_mgmt_ip
+  [ "$(cat "$STAMP" 2>/dev/null)" = "$BID" ] && return 0
+  MODE=$(cat /etc/vs010/mode 2>/dev/null || echo wds)
+  case "$MODE" in wds|ap) ;; *) MODE=wds ;; esac
+  # ★ r29.64：variant 存在时无条件以它为准，并把 overlay 里可能残留的旧 mode 纠正回来。
+  #   不开 network reload、不碰无线，只写一个文本文件。
+  if [ -n "$VARIANT" ]; then
+    MODE=$VARIANT
+    printf '%s\n' "$VARIANT" > /etc/vs010/mode 2>/dev/null || true
+  fi
+
+  # ── 管理地址 / STP / WAN+LAN 全进桥 / 关 IPv6 ──────────────────
+  if uci -q get network.lan >/dev/null 2>&1; then
+    ensure interface network.lan
+    [ -n "$(uci -q get network.lan.ipaddr 2>/dev/null)" ] || setv network.lan proto static
+    # ★★ r29.18：用户在「⑤ 网络与本机」改过管理 IP → 永久归用户。
+    #   唯一真源 = /etc/vs010/user.cfg 的 mgmt_ip / mgmt_mask（面板保存时写）。
+    #   旧版切 AP/WDS 模式（清 applied stamp 重跑 apply）会硬写回 .241/.242，
+    #   且 apply() 根本不读 user.cfg 的 mgmt_ip → 自定义地址被打回，是真 BUG。
+    #   现在：有自定义值就无条件采用（重启 / 切模式 / 切角色都不覆盖）；
+    #   没自定义才走「WDS 主 .241 / 客 .242、AP .241」的出厂约定。
+    CI=$(cfg_get mgmt_ip)
+    case "$CI" in
+      ''|*[!0-9.]*) CI='' ;;
+      172.10.10.241|172.10.10.242) CI='' ;;   # ★ r29.27：出厂自动值不算自定义
+    esac
+    if [ "$(mgmt_proto_eff)" = dhcp ]; then
+      # ★ r29.64p：无 DHCP 服务端时回落必须是 172.10.10.241，不能被手动值污染
+      IP=172.10.10.241
+    elif [ -n "$CI" ]; then
+      IP=$CI
+      log "检测到用户自设管理 IP=$IP，本次保持（切模式/首启均不改回）"
+    elif [ "$MODE_S" = ap ]; then
+      IP=172.10.10.241
+    else
+      R=$(cat /etc/vs010/role 2>/dev/null || echo ap)
+      [ "$R" = sta ] && IP=172.10.10.242 || IP=172.10.10.241
+      # ★ r29.27：不再用旧的 /etc/vs010/ipaddr 反覆盖角色结果。
+      #   旧写法在主→客后清 stamp 重跑 apply 时，会把 .241 又写回来，
+      #   让「切客户端自动 .242」失效。状态文件由下面统一跟随最终 IP 回写。
+    fi
+    CM=$(cfg_get mgmt_mask)
+    if [ -n "$CM" ]; then NM=$CM
+    else NM=$(cat /etc/vs010/netmask 2>/dev/null || echo 255.255.252.0); fi
+    setv network.lan ipaddr "$IP"
+    setv network.lan netmask "$NM"
+    # ★ r29.64o：AP 出厂零操作 —— 覆盖成 DHCP 客户端；uci 里的 ipaddr/netmask
+    #   保留为「回落地址 172.10.10.241/22」，proto=dhcp 时 netifd 忽略它们，
+    #   只有上级无 DHCP 才由 vs010-tick 用它们回落（用户指定，不用 169.254）。
+    if [ "$MODE_S" = ap ] && [ "$(mgmt_proto_eff)" = dhcp ]; then
+      setv network.lan proto dhcp
+      uci -q delete network.lan.gateway 2>/dev/null || true
+      uci -q delete network.lan.dns 2>/dev/null || true
+      log "[IP] AP 出厂自动获取（DHCP 客户端）；无租约回落 $IP/$NM"
+    fi
+    # 双源归一：旧的 vs010-role / 状态页读 /etc/vs010/ipaddr|netmask，同步跟上
+    printf '%s\n' "$IP" > /etc/vs010/ipaddr 2>/dev/null || true
+    printf '%s\n' "$NM" > /etc/vs010/netmask 2>/dev/null || true
+    setv network.lan stp 0              # ★ r29.60：STP 关 —— 开 STP 时 br-lan 端口
+                                        #   listening 15s + learning 15s 才 forwarding，
+                                        #   实机串口 22.7→31.2→39.5 正好 30 秒，
+                                        #   有线「启动很慢」+ 无线客户端桥端口卡住拿不到 IP
+                                        #   都是它。r29.61：全入口永久关闭，面板不再提供开启。
+    setv network.lan igmp_snooping 0   # ★ r29.64i：同 STP，建桥时显式关 IGMP/MLD Snooping
+    # ★ r29.65d：旧版这里 `type=bridge` + `ifname='eth0 eth1'` 让 network.lan
+    #   自己再建一座桥，与 config_generate 的 `config device br-lan` 叠加 →
+    #   LuCI「设备」页出现三个 br-lan。netifd 实际只认 device 段的 ports，
+    #   这两行是死配置却污染页面。改为只引用唯一桥（uci-defaults 已归一）。
+    uci -q delete network.lan.type   2>/dev/null || true
+    uci -q delete network.lan.ifname 2>/dev/null || true
+    setv network.lan device br-lan
+    uci -q set network.@switch[0].enable_vlan=0 2>/dev/null || true
+    uci -q delete network.wan   2>/dev/null || true
+    uci -q delete network.wan6  2>/dev/null || true
+    uci -q set network.globals.ula_prefix='' 2>/dev/null || true
+    setv network.lan ipv6 0             # ★ 关 IPv6（网口/路由都不起 v6）
+    # ★ r29.64p：无条件关（AP、WDS 全模式），不再读 user.cfg 的 dhcp_enabled
+    uci -q set dhcp.lan.ignore=1 2>/dev/null || true
+  else
+    log "network.lan 未生成，后台补跑一次"
+    ( sleep 12; sh /etc/init.d/vs010-mode apply ) >/dev/null 2>&1 &
+    return 0
+  fi
+
+  # ── 无线：只把【radio(wifi-device)】打开；iface 的 enabled 交给模式脚本收敛 ──
+  #   🔴 第 13 次：旧写法把 wifi-iface 也一并 disabled=0，会把刚收敛掉的多余
+  #   5G VAP 又全部打开 → 双 SSID 复活。绝不重建 radio / iface（保住官方满血栈）。
+  # ★ r25：网桥模式【只用 5G】(2.4G radio disabled=1)；AP 模式【2.4G 作为 AP 用】
+  #   radio 名不硬编码 wifi0/wifi1（ath11k 是 radio0/radio1），按 hwmode 探测 5G。
+  R5=$(for x in $(uci show wireless 2>/dev/null \
+          | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+         hw=$(uci -q get "wireless.$x.hwmode" 2>/dev/null)
+         case "$(printf '%s' "$hw" | tr 'A-Z' 'a-z')" in
+           *a|*ac|*axa) printf '%s' "$x"; break ;;
+         esac
+       done)
+  [ -n "$R5" ] || R5=wifi1
+  for x in $(uci show wireless 2>/dev/null \
+          | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+    [ -n "$x" ] || continue
+    if [ "$MODE" = wds ]; then
+      if [ "$x" = "$R5" ]; then uci -q set "wireless.$x.disabled=0"
+      else uci -q set "wireless.$x.disabled=1"; fi
+    else
+      uci -q set "wireless.$x.disabled=0"
+    fi
+  done
+  # ★ r29.64t：WDS 模式 2.4G 的 wifi-iface 也一并 disabled=1。
+  #   r25 只关了 radio，converge 以前还「保留普通 AP 本地覆盖」→ uci 里 2.4G
+  #   iface 仍是 enabled 的半开状态。这里与 vs010-wds-pair converge 同口径补齐：
+  #   只写 uci、不删段、不 reload（守住 r29.60 NSS VIF 护栏）；AP 模式不进此分支。
+  if [ "$MODE" = wds ]; then
+    for s in $(uci show wireless 2>/dev/null \
+              | sed -n 's/^wireless\.\([^.=]*\)=wifi-iface$/\1/p'); do
+      [ "$(uci -q get "wireless.$s.device" 2>/dev/null)" = "$R5" ] \
+        || uci -q set "wireless.$s.disabled=1"
+    done
+  fi
+  log "r25 无线角色：mode=$MODE / 5G=$R5 / $([ "$MODE" = wds ] && echo '2.4G 关闭（网桥只用 5G）' || echo '2.4G 作为 AP 启用')"
+
+  # ★ AP 模式：SSID 按机型区分 / AP123456；WDS 模式保持 WDS-Bridge-Z（由 wds-pair 管）
+  if [ "$MODE" = ap ]; then set_ap_ssid
+  else rm -f /etc/vs010/ap.ssid 2>/dev/null || true; fi
+  apply_channels    # ★ r26：两种模式都应用界面设置的 5G / 2.4G 信道
+
+  # ── ★ 关 IPv6（uci + sysctl + 停 odhcpd）─────────────────────────
+  uci -q get dhcp.lan >/dev/null 2>&1 || uci -q set dhcp.lan=dhcp
+  setv dhcp.lan ra      off
+  setv dhcp.lan dhcpv6  off
+  setv dhcp.lan ndp     off
+  uci -q delete dhcp.wan6 2>/dev/null || true
+  sysctl -p /etc/sysctl.d/99-vs010-no-ipv6.conf >/dev/null 2>&1 || true
+  /etc/init.d/odhcpd stop    2>/dev/null || true
+  /etc/init.d/odhcpd disable 2>/dev/null || true
+
+  # ── ★ 关防火墙（服务停用；纯二层桥不需要 iptables 转发）────────
+  /etc/init.d/firewall stop    2>/dev/null || true
+  /etc/init.d/firewall disable 2>/dev/null || true
+
+  # ── ★ 精简兜底：构建期已删自启链接，这里把服务再 disable 一次 ──
+  for x in autoreboot ddns ddns-go zerotier lldpd quagga dhcrelay4 \
+           pppoe-server pppoe-relay miniupnpd relayd mia cnss_diag \
+           breakpad diag_socket_app; do
+    [ -x "/etc/init.d/$x" ] && /etc/init.d/$x disable 2>/dev/null || true
+  done
+
+  # ── ★ root/password 已由 fix_login() 在 scrub() 里每次开机幂等归一（第 15 次）──
+  #   不再放在 apply() 里：apply 受 applied stamp 限制，且 passwd 在只读底层会失败。
+  # dropbear 不绑 Interface（绑了会在 BOOT 阶段不建实例）
+  uci -q delete dropbear.@dropbear[0].Interface 2>/dev/null || true
+  uci -q set dropbear.@dropbear[0].PasswordAuth=on
+  uci -q set dropbear.@dropbear[0].RootPasswordAuth=on
+
+  # ── ★ 串口：官方 inittab 已有 ttyMSM0::askfirst，缺了才补（写 overlay）──
+  if ! grep -q '^ttyMSM0' /etc/inittab 2>/dev/null; then
+    printf '\nttyMSM0::askfirst:/bin/ash --login\n' >> /etc/inittab
+    kill -HUP 1 2>/dev/null || true
+    log '已补串口 getty ttyMSM0'
+  fi
+
+  # ── NTP：纯客户端，5 分钟循环；内网时间源优先 + 公网 IP 兜底 ──
+  # ★ r29.65ai：旧版三台全是内网 .254，普通局域网根本没有时间服务器 →
+  #   busybox ntpd 每轮全失败、时间永远不校，界面还误显示「已校时」。
+  #   追加三个公网 NTP 的 IP 形式兜底（免 DNS、零新增包）；内网三台仍最优先。
+  ensure timeserver system.ntp
+  setv system.ntp enabled 1
+  setv system.ntp enable_server 0            # 只做客户端，不对外提供 NTP
+  uci -q delete system.ntp.server 2>/dev/null
+  uci -q add_list system.ntp.server=172.10.10.254
+  uci -q add_list system.ntp.server=172.100.10.254
+  uci -q add_list system.ntp.server=192.168.1.254
+  # ★ r29.65ai 公网兜底（IP 直连，不依赖 DNS / 不新增任何包）
+  uci -q add_list system.ntp.server=203.107.6.88
+  uci -q add_list system.ntp.server=119.28.183.184
+  uci -q add_list system.ntp.server=120.25.115.20
+  ensure ntp-sync ntp-sync.main
+  setv ntp-sync.main enabled 1
+  setv ntp-sync.main interval 300
+  setv ntp-sync.main timeout 25
+
+  # ── TTYD：官方已装 /usr/bin/ttyd + /etc/init.d/ttyd，只 ensure 启用 ──
+  [ -x /etc/init.d/ttyd ] && /etc/init.d/ttyd enable 2>/dev/null || true
+
+  # ── ★ 保证 Argon 主题界面不报错 ──────────────────────────────
+  #   官方 /etc/config/luci 是 `config core main`（named section）→ 不会触发
+  #   dispatcher.lua:427（旧仓是匿名段才报错）。这里只做只读兜底 + 校正主题。
+  # 按「段名」判断，不依赖 uci get 退出码；与 S18 vs010-luci-fix 同逻辑
+  sect=$(uci show luci 2>/dev/null \
+         | sed -n 's/^luci\.\([^.=]*\)=core$/\1/p' | head -n 1)
+  if [ "$sect" != main ]; then
+    if [ -n "$sect" ]; then
+      uci -q rename "luci.$sect=main"
+    else
+      uci -q set luci.main=core
+    fi
+    uci -q set luci.main.lang=zh_cn
+    uci -q set luci.main.resourcebase=/luci-static/resources
+    log 'luci core 段已归一为 named main（防主题取 nil）'
+  fi
+  # 官方 90_luci-theme-argon 首启会设；这里再兜底一次，确保主题就是 Argon
+  # ★ r27：尊重用户选的主题（S18 vs010-luci-fix 早已这么修，这里漏了）。
+  #   旧写法无条件打回 /luci-static/argon → 面板切到 Argon 2.4.3 后一开机就被覆盖。
+  # ★ r29.13：与 S18 同一套白名单，绝不把用户选的 UBNT 皮打回 Argon
+  # ★ r29.65ai · 系统后台必须是仿 UBNT 主题（左手边菜单），与 S18 vs010-luci-fix 同口径。
+  #   旧白名单会把 Argon uci-defaults 的 /luci-static/argon 当「用户选择」尊重 →
+  #   刷完高级后台可能变回 Argon。改为：只有面板显式保存过 theme.chosen 才尊重。
+  cur_theme=$(uci -q get luci.main.mediaurlbase 2>/dev/null)
+  if [ -f /etc/vs010/theme.chosen ]; then
+    case "$cur_theme" in
+      /luci-static/vs010-ubnt|/luci-static/argon|/luci-static/argon2|/luci-static/bootstrap) : ;;
+      *) uci -q set luci.main.mediaurlbase=/luci-static/vs010-ubnt ;;
+    esac
+  else
+    [ "$cur_theme" = /luci-static/vs010-ubnt ] || {
+      uci -q set luci.main.mediaurlbase=/luci-static/vs010-ubnt
+      log '系统后台强制仿 UBNT 主题（vs010-ubnt · 左手边菜单）'
+    }
+  fi
+  # 主题注册项每次开机都补一遍，防上游 uci-defaults 覆盖后下拉里没 UBNT 项
+  uci -q set luci.themes=internal
+  uci -q set luci.themes.UBNT=/luci-static/vs010-ubnt
+  [ -f /usr/lib/lua/luci/view/themes/vs010-ubnt/header.htm ] || log '警告：UBNT 主题模板缺失，高级后台可能异常'
+  rm -rf /tmp/luci-indexcache /tmp/luci-modulecache \
+         /var/luci-indexcache /var/luci-modulecache 2>/dev/null || true
+
+  # ★ r29.59：旧守护插件及其 UCI 配置层已彻底删除，不再写任何旧守护配置字段。
+  #   会复位的 procd 内建硬件 WDT 由 S18 的 ubus stop 停掉（与本段无关）。
+  rm -f /etc/config/wdsdog 2>/dev/null || true
+
+  # ── DHCP Snooping（无线侧非法 DHCP 服务器防护）：监测模式，不阻断不重启 ──
+  ensure dhcp-guard dhcp-guard.main
+  setv dhcp-guard.main enabled 1
+  setv dhcp-guard.main mode monitor
+  setv dhcp-guard.main interval 60
+  [ -x /etc/init.d/vs010-dhcp-guard ] && /etc/init.d/vs010-dhcp-guard enable 2>/dev/null || true
+
+  [ -x /etc/init.d/vs010-ntp ] && /etc/init.d/vs010-ntp enable 2>/dev/null || true
+  /etc/init.d/dropbear enable 2>/dev/null || true
+  /etc/init.d/uhttpd   enable 2>/dev/null || true
+  # ★ 网桥模式：自动配对 + WDS 主/客户端纯二层配置（守护首轮 apply 一次）
+  if [ "$MODE" = wds ]; then
+    : > /etc/vs010/wds.pending
+    [ -x /etc/init.d/vs010-wds-pair ] && /etc/init.d/vs010-wds-pair enable 2>/dev/null || true
+  else
+    [ -x /etc/init.d/vs010-wds-pair ] && /etc/init.d/vs010-wds-pair disable 2>/dev/null || true
+  fi
+  uci -q commit
+
+  # ★ r29.60 VS010_NO_NET_RELOAD：开机【绝不】调用 network 重载。
+  #   实机串口（批次 20261201-173821）第 44.8s 一次 network reload 把整桥 flap：
+  #     br-lan 全 port disabled → using kernel STP →
+  #     wlan0/wlan1: Destroyed NSS virtual interface
+  #     debugfs: File 'virt_if' in directory 'stats' already present!
+  #   QSDK 闭源 NSS wifi 的 VIF destroy 后 debugfs 没清，建不回来 ——
+  #   之后几次开机 wlan 一次都不出现，SSH 手动 wireless up 也拉不回。
+  #   r29.49 当初为「banner IP 与 ip a 不一致」加的重载是元凶，现撤掉：
+  #   管理地址以运行期实际值为准（下面 banner 按真实地址改写），
+  #   uci 里写的值只在下次全新配置时生效，绝不 flap 正在承载无线的桥。
+  sync_mgmt_ip   # ★ r29.62：首启写完 uci 后再同步一次（桥此时多半已建好）
+  log '[net] r29.60 开机不 reload（保护 NSS 虚拟接口）；uci 改动不 flap 本轮桥'
+  # ★ r29.49：banner 写死 .241，但 WDS 客户端是 .242 → 按实际 uci 值改写。
+  #   /etc/banner 在 overlay 可写；sed 失败不影响启动。
+  # r29.60：取运行期真实地址，不再用 uci 里「写了但没生效」的值骗人
+  # r29.62：运行态现在已有 uci 地址（sync_mgmt_ip 加过），banner 优先显示它，
+  #   不再拿编译期遗留的 192.168.1.1 当管理地址糊弄人。
+  IP_NOW=$(uci -q get network.lan.ipaddr 2>/dev/null || echo '')
+  [ -n "$IP_NOW" ] || IP_NOW=$(ip -4 -o addr show br-lan 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | head -1)
+  [ -n "$IP_NOW" ] || IP_NOW=172.10.10.241
+  [ -w /etc/banner ] && sed -i "s/管理 IP [0-9.]* ·/管理 IP $IP_NOW ·/" /etc/banner 2>/dev/null || true
+  # ★ r29.64r 完整时区名（IANA，用户要求「打勾」）：
+  #   实机 xt_time 报 kernel timezone -0000、banner 只写 CST 缩写；这里把
+  #   system.zonename 写成完整 IANA 名 Asia/Shanghai，并在 banner 追加全名 +
+  #   UTC 偏移，自检里单列一条 ✅ 打勾项。纯 uci + 追加一行，零新增文件。
+  uci -q set system.@system[0].zonename='Asia/Shanghai' 2>/dev/null || true
+  uci -q set system.@system[0].timezone='<+08>-8' 2>/dev/null || true
+  uci -q commit system 2>/dev/null || true
+  # ★ r29.65ai · 完整时区名【真正生效】的关键一步：
+  #   三份 .config 里 zoneinfo-* 一个都没编（238 包基线零新增），
+  #   /usr/share/zoneinfo/Asia/Shanghai 不存在 → 只写 uci zonename 时
+  #   date 仍是 UTC、%Z=UTC，「Asia/Shanghai」只停在字符串层。
+  #   直接落 POSIX TZ：date 立即 UTC+8、%Z=CST；zonename 完整 IANA 名保留，
+  #   LuCI 显示与实机时间两边同时生效。所有界面时间统一 24 小时制（%H）。
+  printf 'CST-8\n' > /etc/TZ 2>/dev/null || true
+  export TZ='CST-8'
+  if [ -w /etc/banner ] && ! grep -q 'Asia/Shanghai' /etc/banner 2>/dev/null; then
+    printf '\n  时区 Asia/Shanghai (UTC+08:00) · IANA 完整名 ✓\n' >> /etc/banner 2>/dev/null || true
+  fi
+  # ★ r29.49：网页服务兜底。procd 阶段 enable 不等于已 start，缺了就拉起来。
+  if ! pgrep -f '/usr/sbin/uhttpd' >/dev/null 2>&1; then
+    /etc/init.d/uhttpd start >/dev/null 2>&1 || true
+  fi
+
+  mkdir -p /etc/vs010; printf '%s\n' "$BID" > "$STAMP"
+  # ★ r29.64b ROLE_KEEP：升级保配置的命门。/etc/vs010/role 存在时【只读不重建】，
+  #   缺省 ap 只在文件真的缺失时才用。客户端(sta)若被缺省覆盖变回主，网桥立刻断。
+  #   VARIANT_LOCK 下 MODE 恒等于固件 variant，WDS 分支绝不写 ap 垫片。
+  ROLE_KEEP=$(cat /etc/vs010/role 2>/dev/null || echo ap)
+  # 兼容旧版丰富状态页：把角色透出到它读的路径（只读垫片，不改无线配置）
+  if [ "$MODE" = wds ]; then
+    printf '%s\n' "$ROLE_KEEP" > /etc/bridge_role
+    printf '%s\n' "$ROLE_KEEP" > /etc/qsdk_role
+    printf 'auto\n' > /etc/bridge_role_mode
+  else
+    printf 'ap\n' > /etc/bridge_role
+    printf 'ap\n' > /etc/qsdk_role
+    printf 'auto\n' > /etc/bridge_role_mode
+  fi
+  # r29.62：设备名已在 apply() 开头由 vs010-host 统一同步，此处不再重复。
+  [ -x /etc/init.d/vs010-luci-fix ] && /etc/init.d/vs010-luci-fix start >/dev/null 2>&1 || true
+  log "就绪 mode=$MODE ip=$(uci -q get network.lan.ipaddr)/$(uci -q get network.lan.netmask) stp=$(uci -q get network.lan.stp) build=$BID"
+}
+
+# ★ r29.65bu · phy 后窗口的无线收敛重放（唯一真源：复用 set_ap_ssid / wds-pair converge）
+#   绝不 reload / down / reconf；只写 uci。由 vs010-wifi-bringup 在 ubus up 之前调用。
+wireless_replay(){
+  [ -f /etc/config/wireless ] || { log 'wireless_replay：wireless 未生成，跳过'; return 0; }
+  M=$(cat /etc/vs010/mode 2>/dev/null || echo wds)
+  case "$M" in ap|wds) ;; *) M=wds ;; esac
+  # 找 5G radio（hwmode 结尾 a/ac/axa），与 apply()/wds-pair 同口径
+  R5=''
+  for x in $(uci show wireless 2>/dev/null \
+             | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+    case "$(uci -q get "wireless.$x.hwmode" 2>/dev/null | tr 'A-Z' 'a-z')" in
+      *axa*|*ac*|*a) R5=$x; break ;;
+    esac
+  done
+  [ -n "$R5" ] || R5=wifi1
+  # radio 开关：WDS 只留 5G；AP 双频全开
+  for x in $(uci show wireless 2>/dev/null \
+             | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+    if [ "$M" = wds ] && [ "$x" != "$R5" ]; then
+      uci -q set "wireless.$x.disabled=1"
+    else
+      uci -q set "wireless.$x.disabled=0"
+    fi
+  done
+  # 归一射频参数（与开机同口径，幂等）
+  ax_normalize
+  auto_channel
+  # iface 收敛：AP 走 set_ap_ssid（含双频独立 SSID / 密码 / 单 VAP）；
+  # WDS 走 wds-pair converge（含 4addr / WDS-Z / 2.4G 全关），失败再兜底开 5G iface。
+  if [ "$M" = ap ]; then
+    set_ap_ssid
+  else
+    if [ -x /usr/sbin/vs010-wds-pair ]; then
+      /usr/sbin/vs010-wds-pair converge >/dev/null 2>&1 \
+        || log 'wireless_replay：converge 未就绪，走 5G iface 兜底'
+    fi
+    # 兜底：5G 上至少留一个 enabled iface，2.4G iface 全关（绝不新建 radio）
+    p=''
+    for sec in $(uci show wireless 2>/dev/null \
+                 | sed -n 's/^wireless\.\([^.=]*\)=wifi-iface$/\1/p'); do
+      dev=$(uci -q get "wireless.$sec.device" 2>/dev/null || echo '')
+      if [ "$dev" = "$R5" ]; then
+        if [ -z "$p" ]; then p=$sec
+          uci -q set "wireless.$sec.disabled=0"
+          uci -q set "wireless.$sec.network=lan"
+          [ -n "$(uci -q get "wireless.$sec.ssid" 2>/dev/null)" ] \
+            || uci -q set "wireless.$sec.ssid=WDS-Z"
+        else uci -q set "wireless.$sec.disabled=1"; fi
+      else uci -q set "wireless.$sec.disabled=1"; fi
+    done
+  fi
+  uci -q commit wireless 2>/dev/null || true
+  log "wireless_replay 完成 mode=$M / 5G=$R5（phy 后窗口 / 零 reload / 零新建 radio）"
+}
+
+start(){ scrub; apply; }
+boot(){ scrub; apply; }
+
+# ★ r29.65bu 双保险：/etc/rc.common 不同版本对 EXTRA_COMMANDS 的支持不一致，
+#   若它不认自定义 action，bringup 用 `sh 本脚本` 直接调也能进同一个函数。
+#   sh 直接执行时 shebang 只是注释、上面全是函数/变量定义，不会触发 start()。
+[ "${VS010_DIRECT_CALL:-0}" = 1 ] && { wireless_replay; exit 0; }

@@ -1,0 +1,68 @@
+diff --git a/target/linux/ipq50xx/base-files/lib/upgrade/platform.sh b/target/linux/ipq50xx/base-files/lib/upgrade/platform.sh
+index 33d9a55..bb33142 100644
+--- a/target/linux/ipq50xx/base-files/lib/upgrade/platform.sh
++++ b/target/linux/ipq50xx/base-files/lib/upgrade/platform.sh
+@@ -1,7 +1,35 @@
+ . /lib/functions.sh
++. /lib/upgrade/nand.sh
+ 
+-RAMFS_COPY_BIN='fw_printenv fw_setenv fwtool jsonfilter sha256sum mktemp head mknod tar sync'
+-RAMFS_COPY_DATA='/etc/fw_env.config /var/lock/fw_printenv.lock'
++# VS010 / RAX3000Q / MR3000D-CI: 16 MTD partitions, single "rootfs" UBI
++# partition with kernel-in-UBI. The release sysupgrade.ubi is a ubinized
++# volume image; the generic NAND path ubiformats mtd "rootfs" and restores
++# /tmp/sysupgrade.tgz into rootfs_data, so "sysupgrade -c" keeps settings.
++# Do NOT use h3c_qsdk_* here: that helper expects a H3C dual-slot sysupgrade
++# TAR (kernel/root members) and would refuse these UBI images.
++RAMFS_COPY_BIN='fw_printenv fw_setenv fwtool jsonfilter sha256sum mktemp head mknod tar sync hexdump dd ubiformat ubiattach ubidetach ubimkvol ubirmvol ubiupdatevol ubiblock'
++RAMFS_COPY_DATA='/etc/fw_env.config /var/lock/fw_printenv.lock /lib/upgrade/nand.sh'
++
++vs010_ubi_check_image() {
++	local img="$1" magic mtdnum
++
++	magic=$(dd if="$img" bs=4 count=1 2>/dev/null | hexdump -v -n 4 -e '1/1 "%02x"')
++	[ "$magic" = "55424923" ] || {
++		v "Not a UBI image (magic=$magic); this board needs nand-sysupgrade.ubi"
++		return 1
++	}
++	mtdnum=$(find_mtd_index rootfs)
++	[ -n "$mtdnum" ] || {
++		v "No MTD partition named rootfs; check the 16-partition U-Boot/MIBIB first"
++		return 1
++	}
++	return 0
++}
++
++vs010_ubi_do_upgrade() {
++	CI_UBIPART=rootfs
++	nand_do_upgrade "$1"
++}
+ 
+ # fwtool_check_image hook: a D-PCB without 5 GHz FEMs belongs to HW-B, so
+ # the HW-B image (h3c,rt3000) is accepted on it without -F. FEM boards and
+@@ -30,6 +58,13 @@ platform_check_image() {
+ 			h3c_qsdk_check_image "$1"
+ 			return $?
+ 			;;
++		cucc,vs010|\
++		cmcc,rax3000q|\
++		cmcc,mr3000d-ci)
++			nand_do_platform_check "$board" "$1" || return 1
++			vs010_ubi_check_image "$1"
++			return $?
++			;;
+ 		*)
+ 			v "Sysupgrade is not supported on your board($board) yet."
+ 			return 1
+@@ -55,6 +90,11 @@ platform_do_upgrade() {
+ 				exit 1
+ 			fi
+ 			;;
++		cucc,vs010|\
++		cmcc,rax3000q|\
++		cmcc,mr3000d-ci)
++			vs010_ubi_do_upgrade "$1"
++			;;
+ 		*)
+ 			default_do_upgrade "$1"
+ 			;;

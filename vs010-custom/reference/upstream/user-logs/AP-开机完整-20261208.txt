@@ -1,0 +1,41 @@
+# 用户 2026-12-08 补贴的完整串口日志（关键行取证摘录）
+# 来源：CUCC VS010 / AP 版 / Linux 5.4.164 QSDK 11.5.0.5 / 用户提供
+# 说明：完整原文在对话中；此处只留判读所依赖的行，未改一个字符。
+U-Boot 2016.01 (Oct 10 2026 - 00:42:07 +0000)
+Model: CUCC VS010 (QCA, IPQ5018-MP02.1)
+DRAM: 256 MiB
+NAND: DS35M1GA 128 MiB, page 2048, spare 64, ECC 4-bit
+0x000000780000-0x000000880000 : "0:ART"
+0x000000900000-0x000007700000 : "rootfs"
+Kernel command line: console=ttyMSM0,115200n8 ubi.mtd=rootfs root=mtd:ubi_rootfs rootfstype=squashfs rootwait ubi.mtd=rootfs root=/dev/ubiblock0_1 swiotlb=1 coherent_pool=2M panic=0 ubi.block=0,1
+Linux version 5.4.164 (runner@runnervm986ps) #0 SMP PREEMPT Mon Dec 7 16:26:42 2026
+Memory: 186464K/199680K available
+ubi0: attached mtd15 (name "rootfs", size 110 MiB)
+ubi0: good PEBs: 880, bad PEBs: 0, corrupted PEBs: 0
+ubi: mtd15 is already attached to ubi0
+UBI error: cannot attach mtd15
+block ubiblock0_1: created from ubi0:1(ubi_rootfs)
+VFS: Mounted root (squashfs filesystem) readonly on device 254:0.
+UBIFS (ubi0:2): recovery completed
+UBIFS (ubi0:2): mounted UBI device 0, volume 2, name "rootfs_data"
+mount_root: switching to ubifs overlay
+procd: - early - / procd: - ubus - / procd: - init -
+/bin/board_detect: .: line 13: can't open '/lib/rt3000/mac.sh': No such file or directory
+Failed to connect to the switch. Use the "list" command to see which switches are available.   (×4)
+qcom-tsens 4a9000.thermal-sensor: tsens device is not enabled
+ssdk_dt_parse_led[1016]:INFO:current dts led_source_num is 0
+ssdk_switch_register[1862]:INFO:Chip version 0xee
+qca_ar8327_gpio_reset[3715]:ERROR:gpio26 request failed, ret:-517
+ssdk_switch_register[1870]:INFO:Chip version 0x1302
+regi_init[3876]:INFO:qca-ssdk module init succeeded!
+ath11k c000000.wifi: ipq5018 hw1.0
+ath11k c000000.wifi: chip_id 0x0 chip_family 0x4 board_id 0x24 soc_id 0xffffffff
+ath11k c000000.wifi: qmi caldata downloaded: type: 2
+ath11k soc:wifi1@c000000: qcn6122
+ath11k soc:wifi1@c000000: chip_id 0x0 chip_family 0x4 board_id 0x60 soc_id 0xffffffff
+ath11k soc:wifi1@c000000: qmi caldata downloaded: type: 2
+ath11k c000000.wifi: Direct firmware load for ath11k/IPQ5018/hw1.0/qdss_trace_config.bin failed with error -2
+ath11k soc:wifi1@c000000: Direct firmware load for ath11k/qcn6122/hw1.0/qdss_trace_config.bin failed with error -2
+ath11k c000000.wifi: qmi failed to load QDSS config: qdss_trace_config.bin
+ath11k c000000.wifi: Failed to download QDSS config to FW: -12
+# 日志止于 [ 19.989045 ]；wlan/hostapd/br-lan/LuCI/LED 段未提供

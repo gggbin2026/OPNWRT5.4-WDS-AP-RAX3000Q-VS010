@@ -134,7 +134,14 @@ jobs:
         # ★ r29.65ah：脚本用 Path.write_text 写报告，不会自建父目录。
         #   旧顺序 mkdir 在 python3 之后 → 报告写不出 → 整条被 || 兜底成「跳过」。
         mkdir -p release-assets
-        python3 vs010-custom/sourcebuild/tools/check-upstream-before-build.py \
+        # ★ R195: 定制层形态是 nwrt/（R189 起），但这里仍写旧路径
+        #   vs010-custom/sourcebuild/..., meta 是独立 runner、不跑 Bridge 软链步,
+        #   → 文件不存在 → 每次都走 || echo 兜底「上游比对跳过」,
+        #   在线比对服务空转、报告也写不出来(实测 raw 404 复现)。
+        #   只改脚本路径(带旧形态兜底), 上游 / 锁定 commit / 报告 / 上传全不动。
+        CHK=nwrt/tools/check-upstream-before-build.py
+        [ -f "$CHK" ] || CHK=vs010-custom/sourcebuild/tools/check-upstream-before-build.py
+        python3 "$CHK" \
           --upstream https://github.com/FlyFish-go/H3C-RT3000-Product-R1.git \
           --locked ec46e0e179bc1f8577c77cf311365f46aabe810f \
           --out /tmp/upstream-summary.txt \

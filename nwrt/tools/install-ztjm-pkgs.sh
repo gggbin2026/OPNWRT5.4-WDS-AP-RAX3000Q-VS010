@@ -200,6 +200,17 @@ else
   say "  [R196] ⚠ 仓内全量目录缺失: $FULL (将只靠断言判定)"
 fi
 
+# ---- ★ R200: 装配期"系统丝滑/页面流畅/长稳"幂等加固 ----
+#   只动 openwrt/files 装配树; 锚点不匹配/新版主题仓 → 只警告不判红(继承 R196 免疫原则)
+HARD="$(dirname "$0")/harden-ztjm-ui.sh"
+[ -f "$HARD" ] || HARD="$WS/nwrt/tools/harden-ztjm-ui.sh"
+[ -f "$HARD" ] || HARD="$WS/sourcebuild/tools/harden-ztjm-ui.sh"
+if [ -f "$HARD" ]; then
+  GITHUB_WORKSPACE="$WS" sh "$HARD" || say "  [R200] ⚠ 加固异常但非阻断(已保留原装配树)"
+else
+  say "  [R200] ⚠ 缺 harden-ztjm-ui.sh, 加固跳过(不判红)"
+fi
+
 # ---- 防白屏 / 防空壳界面断言 ----
 MISS=0
 for p in \

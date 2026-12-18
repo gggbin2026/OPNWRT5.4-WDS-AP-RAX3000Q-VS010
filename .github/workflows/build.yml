@@ -1,0 +1,297 @@
+# VS010-5.4 · R188
+# 运行方式参考 6.18仓 .github/workflows/build.yml：
+#   workflow_dispatch 手动点 Run → matrix 展开 → checkout本仓+软链定制层 →
+#   checkout上游到 openwrt → feeds容错 → assemble .config → make → 产物改名 → 上传 → keep-five
+# 目录与 6.18 同款：nwrt/ 定制层、nwrt/scripts/ci/、nwrt/config/、nwrt/VERSION、
+#                    nwrt/files.manifest、nwrt/vendor/ztjm-theme/
+# 兼容层：ln -sfn nwrt sourcebuild，使仓内 47 个写死 sourcebuild 的注入/校验脚本零改动可用。
+# 主题：默认【不自动编译、不自动拉取】，用户自行从主题仓拉到固件里；
+#       theme_sync=true 才在编译期顺带铺仓内自带资源（非阻断，失败仅警告）。
+name: Build WDS / AP 分固件（本仓定制 · 5.4 · R188）
+
+on:
+  workflow_dispatch:
+    inputs:
+      device:
+        description: '机型'
+        required: true
+        default: 'both'
+        type: choice
+        options: [both, vs010, rax3000q, mr3000d-ci]
+      profile:
+        description: '用途模式'
+        required: true
+        default: 'both'
+        type: choice
+        options: [both, wds, ap]
+      image:
+        description: '固件类型（factory=首次刷 / sysupgrade=升级 / both=都要）'
+        required: true
+        default: 'both'
+        type: choice
+        options: [both, factory, sysupgrade]
+      source_ref:
+        description: '上游 commit（留空=锁定 ec46e0e）'
+        required: false
+        default: ''
+      theme_sync:
+        description: '是否编译期顺带铺主题资源（默认否，主题自行从主题仓拉取）'
+        required: true
+        default: 'false'
+        type: choice
+        options: ['false', 'true']
+      board_bdf:
+        description: 'BDF 档（默认满格真值锁；stable 一键回退）'
+        required: false
+        default: 'verified'
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: vs010-54-build-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  TZ: Asia/Shanghai
+  UPSTREAM_REPO: FlyFish-go/H3C-RT3000-Product-R1
+  UPSTREAM_REF: ec46e0e179bc1f8577c77cf311365f46aabe810f
+  FALLBACK_REPO: kkstone/immortalwrt-ipq50xx
+  FALLBACK_REF: e1ea5628d486979252a5dd7e507f335381b3ed59
+  ZTJM_REPO: https://github.com/gggbin2026/AP-WDS-ZTJM
+  KEEP: 5
+
+jobs:
+  matrix:
+    name: 展开 3×2
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.gen.outputs.list }}
+    steps:
+      - name: 生成矩阵
+        id: gen
+        run: |
+          python3 - "$DEV" "$PRO" <<'PY'
+          import json, sys, os
+          dev, pro = sys.argv[1], sys.argv[2]
+          devices = ["vs010", "rax3000q", "mr3000d-ci"] if dev == "both" else [dev]
+          profs   = ["wds", "ap"] if pro == "both" else [pro]
+          out = [{"device": d, "profile": p} for d in devices for p in profs]
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write("list=" + json.dumps(out, ensure_ascii=False) + "\n")
+          print("矩阵 %d 组:" % len(out))
+          for t in out: print("   ", "-".join(t.values()))
+          PY
+        env:
+          DEV: ${{ inputs.device }}
+          PRO: ${{ inputs.profile }}
+
+  build:
+    needs: matrix
+    name: ${{ matrix.device }} · ${{ matrix.profile }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include: ${{ fromJSON(needs.matrix.outputs.list) }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: openwrt
+    steps:
+      - name: Checkout 本仓定制层
+        uses: actions/checkout@v4
+        with:
+          path: nwrt-src
+          fetch-depth: 1
+
+      - name: 摆放定制层（6.18 同款软链 nwrt，另建 sourcebuild 兼容链）
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -e
+          if [ -d nwrt-src/nwrt ]; then
+            ln -sfn "$(pwd)/nwrt-src/nwrt" nwrt
+          else
+            ln -sfn "$(pwd)/nwrt-src" nwrt
+          fi
+          # 兼容层：仓内注入/校验脚本写死 $GITHUB_WORKSPACE/sourcebuild，零改动可用
+          ln -sfn nwrt sourcebuild
+          ln -sfn nwrt/reference reference
+          ln -sfn nwrt/demo demo 2>/dev/null || true
+          echo "[layout] nwrt -> $(readlink -f nwrt)"
+          echo "[layout] sourcebuild -> $(readlink -f sourcebuild)"
+          [ -f nwrt/VERSION ] && echo "[layout] nwrt/VERSION = $(cat nwrt/VERSION)"
+          [ -f nwrt/files.manifest ] && echo "[layout] files.manifest OK"
+          [ -f nwrt/scripts/ci/assemble-config.sh ] && echo "[layout] assemble-config.sh OK" \
+            || { echo "::error::缺 nwrt/scripts/ci/assemble-config.sh"; exit 1; }
+          [ -f nwrt/diy-part1.sh ] && echo "[layout] diy-part1.sh OK" \
+            || { echo "::error::缺 nwrt/diy-part1.sh（资产未传全）"; exit 1; }
+          echo "主题来源（用户自行拉取）: $ZTJM_REPO"
+
+      - name: Checkout 上游源码树（QSDK 5.4.164）
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.UPSTREAM_REPO }}
+          ref: ${{ inputs.source_ref || env.UPSTREAM_REF }}
+          path: openwrt
+          fetch-depth: 1
+
+      - name: 上游能力预检（不过则回退基线，绝不判红）
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -e
+          if [ -f nwrt/tools/upstream-first.py ] && \
+             ! python3 nwrt/tools/upstream-first.py --check openwrt; then
+            echo "::warning::[upstream] 预检不通过 → 回退 kkstone 基线"
+            rm -rf openwrt && mkdir openwrt
+            cd openwrt
+            git init -q; git remote add origin "https://github.com/$FALLBACK_REPO.git"
+            git fetch --depth 1 origin "$FALLBACK_REF" || true
+            git checkout -q FETCH_HEAD || true
+          fi
+          echo "[upstream] HEAD: $(cd openwrt && git rev-parse --short HEAD 2>/dev/null || echo n/a)"
+
+      - name: 环境信息 + 编译依赖
+        run: |
+          echo "matrix: ${{ matrix.device }} / ${{ matrix.profile }} / image: ${{ inputs.image }}"
+          echo "theme_sync: ${{ inputs.theme_sync }} / board_bdf: ${{ inputs.board_bdf }}"
+          df -h . | tail -2
+          sudo apt-get -qq update
+          sudo apt-get -qq install -y build-essential clang flex bison g++ gawk gcc-multilib \
+            g++-multilib gettext libncurses5-dev libssl-dev python3 rsync unzip zlib1g-dev \
+            file wget cpio bc squashfs-tools device-tree-compiler || echo "⚠ 部分依赖装失败,继续"
+
+      - name: 源码树注入 DTS/BDF（diy-part1，feeds 前）
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -e
+          chmod +x nwrt/diy-part1.sh
+          case "${{ matrix.device }}" in
+            vs010) DID=cucc_vs010 ;; rax3000q) DID=cmcc_rax3000q ;; mr3000d-ci) DID=cmcc_mr3000d-ci ;;
+          esac
+          ( cd openwrt && "$GITHUB_WORKSPACE/nwrt/diy-part1.sh" "$DID" )
+          python3 nwrt/tools/strip-upstream-basefiles.py --apply openwrt/target/linux/ipq50xx/base-files || true
+
+      - name: Feeds（失败仅警告）
+        continue-on-error: true
+        run: |
+          ./scripts/feeds update -a 2>&1 | tail -30 || echo "::warning::feeds update 报错，继续"
+          ./scripts/feeds install -a 2>&1 | tail -20 || echo "::warning::feeds install 报错，继续"
+
+      - name: 主题资源（默认跳过，主题由用户自行从主题仓拉取）
+        if: inputs.theme_sync == 'true'
+        continue-on-error: true
+        working-directory: ${{ github.workspace }}
+        run: |
+          echo "[theme] 编译不编主题；仅按需铺仓内自带资源（非阻断）"
+          bash nwrt/scripts/ci/sync-ztjm-theme.sh \
+            --device "${{ matrix.device }}" --profile "${{ matrix.profile }}" 2>&1 | tail -30 \
+            || echo "::warning::主题资源未铺，固件用 LuCI 默认皮兜底，不白屏"
+
+      - name: Assemble .config
+        working-directory: ${{ github.workspace }}
+        run: |
+          ASSEM="nwrt/scripts/ci/assemble-config.sh"
+          [ -f "$ASSEM" ] || { echo "::error::缺 assemble-config.sh（适配层）"; exit 1; }
+          bash "$ASSEM" --device "${{ matrix.device }}" --profile "${{ matrix.profile }}" \
+            --image "${{ inputs.image }}" 2>&1 | tail -60
+          echo "--- .config 关键核验 ---"
+          grep -E '^CONFIG_TARGET_' openwrt/.config | grep '=y' | head || true
+
+      - name: 满格BDF守护 + DIY part2
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -e
+          bash nwrt/tools/vs010-bdf-guard.sh inject . || true
+          bash nwrt/tools/vs010-bdf-guard.sh check . || { echo "::error::满格BDF掉档,拒编"; exit 1; }
+          chmod +x nwrt/diy-part2.sh
+          ( cd openwrt && "$GITHUB_WORKSPACE/nwrt/diy-part2.sh" "${{ matrix.device }}" ) || true
+          echo "[bdf-guard] 满格真值已锁（2.4G d5e813cd / 5G b6cbcddc）"
+
+      - name: 编译
+        run: |
+          make defconfig 2>&1 | tail -30
+          make download -j8 2>&1 | tail -20 || echo "::warning::download 部分失败,交给make"
+          make -j$(nproc) V=s 2>&1 | tail -400
+
+      - name: 定位产物并改名
+        id: art
+        run: |
+          set -e
+          IMG="${{ inputs.image }}"; DEV="${{ matrix.device }}"; PRO="${{ matrix.profile }}"
+          ROOT="$(cd .. && pwd)"
+          case "$IMG" in
+            factory)    PAT='*-factory.bin';    PRE='UBOOT' ;;
+            sysupgrade) PAT='*-sysupgrade.bin'; PRE='SYS' ;;
+            *)          PAT='*.bin';            PRE='FW' ;;
+          esac
+          F=$(find bin/targets -type f -name "$PAT" 2>/dev/null | sort | head -5)
+          [ -n "$F" ] || { echo "::error::未找到 $IMG 产物($PAT)"; find bin/targets -name '*.bin' 2>/dev/null|head -20; exit 1; }
+          TAG="VS010-5.4-R188-${DEV}-${PRO}"
+          mkdir -p "$ROOT/out"; i=0
+          for f in $F; do
+            i=$((i+1))
+            [ "$i" = 1 ] && new="${TAG}.bin" || new="${TAG}-${PRE}-${i}.bin"
+            cp "$f" "$ROOT/out/$new"; echo "· $(basename "$f") -> $new ($(du -h "$f"|cut -f1))"
+          done
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: 上传本包
+        uses: actions/upload-artifact@v4
+        with:
+          name: VS010-5.4-R188-${{ matrix.device }}-${{ matrix.profile }}
+          path: ${{ github.workspace }}/out
+          if-no-files-found: error
+          retention-days: 30
+
+  summary:
+    name: 汇总
+    needs: build
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: 写汇总
+        run: |
+          {
+            echo "## VS010-5.4 · 3 机型 × 2 模式"
+            echo ""
+            echo "构建结果：\`${{ needs.build.result }}\`"
+            echo ""
+            echo "主题不参与编译；刷机后自行从 \`$ZTJM_REPO\` 拉取主题与界面到固件。"
+            echo "首次进后台 192.168.1.1；三模式切换钮在后台。"
+            echo "满格起不来时 board_bdf 选 stable 回退。"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  keep-five:
+    needs: [build]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: { contents: write, actions: write }
+    steps:
+      - name: 只保留最近5个Release/编译记录
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KEEP: ${{ env.KEEP }}
+        run: |
+          set -uo pipefail
+          gh release list -L 200 --json tagName,createdAt -S 'WDS' \
+            | python3 -c "import sys,json;d=json.load(sys.stdin);d.sort(key=lambda x:x.get('createdAt',''),reverse=True);print('\n'.join(x['tagName'] for x in d[int('${KEEP}'):]))" \
+            | while read -r t; do [ -n "$t" ] && gh release delete "$t" --yes --cleanup-tag || true; done
+          python3 - <<'PY'
+          import json,os,urllib.request
+          h={'Authorization':'Bearer '+os.environ.get('GH_TOKEN',''),'Accept':'application/json','User-Agent':'ci'}
+          try:
+            r=urllib.request.Request('https://api.github.com/repos/'+os.environ['GITHUB_REPOSITORY']+'/actions/runs?per_page=100',headers=h)
+            runs=json.load(urllib.request.urlopen(r,timeout=30)).get('workflow_runs',[])
+          except Exception: runs=[]
+          keep=int(os.environ.get('KEEP','5'))
+          for run in runs[keep:]:
+            try: urllib.request.urlopen(urllib.request.Request(
+              'https://api.github.com/repos/'+os.environ['GITHUB_REPOSITORY']+'/actions/runs/%s'%run['id'],
+              headers=h,method='DELETE'),timeout=30)
+            except Exception: pass
+          print('✅ 只保留最近 %d 条'%keep)
+          PY

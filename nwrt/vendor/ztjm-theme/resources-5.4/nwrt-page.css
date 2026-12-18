@@ -1,0 +1,133 @@
+/* R186 WDS/AP 页面样式：字段去重布局 + 信号色标 + 可滚动表 + Ping 控制条 + 深浅换肤 */
+:root{
+	--nw-bg:#0f1420; --nw-card:#161d2e; --nw-card2:#1b2438; --nw-line:#26314c;
+	--nw-tx:#e6ebf5; --nw-tx2:#9aa4b2; --nw-acc:#3b82f6; --nw-ok:#30a46c;
+	--nw-warn:#f5a623; --nw-bad:#e5484d; --nw-r1:16px;
+}
+html[data-nwrt-theme="light"]{
+	--nw-bg:#f4f6fa; --nw-card:#ffffff; --nw-card2:#f7f9fc; --nw-line:#e2e8f0;
+	--nw-tx:#0f172a; --nw-tx2:#64748b;
+}
+.nwrt-page{background:var(--nw-bg);color:var(--nw-tx);font:14px/1.5 "WenQuanYi Micro Hei",system-ui,sans-serif;padding:12px;min-height:100vh}
+.nwrt-page .mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+
+/* 顶栏 */
+.nw-top{display:flex;justify-content:space-between;align-items:center;background:var(--nw-card);
+	border:1px solid var(--nw-line);border-radius:var(--nw-r1);padding:10px 14px;margin-bottom:12px}
+.nw-top-l{display:flex;align-items:center;gap:10px}
+.nw-logo{background:linear-gradient(135deg,#3b82f6,#22d3ee);color:#fff;font-weight:700;
+	padding:3px 9px;border-radius:8px;font-size:12px}
+.nw-title{font-weight:600}
+.nw-clock{color:var(--nw-tx2);font-family:ui-monospace,Menlo,monospace;font-size:13px;margin-left:8px}
+.nw-top-r{display:flex;gap:6px;align-items:center}
+.nw-btn{background:var(--nw-card2);border:1px solid var(--nw-line);color:var(--nw-tx);
+	border-radius:8px;padding:5px 10px;cursor:pointer;font-size:13px;text-decoration:none}
+.nw-btn.ok{color:#fff;background:var(--nw-ok);border-color:transparent}
+.nw-btn.no{color:#fff;background:var(--nw-bad);border-color:transparent}
+.nw-seg{display:inline-flex;border:1px solid var(--nw-line);border-radius:8px;overflow:hidden}
+.nw-seg span{padding:5px 12px;cursor:pointer;color:var(--nw-tx2)}
+.nw-seg span.on{background:var(--nw-acc);color:#fff}
+.nwrt-ap .nw-seg{display:none}
+
+/* KPI */
+.nw-kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+.nw-kpi .k{background:var(--nw-card);border:1px solid var(--nw-line);border-radius:12px;padding:10px 12px}
+.nw-kpi .kl{display:block;color:var(--nw-tx2);font-size:12px}
+.nw-kpi .kv{font-weight:600}
+.nw-kpi .kv em{color:var(--nw-acc);font-style:normal;font-size:12px}
+
+/* 两端卡 */
+.nw-peer2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.nw-peer2 .card{background:var(--nw-card);border:1px solid var(--nw-line);border-left:4px solid var(--nw-acc);border-radius:12px;padding:10px 12px}
+.nw-peer2 .card.remote{border-left-color:var(--nw-ok)}
+.nw-peer2 .ct{font-weight:600;margin-bottom:8px}
+.nw-peer2 .row{display:flex;gap:8px;padding:4px 0;font-size:13px;border-top:1px dashed var(--nw-line)}
+.nw-peer2 .row b:first-child{color:var(--nw-tx2);font-weight:400;min-width:72px;flex:none}
+.sp .q{font-style:normal;color:var(--nw-ok);font-weight:600;margin-left:6px}
+.sig{display:inline-flex;align-items:center;gap:6px}
+.sig .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.sig .bar{display:inline-block;width:70px;height:6px;background:var(--nw-line);border-radius:4px;overflow:hidden}
+.sig .bar>i{display:block;height:100%}
+
+/* 通用盒子 */
+.nw-box{background:var(--nw-card);border:1px solid var(--nw-line);border-radius:12px;padding:10px 12px;margin-bottom:12px}
+.nw-box .bh{font-weight:600;margin-bottom:8px}
+.nw-box .bh em{color:var(--nw-tx2);font-weight:400;font-size:12px;font-style:normal}
+.nw-box .lg{float:right;color:var(--nw-tx2);font-size:12px;font-weight:400}
+.empty{color:var(--nw-tx2);padding:10px;text-align:center}
+
+/* 桥接状态 4 格 */
+.b4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.b4 .c{background:var(--nw-card2);border:1px solid var(--nw-line);border-radius:10px;padding:8px 10px}
+.b4 .kl{display:block;color:var(--nw-tx2);font-size:12px}
+.b4 .kv.ok,.kv.ok{color:var(--nw-ok);font-weight:600}
+
+/* 地理信息 */
+.geo{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.geo .c{background:var(--nw-card2);border:1px solid var(--nw-line);border-radius:10px;padding:8px 10px}
+.geo .kl{display:block;color:var(--nw-tx2);font-size:12px}
+
+/* 射频 */
+.rfgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+.rf{background:var(--nw-card2);border:1px solid var(--nw-line);border-radius:10px;padding:8px 10px}
+.rfn{font-weight:600}
+.rfv{color:var(--nw-tx2);font-size:12px;margin-top:4px}
+
+/* 网口：按物理数量自适应列宽 */
+.ports{display:grid;grid-template-columns:repeat(var(--n,4),1fr);gap:8px}
+.ports[data-cnt="1"]{--n:1}.ports[data-cnt="2"]{--n:2}.ports[data-cnt="3"]{--n:3}
+.ports[data-cnt="4"]{--n:4}.ports[data-cnt="5"]{--n:5}
+.port{background:var(--nw-card2);border:1px solid var(--nw-line);border-radius:10px;padding:8px 10px}
+.port .pn{font-weight:600}
+.port .ps{font-weight:600;font-size:13px}
+.port .pl{font-size:12px;color:var(--nw-tx2)}
+.port .pl.up{color:var(--nw-ok)}
+.port .pd{font-size:12px;color:var(--nw-tx2);margin-top:2px}
+
+/* Ping 控制条 + 可滚动结果 */
+.pingbar{display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.pingbar label{color:var(--nw-tx2);font-size:13px}
+.pingbar input{background:var(--nw-card2);border:1px solid var(--nw-line);color:var(--nw-tx);
+	border-radius:8px;padding:5px 8px;width:150px;font-family:ui-monospace,Menlo,monospace}
+.pingst{color:var(--nw-tx2);font-size:12px}
+.pingst.on{color:var(--nw-ok);font-weight:600}
+.pingwrap{max-height:230px;overflow-y:auto;border:1px solid var(--nw-line);border-radius:10px}
+.pingtb{width:100%;border-collapse:collapse;font-size:12px}
+.pingtb th{position:sticky;top:0;background:var(--nw-card2);text-align:left;padding:6px 8px;
+	border-bottom:1px solid var(--nw-line);color:var(--nw-tx2);font-weight:500}
+.pingtb td{padding:5px 8px;border-bottom:1px dashed var(--nw-line)}
+.pingtb td.ok,.pingtb td.bad{font-weight:600}
+.pingtb td.ok{color:var(--nw-ok)}.pingtb td.bad{color:var(--nw-bad)}
+
+/* AP 连接用户：可上下滚动，表头吸顶 */
+.cliwrap{max-height:330px;overflow-y:auto;border:1px solid var(--nw-line);border-radius:10px}
+.clitb{width:100%;border-collapse:collapse;font-size:12px}
+.clitb th{position:sticky;top:0;background:var(--nw-card2);text-align:left;padding:6px 8px;
+	border-bottom:1px solid var(--nw-line);color:var(--nw-tx2);font-weight:500;z-index:1}
+.clitb td{padding:5px 8px;border-bottom:1px dashed var(--nw-line)}
+.clitb .dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:5px}
+
+@media (max-width:900px){
+	.nw-kpi{grid-template-columns:repeat(2,1fr)}
+	.nw-peer2{grid-template-columns:1fr}
+	.b4{grid-template-columns:repeat(2,1fr)}
+	.geo{grid-template-columns:repeat(2,1fr)}
+	.ports{grid-template-columns:1fr 1fr}
+}
+
+/* ===== R187 登录页 + 主客切换 ===== */
+.nwrt-login{min-height:70vh;display:flex;flex-direction:column}
+.nw-login-card{max-width:360px;margin:6vh auto;padding:22px 20px;border-radius:14px;
+  background:var(--nw-card,#171c26);border:1px solid var(--nw-line,#26304a)}
+.nw-login-t{font-size:17px;font-weight:600;margin-bottom:8px}
+.nw-login-hint{font-size:12.5px;line-height:1.7;color:#f5a623;
+  background:rgba(245,166,35,.1);border:1px solid rgba(245,166,35,.3);
+  border-radius:8px;padding:8px 10px;margin-bottom:16px}
+.nw-login-form label{display:block;font-size:12.5px;color:var(--nw-sub,#9aa4b2);margin-bottom:10px}
+.nw-login-form input{width:100%;box-sizing:border-box;margin-top:4px;padding:8px 10px;
+  border-radius:8px;border:1px solid var(--nw-line,#26304a);
+  background:var(--nw-bg,#0f131b);color:var(--nw-fg,#e6edf7);font-size:13px}
+.nw-btn-primary{width:100%;margin-top:6px;padding:9px;border:0;border-radius:8px;
+  background:#2b7fff;color:#fff;font-size:13.5px;cursor:pointer}
+.nw-seg span{cursor:pointer}
+.nw-seg span.on{background:#2b7fff;color:#fff}

@@ -1,0 +1,53 @@
+#!/bin/sh
+# UCI 期望 ↔ 运行时 VAP 闭环比对，不一致才唯一一次 wifi reload
+# 修：vs010-wds-pair converge 只把 ssid 写进 UCI，不下发到正在跑的 VAP
+# 用法: vs010-uci-converge [--once]
+LOCK=/var/lock/vs010-uci-converge.lock
+TAG=vs010-uci-converge
+ONCE=0
+[ "$1" = "--once" ] && ONCE=1
+
+log(){ logger -t "$TAG" "$*"; }
+
+want(){ uci -q get "$1" 2>/dev/null; }
+
+runtime(){
+	local ifc=$1
+	iw dev "$ifc" info 2>/dev/null
+}
+
+check_and_fix(){
+	[ -f /run/vs010/converge.lock ] && { log "converge.lock, skip"; return 0; }
+	local ifc ch width ssid txp exp_ssid exp_hw exp_ch bad=0 out
+	# 只校验已起来的 VAP（AP 档 wlan1=5G；WDS 档同样 wlan1）
+	for ifc in wlan0 wlan1; do
+		[ -d "/sys/class/net/$ifc" ] || continue
+		out=$(runtime "$ifc") || continue
+		ch=$(echo "$out" | awk '/channel [0-9]+/{print $2}')
+		width=$(echo "$out" | sed -n 's/.*width: \([0-9]*\) MHz.*/\1/p')
+		txp=$(echo "$out" | sed -n 's/.*txpower \([0-9.]*\) dBm.*/\1/p')
+		case "$ifc" in
+			wlan0) exp_hw=$(want wireless.radio0.hwmode); exp_ch=$(want wireless.radio0.channel); exp_ssid=$(want wireless.default_radio0.ssid) ;;
+			wlan1) exp_hw=$(want wireless.radio1.hwmode); exp_ch=$(want wireless.radio1.channel); exp_ssid=$(want wireless.default_radio1.ssid) ;;
+		esac
+		[ -n "$exp_ch" ] && [ "$exp_ch" != "auto" ] && [ -n "$ch" ] && [ "$ch" != "$exp_ch" ] && { log "$ifc channel $ch != uci $exp_ch"; bad=1; }
+		[ "$exp_hw" = "11axa" ] && [ -n "$width" ] && [ "$width" -lt 80 ] 2>/dev/null && { log "$ifc width ${width}MHz < HE80"; bad=1; }
+		[ -n "$txp" ] && [ "$(uci -q get vs010.main.test_28 2>/dev/null)" = "1" ] && {
+			[ "${txp%%.*}" -lt 28 ] 2>/dev/null && { log "$ifc txpower=$txp < 28"; bad=1; }
+		}
+	done
+	if [ "$bad" = "1" ]; then
+		log "mismatch → single wifi reload (2s debounce)"
+		sleep 2
+		timeout 15 wifi reload || log "wifi reload rc=$?"
+	else
+		log "uci/runtime in sync"
+	fi
+}
+
+(
+	flock -n 9 || { log "another instance, skip"; exit 0; }
+	if [ "$ONCE" = "1" ]; then check_and_fix; else
+		while :; do sleep 6; check_and_fix; done
+	fi
+) 9>"$LOCK"

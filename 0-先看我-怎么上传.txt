@@ -1,4 +1,4 @@
-【只说一件事】
+【R189 · 只说一件事】
 你下载的是一个压缩包，但**绝对不能把这个压缩包文件上传到 GitHub 仓库**。
 以前失败就是因为它被当成普通文件传进仓里，GitHub 看不到里面的 .github/workflows/build.yml，
 Actions 页才会显示 "No workflows found"，手动编译也点不了。
@@ -20,7 +20,12 @@ GitHub 只认【默认分支】下 .github/workflows/*.yml 这一个位置。
 只要 build.yml 在那个位置，Actions 页就有按钮，手动点一下就编。
 目录 nwrt/ 与 6.18 仓同款，build.yml 运行方式也按 6.18 那套组织。
 
-【主题】
+【主题(R189 已改为自动拉取)】
+编译期自动拉 AP-WDS-ZTJM 的 resources-5.4 装进固件（失败回退仓内自带12文件），
+日志打印主题来源；cascade.css 缺则判红防白屏。不再需要自己刷机后手动拉。
+
+【⚠ 还差70项界面文件，见 缺失文件清单-70项.md】
+
 编译【不编主题、不自动拉主题】。刷机后你自己从主题仓
 https://github.com/gggbin2026/AP-WDS-ZTJM 把主题和界面拉进固件。
 （想编译期顺带铺仓内自带资源，Run 时把 theme_sync 选 true，非阻断，失败也只是警告）

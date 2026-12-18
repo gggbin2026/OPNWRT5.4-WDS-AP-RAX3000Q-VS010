@@ -1,5 +1,5 @@
-fcae4c73a482e82fd07f6394f20c975cec708adde812d1e59b07c89714d87036  ./.github/workflows/build.yml
-ad45244d0b301cf183a03e0d370ba33dd6c572d7eae5aa7507f6dd6e0635fddf  ./0-先看我-怎么上传.txt
+64953c3ea867ba42dcb29e4252a00155263ba49acf8428232a8dd17a8848ec87  ./.github/workflows/build.yml
+341d22abeb435f0ccbe3f87ed8df1e3b0e9d40486eeb49233e758c844de107b1  ./0-先看我-怎么上传.txt
 5f200705c8b3986268e4da2d8c7f210f27293870962c0b049975f33563b94c5b  ./5.4系统备份文件/5.4-6.18仓库地址.txt
 e849282a127a54bcf32d36accc87dab1ce5ee7415b3badf5f0d1f67b363324bf  ./ATR文件/RAX3000Q-mtd13-0ART
 d785468be59040c2c32e4d93152a1a8d84a6a4d352f8f48a918d38240b1b77f7  ./ATR文件/VS010-smem_0-ART.bin
@@ -113,6 +113,7 @@ c36fdd071c2d26c133fb1349211046e34d2abf79bf4ddd995c4d3f550f31c28d  ./nwrt/referen
 9d78876bdc40372788f6596107f6ecf04f6f36669c03607040a3a340b820e68d  ./nwrt/reference/upstream/whmzsu-vs010/ipq5018-vs010.dts
 2ff849f873af8c174ed08027636323dd302e4e9f1fb177312a2d8a4a7abcd108  ./nwrt/reference/upstream/whmzsu-vs010/qcn6102_bdwlan.bin
 db61d9929a36f11127c1314d7d5562898e67fc98d50c5da441bcbfc2b965089d  ./nwrt/reference/variants/switch-default.dts.inc
+e72f2373495326d93d62b71978f836fa16fead0d1d3b68edd0829013bf4f93a4  ./nwrt/release/boards.json
 7f98d6c64e870079b427647a7053f9dcc646a21d64fdfbd8ccb782f712ce45fc  ./nwrt/scripts/ci/_channel_auto_stub.sh
 2bc2dedac9ab8188932025db928ff25376040b60aa8310d25d5ff8d98a2f871e  ./nwrt/scripts/ci/adapt-upstream-packages.py
 8f9053faee1355a2d468735507f667f00fe0ffde9420aa3ce1167e6ed1a0e1fe  ./nwrt/scripts/ci/apply-3000d-ci-oem.py
@@ -275,5 +276,7 @@ fdfe36dcebdb7f466cfc9e5d489436bff6ad75fba189208594319fa79b338e6b  ./nwrt/vendor/
 05ef4f968037265cdea4038cd1f4c3b601ea6b149f6f36564ab445f91a392941  ./nwrt/vendor/ztjm-theme/resources-5.4/nwrt-page.js
 169269f0a1f634ec73e81e8d22cf5bd58309fd6737a0c24bf9af275efadfdad6  ./nwrt/vendor/ztjm-theme/resources-5.4/wds.htm
 cb3737ccfe6736fbcb8a4ed5563531fc8b2aa0080fbc5c7b1dce7fdd6f4301b7  ./nwrt/vendor/ztjm-theme/resources-5.4/ztjm.js
+9e9eb7519a877e6db08e84936b44a8c939118fae84199639798bedb225bc61f4  ./核验报告-R189.md
 1318a18d483ae7fbbc2067370ce2ee4d58913ae307e58644f7b90852d7f2b156  ./核验日志-R188.md
 82ba2871a9bc45eaa40c59245bb5a399c2020403d1169fdc7c5da231d4b51509  ./清单-R188.md
+bf21cc9c713379dec74107c2ebdeb1c19decf6097f265976694274fc838429ae  ./缺失文件清单-70项.md

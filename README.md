@@ -1,40 +1,19 @@
-# VS010-5.4 · R188（按 6.18 目录 + 运行方式，GitHub 云端手动编译）
+# VS010-5.4 · 云端手动编译（当前版本 R199）
 
-## 目录（和 6.18 仓同款）
-```
-.github/workflows/build.yml    ← GitHub 唯一认的位置，Actions 页的按钮从这来
-nwrt/VERSION                   ← R188
-nwrt/files.manifest            ← 63 项
-nwrt/config/                   ← 三机型 .config
-nwrt/scripts/ci/               ← 编译期脚本（assemble-config.sh / sync-ztjm-theme.sh 等）
-nwrt/tools/                    ← 注入/校验/满格BDF守护
-nwrt/vendor/ztjm-theme/        ← resources-5.4（扁平12文件，供自行拉取对照）
-nwrt/bdf-verified/             ← 满格真源 d5e813cd / b6cbcddc
-nwrt/reference/ nwrt/target/ nwrt/package/   ← DTS/BDF/取证
-ATR文件/  5.4系统备份文件/
-VS010-54-需求配置界面基准清单.md   ← 你的原配置清单
-```
+**编译入口**：`.github/workflows/build.yml`（`workflow_dispatch`，push 不自动编）。
+GitHub → Actions → Run workflow → 选 device / variant → 点 Run。
 
-## 上传（**别把压缩包传上去**）
-见 `0-先看我-怎么上传.txt`：先解压，再把解压出来的**文件和文件夹**拖进 GitHub 上传框。
+**主题唯一来源**：`https://github.com/gggbin2026/AP-WDS-ZTJM`（v1.0.1 三个 ipk，
+编译期自动拉入；失败三路回退仓内 `nwrt/vendor/ztjm-full/` 24 项）。本仓不自编译主题。
+刷机后首次进 `192.168.1.1`：AP/WDS 对应 `/luci-static/ztjm/<模式>.htm`，
+三个切换钮在 `/luci-static/ztjm/admin.htm` 系统后台。
 
-## 手动编译
-GitHub 只认默认分支下 `.github/workflows/*.yml`。
-传进去后 Actions 页出现 "Build WDS / AP 分固件（本仓定制 · 5.4 · R188）"，
-点 Run workflow → 选 device / profile / image → 点 Run。**push 不会自动编**。
+**目录**：`nwrt/` 为定制层（config / files.manifest / variant / scripts/ci / tools /
+target / vendor / reference），`ATR文件/`、`5.4系统备份文件/` 为红线资产。
+`VS010-54-需求配置界面基准清单.md` 是要求基准；**`修复日志.md` 是唯一修复日志与变更清单**。
 
-## 运行方式（参考 6.18）
-workflow_dispatch → matrix 展开 → checkout 本仓+软链 nwrt →
-checkout 上游 `FlyFish-go/H3C-RT3000-Product-R1@ec46e0e` 到 openwrt →
-预检回退 → diy-part1 注入 DTS/BDF → feeds 容错 →
-主题步（默认跳过）→ assemble .config → 满格BDF守护 + diy-part2 →
-make defconfig + make -j V=s → 产物改名 → 上传 → keep-five（留5）
+**上传/更新**：补丁包先解压、按原路径覆盖（别传压缩包本身）；每次修复只改
+`修复日志.md` 对应条目或跑 `sh 更新日志.sh <版本> "<标题>" "<内容>"`，不再新建报告/清单文件。
 
-## 兼容层
-摆放定制层步额外 `ln -sfn nwrt sourcebuild`。仓内 47 个脚本写死
-`$GITHUB_WORKSPACE/sourcebuild`（verify.sh 178 处），靠这条链零改动可用。
-
-## 主题
-编译**不编主题包**，但编译期自动拉主题仓 Release 的 3 个 ipk 安装包解包进固件
-（`install-ztjm-pkgs.sh`，三层回退 + 防白屏断言 + 版本戳）。
-刷机后 LuCI 即 ZTJM 主题、AP/WDS/后台三套界面、后台三按钮切换与实时取数。
+**红线**：DTS / 满格 BDF（`d5e813cd`·`b6cbcddc`）/ ART / 实机备份 / 三份 `.config` /
+manifest / variant 一律不动。编译条目按清单 K6 只留 5 次（`KEEP_RUNS`/`KEEP_RELEASES`）。

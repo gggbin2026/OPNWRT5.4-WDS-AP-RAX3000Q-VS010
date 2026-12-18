@@ -1,0 +1,26 @@
+{
+	"luci-session": {
+		"description": "ztjm 角色切换（LuCI 会话组）",
+		"read": {
+			"ubus": { "ztjm": ["status"] }
+		},
+		"write": {
+			"ubus": { "ztjm": ["role", "confirm"] }
+		}
+	},
+	"ztjm-role": {
+		"description": "ztjm 角色切换（独立组，luci-session 不生效时兜底）",
+		"read": {
+			"ubus": { "ztjm": ["status"] }
+		},
+		"write": {
+			"ubus": { "ubus": ["call"], "ztjm": ["role", "confirm"] }
+		}
+	},
+	"unauthenticated": {
+		"description": "未登录只读状态（便于门户页显示当前模式）",
+		"read": {
+			"ubus": { "ztjm": ["status"] }
+		}
+	}
+}

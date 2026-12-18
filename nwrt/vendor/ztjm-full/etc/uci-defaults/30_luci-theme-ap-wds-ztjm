@@ -1,0 +1,7 @@
+#!/bin/sh
+# 首次开机把 LuCI 主题切到 ZTJM（只写一次）
+[ -n "${IPKG_INSTROOT}" ] && exit 0
+uci -q get luci.main.mediaurlbase >/dev/null 2>&1 || uci set luci.main.mediaurlbase=/luci-static/ztjm
+uci -q get luci.main.mediaurlbase | grep -q ztjm || uci set luci.main.mediaurlbase=/luci-static/ztjm
+uci commit luci 2>/dev/null
+exit 0

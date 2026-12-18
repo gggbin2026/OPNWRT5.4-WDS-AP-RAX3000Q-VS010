@@ -1,0 +1,4 @@
+#!/bin/sh
+[ -n "${IPKG_INSTROOT}" ] && exit 0
+chmod +x /www/cgi-bin/ztjm-data 2>/dev/null
+exit 0

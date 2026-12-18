@@ -1,6 +1,6 @@
 #!/bin/sh
 # ============================================================
-# install-ztjm-pkgs.sh  ——  R190  编译期拉取主题仓【安装包】进固件
+# install-ztjm-pkgs.sh  ——  R196  编译期拉取主题仓【安装包】进固件（在线三路免疫 + 仓内全量兜底）
 # 主题来源(唯一): https://github.com/gggbin2026/AP-WDS-ZTJM
 #
 # 主路径 : 拉 Release v<VERSION> 的 3 个 .ipk 安装包 → 解包(ar/data.tar.gz)
@@ -10,6 +10,9 @@
 # 回退 A : Release 资产 CDN 不可达时，拉主题仓 main tarball，按三个包
 #          Makefile 的 install 段把 package/*/files/ 源码等价铺进 files/。
 # 回退 B : 仓内自带 nwrt/vendor/ztjm-theme/resources-5.4 (12 文件, 零联网)。
+# R196  : 在线三路(Release ipk / codeload 源码树 / 仓内全量)任一环节异常都不再
+#         让 set -e 静默退出; 三路之后统一从 nwrt/vendor/ztjm-full/ 补齐缺项,
+#         只补缺不覆盖在线拉到的新版, 补齐后才跑断言 → 刷机必有主题+界面不白屏。
 # 断言   : cascade.css / uci-defaults(mediaurlbase=/luci-static/ztjm) /
 #          三按钮(ztjm-role) / 取数(ztjm-data) / lua controller 全在,
 #          ZTJM_REQUIRED=1 时缺任一 → 判红拒编(防白屏/防空壳界面)。
@@ -54,9 +57,12 @@ n=$(find "$TMP" -maxdepth 1 -name '*.ipk' -size +4k | wc -l)
 if [ "$n" -eq 3 ]; then PKG_OK=1; else PKG_OK=0; fi
 if [ "$PKG_OK" = 1 ]; then
   say "解包 3 个 ipk 到固件 files/ (ar → data.tar.gz → files/)"
+  UNPACK_OK=1
   for f in "$THEME" "$ROLE" "$RPCD"; do
     if command -v ar >/dev/null 2>&1; then
-      ar p "$TMP/$f" data.tar.gz | tar -xz -C "$FILES"
+      # ★ R196: 原写法无 ||, 任一 ipk 成员名/压缩格式不符 → set -e 静默退出,
+      #   CI 上只留 "安装包拉取脚本失败" 无诊断。改成显式降级, 由统一补齐兜底。
+      ar p "$TMP/$f" data.tar.gz | tar -xz -C "$FILES" || { say "⚠ 解包失败(ar): $f"; UNPACK_OK=0; break; }
     else  # 无 ar 时用 python 解 ar 归档
       python3 - "$TMP/$f" "$FILES" <<'PY'
 import sys, tarfile, io
@@ -76,9 +82,11 @@ while off + 60 <= len(d):
     off += 60 + size + (size % 2)
 else: raise SystemExit('ipk 内缺 data.tar.gz')
 PY
+      [ $? -eq 0 ] || { say "⚠ 解包失败(python): $f"; UNPACK_OK=0; break; }
     fi
   done
-  SRC="$TAG (3 个 ipk 安装包)"
+  if [ "$UNPACK_OK" = 1 ]; then SRC="$TAG (3 个 ipk 安装包)"
+  else say "⚠ 主路径解包不完整 → 交给统一补齐兜底"; SRC="$TAG (ipk 解包部分失败, 已由仓内全量补齐)"; fi
 else
   # ---- 回退 A: 主题仓 main tarball 源码树, 按 Makefile install 段铺 ----
   say "⚠ Release 安装包不可达 → 回退: 拉主题仓源码树按 Makefile install 路径等价装包"
@@ -121,25 +129,21 @@ else
     [ -f "$DB/etc/uci-defaults/30_ztjm-rpcd" ] && cpf "$DB/etc/uci-defaults/30_ztjm-rpcd" 'etc/uci-defaults/30_ztjm-rpcd'
     SRC="main 源码树(等价 install 段, 零 Release 依赖)"
   else
-    # ---- 回退 B: 仓内自带 12 文件(仅主题静态, 无三按钮/取数) ----
-    say "⚠ 主题仓 tarball 也不可达 → 回退仓内自带 resources-5.4"
-    V="$WS/nwrt/vendor/ztjm-theme/resources-5.4"
-    [ -d "$V" ] || V="$WS/sourcebuild/vendor/ztjm-theme/resources-5.4"
-    mkdir -p "$FILES/www/luci-static/ztjm/css" "$FILES/www/luci-static/ztjm/js"
-    [ -d "$V" ] && {
-      cp -R "$V/." "$FILES/www/luci-static/ztjm/"
-      # vendor 是扁平布局(6.18仓同款), 按 ipk 布局归位 css/js, 防断言误判
-      [ -f "$V/cascade.css" ] && cp -f "$V/cascade.css" "$FILES/www/luci-static/ztjm/css/cascade.css"
-      [ -f "$V/ztjm.js" ] && cp -f "$V/ztjm.js" "$FILES/www/luci-static/ztjm/js/ztjm.js"
-      for c in "$V"/*.css; do [ -f "$c" ] && cp -f "$c" "$FILES/www/luci-static/ztjm/css/" ; done
-      for c in "$V"/*.js; do [ -f "$c" ] && cp -f "$c" "$FILES/www/luci-static/ztjm/js/" ; done
-    }
-    # 自带 uci-defaults 口径(交固件侧)
-    mkdir -p "$FILES/etc/uci-defaults"
-    printf '#!/bin/sh\nuci -q get luci.main.mediaurlbase | grep -q ztjm || uci set luci.main.mediaurlbase=/luci-static/ztjm\nuci commit luci 2>/dev/null\nexit 0\n' \
-      > "$FILES/etc/uci-defaults/30_luci-theme-ap-wds-ztjm"
-    chmod 755 "$FILES/etc/uci-defaults/30_luci-theme-ap-wds-ztjm"
-    SRC="仓内 vendor resources-5.4(仅静态主题)"
+    # ---- 回退 B(R196): 仓内全量 24 项, 零联网, 三按钮/取数/模板全齐 ----
+    say "⚠ 主题仓 tarball 也不可达 → 回退仓内全量 vendor/ztjm-full"
+    V="$WS/nwrt/vendor/ztjm-full"
+    [ -d "$V" ] || V="$WS/sourcebuild/vendor/ztjm-full"
+    if [ -d "$V" ]; then
+      (cd "$V" && find . -type f) | while read -r p; do
+        p="${p#./}"; [ -n "$p" ] || continue
+        [ -s "$FILES/$p" ] && continue
+        mkdir -p "$FILES/$(dirname "$p")"; cp -f "$V/$p" "$FILES/$p" 2>/dev/null || true
+      done
+      SRC="仓内全量 vendor/ztjm-full(零联网, 24 项)"
+    else
+      say "⚠ 仓内全量目录也不存在, 交给统一补齐/断言兜底"
+      SRC="无(在线与仓内均不可达)"
+    fi
   fi
 fi
 
@@ -180,6 +184,22 @@ FWD
 chmod 755 "$FILES/www/www/cgi-bin/ztjm-data"
 say "  ✅ 补取数转发 www/www/cgi-bin/ztjm-data (两处 URL 均可取数, 数值不再全 --)"
 
+# ---- ★ R196 统一补齐: 三路之后, 从仓内全量把缺项补上(只补缺, 不覆盖在线新版) ----
+FULL="$WS/nwrt/vendor/ztjm-full"
+[ -d "$FULL" ] || FULL="$WS/sourcebuild/vendor/ztjm-full"
+FILLED=0
+if [ -d "$FULL" ]; then
+  for p in $(cd "$FULL" && find . -type f | sed 's#^\./##'); do
+    [ -n "$p" ] || continue
+    [ -s "$FILES/$p" ] && continue
+    mkdir -p "$FILES/$(dirname "$p")"
+    if cp -f "$FULL/$p" "$FILES/$p" 2>/dev/null; then FILLED=$((FILLED+1)); fi
+  done
+  say "  [R196] 仓内全量补齐 $FILLED 项(在线已拉到的未被覆盖)"
+else
+  say "  [R196] ⚠ 仓内全量目录缺失: $FULL (将只靠断言判定)"
+fi
+
 # ---- 防白屏 / 防空壳界面断言 ----
 MISS=0
 for p in \
@@ -203,7 +223,7 @@ mkdir -p "$FILES/etc"
 say "版本戳: $(cat "$FILES/etc/ztjm-pkgs-release" | tr '\n' ' ')"
 if [ "$MISS" -gt 0 ]; then
   if [ "${ZTJM_REQUIRED:-1}" = 1 ]; then
-    say "🔴 缺 $MISS 项(防白屏/防空壳), ZTJM_REQUIRED=1 判红拒编"; exit 1
+    say "🔴 补齐后仍缺 $MISS 项(防白屏/防空壳), ZTJM_REQUIRED=1 判红拒编"; say "🔴 来源=$SRC 在线主键=$BASE 仓内全量=$FULL"; exit 1
   fi
   say "⚠ 缺 $MISS 项, ZTJM_REQUIRED≠1 仅警告继续"; exit 0
 fi

@@ -35,6 +35,6 @@ make defconfig + make -j V=s → 产物改名 → 上传 → keep-five（留5）
 `$GITHUB_WORKSPACE/sourcebuild`（verify.sh 178 处），靠这条链零改动可用。
 
 ## 主题
-编译**不编主题、不自动拉主题**。刷机后自行从
-https://github.com/gggbin2026/AP-WDS-ZTJM 拉主题和界面到固件。
-Run 时 `theme_sync=true` 可选铺仓内自带资源，非阻断，失败仅警告。
+编译**不编主题包**，但编译期自动拉主题仓 Release 的 3 个 ipk 安装包解包进固件
+（`install-ztjm-pkgs.sh`，三层回退 + 防白屏断言 + 版本戳）。
+刷机后 LuCI 即 ZTJM 主题、AP/WDS/后台三套界面、后台三按钮切换与实时取数。

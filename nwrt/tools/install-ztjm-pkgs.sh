@@ -1,0 +1,171 @@
+#!/bin/sh
+# ============================================================
+# install-ztjm-pkgs.sh  ——  R190  编译期拉取主题仓【安装包】进固件
+# 主题来源(唯一): https://github.com/gggbin2026/AP-WDS-ZTJM
+#
+# 主路径 : 拉 Release v<VERSION> 的 3 个 .ipk 安装包 → 解包(ar/data.tar.gz)
+#          直接铺进 openwrt/files/ → 刷机开 LuCI 就是 ZTJM 主题与界面。
+#          解包进 files/ 不经 opkg，故 ztjm-rpcd 的 x86_64 架构标记
+#          对 5.4.164 / ipq50xx(32-bit arm) 不构成安装障碍(纯 shell 包)。
+# 回退 A : Release 资产 CDN 不可达时，拉主题仓 main tarball，按三个包
+#          Makefile 的 install 段把 package/*/files/ 源码等价铺进 files/。
+# 回退 B : 仓内自带 nwrt/vendor/ztjm-theme/resources-5.4 (12 文件, 零联网)。
+# 断言   : cascade.css / uci-defaults(mediaurlbase=/luci-static/ztjm) /
+#          三按钮(ztjm-role) / 取数(ztjm-data) / lua controller 全在,
+#          ZTJM_REQUIRED=1 时缺任一 → 判红拒编(防白屏/防空壳界面)。
+# ============================================================
+set -eu
+WS="${GITHUB_WORKSPACE:-$(pwd)}"
+FILES="$WS/openwrt/files"
+REPO="${ZTJM_REPO:-https://github.com/gggbin2026/AP-WDS-ZTJM}"
+SUFFIX="${REPO#https://github.com/}"
+OWNER="${SUFFIX%%/*}"; REPON="${SUFFIX#*/}"
+VER="${ZTJM_VER:-$(curl -fsSL --max-time 30 "$REPO/raw/refs/heads/main/VERSION" 2>/dev/null | tr -d '\r\n ' || echo 1.0.1)}"
+TAG="${ZTJM_TAG:-v$VER}"
+BASE="https://github.com/$OWNER/$REPON/releases/download/$TAG"
+TARBALL="https://codeload.github.com/$OWNER/$REPON/tar.gz/refs/heads/main"
+THEME="luci-theme-ap-wds-ztjm_${VER}-r1_all.ipk"
+ROLE="ztjm-role_${VER}-r1_all.ipk"
+RPCD="ztjm-rpcd_${VER}-r1_x86_64.ipk"
+TMP="$(mktemp -d /tmp/ztjm-pkgs.XXXXXX)"
+trap 'rm -rf "$TMP"' EXIT
+say(){ echo "[ztjm-pkgs] $*"; }
+mkdir -p "$FILES"
+
+# ---- 主路径: 拉 3 个 ipk 安装包 ----
+PKG_OK=0
+say "========== 主题来源(唯一) =========="
+say "  $REPO  Release $TAG"
+say "====================================="
+for f in "$THEME" "$ROLE" "$RPCD"; do
+  curl -fsSL --max-time 90 -o "$TMP/$f" "$BASE/$f" 2>/dev/null || { say "⚠ 下载失败: $f"; PKG_OK=0; break; }
+  sz=$(stat -c%s "$TMP/$f" 2>/dev/null || echo 0)
+  [ "$sz" -gt 4096 ] || { say "⚠ 文件过小(疑 403 页): $f ${sz}B"; PKG_OK=0; break; }
+  # 逐包 sha256 校验(能拉到 .sha256 就比, 拉不到不阻断)
+  if curl -fsSL --max-time 30 -o "$TMP/$f.sha256" "$BASE/$f.sha256" 2>/dev/null; then
+    want=$(awk '{print $1}' "$TMP/$f.sha256" | head -1)
+    got=$(sha256sum "$TMP/$f" | awk '{print $1}')
+    [ "$want" = "$got" ] || { say "⚠ sha256 不符: $f"; PKG_OK=0; break; }
+  fi
+  say "✅ 安装包: $f (${sz}B)"
+done
+# 用文件数判定(循环内不置位, 三个齐才算主路径成功)
+n=$(find "$TMP" -maxdepth 1 -name '*.ipk' -size +4k | wc -l)
+if [ "$n" -eq 3 ]; then PKG_OK=1; else PKG_OK=0; fi
+if [ "$PKG_OK" = 1 ]; then
+  say "解包 3 个 ipk 到固件 files/ (ar → data.tar.gz → files/)"
+  for f in "$THEME" "$ROLE" "$RPCD"; do
+    if command -v ar >/dev/null 2>&1; then
+      ar p "$TMP/$f" data.tar.gz | tar -xz -C "$FILES"
+    else  # 无 ar 时用 python 解 ar 归档
+      python3 - "$TMP/$f" "$FILES" <<'PY'
+import sys, tarfile, io
+p, dest = sys.argv[1], sys.argv[2]
+d = open(p,'rb').read()
+assert d[:8] == b'!<arch>\n', '不是 ipk(ar) 包'
+off = 8
+while off + 60 <= len(d):
+    hdr = d[off:off+60]; name = hdr[0:16].decode().strip(); size = int(hdr[48:58].decode().strip())
+    body = d[off+60:off+60+size]
+    if name.rstrip('/') in ('data.tar.gz','data.tar.zst'):
+        if name.endswith('.gz'):
+            tarfile.open(fileobj=io.BytesIO(body), mode='r:gz').extractall(dest)
+        else:
+            raise SystemExit('data.tar.zst 需 zstd 支持')
+        break
+    off += 60 + size + (size % 2)
+else: raise SystemExit('ipk 内缺 data.tar.gz')
+PY
+    fi
+  done
+  SRC="$TAG (3 个 ipk 安装包)"
+else
+  # ---- 回退 A: 主题仓 main tarball 源码树, 按 Makefile install 段铺 ----
+  say "⚠ Release 安装包不可达 → 回退: 拉主题仓源码树按 Makefile install 路径等价装包"
+  if curl -fsSL --max-time 120 -o "$TMP/src.tgz" "$TARBALL" 2>/dev/null && \
+     tar -xzf "$TMP/src.tgz" -C "$TMP" 2>/dev/null; then
+    Z="$(find "$TMP" -maxdepth 1 -type d -name '*-main' | head -1)"
+    P="$Z/package"
+    mk(){ mkdir -p "$FILES/$(dirname "$1")"; }
+    cpf(){ mk "$2"; cp -f "$1" "$FILES/$2"; case "$2" in
+      usr/sbin/*|usr/bin/*|usr/libexec/*|etc/init.d/*|etc/uci-defaults/*|www/cgi-bin/*|*.sh) chmod 755 "$FILES/$2" ;; esac; }
+    # luci-theme-ap-wds-ztjm: files/www/luci-static/ztjm/. + controller/. + view/ztjm/. + uci-defaults
+    TB="$P/luci-theme-ap-wds-ztjm/files"
+    if [ -d "$TB/www/luci-static/ztjm" ]; then
+      mkdir -p "$FILES/www/luci-static/ztjm" "$FILES/usr/lib/lua/luci/controller" \
+               "$FILES/usr/lib/lua/luci/view/ztjm" "$FILES/etc/uci-defaults"
+      cp -R "$TB/www/luci-static/ztjm/." "$FILES/www/luci-static/ztjm/"
+      cp -R "$TB/usr/lib/lua/luci/controller/." "$FILES/usr/lib/lua/luci/controller/"
+      cp -R "$TB/usr/lib/lua/luci/view/ztjm/." "$FILES/usr/lib/lua/luci/view/ztjm/"
+      cp -f "$TB/etc/uci-defaults/30_luci-theme-ap-wds-ztjm" "$FILES/etc/uci-defaults/"
+      chmod 755 "$FILES/etc/uci-defaults/30_luci-theme-ap-wds-ztjm"
+    fi
+    # ztjm-role: 按 Makefile install 段逐项映射
+    RB="$P/ztjm-role/files"
+    [ -d "$RB" ] && {
+      for pair in \
+        'usr/sbin/ztjm-role:usr/sbin/ztjm-role' \
+        'usr/libexec/rpcd/ztjm:usr/libexec/rpcd/ztjm' \
+        'usr/lib/rpcd/acl.d/ztjm.json:usr/lib/rpcd/acl.d/ztjm.json' \
+        'usr/lib/ztjm/ztjm-role.js:usr/lib/ztjm/ztjm-role.js' \
+        'usr/share/luci/menu.d/ztjm-role.json:usr/share/luci/menu.d/ztjm-role.json' \
+        'www/cgi-bin/ztjm-role:www/cgi-bin/ztjm-role' \
+        'etc/config/ztjm:etc/config/ztjm' \
+        'etc/init.d/ztjm-role:etc/init.d/ztjm-role' \
+        'etc/uci-defaults/30_ztjm-role:etc/uci-defaults/30_ztjm-role'; do
+        s="${pair%%:*}"; d="${pair#*:}"; [ -f "$RB/$s" ] && cpf "$RB/$s" "$d"
+      done; }
+    # ztjm-rpcd: ztjm-data.sh → www/cgi-bin/ztjm-data
+    DB="$P/ztjm-rpcd/files"
+    [ -f "$DB/usr/bin/ztjm-data.sh" ] && cpf "$DB/usr/bin/ztjm-data.sh" 'www/cgi-bin/ztjm-data'
+    [ -f "$DB/etc/uci-defaults/30_ztjm-rpcd" ] && cpf "$DB/etc/uci-defaults/30_ztjm-rpcd" 'etc/uci-defaults/30_ztjm-rpcd'
+    SRC="main 源码树(等价 install 段, 零 Release 依赖)"
+  else
+    # ---- 回退 B: 仓内自带 12 文件(仅主题静态, 无三按钮/取数) ----
+    say "⚠ 主题仓 tarball 也不可达 → 回退仓内自带 resources-5.4"
+    V="$WS/nwrt/vendor/ztjm-theme/resources-5.4"
+    [ -d "$V" ] || V="$WS/sourcebuild/vendor/ztjm-theme/resources-5.4"
+    mkdir -p "$FILES/www/luci-static/ztjm/css" "$FILES/www/luci-static/ztjm/js"
+    [ -d "$V" ] && {
+      cp -R "$V/." "$FILES/www/luci-static/ztjm/"
+      # vendor 是扁平布局(6.18仓同款), 按 ipk 布局归位 css/js, 防断言误判
+      [ -f "$V/cascade.css" ] && cp -f "$V/cascade.css" "$FILES/www/luci-static/ztjm/css/cascade.css"
+      [ -f "$V/ztjm.js" ] && cp -f "$V/ztjm.js" "$FILES/www/luci-static/ztjm/js/ztjm.js"
+      for c in "$V"/*.css; do [ -f "$c" ] && cp -f "$c" "$FILES/www/luci-static/ztjm/css/" ; done
+      for c in "$V"/*.js; do [ -f "$c" ] && cp -f "$c" "$FILES/www/luci-static/ztjm/js/" ; done
+    }
+    # 自带 uci-defaults 口径(交固件侧)
+    mkdir -p "$FILES/etc/uci-defaults"
+    printf '#!/bin/sh\nuci -q get luci.main.mediaurlbase | grep -q ztjm || uci set luci.main.mediaurlbase=/luci-static/ztjm\nuci commit luci 2>/dev/null\nexit 0\n' \
+      > "$FILES/etc/uci-defaults/30_luci-theme-ap-wds-ztjm"
+    chmod 755 "$FILES/etc/uci-defaults/30_luci-theme-ap-wds-ztjm"
+    SRC="仓内 vendor resources-5.4(仅静态主题)"
+  fi
+fi
+
+# ---- 防白屏 / 防空壳界面断言 ----
+MISS=0
+for p in \
+  'www/luci-static/ztjm/css/cascade.css' \
+  'etc/uci-defaults/30_luci-theme-ap-wds-ztjm' \
+  'usr/lib/lua/luci/controller/ztjm.lua' \
+  'usr/sbin/ztjm-role' \
+  'www/cgi-bin/ztjm-role' \
+  'www/cgi-bin/ztjm-data' \
+  'etc/config/ztjm'; do
+  [ -s "$FILES/$p" ] && say "  ✅ $p" || { say "  ❌ 缺 $p"; MISS=$((MISS+1)); }
+done
+grep -q '/luci-static/ztjm' "$FILES/etc/uci-defaults/30_luci-theme-ap-wds-ztjm" 2>/dev/null \
+  || { say "  ❌ mediaurlbase 口径不是 /luci-static/ztjm"; MISS=$((MISS+1)); }
+# 版本戳(编译日志/刷机后都能看到主题从哪来)
+mkdir -p "$FILES/etc"
+{ echo "ZTJM_REPO=$REPO"; echo "ZTJM_TAG=$TAG"; echo "ZTJM_SOURCE=$SRC";
+  echo "ZTJM_PKGS=$THEME $ROLE $RPCD"; echo "ZTJM_BUILT=$(date -u +%FT%TZ)"; } > "$FILES/etc/ztjm-pkgs-release"
+say "版本戳: $(cat "$FILES/etc/ztjm-pkgs-release" | tr '\n' ' ')"
+if [ "$MISS" -gt 0 ]; then
+  if [ "${ZTJM_REQUIRED:-1}" = 1 ]; then
+    say "🔴 缺 $MISS 项(防白屏/防空壳), ZTJM_REQUIRED=1 判红拒编"; exit 1
+  fi
+  say "⚠ 缺 $MISS 项, ZTJM_REQUIRED≠1 仅警告继续"; exit 0
+fi
+say "✅ 主题+界面已进固件: 静态主题 / lua controller+view / uci-defaults 切 ztjm / 三按钮(ztjm-role) / 取数(ztjm-data)"

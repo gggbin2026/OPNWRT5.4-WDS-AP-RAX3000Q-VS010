@@ -72,7 +72,7 @@ jobs:
     #   check-upstream-before-build.py —— 没 checkout 时前者在命令替换里静默失败
     #   （board_count 一直是空）、后者走 || echo 兜底（上游比对永远「跳过」）。
     - name: Checkout repository for meta helpers
-      uses: actions/checkout@v4
+      uses: actions/checkout@v5
     - name: Build batch stamp (single source, second precision)
       id: st
       run: |
@@ -152,7 +152,7 @@ jobs:
     # ★ r29.65ah：命名进 fw-5.4-*-<run_id> 集合，publish 的 download pattern
     #   原样不变就能把它 merge 进 release-assets → 真正成为 Release 附件。
     - name: Upload upstream comparison report
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v5
       with:
         name: fw-5.4-meta-${{ github.run_id }}
         path: release-assets/VS010-5.4-upstream-report.md
@@ -198,7 +198,7 @@ jobs:
 
     - name: Checkout
       if: steps.gate.outputs.go == 'true'
-      uses: actions/checkout@v4
+      uses: actions/checkout@v5
 
     # ★ r29.65l / VS010-5.4：新仓库把定制层整棵放在 vs010-custom/，
     #   而本 workflow 35 处路径、diy-part1.sh、prefetch、verify.sh 硬断言
@@ -211,14 +211,19 @@ jobs:
         # ★ R189: 目录按 6.18 同款用 nwrt/ 作定制层；#35 成功链里写死的两个
         #   路径口径(sourcebuild/ 与 vs010-custom/)用软链骨架双向兼容，1400 行零改动。
         if [ -d nwrt ]; then
+          # ★ R191: nwrt/demo 原本不存在 → ln -sfn 造出悬空软链,
+          #   下面 [ -e demo ] 跟随目标判 false → "定制层软链缺失: demo" 5秒判红
+          #   (run 50264985275 #2 实证)。补真实目录, 编译链其余 1400 行零改动。
+          mkdir -p nwrt/demo
           ln -sfn nwrt sourcebuild
           ln -sfn nwrt/reference reference
-          ln -sfn nwrt/demo demo 2>/dev/null || true
+          ln -sfn nwrt/demo demo
           mkdir -p vs010-custom
           ln -sfn ../nwrt vs010-custom/sourcebuild
           ln -sfn ../nwrt/reference vs010-custom/reference
-          ln -sfn ../nwrt/demo vs010-custom/demo 2>/dev/null || true
+          ln -sfn ../nwrt/demo vs010-custom/demo
           echo "[bridge] nwrt形态: sourcebuild→nwrt, vs010-custom/sourcebuild→nwrt"
+          echo "[bridge] demo 已补实目录: $(readlink -f demo)"
         else
           for f in vs010-custom/*; do
             b=$(basename "$f")
@@ -857,7 +862,7 @@ jobs:
     # ★ r29.21：编译失败时把完整日志留成 artifact（step 输出会被 GitHub 截断）
     - name: Upload compile log on failure
       if: failure() && steps.compile.outputs.status != 'success'
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v5
       with:
         name: compile-log-${{ matrix.device }}-${{ matrix.variant }}-${{ github.run_id }}
         path: /tmp/vs010-build.log
@@ -952,7 +957,7 @@ jobs:
 
     - name: Upload firmware
       if: steps.organize.outputs.status == 'success'
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v5
       with:
         name: fw-5.4-${{ matrix.device }}-${{ matrix.variant }}-${{ github.run_id }}
         path: ${{ env.FIRMWARE }}
@@ -970,11 +975,11 @@ jobs:
     #   直接 can't open file [Errno 2]，默认 bash -e 立刻退出 exit code 2。
     #   🔴 必须放在 download-artifact 之前：checkout 默认 clean=true 会清未跟踪文件。
     - name: Checkout repository for release helpers
-      uses: actions/checkout@v4
+      uses: actions/checkout@v5
     # ★ r29.31：三个机型的固件合并到【一个下载页】。
     #   旧版每个 matrix job 各建一个 Release → 翻两页找，插件/设置说明还重复两遍。
     - name: Download all device artifacts
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v5
       with:
         pattern: fw-5.4-*-${{ github.run_id }}
         merge-multiple: true

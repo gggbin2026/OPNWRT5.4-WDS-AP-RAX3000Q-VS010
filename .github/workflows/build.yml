@@ -504,6 +504,13 @@ jobs:
         #   只裁 openwrt/files/ 这棵装配树，所以编译产物是真两套固件。
         mkdir -p openwrt/files/etc/vs010
         printf '%s\n' "$V" > openwrt/files/etc/vs010/variant
+        # ★ R193: 主题仓 ztjm-role 的 uci-defaults 认 /etc/vs010/role、
+        #   /etc/nwrt/profile、/etc/nwrt/user.cfg, 不认 /etc/vs010/variant。
+        #   不写它 → WDS 版刷完角色被判成默认 ap(三按钮不在 WDS 档)。
+        #   按 variant 补角色标记, 由包的 uci-defaults 继承, 不改包内任何文件。
+        case "$V" in ap) ROLE=ap ;; wds) ROLE=master ;; *) ROLE=ap ;; esac
+        printf '%s\n' "$ROLE" > openwrt/files/etc/vs010/role
+        echo "[role] 写入 /etc/vs010/role=$ROLE (供 ztjm-role 继承, variant=$V)"
         cp sourcebuild/variant/portal.html openwrt/files/www/index.html
         chmod 644 openwrt/files/www/index.html
         # ★ r29.65ai：根页内置「按模式自动跳 /ap/ 或 /bridge/」（用户硬要求）；
@@ -648,6 +655,26 @@ jobs:
         echo "[theme] ✅ 主题来源(唯一): ${ZTJM_REPO:-https://github.com/gggbin2026/AP-WDS-ZTJM}"
         echo "[theme] ✅ 安装包已解包装进固件 files/（不编Argon, 不白屏）"
         cat openwrt/files/etc/ztjm-pkgs-release 2>/dev/null || true
+        # ★ R193: 根首屏冲突修复。
+        #   Assemble 步把本仓 ubnt-index.html 写成 www/index.html(36157B 自研 UBNT 单页,
+        #   注释明确"不依赖 luci.main.mediaurlbase") → 输 IP 看到的是旧界面, 不是 ZTJM。
+        #   这里按 variant 把 / 改成 ZTJM 界面跳转页; 旧 UBNT 单页保留为 /portal.html
+        #   (后台诊断/设置入口, 不删任何资产), 两套清晰分工不打架。
+        case "${{ matrix.variant }}" in ap) LAND=ap ;; wds) LAND=wds ;; *) LAND=wds ;; esac
+        cat > openwrt/files/www/index.html <<INDEX
+        <!DOCTYPE html>
+        <html lang="zh-CN"><head><meta charset="utf-8">
+        <meta name="viewport" content="width=device-width,initial-scale=1">
+        <meta http-equiv="refresh" content="0; url=/luci-static/ztjm/${LAND}.htm">
+        <title>ZTJM · ${LAND}</title>
+        <style>html,body{background:#0e1520;color:#e8eef7;font-family:system-ui,"WenQuanYi Micro Hei",sans-serif;display:flex;align-items:center;justify-content:center;height:100%;margin:0}a{color:#2f7bff}</style>
+        </head><body><div style="text-align:center"><div style="font-size:20px;font-weight:700;margin-bottom:10px">ZTJM · ${LAND}</div>
+        <div>正在进入主题界面… <a href="/luci-static/ztjm/${LAND}.htm">立即进入</a></div>
+        <div style="margin-top:14px;font-size:12px;color:#8fa3bd"><a href="/portal.html">旧控制台/高级设置</a> · <a href="/cgi-bin/luci/">LuCI 后台</a></div>
+        </div></body></html>
+        INDEX
+        chmod 644 openwrt/files/www/index.html
+        echo "[landing] ✅ 输入IP → / → ZTJM /luci-static/ztjm/${LAND}.htm (旧UBNT单页保留 /portal.html)"
 
     - name: Extend caldata board case for 3000D-CI (r29.65n)
       if: steps.gate.outputs.go == 'true' && matrix.device == 'cmcc_mr3000d-ci'

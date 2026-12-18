@@ -1,10 +1,7 @@
-f566193fccfaaa5dd514ca3f2d70a5c3a3c4989ec9d454d445165533c8c8ded8  ./.github/workflows/build.yml
-5a5977d4f0b15e78824e1cfcefae51c897a5ed4af48da4e7d19ef8f9495b3a3f  ./0-先看我-怎么上传.txt
+65501ceb24ba1ff2d0f07944d5da76f28ffe245036e6be357980b29313bfa2a0  ./.github/workflows/build.yml
+ecac80ea65a66a143f063eb1a90b255ca6912d9649379e472274f69015c36bd2  ./0-先看我-怎么上传.txt
 d46c1a8da390ce0d0ef173286371351890a3dc11c2b097a5ca1acd8892fd9f0f  ./README.md
-62153a84cdde3e7e95ac5087e3cc5079d5aaacdcf674d2dd013a9c6a0ea98290  ./nwrt/diy-part2.sh
-68a7167e45758d0c286e237de7162edc861edc414fef57db4169009904eec449  ./nwrt/reference/backup/VS010-MIBIB-分区表.md
-5522dee42ad383cc39d494137fe49c7c3aa07352bb9edc6cdb00286984f3c76b  ./nwrt/reference/backup/VS010-flash-backup-20240414-135754.tar.gz
-f492b8a3a2911c4a109abf0b83524cebd7dee47b9dd50a1ef29bc27a96da398b  ./nwrt/reference/backup/VS010-备份解析.json
-a1463c0aac12403d06fb806a214e9ab1107a0d99112fdb3149ac854daf90ebe8  ./nwrt/reference/backup/VS010-实机备份取证.md
-7fa248e0f60e781d6209b7059e3b5455fc32a0ce0aa5a125851e9720d9229d55  ./核验报告-R192.md
-83f0cab49eb8be56416de5666f89ba3c67e846334226c8282f65c102798ee9a8  ./清单-R192.md
+eb4c02288231fd53fa5fd27c6ee692a3305f11e46e865a445fee4d22a557cc42  ./nwrt/scripts/ci/install-ztjm-pkgs.sh
+eb4c02288231fd53fa5fd27c6ee692a3305f11e46e865a445fee4d22a557cc42  ./nwrt/tools/install-ztjm-pkgs.sh
+03b99f269eae56a183f527d790c08d052bbf2a67f674745f3e846f79970e2339  ./核验报告-R193.md
+c69af22abd17e3771b261c180ad9a634e75960bff4932d5645df1b1ec3a22df1  ./清单-R193.md

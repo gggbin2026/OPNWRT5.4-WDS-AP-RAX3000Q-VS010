@@ -143,6 +143,43 @@ else
   fi
 fi
 
+# ---- ★ R193: 补齐 LuCI 主题模板 + 取数端点口径(两仓对接断点) ----
+# ① 主题包 uci-defaults 写 mediaurlbase=/luci-static/ztjm, 但三包只装了
+#    usr/lib/lua/luci/view/ztjm/*.htm(用 <%+header%>), 没有 themes/ztjm/header.htm。
+#    LuCI 5.4(Lua) dispatcher 按 mediaurlbase basename 找
+#    view/themes/<name>/header.htm, 缺则 /cgi-bin/luci/ 与 /cgi-bin/luci/ztjm/*
+#    渲染报错(固件仓 r29.17 实机踩过)。补纯 HTML 最小模板(不嵌 Lua 表达式, 零渲染风险), 只引本主题 CSS。
+mkdir -p "$FILES/usr/lib/lua/luci/view/themes/ztjm"
+cat > "$FILES/usr/lib/lua/luci/view/themes/ztjm/header.htm" <<'HDR'
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZTJM</title>
+<link rel="stylesheet" href="/luci-static/ztjm/css/cascade.css">
+</head>
+<body class="ztjm-luci">
+HDR
+cat > "$FILES/usr/lib/lua/luci/view/themes/ztjm/footer.htm" <<'FTR'
+</body>
+</html>
+FTR
+say "  ✅ 补 LuCI 主题模板 themes/ztjm/{header,footer}.htm (mediaurlbase=ztjm 不再报错)"
+
+# ② ztjm.js 硬编码 API='/www/cgi-bin/ztjm-data', 而包装的是 www/cgi-bin/ztjm-data
+#    → HTTP 实际是 /cgi-bin/ztjm-data; uhttpd 默认 home=/www 时
+#    /www/cgi-bin/ztjm-data 会落到 /www/www/... → 404 → 界面数值全 "--"。
+#    补一层同名转发(不改建包内容、不动 uhttpd 配置), 两个 URL 都能取数。
+mkdir -p "$FILES/www/www/cgi-bin"
+cat > "$FILES/www/www/cgi-bin/ztjm-data" <<'FWD'
+#!/bin/sh
+# R193: 兼容 ztjm.js 的 /www/cgi-bin/ztjm-data 口径 → 转发到真实取数 CGI
+exec /www/cgi-bin/ztjm-data "$@"
+FWD
+chmod 755 "$FILES/www/www/cgi-bin/ztjm-data"
+say "  ✅ 补取数转发 www/www/cgi-bin/ztjm-data (两处 URL 均可取数, 数值不再全 --)"
+
 # ---- 防白屏 / 防空壳界面断言 ----
 MISS=0
 for p in \
@@ -152,7 +189,9 @@ for p in \
   'usr/sbin/ztjm-role' \
   'www/cgi-bin/ztjm-role' \
   'www/cgi-bin/ztjm-data' \
-  'etc/config/ztjm'; do
+  'etc/config/ztjm' \
+  'usr/lib/lua/luci/view/themes/ztjm/header.htm' \
+  'www/www/cgi-bin/ztjm-data'; do
   [ -s "$FILES/$p" ] && say "  ✅ $p" || { say "  ❌ 缺 $p"; MISS=$((MISS+1)); }
 done
 grep -q '/luci-static/ztjm' "$FILES/etc/uci-defaults/30_luci-theme-ap-wds-ztjm" 2>/dev/null \

@@ -1,7 +1,12 @@
-【R191 · 只说一件事】
+【R192 · 只说一件事】
 你下载的是一个压缩包，但**绝对不能把这个压缩包文件上传到 GitHub 仓库**。
 以前失败就是因为它被当成普通文件传进仓里，GitHub 看不到里面的 .github/workflows/build.yml，
 Actions 页才会显示 "No workflows found"，手动编译也点不了。
+
+【R192 逐行核验补充修复】
+R191 已修好 Bridge 5秒判红。继续逐行检查发现后续 6 个判红点(详见 核验报告-R192.md),
+本包一次修到位：恢复实机备份4文件 / Assemble建www目录 / variant-tune非阻断 /
+旧深色皮守卫 / diy-part2 uci-defaults精确白名单 / 主题步显式RC判定。
 
 【本次失败与修复】
 run 50264985275 #2：Bridge 步 5 秒判红 "定制层软链缺失: demo"。
@@ -14,7 +19,7 @@ R191 已在 workflow 内加 mkdir -p nwrt/demo 自愈，并补 nwrt/demo/README.
      .github/  nwrt/  ATR文件/  5.4系统备份文件/  各种 .md 清单  0-先看我-怎么上传.txt
 3. 打开 GitHub 仓库网页 → Add file → Upload files
 4. 把【解压出来的所有文件和文件夹】拖进上传框
-   （最少只需覆盖 .github/workflows/build.yml 这一个文件即可修好本次失败）
+   （最少覆盖 build.yml + nwrt/diy-part2.sh + nwrt/reference/backup/ 四文件）
    （.github 文件夹要整个拖进去，里面必须有 workflows/build.yml）
    ⚠ 不要拖这个压缩包本身，不要只拖某一个文件。
 5. 底下填 commit，点 Commit changes。

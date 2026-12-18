@@ -4,9 +4,21 @@ set -eu
 echo "[diy-p2] 源码编译线配置核对"
 
 # 🔴 安全网：files 大法里绝不放官方无线/驱动/配置目录（由编译期包提供）
-for k in lib/firmware lib/modules etc/uci-defaults etc/board.d etc/config/network etc/config/wireless; do
+for k in lib/firmware lib/modules etc/board.d etc/config/network etc/config/wireless; do
   [ ! -e "files/$k" ] || { echo "::error::files/ 含禁止路径 $k"; exit 1; }
 done
+# ★ R192: ZTJM 主题仓安装包在编译期解包进 files/, 会带 3 个 uci-defaults
+#   (主题切换 mediaurlbase / 三按钮 / 取数)。它们不是"官方无线/驱动/配置",
+#   用精确白名单放行; 其它任何 uci-defaults 仍然判红, 护栏不松。
+if [ -d files/etc/uci-defaults ]; then
+  for f in files/etc/uci-defaults/*; do
+    [ -e "$f" ] || continue
+    case "$(basename "$f")" in
+      30_luci-theme-ap-wds-ztjm|30_ztjm-role|30_ztjm-rpcd) : ;;
+      *) echo "::error::files/etc/uci-defaults 含非 ZTJM 项: $(basename "$f")"; exit 1 ;;
+    esac
+  done
+fi
 
 # 记录当前配置要点（日志简洁）
 grep -E '^CONFIG_TARGET_PROFILE|^CONFIG_LINUX_5_4|^CONFIG_PACKAGE_(kmod-ath11k|luci-theme-argon|luci-app-ttyd|ttyd|ethtool|swconfig)=' .config \

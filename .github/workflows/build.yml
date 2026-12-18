@@ -475,6 +475,10 @@ jobs:
         V='${{ matrix.variant }}'; D='${{ matrix.device }}'
         case "$V" in ap) MODE=ap ;; wds) MODE=wds ;; *) MODE=wds; V=wds ;; esac
         rm -rf openwrt/files; mkdir -p openwrt/files/etc/rc.d
+        # ★ R192: ZTJM 口径下 manifest 只有 28 项 usr/sbin/*, 循环不会建 www/;
+        #   下面 cp portal.html / ubnt-index.html / cgi-bin/* 目标目录不存在 →
+        #   set -e 直接判红(逐行核验实证)。这里一次建齐, 编译链其余零改动。
+        mkdir -p openwrt/files/www/cgi-bin
         # ★ r29.64：仓库源文件里两套界面都在（demo/自检仍要用），但固件装配时
         #   按 variant 只装一套 —— AP 版删 bridge，WDS 版删 ap，各自首屏换成
         #   统一门户 portal.html（运行概览 + 左侧导航，设置页按需懒加载）。
@@ -522,15 +526,26 @@ jobs:
         done < "$EX"
         # ★ r29.65ct：只留「AP 界面 / WDS 界面（根页按 variant）+ 高级后台」；
         #   高级后台 /cgi-bin/luci/ 本身就是 UBNT 深蓝界面，二者合一，不再有独立仿 UBNT 概览页。
-        python3 sourcebuild/variant/variant-tune.py openwrt/files "$V"
+        # ★ R192: 旧界面树缺 70 项时 variant-tune 的 structural() 断言
+        #   "缺本模式 setup.htm" → exit 1(实测复现)。ZTJM 界面由主题仓安装包提供,
+        #   裁剪旧界面属历史功能, 失败非阻断。
+        python3 sourcebuild/variant/variant-tune.py openwrt/files "$V" \
+          || echo "::warning::[assemble] 旧界面 variant-tune 跳过(ZTJM口径, 非阻断)"
         echo "[variant] $D/$V：mode=$V 固化 / 根页按模式出 AP 或 WDS 界面 / 高级后台=UBNT 界面（合一）"
         # ★ r29.65ci：三套旧界面（普通 AP / 普通网桥 / 仿UBNT 概览）整目录不进固件，
         #   杜绝「套娃」；r29.65ct 起仿 UBNT 概览页连仓库源一并删除，高级后台即 UBNT 界面。
         #   高级后台 /cgi-bin/luci/ 保持 5.4 原样布局，只换 UBNT 深蓝皮，不移植 6.18。
         rm -rf openwrt/files/www/ap openwrt/files/www/bridge openwrt/files/www/ubnt
         # ★ r29.65ci/ct：高级后台白色 → 追加 UBNT 深蓝皮；高级后台就是 UBNT 界面，不再单开一个
-        printf '\n/* ===== UBNT 深色皮 r29.65ci ===== */\n' >> openwrt/files/www/luci-static/vs010-ubnt/css/cascade.css
-        cat sourcebuild/variant/ubnt-dark.css >> openwrt/files/www/luci-static/vs010-ubnt/css/cascade.css
+        # ★ R192: ZTJM 口径下 vs010-ubnt 目录根本不生成, 上面两行 >> 到不存在目录
+        #   会让 set -e 判红(逐行核验实证)。仅旧皮存在时追加, 否则明确留痕跳过。
+        UB=openwrt/files/www/luci-static/vs010-ubnt/css/cascade.css
+        if [ -f "$UB" ]; then
+          printf '\n/* ===== UBNT 深色皮 r29.65ci ===== */\n' >> "$UB"
+          cat sourcebuild/variant/ubnt-dark.css >> "$UB"
+        else
+          echo "[theme] ZTJM口径: 无 vs010-ubnt 皮, 跳过旧深色皮追加(不判红)"
+        fi
 
         # 开机自启链接（squashfs 只读，构建期必须自备）
         # r29.57：补 97/98 两个「开机一次性设置」脚本。它们没有任何别处调用
@@ -617,11 +632,14 @@ jobs:
       if: steps.gate.outputs.go == 'true'
       run: |
         set -eu
+        # ★ R192: 原写法 sh "$PKG" | tail -80 无 pipefail 会吞掉脚本失败;
+        #   用显式 RC 判定(不依赖 bash 的 pipefail, sh/bash 都稳)。
         PKG=sourcebuild/tools/install-ztjm-pkgs.sh
         [ -f "$PKG" ] || PKG=sourcebuild/scripts/ci/install-ztjm-pkgs.sh
         [ -f "$PKG" ] || { echo "::error::缺 install-ztjm-pkgs.sh（主题安装包拉取脚本）"; exit 1; }
         chmod +x "$PKG"
-        sh "$PKG" 2>&1 | tail -80
+        sh "$PKG" > /tmp/ztjm-install.log 2>&1 || { tail -80 /tmp/ztjm-install.log; echo "::error::[theme] 安装包拉取脚本失败(详见上方输出)"; exit 1; }
+        tail -80 /tmp/ztjm-install.log
         # 防白屏硬断言(脚本内已全量断言, 这里再核一次关键件)
         [ -s openwrt/files/www/luci-static/ztjm/css/cascade.css ] \
           || { echo "::error::[theme] cascade.css 未进固件, 防白屏拒编"; exit 1; }

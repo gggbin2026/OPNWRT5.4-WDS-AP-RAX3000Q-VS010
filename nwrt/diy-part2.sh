@@ -23,7 +23,7 @@ fi
 # 记录当前配置要点（日志简洁）
 grep -E '^CONFIG_TARGET_PROFILE|^CONFIG_LINUX_5_4|^CONFIG_PACKAGE_(kmod-ath11k|luci-theme-argon|luci-app-ttyd|ttyd|ethtool|swconfig)=' .config \
   | sed 's/^/[cfg] /' || true
-echo "[cfg] Argon v2.4.3 素材由 Load UBNT theme assets step 拉取（只取模板/资源，不编包）"
+echo "[cfg] R198 单一主题: ZTJM 由主题仓安装包编译期拉入, 不编 Argon/UBNT 皮"
 echo "[cfg] 常驻守护：仅 vs010-tick（NTP/Snooping/WDS 分频）"
 echo "[cfg] 内存：关 autoreboot / firewall 菜单 / bootstrap / odhcpd-ipv6only / dnsmasq 冗余特性"
 

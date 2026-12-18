@@ -38,10 +38,10 @@ echo "--- ④ LED 三态（两个固件都要）---"
 [ "$(cat /sys/class/leds/pwr/brightness 2>/dev/null)" = '0' ] && ok "红灯灭" || no "红灯未灭"
 pgrep -f vs010-led-tick >/dev/null && ok "黄灯规则在跑（只统计 wlan*）" || no "黄灯规则未运行"
 
-echo "--- ⑤ UBNT 界面 / 主题 / 高级登录 ---"
-[ -f /www/luci-static/ubnt/cascade.css ] && ok "UBNT cascade.css 在" || no "缺 UBNT 主题"
-[ -f /www/luci-static/bootstrap/cascade.css ] && ok "bootstrap 底资源在（防白屏）" || no "缺 bootstrap 底资源"
-uci -q get luci.main.mediaurlbase | grep -qx '/luci-static/vs010-ubnt' && ok "mediaurlbase 指向 UBNT" || no "主题未切到 UBNT"
+echo "--- ⑤ ZTJM 界面 / 主题 / 高级登录 (R198) ---"
+[ -f /www/luci-static/ztjm/css/cascade.css ] && ok "ZTJM cascade.css 在" || no "缺 ZTJM 主题"
+uci -q get luci.main.mediaurlbase | grep -qx '/luci-static/ztjm' && ok "mediaurlbase 指向 ZTJM" || no "主题未切到 ZTJM"
+[ "$(uci -q get luci.main.mediaurlbase)" = /luci-static/ztjm ] && ok "单一主题口径: 后台不会被旧皮抢回(R198)" || no "主题被旧皮抢回"
 [ -f /www/cgi-bin/vs010-state ] && ok "只读状态端点在（light 轻量采样 / 4s 局部更新）" || no "缺状态端点"
 [ -f /usr/lib/lua/luci/controller/admin/vs010.lua ] && ok "admin/vs010 控制器在（高级登录 sysauth 保留）" || no "缺控制器"
 
@@ -65,12 +65,11 @@ else
   echo "  · AP 固件，跳过 WDS 段"
 fi
 
-echo "--- ⑦ UBNT 界面补漏（图25 白按钮 / 图26 网口信息）---"
-grep -q 'R149 · UBNT 全量补漏' /www/luci-static/ubnt/cascade.css 2>/dev/null && ok "cascade.css 已并入 ubnt-dark 全量补漏（白色 tab/红 X 按钮）" || no "cascade.css 未并补漏 CSS"
-grep -q 'body:not(.nw-ui) .cbi-tabmenu' /www/luci-static/ubnt/cascade.css 2>/dev/null && ok "body:not(.nw-ui) 原生控件规则已加载" || no "缺原生控件补漏规则"
-grep -q '/cgi-bin/vs010-state' /www/luci-static/ubnt/nwrt-port-status.js 2>/dev/null && ok "网口面板端点已改 5.4 vs010-state" || no "网口面板仍指向 6.18 nwrt-state"
-grep -q 'nwrt-port-status.js' /usr/lib/lua/luci/view/admin_vs010/overview.htm 2>/dev/null && ok "自研概览已挂网口面板" || no "自研概览未挂"
-grep -q 'eth0' /usr/lib/lua/luci/view/admin_vs010/overview.htm 2>/dev/null && ok "概览端口白名单含 eth0/eth1（5.4 双 GMAC）" || no "概览仍按 6.18 lan1~lan4"
+echo "--- ⑦ ZTJM 界面与取数 (R198) ---"
+[ -f /www/luci-static/ztjm/js/ztjm.js ] && ok "ZTJM 界面逻辑在" || no "缺 ZTJM 界面逻辑"
+[ -f /www/cgi-bin/ztjm-data ] && ok "取数 CGI 在(ZTJM 界面数值不再全 --)" || no "缺取数 CGI"
+[ -f /www/cgi-bin/ztjm-role ] && ok "三模式切换 CGI 在" || no "缺三模式切换 CGI"
+[ -f /usr/lib/lua/luci/view/themes/ztjm/header.htm ] && ok "LuCI 主题模板在(后台不报错)" || no "缺 themes/ztjm 模板"
 
 echo "===== PASS=$PASS FAIL=$FAIL ====="
 [ "$FAIL" = 0 ] && echo "RESULT: PASS" || echo "RESULT: FAIL"

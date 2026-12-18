@@ -59,12 +59,16 @@ fi
 uci commit wireless
 timeout 15 wifi reload >/dev/null 2>&1
 RC=$?
-# 主题：真目录才切，绝不指向空气（6.18 R69 同款防白屏护栏）
-if [ -f /www/luci-static/vs010-ubnt/css/cascade.css ] && [ -f /www/luci-static/bootstrap/cascade.css ]; then
-  uci -q set luci.main.mediaurlbase='/luci-static/vs010-ubnt'
-  uci -q commit luci
+# ★ R198 主题唯一口径(对齐 6.18 R173): 只认 ZTJM, 绝不写回旧皮路径。
+#   旧逻辑: 旧皮 CSS + bootstrap 都在就把 mediaurlbase 写回旧皮 →
+#   后台一保存设置, ZTJM 主题被抢走(用户交叉核验报告第 3 类雷)。
+#   现: 仅当 ZTJM 静态资源真在位时把 mediaurlbase 归一到 /luci-static/ztjm;
+#       缺资源则保持原样, 任何情况下都不出现旧皮路径写回。
+MB=$(uci -q get luci.main.mediaurlbase 2>/dev/null)
+if [ -f /www/luci-static/ztjm/css/cascade.css ]; then
+  [ "$MB" = /luci-static/ztjm ] || { uci -q set luci.main.mediaurlbase='/luci-static/ztjm'; uci -q commit luci; }
 else
-  log "WARN vs010-ubnt 主题或 bootstrap 底资源缺失，mediaurlbase 保持原样"
+  log "WARN ZTJM 静态资源缺失，mediaurlbase 保持原样（不回退旧皮）"
 fi
 rm -f /tmp/luci-indexcache* /tmp/luci-modulecache* 2>/dev/null || true
 [ "$RC" = 0 ] || log "WARN wifi reload rc=$RC（只记不回滚、不重启）"

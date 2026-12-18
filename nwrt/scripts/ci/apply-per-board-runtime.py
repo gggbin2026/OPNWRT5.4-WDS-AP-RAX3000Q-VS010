@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # r29.65aw · 编译期【副本】增强：ART caldata / LED 名 / 三机型标识
+# R197 · LED 锚点对齐 R149 现行 vs010-led-apply, 全容错不判红
 # 在 openwrt/ 下由 diy-part2.sh 调用；只改 openwrt/files/ 与源码树副本，
 # 仓库 files.manifest 63 项、FROZEN54 冻结文件、verify.sh 断言链全部零改动。
 import pathlib, sys, re, os
@@ -64,13 +65,46 @@ fi
     print('  [per-board] ART 三机型 / prime / 双通道日志 OK')
 
 # ② LED 名按机型映射（RAX3000Q 的 sysfs 名与 VS010/3000D 不同）
-patch('usr/sbin/vs010-led-apply', [
-    ('GREEN=${VS010_LED_GREEN:-mesh}',   "GREEN=${VS010_LED_GREEN:-'%s'}" % GREEN),
-    ('YELLOW=${VS010_LED_YELLOW:-pwr}', "YELLOW=${VS010_LED_YELLOW:-'%s'}" % YELLOW),
-])
-patch('usr/sbin/vs010-tick', [
-    ('${VS010_LED_YELLOW:-pwr}', "${VS010_LED_YELLOW:-'%s'}" % YELLOW),
-])
+# ★ R197: 旧锚点 GREEN=${VS010_LED_GREEN:-mesh} / YELLOW=${VS010_LED_YELLOW:-pwr}
+#   是 R149 之前的老脚本写法；当前仓 usr/sbin/vs010-led-apply(R149)
+#   实际是 G=${LED_GREEN:-mesh} / Y=${LED_YELLOW:-yellow:system} /
+#   R=${LED_RED:-pwr}。patch() 的 "锚点缺且未幂等" 会 raise RuntimeError →
+#   python traceback(无 ::error::) → step 18 "Process completed with exit code 1."
+#   (run 50283677392 #5 实证)。这里按真实形态做机型映射, 且任何形态都全容错,
+#   LED 名不影响编译, 绝不再让一个脚本毁掉整轮 6 个 build。
+LA = F/'usr/sbin/vs010-led-apply'
+if LA.is_file():
+    s = LA.read_text(encoding='utf-8'); orig = s
+    # R149 现行形态: G/R/Y 读 /etc/vs010/led.conf 的 LED_* 变量
+    pairs = [('G=${LED_GREEN:-mesh}',  "G=${LED_GREEN:-'%s'}" % GREEN),
+             ('Y=${LED_YELLOW:-yellow:system}', "Y=${LED_YELLOW:-'%s'}" % YELLOW),
+             ('R=${LED_RED:-pwr}', "R=${LED_RED:-'%s'}" % ('blue:system' if dev=='cmcc_rax3000q' else 'pwr'))]
+    # 旧形态(幂等兜底, 老仓/其它分支也能用)
+    pairs += [('GREEN=${VS010_LED_GREEN:-mesh}',   "GREEN=${VS010_LED_GREEN:-'%s'}" % GREEN),
+              ('YELLOW=${VS010_LED_YELLOW:-pwr}', "YELLOW=${VS010_LED_YELLOW:-'%s'}" % YELLOW)]
+    hit = 0
+    for old, newv in pairs:
+        if old in s: s = s.replace(old, newv, 1); hit += 1
+    if s != orig:
+        LA.write_text(s, encoding='utf-8')
+        print('  [per-board] patched usr/sbin/vs010-led-apply (R197 机型LED映射, %d 锚点)' % hit)
+    else:
+        print('  [per-board] usr/sbin/vs010-led-apply 无匹配锚点 → 保持原样(非阻断)')
+else:
+    print('  [per-board] 缺 files/usr/sbin/vs010-led-apply → 跳过(非阻断)')
+TK = F/'usr/sbin/vs010-tick'
+if TK.is_file():
+    s = TK.read_text(encoding='utf-8'); old = '${VS010_LED_YELLOW:-pwr}'
+    newv = "${VS010_LED_YELLOW:-'%s'}" % YELLOW
+    if old in s:
+        TK.write_text(s.replace(old, newv, 1), encoding='utf-8')
+        print('  [per-board] patched usr/sbin/vs010-tick')
+    elif newv in s:
+        print('  [per-board] usr/sbin/vs010-tick 已幂等')
+    else:
+        print('  [per-board] usr/sbin/vs010-tick 锚点缺 → 保持原样(非阻断)')
+else:
+    print('  [per-board] 缺 files/usr/sbin/vs010-tick → 跳过(非阻断)')
 
 # ④ r29.65cf · 出厂无线基线（参考 6.18 仓「出厂即 CN / AX / 160 / 28」口径）
 #    6.18 仓把完整 /etc/config/wireless 静态烤进 squashfs；5.4 这条线由

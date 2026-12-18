@@ -482,9 +482,8 @@ jobs:
         V='${{ matrix.variant }}'; D='${{ matrix.device }}'
         case "$V" in ap) MODE=ap ;; wds) MODE=wds ;; *) MODE=wds; V=wds ;; esac
         rm -rf openwrt/files; mkdir -p openwrt/files/etc/rc.d
-        # ★ R192: ZTJM 口径下 manifest 只有 28 项 usr/sbin/*, 循环不会建 www/;
-        #   下面 cp portal.html / ubnt-index.html / cgi-bin/* 目标目录不存在 →
-        #   set -e 直接判红(逐行核验实证)。这里一次建齐, 编译链其余零改动。
+        # ★ R192/R198: ZTJM 口径下 manifest 只有 28 项 usr/sbin/*, 循环不会建 www/。
+        #   R198 已下线 UBNT 门户复制, 这里一次建齐 www/cgi-bin, 编译链其余零改动。
         mkdir -p openwrt/files/www/cgi-bin
         # ★ r29.64：仓库源文件里两套界面都在（demo/自检仍要用），但固件装配时
         #   按 variant 只装一套 —— AP 版删 bridge，WDS 版删 ap，各自首屏换成
@@ -518,17 +517,15 @@ jobs:
         case "$V" in ap) ROLE=ap ;; wds) ROLE=master ;; *) ROLE=ap ;; esac
         printf '%s\n' "$ROLE" > openwrt/files/etc/vs010/role
         echo "[role] 写入 /etc/vs010/role=$ROLE (供 ztjm-role 继承, variant=$V)"
-        cp sourcebuild/variant/portal.html openwrt/files/www/index.html
-        chmod 644 openwrt/files/www/index.html
-        # ★ r29.65ai：根页内置「按模式自动跳 /ap/ 或 /bridge/」（用户硬要求）；
-        #   同一份门户另存 /portal.html，想看运行概览 + 左手边菜单时直接访问。
-        cp sourcebuild/variant/portal.html openwrt/files/www/portal.html
-        # ★ r29.65ci：AP/WDS 界面移植 6.18 单页三标签（根路径直达，无跳转 / 无 iframe / 无互访条）
-        cp sourcebuild/variant/ubnt-index.html openwrt/files/www/index.html
-        cp sourcebuild/variant/ubnt-index.html openwrt/files/www/portal.html
+        # ★ R198: 旧 UBNT 门户/单页(ubnt-index.html / portal.html)整套下线。
+        #   根页 www/index.html 与 /portal.html 由主题步统一生成 ZTJM 跳转页,
+        #   固件里不再有任何 UBNT 皮/单页/路径; 这里连占位都不写, 防中间态残留。
+        mkdir -p openwrt/files/www
+        echo "[assemble] R198 旧UBNT门户已下线, 根页交主题步生成 ZTJM 跳转"
         cp sourcebuild/variant/vs010-nwrt-state openwrt/files/www/cgi-bin/vs010-nwrt-state
         chmod 755 openwrt/files/www/cgi-bin/vs010-nwrt-state
-        chmod 644 openwrt/files/www/portal.html
+        # ★ R198: 原 chmod 644 openwrt/files/www/portal.html 是旧 UBNT 门户复制的配套行,
+        #   cp 已下线, 留着会让 set -e 判红(实测 step 13 exit 1)。portal.html 由主题步生成。
         cp sourcebuild/variant/vs010-upgrade openwrt/files/www/cgi-bin/vs010-upgrade
         chmod 755 openwrt/files/www/cgi-bin/vs010-upgrade
         EX=sourcebuild/variant/$V.exclude
@@ -538,37 +535,37 @@ jobs:
           case "$e" in \#*) continue ;; esac
           rm -f "openwrt/files/$e"
         done < "$EX"
-        # ★ r29.65ct：只留「AP 界面 / WDS 界面（根页按 variant）+ 高级后台」；
-        #   高级后台 /cgi-bin/luci/ 本身就是 UBNT 深蓝界面，二者合一，不再有独立仿 UBNT 概览页。
+        # ★ R198: 旧三套界面(普通 AP / 普通网桥 / 仿 UBNT 概览)目录整树不进固件。
+        #   ZTJM 主题与界面全部由主题仓安装包提供, 下面只做兜底清理。
         # ★ R192: 旧界面树缺 70 项时 variant-tune 的 structural() 断言
         #   "缺本模式 setup.htm" → exit 1(实测复现)。ZTJM 界面由主题仓安装包提供,
         #   裁剪旧界面属历史功能, 失败非阻断。
         python3 sourcebuild/variant/variant-tune.py openwrt/files "$V" \
           || echo "::warning::[assemble] 旧界面 variant-tune 跳过(ZTJM口径, 非阻断)"
-        echo "[variant] $D/$V：mode=$V 固化 / 根页按模式出 AP 或 WDS 界面 / 高级后台=UBNT 界面（合一）"
-        # ★ r29.65ci：三套旧界面（普通 AP / 普通网桥 / 仿UBNT 概览）整目录不进固件，
-        #   杜绝「套娃」；r29.65ct 起仿 UBNT 概览页连仓库源一并删除，高级后台即 UBNT 界面。
-        #   高级后台 /cgi-bin/luci/ 保持 5.4 原样布局，只换 UBNT 深蓝皮，不移植 6.18。
+        echo "[variant] $D/$V：mode=$V 固化 / 根页跳 ZTJM 模式界面 / 系统后台=/luci-static/ztjm/admin.htm"
+        # ★ R198 口径: /cgi-bin/luci/ 后台模板由 R193 的 themes/ztjm 提供, 不换任何 UBNT 皮。
         rm -rf openwrt/files/www/ap openwrt/files/www/bridge openwrt/files/www/ubnt
-        # ★ r29.65ci/ct：高级后台白色 → 追加 UBNT 深蓝皮；高级后台就是 UBNT 界面，不再单开一个
-        # ★ R192: ZTJM 口径下 vs010-ubnt 目录根本不生成, 上面两行 >> 到不存在目录
-        #   会让 set -e 判红(逐行核验实证)。仅旧皮存在时追加, 否则明确留痕跳过。
-        UB=openwrt/files/www/luci-static/vs010-ubnt/css/cascade.css
-        if [ -f "$UB" ]; then
-          printf '\n/* ===== UBNT 深色皮 r29.65ci ===== */\n' >> "$UB"
-          cat sourcebuild/variant/ubnt-dark.css >> "$UB"
-        else
-          echo "[theme] ZTJM口径: 无 vs010-ubnt 皮, 跳过旧深色皮追加(不判红)"
-        fi
+        # ★ R198: 旧 UBNT 深蓝皮追加段整段移除(vs010-ubnt / ubnt-dark.css)。
+        #   主题唯一来源 = ZTJM 主题仓安装包; 任何找回 70 项旧界面的情况都不得再
+        #   生成 /luci-static/vs010-ubnt 皮, 否则 vs010-apply-config 会抢 mediaurlbase。
+        echo "[theme] R198 单一主题口径: 无 UBNT 皮生成, mediaurlbase 只由 ZTJM uci-defaults 设"
 
         # 开机自启链接（squashfs 只读，构建期必须自备）
         # r29.57：补 97/98 两个「开机一次性设置」脚本。它们没有任何别处调用
         #   （vs010-nss-check 只提示手动 start），缺 S 链接 = 刷机后低内存档 /
         #   NSS 加速护栏完全不生效。其余 6 个是 helper：dhcp-guard/ntp/wds-pair
         #   的 start() 明写「由 vs010-tick 统一调度」；r29.59 旧插件与 init.d 已彻底删除。
-        for pair in 18:vs010-luci-fix 96:vs010-tick 97:vs010-lowmem 98:vs010-nss-wifi 99:vs010-mode 99:vs010-led 99:vs010-wifi-bringup; do
+        # ★ R198: ① S18vs010-luci-fix 是旧 UBNT 主题机制(抢 index_page/mediaurlbase),
+        #            整条下线; ② 只对【实体 init.d 存在】的目标造链, 不再刷进
+        #            7 个悬空软链(用户交叉核验报告🔴1), 缺的明确留痕。
+        for pair in 96:vs010-tick 97:vs010-lowmem 98:vs010-nss-wifi 99:vs010-mode 99:vs010-led 99:vs010-wifi-bringup; do
           n=${pair%%:*}; s=${pair##*:}
-          ln -sf "../init.d/$s" "openwrt/files/etc/rc.d/S${n}${s}"
+          if [ -f "openwrt/files/etc/init.d/$s" ]; then
+            ln -sf "../init.d/$s" "openwrt/files/etc/rc.d/S${n}${s}"
+            echo "[rcd] S${n}${s} → init.d/$s (实体在位)"
+          else
+            echo "[rcd] 跳过 S${n}${s}: 缺 init.d/$s (不再造悬空软链)"
+          fi
         done
         printf '%s\n' "$MODE" > openwrt/files/etc/vs010/mode
         printf 'Nwrt-QSDK12.2-5.4-%s-%s-dual\n' "$BUILD_STAMP" "$D" \
@@ -593,18 +590,10 @@ jobs:
           --dts openwrt/target/linux/ipq50xx/dts/ipq5000-vs010.dts \
           --ref sourcebuild/target/ipq50xx/ipq5000-vs010.dts
 
-          # ★ r29.17：UBNT 做成【独立主题】。LuCI dispatcher 按 mediaurlbase 的
-          #   basename 找 view/themes/<name>/header.htm；旧版只放了 CSS overlay，
-          #   没有 themes/vs010-ubnt/ 模板 → 后台会找不到 header 直接报错。
-          #   现在模板 + 静态资源都落到 vs010-ubnt 名下，CSS 合并成单文件
-          #   （不再 @import 已不存在的 /luci-static/argon）。
-          # ★ R189: 主题改为【编译期拉取 ZTJM 主题仓】, 不再自编译 Argon/vs010-ubnt。
-          #   原 556-629 段(模板改名/路径重写/CSS合并)依赖 /tmp/argon243, 无素材会判红 → 整段停用。
-          echo "[theme] ZTJM主题模式: 跳过 vs010-ubnt 自生成(防白屏·单一主题)"
-          if [ -f sourcebuild/variant/variant-tune.py ]; then
-            python3 sourcebuild/variant/variant-tune.py openwrt/files "${V:-wds}" brand-only \
-              || echo "::warning::variant-tune 跳过(ZTJM主题模式)"
-          fi
+          # ★ R198: 旧 UBNT/Argon 品牌注入(variant-tune.py brand-only)整段下线。
+          #   ZTJM 主题模板由主题安装包 + R193 的 themes/ztjm/{header,footer}.htm 提供,
+          #   不再有任何 vs010-ubnt 模板改名/路径重写/CSS 合并逻辑。
+          echo "[theme] R198 单一主题: 跳过 UBNT 品牌注入(防白屏·ZTJM 唯一)"
 
         # ★ r29.64g · AP 状态 CGI 的 dmesg 重查询加 30s 缓存（与 bridge CGI 同款）
         #   仓库源 apstatus 保持中性，装配期只改 openwrt/files/ 装配树，幂等。
@@ -663,10 +652,8 @@ jobs:
         echo "[theme] ✅ 安装包已解包装进固件 files/（不编Argon, 不白屏）"
         cat openwrt/files/etc/ztjm-pkgs-release 2>/dev/null || true
         # ★ R193: 根首屏冲突修复。
-        #   Assemble 步把本仓 ubnt-index.html 写成 www/index.html(36157B 自研 UBNT 单页,
-        #   注释明确"不依赖 luci.main.mediaurlbase") → 输 IP 看到的是旧界面, 不是 ZTJM。
-        #   这里按 variant 把 / 改成 ZTJM 界面跳转页; 旧 UBNT 单页保留为 /portal.html
-        #   (后台诊断/设置入口, 不删任何资产), 两套清晰分工不打架。
+        #   R198: Assemble 已不再写任何 UBNT 单页/门户, 这里按 variant 把 / 写成
+        #   ZTJM 界面跳转页, /portal.html 也改成 ZTJM 系统后台跳转(不留 404/不留旧皮)。
         case "${{ matrix.variant }}" in ap) LAND=ap ;; wds) LAND=wds ;; *) LAND=wds ;; esac
         cat > openwrt/files/www/index.html <<INDEX
         <!DOCTYPE html>
@@ -677,11 +664,20 @@ jobs:
         <style>html,body{background:#0e1520;color:#e8eef7;font-family:system-ui,"WenQuanYi Micro Hei",sans-serif;display:flex;align-items:center;justify-content:center;height:100%;margin:0}a{color:#2f7bff}</style>
         </head><body><div style="text-align:center"><div style="font-size:20px;font-weight:700;margin-bottom:10px">ZTJM · ${LAND}</div>
         <div>正在进入主题界面… <a href="/luci-static/ztjm/${LAND}.htm">立即进入</a></div>
-        <div style="margin-top:14px;font-size:12px;color:#8fa3bd"><a href="/portal.html">旧控制台/高级设置</a> · <a href="/cgi-bin/luci/">LuCI 后台</a></div>
+        <div style="margin-top:14px;font-size:12px;color:#8fa3bd"><a href="/luci-static/ztjm/admin.htm">系统后台(三模式切换)</a> · <a href="/cgi-bin/luci/">LuCI 后台</a></div>
         </div></body></html>
         INDEX
         chmod 644 openwrt/files/www/index.html
-        echo "[landing] ✅ 输入IP → / → ZTJM /luci-static/ztjm/${LAND}.htm (旧UBNT单页保留 /portal.html)"
+        # ★ R198: /portal.html 旧 UBNT 单页下线, 改成 ZTJM 系统后台跳转(不留 404, 不留旧皮)
+        cat > openwrt/files/www/portal.html <<'PORTAL'
+        <!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+        <meta http-equiv="refresh" content="0; url=/luci-static/ztjm/admin.htm">
+        <title>ZTJM · 系统后台</title></head><body>
+        <p>旧 UBNT 控制台已停用，正在进入 <a href="/luci-static/ztjm/admin.htm">ZTJM 系统后台</a>…</p>
+        </body></html>
+        PORTAL
+        chmod 644 openwrt/files/www/portal.html
+        echo "[landing] ✅ 输入IP → / → ZTJM /luci-static/ztjm/${LAND}.htm · /portal.html → ZTJM 系统后台(旧UBNT单页已下线)"
 
     - name: Extend caldata board case for 3000D-CI (r29.65n)
       if: steps.gate.outputs.go == 'true' && matrix.device == 'cmcc_mr3000d-ci'
@@ -1298,13 +1294,13 @@ jobs:
           ## 通用配置（三机型完全一致）
 
           - **内核 / 平台**：**Linux 5.4.164** / QSDK 11.5（OpenWrt 21.02）/ IPQ5018 · **32-bit arm**；编译源锁直系上游 `FlyFish-go/H3C-RT3000-Product-R1 @ ec46e0e`（r14，8 条同线内核/驱动修复天然进固件），`kkstone @ e1ea5628` 仅作一键回退。别的内核与版本只作原理参考，不搬文件。
-          - **界面**：**LuCI 高级后台 = 独立 UBNT 主题**；每个固件只留两套 —— 本模式普通界面（`/ap/` 或 `/bridge/`）+ **UBNT 主题系统界面**（`/ubnt/` 与 LuCI 高级后台同皮）；登录页已**内嵌进 UBNT 主题**，不再有单独登录界面；两界面共享 LuCI 登录、可互相切换登录，另一模式的页面与 CGI 已裁掉。🔴 素材已 vendor 进仓库，**不编 `luci-theme-argon` 包、不从外网拉取**
+          - **界面**：**ZTJM 主题 + 界面**（编译期由 `https://github.com/gggbin2026/AP-WDS-ZTJM` 的 Release 安装包拉入，本仓不自编译主题）；输 IP 直达 `/luci-static/ztjm/<模式>.htm`，三个模式切换钮在 `/luci-static/ztjm/admin.htm` 系统后台。旧 UBNT 单页/深蓝皮/门户已下线（R198），固件内无 `/luci-static/vs010-ubnt` 与 `/www/luci-static/ubnt`
           - **工作模式**：**AP 与 WDS 网桥是六套独立固件**（三机型 × 两模式，文件名里的 `AP` / `WDS` 就是这台机器以后的固定模式），模式由所刷固件固化，**不提供 AP ⇄ WDS 切换**；🔴 **WDS 主 / 客切换完整保留**。WDS 主/客自动 `.241`/`.242`；AP 出厂为 DHCP 客户端自动取地址、上级无 DHCP 时回落 `.241`（两模式用户自定义 IP / 掩码保存后重启 / 升级都不回改）
           - **无线**：5.8G 固定 160MHz（**Wi-Fi 6 AX / HE160**，QSDK `11axa + HT160`）；**AP 版** 2.4G 默认 HT40（20/40 共存，可切 HT20），**WDS 版 2.4G 彻底关闭、只留唯一 5G 回程 VAP**。🔴 **出厂即 AX**：旧版 uci 的 `hwmode` 停留在 QSDK wifi-detect 生成的 `11ng/11na`，所以 LuCI 无线页默认显示「N / 20·40MHz」（可手动改 AX）——**那是配置真没注入，不是显示误读**。本版三层归一：uci-defaults 在 netifd 之前、每次开机 S99、5 分钟长稳兜底，均写 `11axa`(5G) / `11axg`(2.4G)；🔴 用户手动降级的 `11ac` 等保留，不强制打回。刷后以 `vs010-wifi-check` 的 `hwmode / htmode` 行为准
           - **网络**：**无 WAN 拨号、四个 RJ45 全部桥进 `br-lan`**（含靠电源第 1 / 第 2 个，任意口可插）；STP / IGMP Snooping 全入口永久关闭；用户态 PPP / IPv6 协议包 / DNS 服务端编译期删除，IPv6 主体内核符号保留（`CONFIG_IPV6=y`，QSDK/NSS 编译期依赖），运行期 sysctl + `kill_ipv6()` 全网卡关死；NSS 有线/无线加速全链路保留（以 ECM `accelerated_count` 随流量增长为准）
           - **管理**：根路径 `http://172.10.10.241/`（WDS 客户端 `.242`）是**运行概览门户**（首屏卡片 + 左侧导航，点一项才建一个 iframe、切走即销毁）、**不再直达 LuCI**；高级后台 `http://172.10.10.241/cgi-bin/luci/`。`root` / `admin` 出厂默认且**每次开机强制归一 admin**（想保留自设密码写 `/etc/vs010/keep_password`）；🔴 用户自定义 IP 保存后重启 / 升级都不再被改回；🔴 所有界面改动未保存会标红，重启 / 升级前弹红色确认层提示保存
           - **精简 / 长稳**：238 包零新增、**常驻仅 `vs010-tick`**（LED 走内核 netdev trigger，零常驻守护）；30s 轮询且后台标签暂停；`ebtables -C` 幂等、`logread` 限 512 行、AP 状态 CGI `dmesg` 30s 缓存、内核 console 只留 INFO 以上、NTP / DHCP / RSSI 日志降频、升级暂存 32 MiB + `purge`、iframe 销毁注销 hook —— 长时间用内存与 CPU 不累积增长
-          - **插件**：LuCI 模块（`luci-base` / `luci-mod-*` / `uhttpd-mod-ubus`，不编 `luci` 元包）+ UBNT 独立主题 + TTYD + dropbear SSH + 串口 + ethtool/swconfig + TurboACC + 中文语言包
+          - **插件**：LuCI 模块（`luci-base` / `luci-mod-*` / `uhttpd-mod-ubus`，不编 `luci` 元包）+ ZTJM 主题安装包（主题/界面/三按钮/取数）+ TTYD + dropbear SSH + 串口 + ethtool/swconfig + TurboACC + 中文语言包
           - 🔴 **本机 DHCP 服务端在 AP / WDS 全模式永久关闭**（界面操作项已整组删除）：`dhcp.lan.ignore=1` 并停 dnsmasq / odhcpd，内网只允许上级一台 DHCP；🔴 **WDS 主 / 客两端都绝不能开 DHCP 服务端**，多台 AP 放同一局域网也不会互相抢发地址；**DHCP 客户端**（AP 自动获取管理地址）保留，两者不冲突
           - **LED / 时区**：绿灯常亮 + `br-lan` 有收发时黄灯闪（系统 → LED 配置已登记两段事件，内核 netdev，零常驻）；要**真·绿↔黄交替**（单 sh 守护、空闲 1s 低频）执行 `touch /etc/vs010/led_alternate && /etc/init.d/vs010-led restart`，删该文件即回默认档；完整 IANA 时区 `Asia/Shanghai (UTC+08:00)`
 

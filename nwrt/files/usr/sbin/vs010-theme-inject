@@ -1,37 +1,10 @@
 #!/bin/sh
-# VS010-5.4 · LuCI 原生后台「网口面板 / 全量皮肤」幂等注入（R149）
+# VS010-5.4 · R198 旧主题注入器已停用
 #
-# 🔴 图26 是 LuCI 原生 admin/status/overview（已分配的 DHCPv6 租约 / 无线 /
-#    已连接站点），不是自研 admin_vs010/overview.htm。R148 只在自研视图里挂了
-#    nwrt-traffic.js，没挂 nwrt-port-status.js → 原生页永远没有网口信息。
-#    5.4 LuCI(lua) 每页渲染 themes/<theme>/header.htm + footer.htm，
-#    theme 名取自 mediaurlbase 末段 = vs010-ubnt（R158 归一）。
-#
-# 本脚本【只往现有 footer.htm 末尾追加一行 script】，不覆盖模板、不动 header、
-#    不碰 sysauth / dispatcher → 不会造成 dispatcher.lua:427 白屏。
-#    幂等标记 <!-- R149 */ -->，重复跑不会重复追加；改动前自动 .r148 备份。
-# 🔴 若实机主题模板路径不同（ucode 化 / 主题名不是 vs010-ubnt），脚本只报告不硬改。
+# 原 R149 脚本往旧皮的 footer/header 模板追加网口面板 JS, 属废弃路径注入。
+# 现主题唯一来源 = ZTJM 安装包, 模板由 R193 的 themes/ztjm/ 提供;
+# 若还往 ZTJM 模板里塞废弃 JS, 等于把旧路径又带回固件并可能抢回旧皮。
+# ★ 本脚本保留为可调用入口(旧调用点无需改), 但恒为零动作, 绝不写任何文件。
 PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
-TAG=vs010-theme-inject
-MARK='<!-- R149 网口面板注入 -->'
-LINE='<script src="/luci-static/ubnt/nwrt-port-status.js"></script>'
-log(){ logger -t "$TAG" "$*"; }
-
-FOUND=0
-for f in /usr/lib/lua/luci/view/themes/vs010-ubnt/footer.htm \
-         /usr/lib/lua/luci/view/themes/vs010-ubnt/header.htm \
-         /usr/lib/lua/luci/view/footer.htm; do
-  [ -f "$f" ] || continue
-  FOUND=1
-  grep -q 'nwrt-port-status.js' "$f" && { echo "  OK 已注入：$f"; continue; }
-  [ -f "$f.r148" ] || cp -p "$f" "$f.r148"
-  printf '\n%s\n%s\n' "$MARK" "$LINE" >> "$f"
-  log "注入网口面板 JS 到 $f（原文件备份 $f.r148）"
-  echo "  + 注入：$f"
-done
-[ "$FOUND" = 1 ] || {
-  echo "  🔴 未找到 LuCI 主题 footer/header 模板（可能 ucode 化或主题名不同）"
-  echo "     本脚本不硬改；网口信息仍可在自研概览 / 运行状态 / 常用设置里看"
-  log "未找到主题模板，跳过（不硬改）"
-}
-echo "OK 主题注入检查完成（幂等；CSS 全量补漏已并进 cascade.css/main.css/login.css）"
+echo "OK R198: ZTJM 单一主题口径, 旧网口面板注入已停用(零动作)"
+exit 0

@@ -1,29 +1,27 @@
-【R197 · 只说一件事】
-先解压，再按原路径覆盖，别把压缩包本身传进仓库。
+【R198 · 只说一件事】
+先解压，再按原路径整树覆盖进仓库，别把压缩包本身传上去。
 
-【本次编译失败修复(run 50283677392 #5)】
-6 个 build 里有 5 个挂在 step 18「Load custom configuration + DIY part 2」,
-页面唯一 error 是 "Process completed with exit code 1." 且没有 ::error:: 文本。
-根因: 历史脚本 apply-per-board-runtime.py 给 vs010-led-apply 找的 LED 锚点
-      是旧写法 GREEN=${VS010_LED_GREEN:-mesh}, 而当前仓 R149 版文件实际是
-      G=${LED_GREEN:-mesh} → python raise RuntimeError → step18 判红。
-      R196 的主题修复已生效(#5 的 step 15 主题安装包步已成功通过),
-      这次是第一次真正跑到 step 18 才暴露。
-本包: 只改 nwrt/tools/apply-per-board-runtime.py 一个文件,
-      把 LED 映射对齐 R149 现行形态(三机型各自专用), 且任何形态都全容错不判红,
-      其余 ART caldata / 出厂无线基线 / S97 prime / 机型标识一字未动。
-      workflow、diy-part2.sh、DTS、满格BDF真值、主题资产全部不动。
+【这一版干什么】
+回答你"两个仓是不是都还有旧 UBNT 主题遗留路径/代码"：是。
+5.4 仓真正会抢新主题的是 vs010-apply-config 写回旧皮路径那一段(和 6.18
+的 nwrt-apply-config 同款病)。本包把 5.4 仓这一块一次清干净:
+  · 写回旧皮 → 改成只认 ZTJM(对齐你 6.18 的 R173)
+  · Assemble 复制 UBNT 单页/门户、追加深色皮、brand-only 注入 → 整段下线
+  · S18vs010-luci-fix 旧主题机制 + 7 个悬空 rc.d 软链 → 下线/条件化
+  · files.manifest 18 项旧主题路径 → 删除(98→80)
+  · 5 个 usr/sbin 脚本 / diy-part2 / Release notes 文案 → 改 ZTJM 口径
+  · 3 个旧素材 + 仓根 vs010-build.yml → 停用占位; ci/ 脚本同步 R197 消分叉
+6.18 仓按你给的 R173 自行覆盖, 本包不含 6.18 文件。
 
 【上传步骤】
 1. 本地解压本包
-2. 把 nwrt/tools/apply-per-board-runtime.py 覆盖到仓库同路径
+2. 把解压出来的文件与文件夹按原路径覆盖进仓库(.github/ 层级保持)
 3. commit & push
 4. GitHub → Actions → 选 workflow → Run workflow → 点绿色 Run
    (push 不会自动编译, 必须手动点)
 
-【核验日志看什么】
-step 18 里应出现:
-  [per-board] patched usr/sbin/vs010-led-apply (R197 机型LED映射, 3 锚点)
-  [per-board] ✅ 完成
-  [diy-p2] ✅ 完成
-后面 Download package / Compile the firmware 是下一轮才真跑的步骤。
+【实测】
+bash -e 全链路 + 3机型×2模式六变体全 exit 0;
+装配树 UBNT/argon 字面 0 个文件、悬空软链 0 条;
+输 IP 直达 /luci-static/ztjm/<模式>.htm, /portal.html 跳 ZTJM 系统后台;
+模拟"以后旧皮找回"也只纠回 ZTJM, 不写回旧皮。

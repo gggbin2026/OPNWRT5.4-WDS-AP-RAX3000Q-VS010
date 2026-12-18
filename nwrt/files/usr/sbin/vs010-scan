@@ -1,5 +1,5 @@
 #!/bin/sh
-# WDS/AP（仿UBNT）· 周边主端只读扫描 → 结构化 JSON（零 HTTP 参数、零写入）
+# VS010-5.4 (ZTJM 主题) · 周边主端只读扫描 → 结构化 JSON（零 HTTP 参数、零写入）
 # 6.18 主线用 iw dev <iface> scan；QSDK 的 wlanconfig 在本基线不存在，不伪装。
 # R110：探测顺序优先 5G，WDS 客户端 STA 口 phy1-sta0 也要能扫（原来只认 ap0/wlan*）。
 # 前端点选一行即自动带入 SSID / BSSID / 信道 / 频宽；密码必须手填，绝不自动写配置。

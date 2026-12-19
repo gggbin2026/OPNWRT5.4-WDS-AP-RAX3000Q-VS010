@@ -7,6 +7,10 @@ echo "[diy-p2] 源码编译线配置核对"
 for k in lib/firmware lib/modules etc/board.d etc/config/network etc/config/wireless; do
   [ ! -e "files/$k" ] || { echo "::error::files/ 含禁止路径 $k"; exit 1; }
 done
+# ★ R203: 主题仓 ztjm-role 的 Makefile install 段还会装 31_ztjm-plugin-policy
+#   (R309/R310 插件管控唯一设置源, 主题仓配置优先), 主路径 ipk 成功时必带。
+#   旧白名单只有 3 项 → ipk 可达即判红拒编, 属跨仓契约断裂, 这里精确放行第 4 项;
+#   其它任何 uci-defaults 仍然判红, 护栏不松。
 # ★ R192: ZTJM 主题仓安装包在编译期解包进 files/, 会带 3 个 uci-defaults
 #   (主题切换 mediaurlbase / 三按钮 / 取数)。它们不是"官方无线/驱动/配置",
 #   用精确白名单放行; 其它任何 uci-defaults 仍然判红, 护栏不松。
@@ -14,7 +18,7 @@ if [ -d files/etc/uci-defaults ]; then
   for f in files/etc/uci-defaults/*; do
     [ -e "$f" ] || continue
     case "$(basename "$f")" in
-      30_luci-theme-ap-wds-ztjm|30_ztjm-role|30_ztjm-rpcd) : ;;
+      30_luci-theme-ap-wds-ztjm|30_ztjm-role|30_ztjm-rpcd|31_ztjm-plugin-policy) : ;;
       *) echo "::error::files/etc/uci-defaults 含非 ZTJM 项: $(basename "$f")"; exit 1 ;;
     esac
   done

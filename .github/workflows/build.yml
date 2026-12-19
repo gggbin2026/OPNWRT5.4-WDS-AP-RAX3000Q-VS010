@@ -639,7 +639,7 @@ jobs:
     #   故只在【本机型固件装配后】patch openwrt/files/ 里的副本，三机型源字节不变。
     # ★ R189: 放在 Assemble files 之后 —— 那一步会 rm -rf openwrt/files, 主题必须在它之后铺。
     # ★ R190: 编译期拉取主题仓 Release 的 3 个 ipk 安装包并解包进固件
-    - name: 拉取 ZTJM 主题仓安装包并装进固件（主题+界面+三按钮+取数）
+    - name: 编译前核验主题仓最新包 + 拉取安装包装进固件（主题+界面+三按钮+取数）
       if: steps.gate.outputs.go == 'true'
       run: |
         set -eu
@@ -648,14 +648,23 @@ jobs:
         PKG=sourcebuild/tools/install-ztjm-pkgs.sh
         [ -f "$PKG" ] || PKG=sourcebuild/scripts/ci/install-ztjm-pkgs.sh
         [ -f "$PKG" ] || { echo "::error::缺 install-ztjm-pkgs.sh（主题安装包拉取脚本）"; exit 1; }
-        chmod +x "$PKG"
+        # ★ R204: 编译前先跑主题仓包核验门禁 —— 动态发现最新正式 Release 与 3 个真实
+        #   ipk 资产名(不靠版本拼接)、比对并自动升级仓内基线、版本倒退判红。
+        #   结果写 /tmp/ztjm-discovery.env 给 install-ztjm-pkgs.sh 直接用, 不重复发请求。
+        PRE=sourcebuild/tools/ztjm-preflight.sh
+        [ -f "$PRE" ] || PRE=sourcebuild/scripts/ci/ztjm-preflight.sh
+        [ -f "$PRE" ] || { echo "::error::缺 ztjm-preflight.sh（编译前主题核验门禁）"; exit 1; }
+        chmod +x "$PRE" "$PKG"
+        sh "$PRE" --discover > /tmp/ztjm-preflight.log 2>&1 || { tail -80 /tmp/ztjm-preflight.log; echo "::error::[theme] 编译前主题核验未通过(详见上方输出)"; exit 1; }
+        tail -40 /tmp/ztjm-preflight.log
         sh "$PKG" > /tmp/ztjm-install.log 2>&1 || { tail -80 /tmp/ztjm-install.log; echo "::error::[theme] 安装包拉取脚本失败(详见上方输出)"; exit 1; }
         tail -80 /tmp/ztjm-install.log
         # 防白屏硬断言(脚本内已全量断言, 这里再核一次关键件)
         [ -s openwrt/files/www/luci-static/ztjm/css/cascade.css ] \
           || { echo "::error::[theme] cascade.css 未进固件, 防白屏拒编"; exit 1; }
-        grep -q '/luci-static/ztjm' openwrt/files/etc/uci-defaults/30_luci-theme-ap-wds-ztjm \
-          || { echo "::error::[theme] mediaurlbase 口径不对, 防白屏拒编"; exit 1; }
+        # ★ R203: 旧断言被主题仓 R292 注释里的同款字符串骗过; 改验真实设置行
+        grep -q 'luci.main.mediaurlbase=/luci-static/ztjm' openwrt/files/etc/uci-defaults/30_luci-theme-ap-wds-ztjm \
+          || { echo "::error::[theme] mediaurlbase 口径不对, 防白屏拒编(主题仓 R292 不写, 需装配期归一)"; exit 1; }
         echo "[theme] ✅ 主题来源(唯一): ${ZTJM_REPO:-https://github.com/gggbin2026/AP-WDS-ZTJM}"
         echo "[theme] ✅ 安装包已解包装进固件 files/（不编Argon, 不白屏）"
         cat openwrt/files/etc/ztjm-pkgs-release 2>/dev/null || true

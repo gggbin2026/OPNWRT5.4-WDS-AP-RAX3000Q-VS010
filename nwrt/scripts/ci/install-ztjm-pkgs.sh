@@ -1,6 +1,7 @@
 #!/bin/sh
 # ============================================================
-# install-ztjm-pkgs.sh  ——  R196  编译期拉取主题仓【安装包】进固件（在线三路免疫 + 仓内全量兜底）
+# install-ztjm-pkgs.sh  ——  R204  编译期拉取主题仓【最新安装包】进固件
+#                          （动态发现版本/资产名 + 在线三路免疫 + 仓内全量兜底 + 编译前核验）
 # 主题来源(唯一): https://github.com/gggbin2026/AP-WDS-ZTJM
 #
 # 主路径 : 拉 Release v<VERSION> 的 3 个 .ipk 安装包 → 解包(ar/data.tar.gz)
@@ -23,17 +24,26 @@ FILES="$WS/openwrt/files"
 REPO="${ZTJM_REPO:-https://github.com/gggbin2026/AP-WDS-ZTJM}"
 SUFFIX="${REPO#https://github.com/}"
 OWNER="${SUFFIX%%/*}"; REPON="${SUFFIX#*/}"
-VER="${ZTJM_VER:-$(curl -fsSL --max-time 30 "$REPO/raw/refs/heads/main/VERSION" 2>/dev/null | tr -d '\r\n ' || echo 1.0.1)}"
-TAG="${ZTJM_TAG:-v$VER}"
+# ★ R204: 版本/资产名不再靠 VER 拼接写死(-r1 / all / x86_64 后缀一变就拉不到)。
+#   优先 source ztjm-preflight.sh --discover 的发现结果(真实 Release 资产名),
+#   发现通道全失败才退回静态拼接, 并打显式警告(不静默降级到旧版)。
+DISC=/tmp/ztjm-discovery.env
+[ -s "$DISC" ] && . "$DISC"
+VER="${ZTJM_VER:-${ZTJM_DISC_VER:-$(curl -fsSL --max-time 30 "$REPO/raw/refs/heads/main/VERSION" 2>/dev/null | tr -d '\r\n ' || echo 1.0.1)}}"
+TAG="${ZTJM_TAG:-${ZTJM_DISC_TAG:-v$VER}}"
 BASE="https://github.com/$OWNER/$REPON/releases/download/$TAG"
 TARBALL="https://codeload.github.com/$OWNER/$REPON/tar.gz/refs/heads/main"
-THEME="luci-theme-ap-wds-ztjm_${VER}-r1_all.ipk"
-ROLE="ztjm-role_${VER}-r1_all.ipk"
-RPCD="ztjm-rpcd_${VER}-r1_x86_64.ipk"
+THEME="${ZTJM_DISC_THEME:-luci-theme-ap-wds-ztjm_${VER}-r1_all.ipk}"
+ROLE="${ZTJM_DISC_ROLE:-ztjm-role_${VER}-r1_all.ipk}"
+RPCD="${ZTJM_DISC_RPCD:-ztjm-rpcd_${VER}-r1_x86_64.ipk}"
+[ -s "$DISC" ] || echo "[ztjm-pkgs] ⚠ 无 preflight 发现结果(资产名退回拼接), 主题仓改 PKGRELEASE/架构后缀会拉不到"
+DISC_NOTE="  动态发现: TAG=$TAG 资产源=${ZTJM_DISC_ASRC:-拼接兜底} tag源=${ZTJM_DISC_TSRC:-unknown}"
 TMP="$(mktemp -d /tmp/ztjm-pkgs.XXXXXX)"
 trap 'rm -rf "$TMP"' EXIT
 say(){ echo "[ztjm-pkgs] $*"; }
 mkdir -p "$FILES"
+[ -n "${DISC_NOTE:-}" ] && say "$DISC_NOTE"
+say "  资产: $THEME / $ROLE / $RPCD"
 
 # ---- 主路径: 拉 3 个 ipk 安装包 ----
 PKG_OK=0
@@ -120,9 +130,19 @@ else
         'www/cgi-bin/ztjm-role:www/cgi-bin/ztjm-role' \
         'etc/config/ztjm:etc/config/ztjm' \
         'etc/init.d/ztjm-role:etc/init.d/ztjm-role' \
-        'etc/uci-defaults/30_ztjm-role:etc/uci-defaults/30_ztjm-role'; do
+        'etc/uci-defaults/30_ztjm-role:etc/uci-defaults/30_ztjm-role' \
+        'etc/uci-defaults/31_ztjm-plugin-policy:etc/uci-defaults/31_ztjm-plugin-policy'; do
         s="${pair%%:*}"; d="${pair#*:}"; [ -f "$RB/$s" ] && cpf "$RB/$s" "$d"
       done; }
+    # ★ R203: 主题仓 R309/R310 插件管控清单(Primary 权威 + Auxiliary 辅助),
+    #   与 ztjm-role Makefile install 段等价; 旧回退A漏装 → 主题仓配置不生效/31 走 fallback。
+    for pair in \
+      'etc/ztjm/plugin-policy-5.4.conf:etc/ztjm/plugin-policy-5.4.conf' \
+      'etc/ztjm/plugin-policy-6.18.conf:etc/ztjm/plugin-policy-6.18.conf' \
+      'etc/ztjm/plugin-policy-5.4.conf:usr/lib/ztjm/policy/plugin-policy-5.4.conf' \
+      'etc/ztjm/plugin-policy-6.18.conf:usr/lib/ztjm/policy/plugin-policy-6.18.conf'; do
+      s="${pair%%:*}"; d="${pair#*:}"; [ -f "$RB/$s" ] && cpf "$RB/$s" "$d"
+    done
     # ztjm-rpcd: ztjm-data.sh → www/cgi-bin/ztjm-data
     DB="$P/ztjm-rpcd/files"
     [ -f "$DB/usr/bin/ztjm-data.sh" ] && cpf "$DB/usr/bin/ztjm-data.sh" 'www/cgi-bin/ztjm-data'
@@ -225,11 +245,17 @@ for p in \
   'www/www/cgi-bin/ztjm-data'; do
   [ -s "$FILES/$p" ] && say "  ✅ $p" || { say "  ❌ 缺 $p"; MISS=$((MISS+1)); }
 done
-grep -q '/luci-static/ztjm' "$FILES/etc/uci-defaults/30_luci-theme-ap-wds-ztjm" 2>/dev/null \
-  || { say "  ❌ mediaurlbase 口径不是 /luci-static/ztjm"; MISS=$((MISS+1)); }
+# ★ R203: 旧断言只 grep '/luci-static/ztjm', 主题仓新版 R292 的**注释**里就有这串
+#   (第 8 行 "/luci-static/ztjm/*.htm") → 断言被注释骗过, 根本没验 mediaurlbase 口径。
+#   改成检查装配期归一后的真实设置行(R203 harden 在 exit 0 前写入)。
+grep -q 'luci.main.mediaurlbase=/luci-static/ztjm' "$FILES/etc/uci-defaults/30_luci-theme-ap-wds-ztjm" 2>/dev/null \
+  || { say "  ❌ mediaurlbase 口径不是 /luci-static/ztjm(主题仓 R292 不写, 需装配期归一)"; MISS=$((MISS+1)); }
 # 版本戳(编译日志/刷机后都能看到主题从哪来)
 mkdir -p "$FILES/etc"
 { echo "ZTJM_REPO=$REPO"; echo "ZTJM_TAG=$TAG"; echo "ZTJM_SOURCE=$SRC";
+  echo "ZTJM_VER=$VER"; echo "ZTJM_ASSETS=$THEME $ROLE $RPCD"
+  echo "ZTJM_DISC_SOURCE=${ZTJM_DISC_TSRC:-unknown}/${ZTJM_DISC_ASRC:-拼接兜底}"
+  echo "ZTJM_BASELINE=${ZTJM_DISC_BASELINE:-unknown}"
   echo "ZTJM_PKGS=$THEME $ROLE $RPCD"; echo "ZTJM_BUILT=$(date -u +%FT%TZ)"; } > "$FILES/etc/ztjm-pkgs-release"
 say "版本戳: $(cat "$FILES/etc/ztjm-pkgs-release" | tr '\n' ' ')"
 if [ "$MISS" -gt 0 ]; then
@@ -239,3 +265,14 @@ if [ "$MISS" -gt 0 ]; then
   say "⚠ 缺 $MISS 项, ZTJM_REQUIRED≠1 仅警告继续"; exit 0
 fi
 say "✅ 主题+界面已进固件: 静态主题 / lua controller+view / uci-defaults 切 ztjm / 三按钮(ztjm-role) / 取数(ztjm-data)"
+
+# ---- ★ R204: 编译前最后一道门禁 —— 核验「最新 / 适配 5.4 / 能长用」 ----
+PRE="$(dirname "$0")/ztjm-preflight.sh"
+[ -f "$PRE" ] || PRE="$WS/nwrt/tools/ztjm-preflight.sh"
+[ -f "$PRE" ] || PRE="$WS/sourcebuild/tools/ztjm-preflight.sh"
+if [ -f "$PRE" ]; then
+  GITHUB_WORKSPACE="$WS" sh "$PRE" --verify-tree || {
+    say "🔴 编译前核验未通过, 拒编(见上方 ❌ 项)"; exit 1; }
+else
+  say "⚠ 缺 ztjm-preflight.sh, 编译前核验跳过(建议补齐, 不判红)"
+fi

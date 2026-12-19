@@ -18,6 +18,14 @@
 #   ④ LuCI postinst 会设 uhttpd.main.index_page=cgi-bin/luci(verify.sh 2359 行
 #      历史断言), R198 下线 S18 后无人改回 → 静态 /www/index.html 永不生效,
 #      输 IP 进不了 ZTJM 界面。
+#   ⑤ ★ R203 两仓交叉排查: 主题仓新版 30_luci-theme(R292)明确**不写 mediaurlbase**
+#      ("按 R190 约定由固件侧 luci-fix 设置"), 但本仓 R198 已下线 S18 → 首次开机
+#      无人设 mediaurlbase → /cgi-bin/luci/ 高级后台回退/白屏, vs010-fix-verify 报
+#      "主题未切到 ZTJM"; 且本仓断言只 grep '/luci-static/ztjm', 被主题仓注释里的
+#      同款字符串骗过。本仓 R193 已补 themes/ztjm/header.htm, 写 =ztjm 是安全的。
+#   ⑥ ★ R203 显示真值口径: load_pct 量纲、disk_pct 假满、peer 三字段恒 --、
+#      连接时长退化成开机时长; 全部只用主题仓既有真值源补, 绝不编造。
+#   ⑦ ★ R203 主题仓优先护栏: 若最终装配树是仓内旧兜底版, 给明确警告(不判红)。
 #
 # 🔴 免疫原则(继承 R196): 任何锚点不匹配 / python3 不可用 / 文件不存在
 #    → 只警告跳过, 绝不判红、绝不写坏文件。主题仓发新版结构变了也不拖累编译。
@@ -192,6 +200,177 @@ else
     rm -f "$TMP" 2>/dev/null
     say "⚠ index_page 归一写入失败(不判红)"
   fi
+fi
+
+
+# ---- ④b ★ R203: 闭合 mediaurlbase 跨仓契约(主题仓 R292 不写, 固件侧补) ----
+UC="$FILES/etc/uci-defaults/30_luci-theme-ap-wds-ztjm"
+if [ ! -s "$UC" ]; then
+  say "⚠ 缺 30_luci-theme-ap-wds-ztjm, mediaurlbase 归一跳过(不判红)"
+elif grep -q 'luci.main.mediaurlbase=/luci-static/ztjm' "$UC"; then
+  say "✅ mediaurlbase 归一已存在(主题仓旧版或已补, 幂等跳过)"
+else
+  # 插在 exit 0 之前(主题仓 R292 与 R202 ④ 同一处), 不新增 uci-defaults 文件
+  TMP="$UC.r203tmp"
+  if awk 'BEGIN{done=0} {
+      if (!done && $0 ~ /^exit 0[[:space:]]*$/) {
+        print "# R203: 主题仓 R292 不写 mediaurlbase(称由固件侧 luci-fix 设), 但 R198 已下线 S18;"
+        print "#       本仓 R193 已补 themes/ztjm/header.htm, 由固件侧归一 =ztjm 才不白屏"
+        print "uci -q set luci.main.mediaurlbase=/luci-static/ztjm 2>/dev/null"
+        print "uci -q commit luci 2>/dev/null"
+        done=1
+      }
+      print
+    } END { if (!done) exit 1 }' "$UC" > "$TMP" 2>/dev/null && [ -s "$TMP" ] && mv "$TMP" "$UC"; then
+    say "✅ mediaurlbase 归一到 /luci-static/ztjm(插在 exit 0 前, 高级后台不回退旧皮)"
+  else
+    rm -f "$TMP" 2>/dev/null
+    say "⚠ mediaurlbase 归一写入失败(不判红)"
+  fi
+fi
+
+# ---- ⑤ ★ R203: 界面显示真值口径(只改装配树副本, 全锚点命中才落盘) ----
+DATA="$FILES/www/cgi-bin/ztjm-data"
+MARK3='R203-TRUTH-PATCHED'
+if [ ! -s "$DATA" ]; then
+  say "⚠ 缺 www/cgi-bin/ztjm-data, 真值口径补丁跳过(不判红)"
+elif grep -q "$MARK3" "$DATA"; then
+  say "✅ 真值口径补丁已存在(幂等跳过)"
+elif ! command -v python3 >/dev/null 2>&1; then
+  say "⚠ python3 不可用, 真值口径补丁跳过(不判红)"
+else
+  python3 - "$DATA" <<'PYTRUTH' 2>/dev/null || say "⚠ 真值口径锚点不匹配(主题仓新版/仓内旧兜底?), 原文件未改, 不判红"
+import sys, pathlib
+p = pathlib.Path(sys.argv[1]); t = p.read_text('utf8'); orig = t
+def rep(old, new):
+    global t
+    assert t.count(old) == 1, '锚点命中数异常: ' + repr(old[:70])
+    t = t.replace(old, new, 1)
+
+# (1) load_pct: loadavg 是运行队列长度, 按 CPU 核数归一, 多核不再长期贴满 100%
+rep('''load_pct() {
+  awk '{printf "%d",$1*100}' /proc/loadavg 2>/dev/null
+}''','''load_pct() {
+  # R203-TRUTH-PATCHED: /proc/loadavg 第一个数是运行队列长度, 不是百分比;
+  # 按真实 CPU 核数归一并限幅 100, 量纲与界面 "%" 才一致(仍是真值换算, 不编造)
+  n=$(grep -c '^processor' /proc/cpuinfo 2>/dev/null); [ "$n" -ge 1 ] 2>/dev/null || n=1
+  awk -v n="$n" '{v=$1*100/n; if(v>100)v=100; printf "%d",v}' /proc/loadavg 2>/dev/null
+}''')
+# (2) disk_pct: /rom 是只读 squashfs 恒近 100%, 旧正则 exit 取首个匹配会报假满
+rep('''disk_pct() {
+  df 2>/dev/null | awk '/\\/overlay|\\/rom|\\/$/{if($2>0){printf "%d",$3*100/$2; exit}}'
+}''','''disk_pct() {
+  # R203-TRUTH-PATCHED: 只读 /overlay(真实可写层); 不扫 /rom(squashfs 恒满, 假警报)
+  # 取不到 /overlay → 空 → kv_n 输出 null → 页面 "--", 绝不编造磁盘占用
+  df 2>/dev/null | awk '/\\/overlay/ {if($2>0){printf "%d",$3*100/$2; exit}}' 2>/dev/null
+}''')
+# (3) 新增真实连接时长/对端主机名函数(只认内核 connected time 与 DHCP 租约)
+rep('''wlan_assoc() { # 已关联终端数（复用同一份 dump）
+  dump_stations | grep -c '^Station'
+}''','''wlan_assoc() { # 已关联终端数（复用同一份 dump）
+  dump_stations | grep -c '^Station'
+}
+wlan_connected_s() { # R203: 首个关联站内核真实 "connected time: N seconds", 无则空
+  dump_stations | awk '/connected time:/{v=$3; gsub(/[^0-9]/,"",v); if(v!=""){print v; exit}}'
+}
+peer_hostname() { # R203: /tmp/dhcp.leases 第4列真实主机名(按对端 MAC 反查), 无则空
+  [ -z "$V_peermac" ] && return
+  awk -v m="$V_peermac" 'tolower($2)==tolower(m){print $4; exit}' /tmp/dhcp.leases 2>/dev/null
+}''')
+# (4) 计算真实链路时长(epoch 与 connected time 都来自真值)
+rep('''V_rxrate="$(jsget rx_rate_mbps)"
+''','''V_rxrate="$(jsget rx_rate_mbps)"
+# R203: 前端 data-uptime="link"/"peer" 需要真实链路起点, 旧版无输出 → 退化成开机时长
+V_conns="$(wlan_connected_s)"; V_peerhost="$(peer_hostname)"
+V_link_since=""; V_link_uptime=""
+case "$V_conns" in ''|*[!0-9]*) ;; *)
+  V_link_since=$((V_epoch - V_conns)); V_link_uptime="$V_conns"
+esac
+''')
+# (5) wireless 段补 link_since / link_uptime
+rep('''printf '%s'  '"_if":"'"$(jstr "$WL_IF")"'"'
+printf '},'
+# --- R303：2.4G 无线''','''printf '%s,' "$(kv_n link_since "$V_link_since")"
+printf '%s,' "$(kv_n link_uptime "$V_link_uptime")"
+printf '%s'  '"_if":"'"$(jstr "$WL_IF")"'"'
+printf '},'
+# --- R303：2.4G 无线''')
+# (6) peer 段补真值: rate_mbps / hostname / link_since; model 无真值源 → 保持不输出("--")
+rep('''printf '"peer":{'
+printf '%s,' "$(kv_s mac "$V_peermac")"
+printf '%s,' "$(kv_s ip "$V_peerip")"
+printf '%s,' "$(kv_n rssi "$V_rssi")"
+printf '"coord":%s' "$V_peercoord"''','''printf '"peer":{'
+printf '%s,' "$(kv_s mac "$V_peermac")"
+printf '%s,' "$(kv_s ip "$V_peerip")"
+printf '%s,' "$(kv_n rssi "$V_rssi")"
+printf '%s,' "$(kv_n rate_mbps "$V_txrate")"
+printf '%s,' "$(kv_s hostname "$V_peerhost")"
+printf '%s,' "$(kv_n link_since "$V_link_since")"
+printf '"coord":%s' "$V_peercoord"''')
+assert t != orig
+p.write_text(t, 'utf8')
+print('  [R203] 真值口径 6 处锚点全命中, 已落盘')
+PYTRUTH
+  [ "$(grep -c "$MARK3" "$DATA")" -gt 0 ] && say "✅ 真值口径补丁生效: load 按核数归一 / disk 只读 overlay / 对端速率+主机名+链路时长取真值"
+fi
+
+# ---- ⑥ ★ R203: bfcache 返回时恢复时钟与连接时长(前端小补丁) ----
+JS="$FILES/www/luci-static/ztjm/js/ztjm.js"
+MARK4='R203-RESUME-CLOCK'
+if [ ! -s "$JS" ]; then
+  say "⚠ 缺 ztjm.js, 前端恢复补丁跳过(不判红)"
+elif grep -q "$MARK4" "$JS"; then
+  say "✅ 前端恢复补丁已存在(幂等跳过)"
+elif ! command -v python3 >/dev/null 2>&1; then
+  say "⚠ python3 不可用, 前端恢复补丁跳过(不判红)"
+else
+  python3 - "$JS" <<'PYJS' 2>/dev/null || say "⚠ 前端恢复锚点不匹配(主题仓新版?), 原文件未改, 不判红"
+import sys, pathlib
+p = pathlib.Path(sys.argv[1]); t = p.read_text('utf8'); orig = t
+old = '''  function resume() {
+    if (!stopped) return;
+    stopped = false;
+    schedule();
+  }'''
+new = '''  function resume() {
+    if (!stopped) return;
+    stopped = false;
+    /* R203-RESUME-CLOCK: pagehide 清掉 timerClock/timerTick 后, bfcache 返回
+       (pageshow 无 reload) 要重建, 否则设备时钟与「连接时长」永久停走 */
+    ensureClock();
+    if (!timerTick) {
+      timerTick = setInterval(function () {
+        var d = lastData || {}, W = d.wireless || {}, P = d.peer || {};
+        nodes().uptime.forEach(function (el) {
+          var s = el.dataset.uptime;
+          var ep = (s === 'link') ? W.link_since : (s === 'peer' ? P.link_since : bootEpoch);
+          if (ep) el.textContent = fmtDur(Math.floor(Date.now() / 1000) - Number(ep));
+        });
+      }, 1000);
+    }
+    schedule();
+  }'''
+assert t.count(old) == 1, 'resume 锚点命中数异常'
+t = t.replace(old, new, 1)
+assert t != orig
+p.write_text(t, 'utf8')
+print('  [R203] 前端 resume 恢复补丁已落盘')
+PYJS
+  [ "$(grep -c "$MARK4" "$JS")" -gt 0 ] && say "✅ 前端恢复补丁生效: bfcache 返回时钟/连接时长继续走"
+fi
+
+# ---- ⑦ ★ R203: 主题仓版本优先护栏(只警告, 绝不判红) ----
+STAMP="$FILES/etc/ztjm-pkgs-release"
+if [ -s "$STAMP" ]; then
+  SRC="$(sed -n 's/^ZTJM_SOURCE=//p' "$STAMP" | head -1)"
+  case "$SRC" in
+    *vendor*|*仓内*) say "⚠ [R203] 本次主题来源=仓内兜底旧版($SRC): 界面/配置非主题仓最新, 请检查联网后重编" ;;
+    *) say "✅ [R203] 主题来源=主题仓($SRC): 主题/界面/配置文件优先使用主题仓" ;;
+  esac
+fi
+if [ -s "$JS" ] && [ "$(stat -c%s "$JS" 2>/dev/null || echo 0)" -lt 40000 ]; then
+  say "⚠ [R203] ztjm.js 体积偏小(疑仓内旧兜底版), 不含主题仓 R291 链式排程口径"
 fi
 
 say "✅ 加固完成(未改任何红线资产/编译链; 失败一律警告不判红)"

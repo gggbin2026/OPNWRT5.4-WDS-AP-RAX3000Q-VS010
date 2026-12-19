@@ -1021,6 +1021,8 @@ jobs:
     #   没有仓库文件 → step「Generate board-aware release table」的
     #   `python3 vs010-custom/sourcebuild/tools/gen-release-notes.py`
     #   直接 can't open file [Errno 2]，默认 bash -e 立刻退出 exit code 2。
+    #   ★ R201：checkout 早已在位，真正病根是**路径口径**——仓内定制层是 nwrt/，
+    #     vs010-custom/sourcebuild/ 是 build job 的临时软链，publish 无从访问。
     #   🔴 必须放在 download-artifact 之前：checkout 默认 clean=true 会清未跟踪文件。
     - name: Checkout repository for release helpers
       uses: actions/checkout@v5
@@ -1041,12 +1043,23 @@ jobs:
       run: |
         set -u
         echo "[notes] 本轮 BDF 档位 = $BDF_MODE"
-        # ★ r29.65ah：缺仓库文件时给明确 ::error::，不再只留一个 exit 2 让人猜
-        for f in vs010-custom/sourcebuild/tools/gen-release-notes.py vs010-custom/sourcebuild/release/boards.json; do
-          [ -f "$f" ] || { echo "::error::[notes] 缺 $f（publish 未 checkout 或文件未上传）"; exit 1; }
+        # ★ R201：publish 独立 runner 已 checkout，但仓内定制层是 nwrt/ 形态，
+        #   vs010-custom/sourcebuild/ 只在 build job 的 Bridge 步临时软链出来，
+        #   publish 这边根本不存在 → 旧路径必然 ::error:: 判红( run #7 )。
+        #   与 R195 修 meta 的 check-upstream-before-build.py 是同款病。
+        #   helper 目录按实际形态自动探测(新旧兼容)，缺件仍给明确诊断。
+        HELPER=""
+        for d in nwrt vs010-custom/sourcebuild sourcebuild; do
+          [ -f "$d/tools/gen-release-notes.py" ] && [ -f "$d/release/boards.json" ] && { HELPER="$d"; break; }
         done
-        python3 vs010-custom/sourcebuild/tools/gen-release-notes.py \
-          --boards vs010-custom/sourcebuild/release/boards.json \
+        if [ -z "$HELPER" ]; then
+          echo "::error::[notes] 缺 gen-release-notes.py / release/boards.json（publish 未 checkout 或文件未上传）"
+          echo "[notes] 已探测: nwrt / vs010-custom/sourcebuild / sourcebuild"
+          exit 1
+        fi
+        echo "[notes] helper 目录 = $HELPER"
+        python3 "$HELPER/tools/gen-release-notes.py" \
+          --boards "$HELPER/release/boards.json" \
           --assets release-assets \
           --out /tmp/vs010-release-table.md
         {

@@ -10,6 +10,14 @@
 #      持续并发 fork, 是"设备侧 CPU/内存尖峰 + 长时间开页卡顿"的主要动态负载。
 #   ② 主题包自带 etc/init.d/ztjm-role(一次性 boot 收敛, 非常驻), 但 Assemble
 #      的 rc.d 配对表没有它 → 开机不回灌角色 → 切 WDS 主/客后重启桥接不稳。
+#   ③ ★ R202 逐行排查查到的最高危项: ztjm-role 的 apply() 里有**裸 wifi reload
+#      || wifi up**, 且 boot 收敛也走 apply() → 每次开机/每次点三按钮都把配置下发到
+#      ath11k → Q6 重解析 BDF → phyrf_bdf.c:6245 → 整机 panic 复位(本仓
+#      vs010-wifi-safe-reload.sh 实机实证)。同段 /etc/init.d/network reload 会
+#      flap br-lan → NSS 虚拟接口 Destroyed(同脚本 r29.60 实机串口实证)。
+#   ④ LuCI postinst 会设 uhttpd.main.index_page=cgi-bin/luci(verify.sh 2359 行
+#      历史断言), R198 下线 S18 后无人改回 → 静态 /www/index.html 永不生效,
+#      输 IP 进不了 ZTJM 界面。
 #
 # 🔴 免疫原则(继承 R196): 任何锚点不匹配 / python3 不可用 / 文件不存在
 #    → 只警告跳过, 绝不判红、绝不写坏文件。主题仓发新版结构变了也不拖累编译。
@@ -117,5 +125,74 @@ if [ -f "$FILES/etc/init.d/ztjm-role" ]; then
 else
   say "⚠ 缺 etc/init.d/ztjm-role, 收敛链跳过(不判红)"
 fi
+
+# ---- ③ ★ R202: 消除三按钮/开机的 Q6 panic 与 NSS 虚拟接口损坏 ----
+ROLE="$FILES/usr/sbin/ztjm-role"
+MARK2='R202-ROLE-HARDENED'
+if [ ! -s "$ROLE" ]; then
+  say "⚠ 缺 usr/sbin/ztjm-role, 切换引擎加固跳过(不判红)"
+elif grep -q "$MARK2" "$ROLE"; then
+  say "✅ 切换引擎加固已存在(幂等跳过)"
+elif ! command -v python3 >/dev/null 2>&1; then
+  say "⚠ python3 不可用, 切换引擎加固跳过(不判红)"
+else
+  python3 - "$ROLE" <<'PYINNER' 2>/dev/null || say "⚠ 切换引擎锚点不匹配(主题仓新版?), 原文件未改, 不判红"
+import sys, pathlib
+p = pathlib.Path(sys.argv[1]); t = p.read_text('utf8'); orig = t
+def rep(old, new):
+    global t
+    assert t.count(old) == 1, '锚点命中数异常: ' + repr(old[:70])
+    t = t.replace(old, new, 1)
+
+rep('''	if need wifi; then wifi reload >/dev/null 2>&1 || wifi up >/dev/null 2>&1; fi''',
+'''	# R202-ROLE-HARDENED: 绝不 /sbin/wifi reload(Q6 重解析 BDF → phyrf_bdf.c:6245 → 整机复位)
+	# 只调本仓实机验证的安全守卫(只读探测 + 仅写 UCI, 下次启动自然生效)
+	if need wifi; then sh /usr/sbin/vs010-wifi-safe-reload.sh ztjm-role >/dev/null 2>&1 || true; fi''')
+
+rep('''	[ "$(gv reload_network 1)" = "1" ] && /etc/init.d/network reload >/dev/null 2>&1''',
+'''	# R202-ROLE-HARDENED: 绝不整桥 reload(netifd flap → NSS virt_if Destroyed 且建不回来)
+	# 只给 br-lan 幂等补一条 /22 管理地址, 不 flush 旧地址、不碰 netifd/NSS
+	[ "$(gv reload_network 1)" = "1" ] && {
+		_nip=$(uci -q get network.lan.ipaddr 2>/dev/null | head -1)
+		if [ -n "$_nip" ] && [ -d /sys/class/net/br-lan ] && need ip; then
+			ip -4 addr show dev br-lan 2>/dev/null | grep -q "inet $_nip/" \
+				|| ip -4 addr add "$_nip/22" dev br-lan 2>/dev/null || true
+		fi
+	}''')
+
+assert t != orig
+p.write_text(t, 'utf8')
+print('  [R202] 切换引擎 2 处锚点全命中, 已落盘')
+PYINNER
+  [ "$(grep -c "$MARK2" "$ROLE")" -gt 0 ] && say "✅ 切换引擎加固生效: 无裸 wifi reload / 无 network reload(Q6 panic 与 NSS virt_if 毁两条实机坑全避开)"
+fi
+
+# ---- ④ ★ R202: 根跳转不被 LuCI postinst 的 index_page 抢走 ----
+UC="$FILES/etc/uci-defaults/30_luci-theme-ap-wds-ztjm"
+if [ ! -s "$UC" ]; then
+  say "⚠ 缺 30_luci-theme-ap-wds-ztjm, index_page 归一跳过(不判红)"
+elif grep -q 'uhttpd.main.index_page=index.html' "$UC"; then
+  say "✅ index_page 归一已存在(幂等跳过)"
+else
+  # ★ 必须插在 uci-defaults 自带的 `exit 0` **之前** —— 追加到文件末尾会变成死代码
+  #   (主题仓 30_ztjm-role 的 R291 注释记载过同款病)。用 awk 精确插第一个独立 exit 0 前,
+  #   不新增 uci-defaults 文件 → diy-part2 白名单不受影响; 失败只警告不判红。
+  TMP="$UC.r202tmp"
+  if awk 'BEGIN{done=0} {
+      if (!done && $0 ~ /^exit 0[[:space:]]*$/) {
+        print "# R202: LuCI postinst 会把 index_page 设成 cgi-bin/luci, 静态 /www/index.html 永不生效"
+        print "uci -q set uhttpd.main.index_page=index.html 2>/dev/null"
+        print "uci -q commit uhttpd 2>/dev/null"
+        done=1
+      }
+      print
+    } END { if (!done) exit 1 }' "$UC" > "$TMP" 2>/dev/null && [ -s "$TMP" ] && mv "$TMP" "$UC"; then
+    say "✅ index_page 归一到 index.html(插在 exit 0 前, 输 IP → ZTJM 跳转页不被 LuCI 抢走)"
+  else
+    rm -f "$TMP" 2>/dev/null
+    say "⚠ index_page 归一写入失败(不判红)"
+  fi
+fi
+
 say "✅ 加固完成(未改任何红线资产/编译链; 失败一律警告不判红)"
 exit 0

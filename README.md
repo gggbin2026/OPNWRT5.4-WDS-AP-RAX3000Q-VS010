@@ -1,4 +1,4 @@
-# VS010-5.4 · 云端手动编译（当前版本 R201）
+# VS010-5.4 · 云端手动编译（当前版本 R202）
 
 **编译入口**：`.github/workflows/build.yml`（`workflow_dispatch`，push 不自动编）。
 GitHub → Actions → Run workflow → 选 device / variant → 点 Run。
@@ -10,7 +10,7 @@ GitHub → Actions → Run workflow → 选 device / variant → 点 Run。
 
 **目录**：`nwrt/` 为定制层（config / files.manifest / variant / scripts/ci / tools /
 target / vendor / reference），`ATR文件/`、`5.4系统备份文件/` 为红线资产。
-`VS010-54-需求配置界面基准清单.md` 是要求基准；**`修复日志.md` 是唯一修复日志与变更清单**；`配置清单核验-R200.md` 是按基准清单 92 条逐组核验的结果。
+`VS010-54-需求配置界面基准清单.md` 是要求基准；**`修复日志.md` 是唯一修复日志与变更清单**；`配置清单核验-R200.md` 是按基准清单 92 条逐组核验的结果，`逐行排查报告-R202.md` 是全仓逐行排查结论。
 
 **上传/更新**：补丁包先解压、按原路径覆盖（别传压缩包本身）；每次修复只改
 `修复日志.md` 对应条目或跑 `sh 更新日志.sh <版本> "<标题>" "<内容>"`，不再新建报告/清单文件。

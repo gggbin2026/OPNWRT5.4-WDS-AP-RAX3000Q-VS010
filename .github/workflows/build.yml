@@ -83,7 +83,15 @@ jobs:
         STAMP=$(TZ=Asia/Shanghai date +%Y%m%d-%H%M%S)
         SHORT_SHA=$(printf '%s' "$GITHUB_SHA" | cut -c1-7)
         HUMAN=$(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M:%S %Z')
-        BOARD_COUNT=$(python3 -c 'import json;print(len(json.load(open("vs010-custom/sourcebuild/release/boards.json"))["boards"]))' 2>/dev/null || echo 0)
+        # ★ R202: meta 是独立 runner, vs010-custom/sourcebuild 只在 build 的 Bridge 步临时软链,
+        #   这里必不存在 → 旧写法恒 fallback 0(board_count 长期错误)。与 R195/R201 同款病。
+        #   按实际形态探测 boards.json(新旧兼容), 仍保留 || echo 0 兜底, 绝不判红。
+        BC_FILE=""
+        for d in nwrt/release/boards.json vs010-custom/sourcebuild/release/boards.json sourcebuild/release/boards.json; do
+          [ -f "$d" ] && { BC_FILE="$d"; break; }
+        done
+        BOARD_COUNT=$(python3 -c 'import json,sys;print(len(json.load(open(sys.argv[1]))["boards"]))' "$BC_FILE" 2>/dev/null || echo 0)
+        echo "[meta] boards.json = ${BC_FILE:-未找到} → board_count=$BOARD_COUNT"
         printf 'stamp=%s\n' "$STAMP" >> "$GITHUB_OUTPUT"
         printf 'short_sha=%s\n' "$SHORT_SHA" >> "$GITHUB_OUTPUT"
         printf 'human=%s\n' "$HUMAN" >> "$GITHUB_OUTPUT"

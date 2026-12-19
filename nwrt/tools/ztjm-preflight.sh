@@ -12,6 +12,13 @@
 #                 版本/来源/包结构/5.4 适用性/长稳红线/速率真值/高清口径/白名单,
 #                 写报告到固件 /etc/ztjm-preflight-report 与 GITHUB_STEP_SUMMARY。
 #   --report      只打印当前发现结果与基线, 不写不改。
+#   --map         从主题仓 main 源码树三个包的 Makefile install 段自动推导
+#                 「源 → openwrt/files 落位」清单, 写 /tmp/ztjm-install-map.env,
+#                 并缓存 main tarball 供 install-ztjm-pkgs.sh 回退 A 复用。
+#                 ★ 根治"主题仓加文件/改版本就装不全": 不再靠硬编码 pair 列表。
+#
+# 24.10 口径: 主题仓 README/Makefile 明确 5.4 QSDK(Lua LuCI) ↔ 24.10.x SDK ↔ .ipk/opkg;
+#             25.12 ↔ 6.18/ucode/.apk 是另一条线, 本仓只走 24.10 这条。
 #
 # 发现通道(逐级降级, 任一成功即止, 全失败才用静态拼接并显式警告):
 #   ① GitHub API /releases/latest  (可带 GITHUB_TOKEN; 限流自动降级, 不判红)
@@ -214,16 +221,46 @@ do_verify_tree(){
   grep -q 'uhttpd.main.index_page=index.html' "$UC" 2>/dev/null && ck "index_page 归一到 index.html(输 IP 进 ZTJM 跳转页)" 0 || ck "index_page 归一" 1
 
   # --- C. 跨仓契约: uci-defaults 白名单 + 主题仓配置优先 ---
-  BAD=0
+  # ★ R205: 白名单核验与 diy-part2 同源(固定5项 ∪ 由主题仓 Makefile 推导的动态 allow)
+  BAD=0; ALLOW="$F/etc/ztjm/uci-defaults.allow"
   for x in "$F"/etc/uci-defaults/*; do
     [ -e "$x" ] || continue
-    case "$(basename "$x")" in
-      30_luci-theme-ap-wds-ztjm|30_ztjm-role|30_ztjm-rpcd|31_ztjm-plugin-policy) : ;; *) BAD=$((BAD+1)) ;; esac
+    n="$(basename "$x")"
+    case "$n" in
+      30_luci-theme-ap-wds-ztjm|30_ztjm-role|30_ztjm-rpcd|31_ztjm-plugin-policy|32_ztjm-version-adapt) : ;;
+      *) if [ -s "$ALLOW" ] && grep -qxF "$n" "$ALLOW" 2>/dev/null; then :; else BAD=$((BAD+1)); fi ;;
+    esac
   done
-  ck "uci-defaults 全在 diy-part2 精确白名单内(不会判红拒编)" "$([ "$BAD" = 0 ] && echo 0 || echo 1)"
+  ck "uci-defaults 全在 diy-part2 白名单内(不会判红拒编)" "$([ "$BAD" = 0 ] && echo 0 || echo 1)"
   ck "主题仓 31_ztjm-plugin-policy(插件管控唯一设置源)在" "$([ -s "$F/etc/uci-defaults/31_ztjm-plugin-policy" ] && echo 0 || echo 1)"
+  ck "主题仓 R311 32_ztjm-version-adapt(跨版本运行期适配)在" "$([ -s "$F/etc/uci-defaults/32_ztjm-version-adapt" ] && echo 0 || echo 1)"
   ck "Primary 权威清单 usr/lib/ztjm/policy/plugin-policy-5.4.conf 在" "$([ -s "$F/usr/lib/ztjm/policy/plugin-policy-5.4.conf" ] && echo 0 || echo 1)"
   ck "Auxiliary 辅助清单 etc/ztjm/plugin-policy-5.4.conf 在" "$([ -s "$F/etc/ztjm/plugin-policy-5.4.conf" ] && echo 0 || echo 1)"
+  ck "R311 适配矩阵 etc/ztjm/version-adapt-matrix.conf 在" "$([ -s "$F/etc/ztjm/version-adapt-matrix.conf" ] && echo 0 || echo 1)"
+  ck "R311 sysupgrade 保留清单 lib/upgrade/keep.d/ztjm 在" "$([ -s "$F/lib/upgrade/keep.d/ztjm" ] && echo 0 || echo 1)"
+  ck "动态 uci-defaults 允许清单来自主题仓 Makefile(etc/ztjm/uci-defaults.allow)在" "$([ -s "$ALLOW" ] && echo 0 || echo 1)"
+  # ★ 24.10 口径一致性: 矩阵 5.4 行必须是 opkg|ipk|lua|24.10
+  MAT="$F/etc/ztjm/version-adapt-matrix.conf"
+  if [ -s "$MAT" ]; then
+    ROW="$(grep '^row|5.4|' "$MAT" | head -1)"
+    ck "24.10 口径矩阵行存在(5.4 ↔ 24.10/QSDK11.5)" "$([ -n "$ROW" ] && echo 0 || echo 1)"
+    case "$ROW" in *'|opkg|ipk|lua|'*) ck "24.10 口径: opkg + ipk + Lua LuCI 与本系统一致" 0 ;; *) ck "24.10 口径: opkg + ipk + Lua LuCI 与本系统一致" 1 ;; esac
+    case "$ROW" in *'24.10'*) ck "矩阵版本系标注 24.10(不是 25.12/ucode 那条线)" 0 ;; *) ck "矩阵版本系标注 24.10" 1 ;; esac
+  else
+    ck "24.10 口径矩阵行存在" 1; ck "24.10 口径: opkg + ipk + Lua LuCI 与本系统一致" 1; ck "矩阵版本系标注 24.10" 1
+  fi
+  # ★ 自动核对「主题仓 Makefile install 段的每一项都落位」——版本再变也装得全
+  MAP="${ZTJM_DISC_MAP:-/tmp/ztjm-install-map.env}"
+  if [ -s "$MAP" ]; then
+    MCNT=0; MMISS=0
+    while IFS="$(printf '\t')" read -r pkg typ s d; do
+      [ -n "$d" ] || continue; MCNT=$((MCNT+1))
+      [ -e "$F/$d" ] || { MMISS=$((MMISS+1)); err "  install 段缺落位: $d (来自 $pkg Makefile)"; }
+    done < "$MAP"
+    ck "主题仓 Makefile install 段 $MCNT 项全部落位(R205 自动映射, 不靠硬编码)" "$([ "$MMISS" = 0 ] && echo 0 || echo 1)"
+  else
+    ck "install 段落位清单可用(自动映射)" 1
+  fi
 
   # --- D. 长稳/资源: 无裸 reload / 无常驻 / 前端 R291 口径 ---
   ROLE="$F/usr/sbin/ztjm-role"; JS="$F/www/luci-static/ztjm/js/ztjm.js"; DATA="$F/www/cgi-bin/ztjm-data"; CSS="$F/www/luci-static/ztjm/css/cascade.css"
@@ -259,7 +296,7 @@ do_verify_tree(){
   sh -n "$ROLE" 2>/dev/null && ck "ztjm-role sh -n 通过" 0 || ck "ztjm-role sh -n 通过" 1
 
   # --- 报告(进固件 + step summary) ---
-  { echo "# ZTJM 主题编译前核验报告 (R204)"
+  { echo "# ZTJM 主题编译前核验报告 (R205)"
     echo "generated=$(date -u +%FT%TZ 2>/dev/null)"
     echo "theme_repo=$REPO"
     echo "theme_tag=$TAG"
@@ -276,8 +313,76 @@ do_verify_tree(){
   die "装配树核验 $FAIL 项失败: 拒绝编出非最新/不适用/不能长用的固件"
 }
 
+
+# ============================================================
+# --map: 自动解析主题仓 Makefile install 段 → 落位清单
+# ============================================================
+do_map(){
+  say "========== 编译前核验①b: 自动解析主题仓 Makefile install 段 =========="
+  MAP="/tmp/ztjm-install-map.env"; : > "$MAP"
+  SRCDIR=/tmp/ztjm-main-src
+  if [ ! -d "$SRCDIR" ]; then
+    if curl -fsSL --max-time 180 -A "$UA" "$REPO/archive/refs/heads/main.tar.gz" -o /tmp/ztjm-main.tgz 2>/dev/null \
+       || curl -fsSL --max-time 180 -A "$UA" "https://codeload.github.com/$OWNER/$REPON/tar.gz/refs/heads/main" -o /tmp/ztjm-main.tgz 2>/dev/null; then
+      rm -rf "$SRCDIR"; mkdir -p "$SRCDIR"
+      tar -xzf /tmp/ztjm-main.tgz -C "$SRCDIR" 2>/dev/null || { warn "main tarball 解压失败, map 留空"; echo "ZTJM_DISC_MAP=none" >> "$DISC"; return 0; }
+    else
+      warn "main tarball 拉取失败, map 留空(回退 A 会自己再拉一次)"; echo "ZTJM_DISC_MAP=none" >> "$DISC"; return 0
+    fi
+  fi
+  ROOT="$(find "$SRCDIR" -maxdepth 1 -type d -name '*-main' | head -1)"
+  [ -n "$ROOT" ] || ROOT="$SRCDIR"
+  python3 - "$ROOT/package" "$MAP" <<'PYMAP' 2>/dev/null || warn "Makefile 解析失败, map 可能为空"
+import sys,re,pathlib
+root=pathlib.Path(sys.argv[1]); out=pathlib.Path(sys.argv[2])
+rows=[]
+for mf in sorted(root.glob('*/Makefile')):
+    pkg=mf.parent.name
+    txt=mf.read_text('utf8',errors='replace')
+    m=re.search(r'define Package/[^/]+/install(.*?)endef',txt,re.S)
+    body=m.group(1) if m else txt
+    for line in body.splitlines():
+        if '/files/' not in line or '$(1)/' not in line: continue
+        if line.lstrip().startswith('#'): continue
+        # 源: /files/ 之后到空白; 目标: $(1)/ 之后到行尾
+        s=re.search(r'/files/([^\s]+)',line); d=re.search(r'\$\(1\)/([^\s]+)',line)
+        if not (s and d): continue
+        src=s.group(1).rstrip('/'); dst=d.group(1).rstrip('/')
+        if not src or not dst: continue
+        if src.endswith('/.') or line.strip().startswith('$(CP)'):
+            src=src.rstrip('/.')
+            typ='D'   # 目录复制 cp -R src/. dest/
+        else:
+            # INSTALL_BIN/DATA/CONF 目标若以 / 结尾, 实际落位是 dest/<basename src>
+            if d.group(1).endswith('/'): dst=dst+'/'+src.split('/')[-1]
+            typ='F'   # 单文件
+        rows.append((pkg,typ,src,dst))
+# 去重(同一 src 可能装到两个目标, 如 Primary/Auxiliary 都要保留)
+seen=set(); uniq=[]
+for r in rows:
+    k=tuple(r)
+    if k not in seen: seen.add(k); uniq.append(r)
+with out.open('w',encoding='utf8') as f:
+    for pkg,typ,src,dst in uniq: f.write('%s\t%s\t%s\t%s\n'%(pkg,typ,src,dst))
+print('  [ztjm-map] 解析 %d 条 install 落位'%len(uniq))
+PYMAP
+  N="$(wc -l < "$MAP" 2>/dev/null || echo 0)"
+  say "  自动推导 install 落位 $N 条 (主题仓以后加文件/改版本自动跟上, 不再硬编码)"
+  # 汇总 uci-defaults 允许项, 供 diy-part2 白名单动态放行
+  ALLOW=/tmp/ztjm-uci-allow
+  awk -F'\t' '$4 ~ /^etc\/uci-defaults\// {n=$4; sub(/^.*\//,"",n); print n}' "$MAP" | sort -u > "$ALLOW"
+  say "  uci-defaults 动态允许项: $(tr '\n' ' ' < "$ALLOW")"
+  # 追加到 DISC, 供 install 与 verify-tree 复用
+  { echo "ZTJM_DISC_MAP=$MAP"; echo "ZTJM_DISC_MAPCOUNT=$N"
+    echo "ZTJM_DISC_SRC=$ROOT"; echo "ZTJM_DISC_ALLOW=$ALLOW"
+    echo "ZTJM_DISC_TARBALL=/tmp/ztjm-main.tgz"; } >> "$DISC"
+  say "  已写 $MAP + $ALLOW (回退 A 与 --verify-tree 将自动复用同一份主题源码)"
+  say "========== 编译前核验①b完成 =========="
+}
+
 case "$MODE" in
-  --discover) do_discover ;;
+  --discover) do_discover; do_map ;;
+  --map) do_map ;;
   --verify-tree) do_verify_tree ;;
   --report) echo "MODE=report"; [ -s "$DISC" ] && cat "$DISC"; [ -s "$BASELINE" ] && cat "$BASELINE"; exit 0 ;;
   *) echo "用法: $0 [--discover|--verify-tree|--report]"; exit 2 ;;

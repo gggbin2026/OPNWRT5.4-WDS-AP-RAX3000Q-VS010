@@ -1,6 +1,6 @@
 #!/bin/sh
 # ============================================================
-# install-ztjm-pkgs.sh  ——  R204  编译期拉取主题仓【最新安装包】进固件
+# install-ztjm-pkgs.sh  ——  R205  编译期拉取主题仓【最新安装包】进固件
 #                          （动态发现版本/资产名 + 在线三路免疫 + 仓内全量兜底 + 编译前核验）
 # 主题来源(唯一): https://github.com/gggbin2026/AP-WDS-ZTJM
 #
@@ -99,10 +99,27 @@ PY
   else say "⚠ 主路径解包不完整 → 交给统一补齐兜底"; SRC="$TAG (ipk 解包部分失败, 已由仓内全量补齐)"; fi
 else
   # ---- 回退 A: 主题仓 main tarball 源码树, 按 Makefile install 段铺 ----
-  say "⚠ Release 安装包不可达 → 回退: 拉主题仓源码树按 Makefile install 路径等价装包"
-  if curl -fsSL --max-time 120 -o "$TMP/src.tgz" "$TARBALL" 2>/dev/null && \
-     tar -xzf "$TMP/src.tgz" -C "$TMP" 2>/dev/null; then
-    Z="$(find "$TMP" -maxdepth 1 -type d -name '*-main' | head -1)"
+  say "⚠ Release 安装包不可达 → 回退: 拉主题仓源码树按 Makefile install 段等价装包"
+  # ★ R205: 源码树三级复用, 保证「发现版本 / Makefile 解析 / 铺文件」三者同源:
+  #   ① preflight --map 已解压并解析过的源码目录(最可信, 与落位清单逐字节同源)
+  #   ② preflight 缓存的 main tarball  ③ 自己现拉
+  Z=""
+  if [ -d "${ZTJM_DISC_SRC:-/none}/package" ]; then
+    Z="$ZTJM_DISC_SRC"
+    say "  复用 preflight 已解析的主题仓源码树(与 install 段落位清单同源)"
+  else
+    if [ -s "${ZTJM_DISC_TARBALL:-/none}" ]; then
+      cp -f "$ZTJM_DISC_TARBALL" "$TMP/src.tgz" 2>/dev/null || :
+      say "  复用 preflight 缓存的主题仓 main tarball(与发现版本同源)"
+    fi
+    if [ ! -s "$TMP/src.tgz" ]; then
+      curl -fsSL --max-time 120 -o "$TMP/src.tgz" "$TARBALL" 2>/dev/null || :
+    fi
+    if [ -s "$TMP/src.tgz" ] && tar -xzf "$TMP/src.tgz" -C "$TMP" 2>/dev/null; then
+      Z="$(find "$TMP" -maxdepth 1 -type d -name '*-main' | head -1)"
+    fi
+  fi
+  if [ -n "$Z" ] && [ -d "$Z/package" ]; then
     P="$Z/package"
     mk(){ mkdir -p "$FILES/$(dirname "$1")"; }
     cpf(){ mk "$2"; cp -f "$1" "$FILES/$2"; case "$2" in
@@ -131,7 +148,9 @@ else
         'etc/config/ztjm:etc/config/ztjm' \
         'etc/init.d/ztjm-role:etc/init.d/ztjm-role' \
         'etc/uci-defaults/30_ztjm-role:etc/uci-defaults/30_ztjm-role' \
-        'etc/uci-defaults/31_ztjm-plugin-policy:etc/uci-defaults/31_ztjm-plugin-policy'; do
+        'etc/uci-defaults/31_ztjm-plugin-policy:etc/uci-defaults/31_ztjm-plugin-policy' \
+        'etc/uci-defaults/32_ztjm-version-adapt:etc/uci-defaults/32_ztjm-version-adapt' \
+        'usr/sbin/ztjm-update:usr/sbin/ztjm-update'; do
         s="${pair%%:*}"; d="${pair#*:}"; [ -f "$RB/$s" ] && cpf "$RB/$s" "$d"
       done; }
     # ★ R203: 主题仓 R309/R310 插件管控清单(Primary 权威 + Auxiliary 辅助),
@@ -140,13 +159,46 @@ else
       'etc/ztjm/plugin-policy-5.4.conf:etc/ztjm/plugin-policy-5.4.conf' \
       'etc/ztjm/plugin-policy-6.18.conf:etc/ztjm/plugin-policy-6.18.conf' \
       'etc/ztjm/plugin-policy-5.4.conf:usr/lib/ztjm/policy/plugin-policy-5.4.conf' \
-      'etc/ztjm/plugin-policy-6.18.conf:usr/lib/ztjm/policy/plugin-policy-6.18.conf'; do
+      'etc/ztjm/plugin-policy-6.18.conf:usr/lib/ztjm/policy/plugin-policy-6.18.conf' \
+      'etc/ztjm/version-adapt-matrix.conf:etc/ztjm/version-adapt-matrix.conf' \
+      'lib/upgrade/keep.d/ztjm:lib/upgrade/keep.d/ztjm'; do
       s="${pair%%:*}"; d="${pair#*:}"; [ -f "$RB/$s" ] && cpf "$RB/$s" "$d"
     done
     # ztjm-rpcd: ztjm-data.sh → www/cgi-bin/ztjm-data
     DB="$P/ztjm-rpcd/files"
     [ -f "$DB/usr/bin/ztjm-data.sh" ] && cpf "$DB/usr/bin/ztjm-data.sh" 'www/cgi-bin/ztjm-data'
     [ -f "$DB/etc/uci-defaults/30_ztjm-rpcd" ] && cpf "$DB/etc/uci-defaults/30_ztjm-rpcd" 'etc/uci-defaults/30_ztjm-rpcd'
+    # ★ R205: 自动铺「主题仓 Makefile install 段的全部落位」——主题仓以后新增
+    #   uci-defaults / 配置 / keep.d 清单都自动跟上, 不再靠手工补 pair 列表。
+    MAP="${ZTJM_DISC_MAP:-/tmp/ztjm-install-map.env}"
+    AUTO=0
+    if [ -s "$MAP" ]; then
+      while IFS="$(printf '\t')" read -r pkg typ s d; do
+        [ -n "$d" ] || continue
+        src="$P/$pkg/files/$s"
+        if [ "$typ" = D ]; then
+          [ -d "$src" ] || continue
+          mkdir -p "$FILES/$d"; cp -R "$src/." "$FILES/$d/" 2>/dev/null && AUTO=$((AUTO+1))
+        else
+          [ -f "$src" ] || continue
+          mkdir -p "$FILES/$(dirname "$d")"; cp -f "$src" "$FILES/$d" 2>/dev/null || continue
+          case "$d" in
+            usr/sbin/*|usr/bin/*|usr/libexec/*|etc/init.d/*|etc/uci-defaults/*|www/cgi-bin/*|*.sh) chmod 755 "$FILES/$d" 2>/dev/null || : ;;
+          esac
+          AUTO=$((AUTO+1))
+        fi
+      done < "$MAP"
+      say "  [R205] 按主题仓 Makefile install 段自动落位 $AUTO 项(含 32_ztjm-version-adapt / 适配矩阵 / keep.d)"
+      # 把动态白名单写进装配树, 供 diy-part2 安全网放行(严格格式校验在 diy-part2 侧)
+      ALLOW="${ZTJM_DISC_ALLOW:-/tmp/ztjm-uci-allow}"
+      if [ -s "$ALLOW" ]; then
+        mkdir -p "$FILES/etc/ztjm"
+        cp -f "$ALLOW" "$FILES/etc/ztjm/uci-defaults.allow"
+        say "  [R205] 写动态 uci-defaults 允许清单: $(tr '\n' ' ' < "$ALLOW")"
+      fi
+    else
+      say "  ⚠ 无 install 段落位清单(自动解析不可用), 仅靠上面的静态 pair 兜底"
+    fi
     SRC="main 源码树(等价 install 段, 零 Release 依赖)"
   else
     # ---- 回退 B(R196): 仓内全量 24 项, 零联网, 三按钮/取数/模板全齐 ----

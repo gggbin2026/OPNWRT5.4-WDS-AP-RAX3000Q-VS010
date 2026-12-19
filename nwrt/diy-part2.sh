@@ -11,16 +11,31 @@ done
 #   (R309/R310 插件管控唯一设置源, 主题仓配置优先), 主路径 ipk 成功时必带。
 #   旧白名单只有 3 项 → ipk 可达即判红拒编, 属跨仓契约断裂, 这里精确放行第 4 项;
 #   其它任何 uci-defaults 仍然判红, 护栏不松。
-# ★ R192: ZTJM 主题仓安装包在编译期解包进 files/, 会带 3 个 uci-defaults
-#   (主题切换 mediaurlbase / 三按钮 / 取数)。它们不是"官方无线/驱动/配置",
-#   用精确白名单放行; 其它任何 uci-defaults 仍然判红, 护栏不松。
+# ★ R205: 主题仓 R311 又新增第 5 个 uci-defaults(32_ztjm-version-adapt, 跨版本运行期
+#   适配探测)。固定白名单扩到 5 项; 并支持 files/etc/ztjm/uci-defaults.allow ——
+#   由 install-ztjm-pkgs.sh 从【主题仓 Makefile install 段】自动推导, 主题仓以后再加
+#   第 6/第 7 个收敛脚本也自动放行, 不必每轮手工改这里。
+#   动态项做严格格式校验(只允许 NN_ztjm-* / 30_luci-theme-ap-wds-ztjm), 防止被绕过。
+#   其它任何 uci-defaults 仍然判红, 护栏不松。
+ALLOW=files/etc/ztjm/uci-defaults.allow
+is_allowed(){
+  case "$1" in
+    30_luci-theme-ap-wds-ztjm|30_ztjm-role|30_ztjm-rpcd|31_ztjm-plugin-policy|32_ztjm-version-adapt) return 0 ;;
+  esac
+  [ -s "$ALLOW" ] || return 1
+  case "$1" in
+    [0-9][0-9]_ztjm-*|30_luci-theme-ap-wds-ztjm) : ;; *) return 1 ;;
+  esac
+  while IFS= read -r a; do
+    a="${a%%#*}"; a="$(echo "$a" | tr -d '\r\n ' )"
+    [ -n "$a" ] && [ "$a" = "$1" ] && return 0
+  done < "$ALLOW"
+  return 1
+}
 if [ -d files/etc/uci-defaults ]; then
   for f in files/etc/uci-defaults/*; do
     [ -e "$f" ] || continue
-    case "$(basename "$f")" in
-      30_luci-theme-ap-wds-ztjm|30_ztjm-role|30_ztjm-rpcd|31_ztjm-plugin-policy) : ;;
-      *) echo "::error::files/etc/uci-defaults 含非 ZTJM 项: $(basename "$f")"; exit 1 ;;
-    esac
+    is_allowed "$(basename "$f")" || { echo "::error::files/etc/uci-defaults 含非 ZTJM 项: $(basename "$f")"; exit 1; }
   done
 fi
 

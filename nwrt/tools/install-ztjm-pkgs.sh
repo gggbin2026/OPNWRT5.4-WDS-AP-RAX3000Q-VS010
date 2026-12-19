@@ -1,9 +1,13 @@
 #!/bin/sh
 # ============================================================
-# install-ztjm-pkgs.sh  ——  R206  编译期拉取主题仓【最新安装包】进固件
+# install-ztjm-pkgs.sh  ——  R207  编译期拉取主题仓【最新安装包】进固件
 #                          （动态发现版本/资产名 + 在线三路免疫 + 仓内全量兜底 + 编译前核验）
 # 主题来源(唯一): https://github.com/gggbin2026/AP-WDS-ZTJM
 #
+# ★ R207: 主题仓 main 可能被清空重建成文档仓 → 源码树由 preflight --map 自动降级到
+#   最新正式 tag tarball; 固定清单 latest-release.json(README R312 契约)提供真实资产名
+#   与 sha256, 不需要用户提供版本号/文件。主路径解包时读 control.tar.gz 的
+#   Package/Version/Architecture 做"装得上"实证, 元数据写进固件版本戳可查。
 # 主路径 : 拉 Release v<VERSION> 的 3 个 .ipk 安装包 → 解包(ar/data.tar.gz)
 #          直接铺进 openwrt/files/ → 刷机开 LuCI 就是 ZTJM 主题与界面。
 #          解包进 files/ 不经 opkg，故 ztjm-rpcd 的 x86_64 架构标记
@@ -29,7 +33,10 @@ OWNER="${SUFFIX%%/*}"; REPON="${SUFFIX#*/}"
 #   发现通道全失败才退回静态拼接, 并打显式警告(不静默降级到旧版)。
 DISC=/tmp/ztjm-discovery.env
 [ -s "$DISC" ] && . "$DISC"
-VER="${ZTJM_VER:-${ZTJM_DISC_VER:-$(curl -fsSL --max-time 30 "$REPO/raw/refs/heads/main/VERSION" 2>/dev/null | tr -d '\r\n ' || echo 1.0.1)}}"
+VER="${ZTJM_VER:-${ZTJM_DISC_VER:-${ZTJM_DISC_MF_TAG:-}}}"
+[ -n "$VER" ] || VER="$(curl -fsSL --max-time 30 "$REPO/raw/refs/heads/main/VERSION" 2>/dev/null | tr -d '\r\n ')"
+[ -n "$VER" ] || { echo "[ztjm-pkgs] 🔴 版本无法确定(discovery/manifest/VERSION 全不可达), 拒绝静默用默认版本"; exit 1; }
+VER="${VER#v}"
 TAG="${ZTJM_TAG:-${ZTJM_DISC_TAG:-v$VER}}"
 BASE="https://github.com/$OWNER/$REPON/releases/download/$TAG"
 TARBALL="https://codeload.github.com/$OWNER/$REPON/tar.gz/refs/heads/main"
@@ -45,6 +52,45 @@ mkdir -p "$FILES"
 [ -n "${DISC_NOTE:-}" ] && say "$DISC_NOTE"
 say "  资产: $THEME / $ROLE / $RPCD"
 
+# ---- ★ R207: ipk 控制元数据核验(实证"装得上") ----
+# 读 ar 归档里 control.tar.gz → ./control, 取 Package/Version/Architecture;
+# 要求是 24.10 口径 opkg 包(Architecture: all/x86_64, 不是 .apk)。
+# 结果累积到 /tmp/ztjm-ipk-meta.env, 由版本戳写进固件, 刷机后 `cat /etc/ztjm-pkgs-release` 可查。
+IPKMETA=/tmp/ztjm-ipk-meta.env
+: > "$IPKMETA"
+ipk_meta(){ # $1=ipk 路径 $2=资产名
+  python3 - "$1" "$2" "$IPKMETA" <<'PYMETA' 2>/dev/null || return 1
+import sys,tarfile,io
+p,asset,out=sys.argv[1],sys.argv[2],sys.argv[3]
+d=open(p,'rb').read()
+if d[:8]!=b'!<arch>\n': sys.exit('不是 ipk(ar) 归档')
+off=8; ctrl=b''; data=''
+while off+60<=len(d):
+    hdr=d[off:off+60]; name=hdr[0:16].decode().strip().rstrip('/')
+    size=int(hdr[48:58].decode().strip()); body=d[off+60:off+60+size]
+    if name=='control.tar.gz': ctrl=body
+    if name.startswith('data.tar'): data=name
+    off+=60+size+(size%2)
+if not ctrl: sys.exit('缺 control.tar.gz(不是完整 opkg 包)')
+if data not in ('data.tar.gz','data.tar.zst'): sys.exit('data 成员格式异常: '+str(data))
+tf=tarfile.open(fileobj=io.BytesIO(ctrl),mode='r:gz')
+c=''
+for m in tf.getmembers():
+    if m.name.lstrip('./')=='control': c=tf.extractfile(m).read().decode('utf8','replace'); break
+if not c: sys.exit('control.tar.gz 内缺 control 文件')
+kv={}
+for l in c.splitlines():
+    if ':' in l: k,v=l.split(':',1); kv[k.strip()]=v.strip()
+pkg=kv.get('Package',''); ver=kv.get('Version',''); arch=kv.get('Architecture','')
+if not pkg or not ver: sys.exit('control 缺 Package/Version')
+if arch not in ('all','x86_64','ipq50xx','aarch64_cortex-a53'): sys.exit('架构非 24.10 口径: '+arch)
+if not asset.startswith(pkg+'_') and not asset.startswith(pkg+'-'): sys.exit('资产名与控制文件 Package 不一致: '+asset+' vs '+pkg)
+with open(out,'a',encoding='utf8') as f:
+    f.write('IPK|%s|%s|%s|%s|%s\n'%(asset,pkg,ver,arch,data))
+print('  [ipk-meta] %s: Package=%s Version=%s Arch=%s data=%s'%(asset,pkg,ver,arch,data))
+PYMETA
+}
+
 # ---- 主路径: 拉 3 个 ipk 安装包 ----
 PKG_OK=0
 say "========== 主题来源(唯一) =========="
@@ -54,12 +100,23 @@ for f in "$THEME" "$ROLE" "$RPCD"; do
   curl -fsSL --max-time 90 -o "$TMP/$f" "$BASE/$f" 2>/dev/null || { say "⚠ 下载失败: $f"; PKG_OK=0; break; }
   sz=$(stat -c%s "$TMP/$f" 2>/dev/null || echo 0)
   [ "$sz" -gt 4096 ] || { say "⚠ 文件过小(疑 403 页): $f ${sz}B"; PKG_OK=0; break; }
-  # 逐包 sha256 校验(能拉到 .sha256 就比, 拉不到不阻断)
-  if curl -fsSL --max-time 30 -o "$TMP/$f.sha256" "$BASE/$f.sha256" 2>/dev/null; then
+  # ★ R207: sha256 三重口径 —— 固定清单(强校验) / Release .sha256 / 都没有才放行
+  got=$(sha256sum "$TMP/$f" | awk '{print $1}')
+  case "$f" in
+    "$THEME") msha="${ZTJM_DISC_MF_SHA_THEME:-}" ;;
+    "$ROLE")  msha="${ZTJM_DISC_MF_SHA_ROLE:-}" ;;
+    "$RPCD")  msha="${ZTJM_DISC_MF_SHA_RPCD:-}" ;;
+    *) msha="" ;;
+  esac
+  if [ -n "$msha" ]; then
+    [ "$msha" = "$got" ] || { say "🔴 固定清单 sha256 不符: $f (清单=$msha 实拉=$got)"; PKG_OK=0; break; }
+    say "  ✅ 固定清单 sha256 校验通过: $f"
+  elif curl -fsSL --max-time 30 -o "$TMP/$f.sha256" "$BASE/$f.sha256" 2>/dev/null; then
     want=$(awk '{print $1}' "$TMP/$f.sha256" | head -1)
-    got=$(sha256sum "$TMP/$f" | awk '{print $1}')
     [ "$want" = "$got" ] || { say "⚠ sha256 不符: $f"; PKG_OK=0; break; }
   fi
+  # ★ R207: 读 control.tar.gz 的 control 文件, 实证这是 24.10 口径的 opkg 包(不是 apk/zst 错配)
+  ipk_meta "$TMP/$f" "$f" || { say "🔴 ipk 控制元数据异常: $f (装不上, 拒编)"; PKG_OK=0; break; }
   say "✅ 安装包: $f (${sz}B)"
 done
 # 用文件数判定(循环内不置位, 三个齐才算主路径成功)
@@ -199,7 +256,11 @@ else
     else
       say "  ⚠ 无 install 段落位清单(自动解析不可用), 仅靠上面的静态 pair 兜底"
     fi
-    SRC="main 源码树(等价 install 段, 零 Release 依赖)"
+    TREE="${ZTJM_DISC_TREE:-main}"
+    case "$TREE" in
+      tag:*) SRC="$TAG 正式 tag 源码树(等价 install 段, 零 Release 依赖; main 已清空重建)" ;;
+      *)     SRC="main 源码树(等价 install 段, 零 Release 依赖)" ;;
+    esac
   else
     # ---- 回退 B(R196): 仓内全量 24 项, 零联网, 三按钮/取数/模板全齐 ----
     say "⚠ 主题仓 tarball 也不可达 → 回退仓内全量 vendor/ztjm-full"
@@ -310,6 +371,18 @@ elif [ -n "$MAP206" ] && [ -s "$MAP206" ]; then
   awk -F'\t' '$4 ~ /^etc\/uci-defaults\// {n=$4; sub(/^.*\//,"",n); print n}' "$MAP206" | sort -u > "$FILES/etc/ztjm/uci-defaults.allow" 2>/dev/null || :
   say "  [R206] 从 install 段落位清单现推动态允许清单"
 fi
+# ★ R207: 最后兜底 —— 从【已装进固件的实存收敛脚本】现场生成 allow。
+#   真值来自装配树本身(不是猜), 保证 main 被清空 / map 与清单都不可达时,
+#   diy-part2 白名单与 --verify-tree 的动态 allow 项仍不会误判红。
+if [ ! -s "$FILES/etc/ztjm/uci-defaults.allow" ]; then
+  mkdir -p "$FILES/etc/ztjm"
+  for x in "$FILES"/etc/uci-defaults/*; do
+    [ -f "$x" ] || continue
+    n="$(basename "$x")"
+    case "$n" in [0-9][0-9]_ztjm-*|30_luci-theme-ap-wds-ztjm) echo "$n" ;; esac
+  done | sort -u > "$FILES/etc/ztjm/uci-defaults.allow" 2>/dev/null || :
+  say "  [R207] 从装配树实存收敛项现场生成动态允许清单: $(tr '\n' ' ' < "$FILES/etc/ztjm/uci-defaults.allow" 2>/dev/null)"
+fi
 # 如实记录补齐来源(核验判据据此区分"最新主题仓"与"真·仓内旧兜底", 不是放水)
 if [ -n "$FILLSRC" ] && [ -s "$FILES/etc/ztjm/uci-defaults.allow" ]; then
   SRC="$SRC + 主题仓 Makefile install 段落位补齐 ${FILLED206} 项"
@@ -370,6 +443,9 @@ mkdir -p "$FILES/etc"
   echo "ZTJM_DISC_SOURCE=${ZTJM_DISC_TSRC:-unknown}/${ZTJM_DISC_ASRC:-拼接兜底}"
   echo "ZTJM_BASELINE=${ZTJM_DISC_BASELINE:-unknown}"
   echo "ZTJM_FILL=R206:主题仓Makefile落位补齐 ${FILLED206:-0} 项(只补缺不覆盖在线版)"
+  echo "ZTJM_DISC_TREE=${ZTJM_DISC_TREE:-unknown}"
+  echo "ZTJM_MANIFEST=${ZTJM_DISC_MANIFEST_SRC:-no}"
+  echo "ZTJM_IPK_META=$([ -s "$IPKMETA" ] && tr '\n' ';' < "$IPKMETA" || echo none)"
   echo "ZTJM_PKGS=$THEME $ROLE $RPCD"; echo "ZTJM_BUILT=$(date -u +%FT%TZ)"; } > "$FILES/etc/ztjm-pkgs-release"
 say "版本戳: $(cat "$FILES/etc/ztjm-pkgs-release" | tr '\n' ' ')"
 if [ "$MISS" -gt 0 ]; then

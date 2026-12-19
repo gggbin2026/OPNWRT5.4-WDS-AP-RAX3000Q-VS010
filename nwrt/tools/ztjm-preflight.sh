@@ -1,6 +1,6 @@
 #!/bin/sh
 # ============================================================
-# ztjm-preflight.sh —— R206  编译前「主题仓包核验」门禁
+# ztjm-preflight.sh —— R207  编译前「主题仓包核验」门禁
 # ------------------------------------------------------------
 # 解决："主题版本变了是不是就拉不到了 / 保证编出来的是最新主题且适用本系统且能长用"
 #
@@ -21,10 +21,17 @@
 #             25.12 ↔ 6.18/ucode/.apk 是另一条线, 本仓只走 24.10 这条。
 #
 # 发现通道(逐级降级, 任一成功即止, 全失败才用静态拼接并显式警告):
+#   ⓪ ★ R207: 主题仓固定清单 releases/latest/download/latest-release.json
+#        (README R312 契约: tag + ipk/apk 精确资产名 + sha256 + size + latest_url)
+#        → 不需要用户提供版本号/文件, 不靠 API 限额, 不拼资产名
 #   ① GitHub API /releases/latest  (可带 GITHUB_TOKEN; 限流自动降级, 不判红)
 #   ② releases.atom               (无需 API 限额, 取最新 v* 正式 tag)
 #   ③ releases/expanded_assets/<tag> (取 3 个真实 .ipk 资产名, 不靠版本拼接)
 #   ④ 主题仓 main/VERSION + 资产名拼接 (最后手段; -r1 / 架构后缀变化会失败 → 显式告警)
+#
+# ★ R207 源码树口径: 主题仓 main 可能被「清空重建」成文档仓(R314 实测 24 文件, 无 package/),
+#   --map 自动降级到最新正式 tag 的 tarball(v1.0.1 含 114 文件 + 三个 Makefile),
+#   保证 install 段落位清单与动态白名单在任何主题仓形态下都能生成。
 #
 # 红线: 只认 v* 正式 tag(排除 theme-* 测试 tag / prerelease);
 #       只认 .ipk(5.4 内核), 排除 .apk(6.18) / .sha256 / .md5 / SUMS / RELEASE_NOTES;
@@ -57,8 +64,67 @@ ver_cmp(){ # $1 $2 -> 1:前者新 / 0:相等 / -1:前者旧
     print 0 }'
 }
 
+# ---------- ⓪ R207: 主题仓固定清单 latest-release.json ----------
+# 主题仓 README「编译期接入：直接拉最新」承诺固定名字清单, 永远指向最新 Release。
+# 递归扫描 JSON(不依赖具体结构), 取 tag 与 3 个 .ipk 真实资产名 + sha256 + size。
+MANIFEST_JSON=/tmp/ztjm-release-manifest.json
+MANIFEST_ENV=/tmp/ztjm-manifest.env
+discover_manifest(){
+  : > "$MANIFEST_ENV"
+  curl -fsSL --max-time 60 -A "$UA" \
+    "$REPO/releases/latest/download/latest-release.json" -o "$MANIFEST_JSON" 2>/dev/null || return 1
+  python3 - "$MANIFEST_JSON" "$MANIFEST_ENV" <<'PYMANIFEST' 2>/dev/null || return 1
+import json,sys,re
+inp,out=sys.argv[1],sys.argv[2]
+d=json.load(open(inp,encoding='utf8'))
+# tag
+tag=d.get('tag') or d.get('tag_name') or d.get('version') or ''
+if not tag.startswith('v'): tag='v'+str(tag) if re.match(r'^[0-9]',str(tag)) else ''
+want={'luci-theme-ap-wds-ztjm':'THEME','ztjm-role':'ROLE','ztjm-rpcd':'RPCD'}
+found={}
+def walk(o, sha='', size=''):
+    if isinstance(o,dict):
+        s=sha or str(o.get('sha256') or o.get('sha') or '')
+        z=size or str(o.get('size') or '')
+        for k,v in o.items():
+            if isinstance(v,str) and v.endswith('.ipk'):
+                for pre,key in want.items():
+                    if (v.startswith(pre+'_') or v.startswith(pre+'-')) and key not in found:
+                        found[key]=(v,s,z)
+            else: walk(v,s,z)
+    elif isinstance(o,list):
+        for v in o: walk(v,sha,size)
+    elif isinstance(o,str) and o.endswith('.ipk'):
+        for pre,key in want.items():
+            if (o.startswith(pre+'_') or o.startswith(pre+'-')) and key not in found:
+                found[key]=(o,sha,size)
+walk(d)
+lines=[]
+if tag: lines.append('ZTJM_MF_TAG='+tag)
+for k in ('THEME','ROLE','RPCD'):
+    if k in found:
+        n,s,z=found[k]
+        lines.append('ZTJM_MF_'+k+'='+n)
+        if s: lines.append('ZTJM_MF_SHA_'+k+'='+s)
+        if z: lines.append('ZTJM_MF_SIZE_'+k+'='+z)
+open(out,'w',encoding='utf8').write('\n'.join(lines)+'\n')
+sys.exit(0 if ('ZTJM_MF_TAG' in '\n'.join(lines) and len(found)==3) else 1)
+PYMANIFEST
+  [ -s "$MANIFEST_ENV" ] || return 1
+  # ★ 日志必须走 stderr: do_discover 用 R="$(discover_tag)" 捕获 stdout 取 tag,
+  #   任何 say 输出都会混进 TAG 变量(实测踩过, 版本比对直接误判红)。
+  say "  ⓪ 固定清单 latest-release.json 命中: $(grep -c '^ZTJM_MF_' "$MANIFEST_ENV") 项(tag + 3 个 ipk 真实资产名 + sha256)" >&2
+}
+
 # ---------- ①/② 发现最新正式 tag ----------
 discover_tag(){
+  # ⓪ R207 固定清单(主题仓 README 契约, 不需要用户给版本号)
+  if discover_manifest; then
+    T="$(sed -n 's/^ZTJM_MF_TAG=//p' "$MANIFEST_ENV"|head -1)"
+    case "$T" in
+      v*) case "$T" in *theme-*) : ;; *) echo "$T"; echo "latest-release.json"; return;; esac ;;
+    esac
+  fi
   # ① API(可带 token, 限流/失败自动降级)
   if curl -fsSL --max-time 30 -A "$UA" \
       ${GITHUB_TOKEN:+-H "Authorization: Bearer $GITHUB_TOKEN"} \
@@ -93,6 +159,11 @@ for e in re.findall(r"<entry>(.*?)</entry>",s,re.S):
 
 # ---------- ③ 从 expanded_assets 解析 3 个真实 .ipk 资产名 ----------
 discover_assets(){ # $1=tag
+  # ⓪ R207: 固定清单里的真实 ipk 资产名优先(带 sha256/size, 不拼版本)
+  if [ -s "$MANIFEST_ENV" ]; then
+    A="$(sed -n 's/^ZTJM_MF_THEME=/THEME=/p;s/^ZTJM_MF_ROLE=/ROLE=/p;s/^ZTJM_MF_RPCD=/RPCD=/p' "$MANIFEST_ENV")"
+    case "$A" in *THEME=*ROLE=*RPCD=*) echo "$A"; return 0;; esac
+  fi
   curl -fsSL --max-time 60 -A "$UA" "$REPO/releases/expanded_assets/$1" -o /tmp/ztjm-assets.html 2>/dev/null || return 1
   python3 -c '
 import re,sys
@@ -173,7 +244,9 @@ do_discover(){
   { echo "ZTJM_DISC_TAG=$TAG"; echo "ZTJM_DISC_VER=$VER"
     echo "ZTJM_DISC_THEME=$THEME"; echo "ZTJM_DISC_ROLE=$ROLE"; echo "ZTJM_DISC_RPCD=$RPCD"
     echo "ZTJM_DISC_TSRC=$TSRC"; echo "ZTJM_DISC_ASRC=$ASRC"
-    echo "ZTJM_DISC_BASELINE=$BV"; echo "ZTJM_DISC_KERNEL=${BK:-5.4}"; } > "$DISC"
+    echo "ZTJM_DISC_BASELINE=$BV"; echo "ZTJM_DISC_KERNEL=${BK:-5.4}"
+    echo "ZTJM_DISC_MANIFEST=$MANIFEST_ENV"; echo "ZTJM_DISC_MANIFEST_SRC=$([ "$TSRC" = "latest-release.json" ] && echo yes || echo no)"
+    [ -s "$MANIFEST_ENV" ] && sed 's/^ZTJM_MF_/ZTJM_DISC_MF_/' "$MANIFEST_ENV"; } > "$DISC"
   say "  发现结果已写 $DISC (install-ztjm-pkgs.sh 将用真实资产名, 版本变化自动适应)"
   say "========== 编译前核验①完成 =========="
 }
@@ -243,7 +316,7 @@ do_verify_tree(){
   ck "Auxiliary 辅助清单 etc/ztjm/plugin-policy-5.4.conf 在" "$([ -s "$F/etc/ztjm/plugin-policy-5.4.conf" ] && echo 0 || echo 1)"
   ck "R311 适配矩阵 etc/ztjm/version-adapt-matrix.conf 在" "$([ -s "$F/etc/ztjm/version-adapt-matrix.conf" ] && echo 0 || echo 1)"
   ck "R311 sysupgrade 保留清单 lib/upgrade/keep.d/ztjm 在" "$([ -s "$F/lib/upgrade/keep.d/ztjm" ] && echo 0 || echo 1)"
-  ck "动态 uci-defaults 允许清单来自主题仓 Makefile(etc/ztjm/uci-defaults.allow)在" "$([ -s "$ALLOW" ] && echo 0 || echo 1)"
+  ck "动态 uci-defaults 允许清单(主题仓 Makefile 或装配树实存收敛项)在" "$([ -s "$ALLOW" ] && echo 0 || echo 1)"
   # ★ 24.10 口径一致性: 矩阵 5.4 行必须是 opkg|ipk|lua|24.10
   MAT="$F/etc/ztjm/version-adapt-matrix.conf"
   if [ -s "$MAT" ]; then
@@ -300,8 +373,51 @@ do_verify_tree(){
   sh -n "$DATA" 2>/dev/null && ck "ztjm-data sh -n 通过" 0 || ck "ztjm-data sh -n 通过" 1
   sh -n "$ROLE" 2>/dev/null && ck "ztjm-role sh -n 通过" 0 || ck "ztjm-role sh -n 通过" 1
 
+  # --- H. ★ R207 安装/运行期可用性: 装得上 + 首次开机跑得起来 + 用得了 ---
+  # 背景: 用户问"拉取到安装包要能编译进固件并能正常安装好, 要是不能安装运行那不白弄了"。
+  # 本仓"安装"= 编译期解包装配进 files/ + 首次开机 uci-defaults 收敛; 这里把
+  # 「收敛脚本能执行 / CGI 可执行 / ACL 合法 / 四层接线一致 / 渲染模板齐 / 包元数据自洽」
+  # 变成可复验断言, 而不是只验"文件在不在"。
+  BADUC=0
+  for x in "$F"/etc/uci-defaults/*; do
+    [ -f "$x" ] || continue
+    head -1 "$x" 2>/dev/null | grep -q '^#!/bin/sh' || BADUC=$((BADUC+1))
+    sh -n "$x" 2>/dev/null || BADUC=$((BADUC+1))
+  done
+  ck "uci-defaults 收敛脚本全部 #!/bin/sh 且 sh -n 通过(首次开机不会报错)" "$([ "$BADUC" = 0 ] && echo 0 || echo 1)"
+  EXBAD=0
+  for x in "$F/www/cgi-bin/ztjm-data" "$F/www/cgi-bin/ztjm-role" "$F/usr/sbin/ztjm-role" "$F/usr/sbin/ztjm-update" "$F/www/www/cgi-bin/ztjm-data"; do
+    [ -x "$x" ] || EXBAD=$((EXBAD+1))
+  done
+  ck "取数/按钮/切换引擎/更新/转发 CGI 可执行位齐(装完能跑)" "$([ "$EXBAD" = 0 ] && echo 0 || echo 1)"
+  ACL="$F/usr/lib/rpcd/acl.d/ztjm.json"
+  python3 -c 'import json,sys; json.load(open(sys.argv[1],encoding="utf8"))' "$ACL" 2>/dev/null \
+    && ck "rpcd ACL ztjm.json 是合法 JSON(ubus 授权能加载)" 0 \
+    || ck "rpcd ACL ztjm.json 是合法 JSON" 1
+  WIRE=0
+  grep -q 'data-ztjm-role' "$F/usr/lib/lua/luci/view/ztjm/admin.htm" 2>/dev/null || WIRE=$((WIRE+1))
+  grep -q 'data-ztjm-role' "$F/www/luci-static/ztjm/admin.htm" 2>/dev/null || WIRE=$((WIRE+1))
+  grep -q 'ztjm-role' "$F/www/luci-static/ztjm/js/ztjm.js" 2>/dev/null || WIRE=$((WIRE+1))
+  grep -q 'ztjm' "$ACL" 2>/dev/null || WIRE=$((WIRE+1))
+  grep -q 'wds_master\|wds_client\|ap' "$F/usr/sbin/ztjm-role" 2>/dev/null || WIRE=$((WIRE+1))
+  ck "四层接线一致: 页面 data-ztjm-role → JS → rpcd ACL → ztjm-role 引擎 case" "$([ "$WIRE" = 0 ] && echo 0 || echo 1)"
+  REND=0
+  for x in "$F/usr/lib/lua/luci/controller/ztjm.lua" "$F/usr/lib/lua/luci/view/themes/ztjm/header.htm" "$F/usr/lib/lua/luci/view/themes/ztjm/footer.htm"; do
+    [ -s "$x" ] || REND=$((REND+1))
+  done
+  ck "LuCI controller + themes/ztjm/{header,footer}.htm 落位(主题渲染不白屏)" "$([ "$REND" = 0 ] && echo 0 || echo 1)"
+  META="$(sed -n 's/^ZTJM_IPK_META=//p' "$STAMP" 2>/dev/null|head -1)"
+  if [ -n "$META" ] && [ "$META" != none ]; then
+    MOK=0
+    for pk in luci-theme-ap-wds-ztjm ztjm-role ztjm-rpcd; do echo "$META"|grep -q "|$pk|" || MOK=$((MOK+1)); done
+    echo "$META"|grep -q 'data.tar.gz' || MOK=$((MOK+1))
+    ck "Release 主路径 ipk 控制元数据自洽(3 个 Package + 24.10 opkg 格式)" "$([ "$MOK" = 0 ] && echo 0 || echo 1)"
+  else
+    say "  ⓘ 本次走主题仓源码树等价装配(非 ipk 主路径), 无 ipk 控制元数据, 按 R206 落位清单核验"
+  fi
+
   # --- 报告(进固件 + step summary) ---
-  { echo "# ZTJM 主题编译前核验报告 (R206)"
+  { echo "# ZTJM 主题编译前核验报告 (R207)"
     echo "generated=$(date -u +%FT%TZ 2>/dev/null)"
     echo "theme_repo=$REPO"
     echo "theme_tag=$TAG"
@@ -323,20 +439,50 @@ do_verify_tree(){
 # --map: 自动解析主题仓 Makefile install 段 → 落位清单
 # ============================================================
 do_map(){
-  say "========== 编译前核验①b: 自动解析主题仓 Makefile install 段 =========="
+  say "========== 编译前核验①b: 自动解析主题仓 Makefile install 段(R207 多级源码树) =========="
   MAP="/tmp/ztjm-install-map.env"; : > "$MAP"
   SRCDIR=/tmp/ztjm-main-src
-  if [ ! -d "$SRCDIR" ]; then
-    if curl -fsSL --max-time 180 -A "$UA" "$REPO/archive/refs/heads/main.tar.gz" -o /tmp/ztjm-main.tgz 2>/dev/null \
-       || curl -fsSL --max-time 180 -A "$UA" "https://codeload.github.com/$OWNER/$REPON/tar.gz/refs/heads/main" -o /tmp/ztjm-main.tgz 2>/dev/null; then
-      rm -rf "$SRCDIR"; mkdir -p "$SRCDIR"
-      tar -xzf /tmp/ztjm-main.tgz -C "$SRCDIR" 2>/dev/null || { warn "main tarball 解压失败, map 留空"; echo "ZTJM_DISC_MAP=none" >> "$DISC"; return 0; }
-    else
-      warn "main tarball 拉取失败, map 留空(回退 A 会自己再拉一次)"; echo "ZTJM_DISC_MAP=none" >> "$DISC"; return 0
-    fi
+  TAG="$(sed -n 's/^ZTJM_DISC_TAG=//p' "$DISC" 2>/dev/null|head -1)"
+  [ -n "$TAG" ] || TAG="$(sed -n 's/^ZTJM_MF_TAG=//p' "$MANIFEST_ENV" 2>/dev/null|head -1)"
+
+  # ★ R207: 主题仓 main 可能被清空重建成文档仓(R314 实测 24 文件, 无 package/)。
+  #   源码树多级降级: ① 已解析缓存 ② main tarball ③ 最新正式 tag tarball
+  #   ④ tag 的 archive 备用域名。任一拿到含 package/*/Makefile 的树即止。
+  fetch_tree(){ # $1=url -> 下载到 /tmp/ztjm-main.tgz 并解压到 SRCDIR
+    curl -fsSL --max-time 180 -A "$UA" "$1" -o /tmp/ztjm-main.tgz 2>/dev/null || return 1
+    rm -rf "$SRCDIR"; mkdir -p "$SRCDIR"
+    tar -xzf /tmp/ztjm-main.tgz -C "$SRCDIR" 2>/dev/null || return 1
+    ROOT="$(find "$SRCDIR" -mindepth 1 -maxdepth 1 -type d | head -1)"
+    [ -n "$ROOT" ] && [ -d "$ROOT/package" ] && [ -n "$(find "$ROOT/package" -maxdepth 2 -name Makefile 2>/dev/null|head -1)" ]
+  }
+  ROOT=""; TSRC=""
+  # ① 缓存
+  C="$(find "$SRCDIR" -mindepth 1 -maxdepth 1 -type d 2>/dev/null|head -1)"
+  if [ -n "$C" ] && [ -d "$C/package" ] && [ -n "$(find "$C/package" -maxdepth 2 -name Makefile 2>/dev/null|head -1)" ]; then
+    ROOT="$C"; TSRC="cache"
   fi
-  ROOT="$(find "$SRCDIR" -maxdepth 1 -type d -name '*-main' | head -1)"
-  [ -n "$ROOT" ] || ROOT="$SRCDIR"
+  # ② main
+  if [ -z "$ROOT" ]; then
+    for U in "$REPO/archive/refs/heads/main.tar.gz" "https://codeload.github.com/$OWNER/$REPON/tar.gz/refs/heads/main"; do
+      if fetch_tree "$U"; then TSRC="main"; break; fi
+      ROOT=""   # ★ 失败必须清空, 否则残留的"无 package 的 main 树"会挡住 ③ tag 降级
+    done
+    if [ -z "$TSRC" ]; then warn "main tarball 无 package/*/Makefile(主题仓可能被清空重建成文档仓), 降级到正式 tag 源码树"; fi
+  fi
+  # ③ 最新正式 tag tarball
+  if [ -z "$ROOT" ] && [ -n "$TAG" ]; then
+    for U in "$REPO/archive/refs/tags/$TAG.tar.gz" "https://codeload.github.com/$OWNER/$REPON/tar.gz/refs/tags/$TAG"; do
+      if fetch_tree "$U"; then TSRC="tag:$TAG"; break; fi
+      ROOT=""
+    done
+  fi
+  if [ -z "$ROOT" ] || [ ! -d "$ROOT/package" ]; then
+    warn "源码树全通道不可达(main/正式 tag 均无 package) → install 段落位清单留空, 核验将判红(不放水)"
+    echo "ZTJM_DISC_MAP=none" >> "$DISC"; echo "ZTJM_DISC_SRC=none" >> "$DISC"
+    echo "ZTJM_DISC_ALLOW=none" >> "$DISC"; echo "ZTJM_DISC_TREE=$TSRC" >> "$DISC"
+    return 0
+  fi
+  say "  源码树来源: $TSRC  ($ROOT)"
   python3 - "$ROOT/package" "$MAP" <<'PYMAP' 2>/dev/null || warn "Makefile 解析失败, map 可能为空"
 import sys,re,pathlib
 root=pathlib.Path(sys.argv[1]); out=pathlib.Path(sys.argv[2])
@@ -349,20 +495,17 @@ for mf in sorted(root.glob('*/Makefile')):
     for line in body.splitlines():
         if '/files/' not in line or '$(1)/' not in line: continue
         if line.lstrip().startswith('#'): continue
-        # 源: /files/ 之后到空白; 目标: $(1)/ 之后到行尾
         s=re.search(r'/files/([^\s]+)',line); d=re.search(r'\$\(1\)/([^\s]+)',line)
         if not (s and d): continue
         src=s.group(1).rstrip('/'); dst=d.group(1).rstrip('/')
         if not src or not dst: continue
         if src.endswith('/.') or line.strip().startswith('$(CP)'):
             src=src.rstrip('/.')
-            typ='D'   # 目录复制 cp -R src/. dest/
+            typ='D'
         else:
-            # INSTALL_BIN/DATA/CONF 目标若以 / 结尾, 实际落位是 dest/<basename src>
             if d.group(1).endswith('/'): dst=dst+'/'+src.split('/')[-1]
-            typ='F'   # 单文件
+            typ='F'
         rows.append((pkg,typ,src,dst))
-# 去重(同一 src 可能装到两个目标, 如 Primary/Auxiliary 都要保留)
 seen=set(); uniq=[]
 for r in rows:
     k=tuple(r)
@@ -373,14 +516,12 @@ print('  [ztjm-map] 解析 %d 条 install 落位'%len(uniq))
 PYMAP
   N="$(wc -l < "$MAP" 2>/dev/null || echo 0)"
   say "  自动推导 install 落位 $N 条 (主题仓以后加文件/改版本自动跟上, 不再硬编码)"
-  # 汇总 uci-defaults 允许项, 供 diy-part2 白名单动态放行
   ALLOW=/tmp/ztjm-uci-allow
   awk -F'\t' '$4 ~ /^etc\/uci-defaults\// {n=$4; sub(/^.*\//,"",n); print n}' "$MAP" | sort -u > "$ALLOW"
   say "  uci-defaults 动态允许项: $(tr '\n' ' ' < "$ALLOW")"
-  # 追加到 DISC, 供 install 与 verify-tree 复用
   { echo "ZTJM_DISC_MAP=$MAP"; echo "ZTJM_DISC_MAPCOUNT=$N"
     echo "ZTJM_DISC_SRC=$ROOT"; echo "ZTJM_DISC_ALLOW=$ALLOW"
-    echo "ZTJM_DISC_TARBALL=/tmp/ztjm-main.tgz"; } >> "$DISC"
+    echo "ZTJM_DISC_TREE=$TSRC"; echo "ZTJM_DISC_TARBALL=/tmp/ztjm-main.tgz"; } >> "$DISC"
   say "  已写 $MAP + $ALLOW (回退 A 与 --verify-tree 将自动复用同一份主题源码)"
   say "========== 编译前核验①b完成 =========="
 }

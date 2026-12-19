@@ -1,3 +1,0 @@
-#!/bin/sh
-# R193: 兼容 ztjm.js 的 /www/cgi-bin/ztjm-data 口径 → 转发到真实取数 CGI
-exec /www/cgi-bin/ztjm-data "$@"

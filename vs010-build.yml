@@ -1,5 +1,0 @@
-# VS010-5.4 · R198 仓根 workflow 副本已停用
-#
-# GitHub 只读取 .github/workflows/build.yml。仓根这份 1442 行旧副本曾与
-# workflows 版不一致, 拿错会误判(用户交叉核验报告双份口径分叉)。
-# R198 起覆盖为停用说明, 实际编译入口唯一 = .github/workflows/build.yml。

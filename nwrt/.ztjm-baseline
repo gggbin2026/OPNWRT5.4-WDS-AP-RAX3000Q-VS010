@@ -1,8 +1,0 @@
-# ZTJM 主题版本基线（R204 编译前核验锚点）
-# 由 ztjm-preflight.sh 自动维护：发现主题仓更新版本并核验通过后自动升级本文件。
-# 手工改本文件 = 人为降低"必须编最新主题"的门槛，请勿随意改。
-ZTJM_BASELINE_VER=1.0.1
-ZTJM_BASELINE_TAG=v1.0.1
-ZTJM_BASELINE_ASSETS=luci-theme-ap-wds-ztjm_1.0.1-r1_all.ipk ztjm-role_1.0.1-r1_all.ipk ztjm-rpcd_1.0.1-r1_x86_64.ipk
-ZTJM_BASELINE_KERNEL=5.4
-ZTJM_BASELINE_UPDATED=2026-12-19

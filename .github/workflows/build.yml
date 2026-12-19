@@ -59,6 +59,7 @@ jobs:
   #   → 同一批固件文件名里的时间不一样，Release 标题又只有 run_id，
   #   同一天编几次全混在一个下载页分不清。现在由 meta 统一生成，秒级精度。
   meta:
+    name: 编译元信息（批次戳 · 留5条 · 上游比对）
     runs-on: ubuntu-22.04
     outputs:
       stamp: ${{ steps.st.outputs.stamp }}
@@ -71,9 +72,9 @@ jobs:
     #   meta 里 Build batch stamp 要读 release/boards.json 算机型数、上游比对要跑
     #   check-upstream-before-build.py —— 没 checkout 时前者在命令替换里静默失败
     #   （board_count 一直是空）、后者走 || echo 兜底（上游比对永远「跳过」）。
-    - name: Checkout repository for meta helpers
+    - name: 检出仓库（元信息辅助脚本）
       uses: actions/checkout@v5
-    - name: Build batch stamp (single source, second precision)
+    - name: 生成批次时间戳（唯一来源 · 精确到秒）
       id: st
       run: |
         set -eu
@@ -100,7 +101,7 @@ jobs:
     # ★ r29.65a：每次编译自动只留最近 5 条 run 记录（页面不再堆几十条失败/成功）。
     #   放 meta 而不是 cleanup：publish 失败时 cleanup 会被 skipped，不可靠；meta 总在第一个跑。
     #   continue-on-error + 全流程容错：清理本身出问题也绝不影响编译。
-    - name: Keep only latest N workflow runs
+    - name: 只留最近 N 条编译记录
       continue-on-error: true
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -132,7 +133,7 @@ jobs:
     # ★ r29.65s：以后每次修复 / 编译前，先和直系上游比对；有修复先落地再编译。
     #   白名单修复列入报告待接入；板级/DTS/BDF/config 一律只报告（保护 FROZEN54）。
     #   continue-on-error + 脚本自身全容错 → 绝不判红。
-    - name: Compare with upstream before build
+    - name: 编译前比对上游源码
       id: upstream
       continue-on-error: true
       env:
@@ -166,7 +167,7 @@ jobs:
         echo "[meta] 上游比对：$SUMMARY"
     # ★ r29.65ah：命名进 fw-5.4-*-<run_id> 集合，publish 的 download pattern
     #   原样不变就能把它 merge 进 release-assets → 真正成为 Release 附件。
-    - name: Upload upstream comparison report
+    - name: 上传上游比对报告
       uses: actions/upload-artifact@v5
       with:
         name: fw-5.4-meta-${{ github.run_id }}
@@ -175,6 +176,7 @@ jobs:
         if-no-files-found: ignore
 
   build:
+    name: ${{ matrix.device }} · ${{ matrix.variant }}（AP / WDS 独立固件）
     needs: meta
     runs-on: ubuntu-22.04
     env:
@@ -191,7 +193,7 @@ jobs:
         variant: [ap, wds]
 
     steps:
-    - name: Gate
+    - name: 编译入口校验（按 Run 表单过滤）
       id: gate
       run: |
         D='${{ github.event.inputs.device }}'
@@ -211,7 +213,7 @@ jobs:
         echo "go=$GO" >> $GITHUB_OUTPUT
         echo "[gate] device=${{ matrix.device }} variant=${{ matrix.variant }} → $GO"
 
-    - name: Checkout
+    - name: 检出本仓
       if: steps.gate.outputs.go == 'true'
       uses: actions/checkout@v5
 
@@ -219,7 +221,7 @@ jobs:
     #   而本 workflow 35 处路径、diy-part1.sh、prefetch、verify.sh 硬断言
     #   都按【仓库根/sourcebuild】写死。改前缀必被自检判红（历史 #32/#33/#34 同类），
     #   故用软链桥接：业务文件一个字节不改，上游 git pull 也零冲突。
-    - name: Bridge vs010-custom to build root
+    - name: 桥接 vs010-custom 定制层到编译根
       if: steps.gate.outputs.go == 'true'
       run: |
         set -eu
@@ -251,7 +253,7 @@ jobs:
         echo "[bridge] sourcebuild/reference/demo 已映射，编译链路径原样有效"
         echo "[bridge] 主题来源(唯一): ${ZTJM_REPO:-https://github.com/gggbin2026/AP-WDS-ZTJM}"
 
-    - name: Initialization environment
+    - name: 初始化编译环境
       if: steps.gate.outputs.go == 'true'
       env:
         DEBIAN_FRONTEND: noninteractive
@@ -293,7 +295,7 @@ jobs:
         echo "::endgroup::"
         echo "::endgroup::"
 
-    - name: Validate real-hardware backup evidence (r24)
+    - name: 校验实机备份证据（r24）
       if: steps.gate.outputs.go == 'true'
       run: |
         set -eu
@@ -313,7 +315,7 @@ jobs:
         PY
         echo "[backup] OK MIBIB-U-Boot-CDT-ART 全部与实机备份一致"
 
-    - name: Clone source code
+    - name: 拉取上游源码树
       if: steps.gate.outputs.go == 'true'
       working-directory: /workdir
       run: |
@@ -341,7 +343,7 @@ jobs:
         git rev-parse HEAD | tee "$GITHUB_WORKSPACE/source-commit.txt"
         ln -sf /workdir/openwrt $GITHUB_WORKSPACE/openwrt
 
-    - name: DIY part 1 (before feeds update)
+    - name: 定制处理第一阶段（feeds 更新前）
       if: steps.gate.outputs.go == 'true'
       run: |
         chmod +x sourcebuild/diy-part1.sh
@@ -380,7 +382,7 @@ jobs:
         print('[logclean] 净化残留日志修补 %d 个文件（条件 source + swconfig stderr 静音）' % n)
         PYCOMPAT
 
-    - name: Apply user patches (NAND / board fixes)
+    - name: 应用用户补丁（NAND / 板级修复）
       if: steps.gate.outputs.go == 'true'
       run: |
         # ★ r29.20：可插拔补丁机制（回答「nand 补丁加入了吗」）。
@@ -432,7 +434,7 @@ jobs:
         fi
         true
 
-    - name: Optional - VS010 OEM switch profile (from vs010.dtb)
+    - name: 可选 · VS010 原厂交换配置（取自 vs010.dtb）
       if: steps.gate.outputs.go == 'true' && matrix.device == 'cucc_vs010' && github.event.inputs.vs010_switch_oem == 'true'
       run: |
         python3 sourcebuild/tools/apply-vs010-switch-oem.py \
@@ -441,7 +443,7 @@ jobs:
         echo "[switch] ⚠ 02_network 的 WAN/LAN 标签需实机 swconfig 核对；刷前 TTL 在手边"
         grep -n 'switch_.*_bmp' openwrt/target/linux/ipq50xx/dts/ipq5000-vs010.dts
 
-    - name: Update feeds
+    - name: 更新 feeds
       if: steps.gate.outputs.go == 'true'
       run: |
         cd openwrt
@@ -473,7 +475,7 @@ jobs:
         done
         [ "$ok" = 1 ] || { echo "::error::feeds update 三次均失败"; exit 1; }
 
-    - name: Install feeds
+    - name: 安装 feeds
       if: steps.gate.outputs.go == 'true'
       run: cd openwrt && ./scripts/feeds install -a
 
@@ -483,7 +485,7 @@ jobs:
         echo "[theme] 主题来源(唯一): ${ZTJM_REPO:-https://github.com/gggbin2026/AP-WDS-ZTJM}"
         echo "[theme] 编译期自动拉取; 装配在 Assemble files 之后(避免被 rm -rf openwrt/files 清掉)"
 
-    - name: Assemble files (manifest + mode marker)
+    - name: 装配 files 层（清单 + 模式标记）
       if: steps.gate.outputs.go == 'true'
       run: |
         set -eu
@@ -646,13 +648,11 @@ jobs:
         # ★ R192: 原写法 sh "$PKG" | tail -80 无 pipefail 会吞掉脚本失败;
         #   用显式 RC 判定(不依赖 bash 的 pipefail, sh/bash 都稳)。
         PKG=sourcebuild/tools/install-ztjm-pkgs.sh
-        [ -f "$PKG" ] || PKG=sourcebuild/scripts/ci/install-ztjm-pkgs.sh
         [ -f "$PKG" ] || { echo "::error::缺 install-ztjm-pkgs.sh（主题安装包拉取脚本）"; exit 1; }
         # ★ R204: 编译前先跑主题仓包核验门禁 —— 动态发现最新正式 Release 与 3 个真实
         #   ipk 资产名(不靠版本拼接)、比对并自动升级仓内基线、版本倒退判红。
         #   结果写 /tmp/ztjm-discovery.env 给 install-ztjm-pkgs.sh 直接用, 不重复发请求。
         PRE=sourcebuild/tools/ztjm-preflight.sh
-        [ -f "$PRE" ] || PRE=sourcebuild/scripts/ci/ztjm-preflight.sh
         [ -f "$PRE" ] || { echo "::error::缺 ztjm-preflight.sh（编译前主题核验门禁）"; exit 1; }
         chmod +x "$PRE" "$PKG"
         sh "$PRE" --discover > /tmp/ztjm-preflight.log 2>&1 || { tail -80 /tmp/ztjm-preflight.log; echo "::error::[theme] 编译前主题核验未通过(详见上方输出)"; exit 1; }
@@ -696,7 +696,7 @@ jobs:
         chmod 644 openwrt/files/www/portal.html
         echo "[landing] ✅ 输入IP → / → ZTJM /luci-static/ztjm/${LAND}.htm · /portal.html → ZTJM 系统后台(旧UBNT单页已下线)"
 
-    - name: Extend caldata board case for 3000D-CI (r29.65n)
+    - name: 补齐 3000D-CI 的 caldata 机型分支（r29.65n）
       if: steps.gate.outputs.go == 'true' && matrix.device == 'cmcc_mr3000d-ci'
       run: |
         set -eu
@@ -712,12 +712,12 @@ jobs:
     # ★ r29.51：VS010 本机 caldata 注入槽。必须放在 Assemble files 整个 step
     #   之后 —— 插在它的 run: | 中间会切断 PYREWRITE heredoc（自检第一次就栽在这）。
     #   槽为空 → 工具 NOTE + exit 0、一个字节不写，产物与 r29.50 逐字节相同。
-    - name: Optional - Inject VS010 caldata
+    - name: 可选 · 注入 VS010 caldata
       if: steps.gate.outputs.go == 'true' && matrix.device == 'cucc_vs010'
       run: |
         python3 sourcebuild/tools/inject-vs010-caldata.py openwrt
 
-    - name: Load custom configuration + DIY part 2
+    - name: 加载定制配置 + 定制处理第二阶段
       if: steps.gate.outputs.go == 'true'
       run: |
         D='${{ matrix.device }}'
@@ -796,14 +796,14 @@ jobs:
 
     # ★ r29.35.1：只要任意一次 job 成功，GitHub 就永久存下这份 ath-kernel tarball，
     #   后续每次 run 自动 restore 到 dl/ → prefetch 直接放行 → make 再也不碰 codelinaro。
-    - name: Restore cached ath-kernel tarball
+    - name: 还原 ath-kernel 缓存包
       if: steps.gate.outputs.go == 'true'
       uses: actions/cache@v4
       with:
         path: /workdir/openwrt/dl/ath-kernel-2021-02-22-b157d227.tar.xz
         key: ath-kernel-b157d227-qsdk-5.4-v1
 
-    - name: Download package
+    - name: 下载编译依赖包
       if: steps.gate.outputs.go == 'true'
       run: |
         cd openwrt
@@ -864,7 +864,7 @@ jobs:
         python3 "$GITHUB_WORKSPACE/sourcebuild/tools/upstream-fixes-report.py" \
           "$RUNNER_TEMP/VS010-5.4-上游修复清单.md" || true
 
-    - name: Compile the firmware
+    - name: 编译固件
       if: steps.gate.outputs.go == 'true'
       id: compile
       run: |
@@ -925,7 +925,7 @@ jobs:
         echo "STAMP=$BUILD_STAMP" >> $GITHUB_ENV
 
     # ★ r29.21：编译失败时把完整日志留成 artifact（step 输出会被 GitHub 截断）
-    - name: Upload compile log on failure
+    - name: 编译失败时上传日志
       if: failure() && steps.compile.outputs.status != 'success'
       uses: actions/upload-artifact@v5
       with:
@@ -934,11 +934,11 @@ jobs:
         retention-days: 14
         if-no-files-found: ignore
 
-    - name: Check space usage
+    - name: 检查磁盘占用
       if: steps.gate.outputs.go == 'true' && !cancelled()
       run: df -hT
 
-    - name: Rename firmware with full date
+    - name: 按完整日期重命名固件
       if: steps.compile.outputs.status == 'success'
       id: organize
       run: |
@@ -1020,7 +1020,7 @@ jobs:
         echo "FIRMWARE=$GITHUB_WORKSPACE/out" >> $GITHUB_ENV
         echo "status=success" >> $GITHUB_OUTPUT
 
-    - name: Upload firmware
+    - name: 上传固件
       if: steps.organize.outputs.status == 'success'
       uses: actions/upload-artifact@v5
       with:
@@ -1029,6 +1029,7 @@ jobs:
         retention-days: 90
 
   publish:
+    name: 固件汇总发布（六套校验 · 下载页）
     needs: [meta, build]
     if: always() && needs.build.result == 'success'
     runs-on: ubuntu-22.04
@@ -1041,11 +1042,11 @@ jobs:
     #   ★ R201：checkout 早已在位，真正病根是**路径口径**——仓内定制层是 nwrt/，
     #     vs010-custom/sourcebuild/ 是 build job 的临时软链，publish 无从访问。
     #   🔴 必须放在 download-artifact 之前：checkout 默认 clean=true 会清未跟踪文件。
-    - name: Checkout repository for release helpers
+    - name: 检出仓库（发布辅助脚本）
       uses: actions/checkout@v5
     # ★ r29.31：三个机型的固件合并到【一个下载页】。
     #   旧版每个 matrix job 各建一个 Release → 翻两页找，插件/设置说明还重复两遍。
-    - name: Download all device artifacts
+    - name: 下载全部机型产物
       uses: actions/download-artifact@v5
       with:
         pattern: fw-5.4-*-${{ github.run_id }}
@@ -1053,7 +1054,7 @@ jobs:
         path: release-assets
     # ★ r29.65s：下载页按【本次实际产出的机型/模式】动态生成。
     #   单一数据源 release/boards.json → 后续加机型只改它，表格自动扩，不再手写。
-    - name: Generate board-aware release table
+    - name: 生成按机型区分的发布表
       id: notes
       env:
         BDF_MODE: ${{ github.event.inputs.board_bdf || 'ported-3000d-5.4' }}
@@ -1087,7 +1088,7 @@ jobs:
           printf '\n'
           echo 'VS010_TABLE_EOF'
         } >> "$GITHUB_OUTPUT"
-    - name: Merge checksums and verify six variant builds
+    - name: 合并校验和并核验六套固件
       run: |
         set -eu
         cd release-assets
@@ -1151,7 +1152,7 @@ jobs:
         n=0
         for f in *sysupgrade*; do [ -f "$f" ] && n=$((n+1)); done
         echo "[publish] ✅ 本次期望 [$EXPECT] 齐备 / 系统内升级包 $n 份"
-    - name: Create single firmware download page
+    - name: 生成固件统一下载页
       uses: softprops/action-gh-release@v2
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -1421,7 +1422,7 @@ jobs:
     #   实际是空的（带 token 查 releases/tags/<tag> 也 404）。softprops 报
     #   success 不等于下载页真存在。这里做【显式校验 + 自修复】，只有确实
     #   拿到带附件的 Release 才允许 cleanup 跑，问题必须当场暴露。
-    - name: Verify and repair firmware download page
+    - name: 校验并修复下载页
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         TAG: fw-5.4-${{ needs.meta.outputs.stamp }}-${{ github.run_id }}
@@ -1466,11 +1467,12 @@ jobs:
         gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
 
   cleanup:
+    name: 发布清理（只留最近 N 个固件）
     needs: publish
     if: always() && needs.publish.result == 'success'
     runs-on: ubuntu-22.04
     steps:
-    - name: Keep only latest N firmware releases
+    - name: 只留最近 N 个固件发布
       # ★ r29.39：tag 形如 fw-5.4-20261130-123456-<run_id>，本身按时间可排序；
       #   仍按 createdAt 倒序保留（兼容旧的纯 run_id tag），但页面标题/文件名已能区分批次。
       env:

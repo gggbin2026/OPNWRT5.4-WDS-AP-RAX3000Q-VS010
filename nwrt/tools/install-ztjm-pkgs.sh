@@ -1,9 +1,19 @@
 #!/bin/sh
 # ============================================================
-# install-ztjm-pkgs.sh  ——  R208  编译期拉取主题仓【最新安装包】进固件
+# install-ztjm-pkgs.sh  ——  R209  编译期拉取主题仓【最新安装包】进固件
 #                          （动态发现版本/资产名 + 在线三路免疫 + 仓内全量兜底 + 编译前核验）
 # 主题来源(唯一): https://github.com/gggbin2026/AP-WDS-ZTJM
 #
+# ★ R209 (#9 修复 + 借鉴 6.18 仓稳定编译机制 17e6f8f):
+#   根因: 主题仓 R318 合包 ztjm-suite/Makefile 的 install 段引用
+#   $(TOPDIR)/package/ztjm/<源包>/files/... (如 ztjm-role/files/etc/uci-defaults/31_...),
+#   而 --map 旧版把 pkg 一律记 ztjm-suite → R205/R206 拼源路径全落空 → 补 0 项 →
+#   只剩仓内旧兜底 → 10 个 R311/矩阵/mediaurlbase 判红(#9 实测同款)。
+#   借鉴 6.18 仓: ① ztjm-fetch-apk.sh 遍历解包目录【全量落地】而不拼 install 段源路径;
+#   ② unpack() 格式自适应(gzip member 逐个解); ③ ztjm-fill-vendor.sh 预置层兜底必件;
+#   ④ preflight 锁 tag 避免编译中途发版错乱(5.4 已有 ZTJM_DISC_TAG 等价机制)。
+#   落地: map 增第 5 列 srcpkg + 主路径按真实 data 成员名解包 + 解包失败时 R206
+#   覆盖式补齐(在线源码树权威) + 源码树全量落位兜底(不依赖 map)。
 # ★ R208: 主题仓 R318 单包化 —— packages=[ztjm-suite] / single_package=true,
 #   compat.ipk 把 THEME/ROLE/RPCD 全映射到同一个合包 URL。本脚本用 ZTJM_DISC_EXPECT
 #   与去重后的资产列表, 单包时只下载/校验/解包【一次】, 三包形态仍兼容; 不重复解包。
@@ -134,10 +144,19 @@ if [ "$PKG_OK" = 1 ]; then
   if [ "$SINGLE" = 1 ]; then say "解包 1 个 ipk 到固件 files/ (ar → data.tar.gz → files/; R318 单包一次铺齐全套)"
   else say "解包 $EXPECT 个 ipk 到固件 files/ (ar → data.tar.gz → files/)"; fi
   UNPACK_OK=1
-  for f in $ASSETS; do
-    if command -v ar >/dev/null 2>&1; then
-      # ★ R196: 原写法无 ||, 任一 ipk 成员名/压缩格式不符 → set -e 静默退出,
-      #   CI 上只留 "安装包拉取脚本失败" 无诊断。改成显式降级, 由统一补齐兜底。
+    for f in $ASSETS; do
+      # ★ R209 借鉴 6.18 unpack(): 24.10.8 SDK 可能产 data.tar.zst, 写死 .gz 会静默
+      #   解包失败; ipk_meta 已记录真实成员名(IPKMETA 第 6 列), 按它选解压方式。
+      DMEM="$(awk -F'|' -v a="$f" '$1=="IPK" && $2==a {print $6; exit}' "$IPKMETA" 2>/dev/null)"
+      case "$DMEM" in data.tar.zst) : ;; *) DMEM=data.tar.gz ;; esac
+      if command -v ar >/dev/null 2>&1; then
+        # ★ R196: 原写法无 ||, 任一 ipk 成员名/压缩格式不符 → set -e 静默退出,
+        #   CI 上只留 "安装包拉取脚本失败" 无诊断。改成显式降级, 由统一补齐兜底。
+        if [ "$DMEM" = data.tar.zst ] && command -v zstd >/dev/null 2>&1; then
+          ar p "$TMP/$f" data.tar.zst | zstd -dc | tar -x -C "$FILES" || { say "⚠ 解包失败(ar/zstd): $f"; UNPACK_OK=0; break; }
+        else
+          ar p "$TMP/$f" "$DMEM" | tar -xz -C "$FILES" || { say "⚠ 解包失败(ar): $f (成员=$DMEM)"; UNPACK_OK=0; break; }
+        fi
       ar p "$TMP/$f" data.tar.gz | tar -xz -C "$FILES" || { say "⚠ 解包失败(ar): $f"; UNPACK_OK=0; break; }
     else  # 无 ar 时用 python 解 ar 归档
       python3 - "$TMP/$f" "$FILES" <<'PY'
@@ -241,9 +260,9 @@ else
     MAP="${ZTJM_DISC_MAP:-/tmp/ztjm-install-map.env}"
     AUTO=0
     if [ -s "$MAP" ]; then
-      while IFS="$(printf '\t')" read -r pkg typ s d; do
+      while IFS="$(printf '\t')" read -r pkg typ s d srcpkg; do
         [ -n "$d" ] || continue
-        src="$P/$pkg/files/$s"
+        src="$P/${srcpkg:-$pkg}/files/$s"   # ★ R209: 源包≠发布包(合包引用其它包 files/)
         if [ "$typ" = D ]; then
           [ -d "$src" ] || continue
           mkdir -p "$FILES/$d"; cp -R "$src/." "$FILES/$d/" 2>/dev/null && AUTO=$((AUTO+1))
@@ -342,23 +361,28 @@ FILLSRC=""
 MAP206="${ZTJM_DISC_MAP:-/tmp/ztjm-install-map.env}"
 case "$MAP206" in none|'') MAP206="";; esac
 FILLED206=0
+  # ★ R209 借鉴 6.18 预置层: 主路径 ipk 解包未成功时, 装配树里若已有仓内旧兜底/回退B
+  #   铺的旧版文件, "只补缺"会让旧版占位、新版进不来(#9 实锤)。在线源码树是权威 →
+  #   覆盖式补齐; 主路径全解包成功(UNPACK_OK=1)时仍只补缺, 不覆盖在线正式 ipk 版。
+  OW206=0; [ "${UNPACK_OK:-0}" = 1 ] || OW206=1
+  say "  [R209] 落位模式: $([ "$OW206" = 1 ] && echo '覆盖式(主路径解包未成功, 在线源码树权威)' || echo '只补缺(ipk 已全解包)')"
 if [ -n "$FILLSRC" ] && [ -n "$MAP206" ] && [ -s "$MAP206" ]; then
   DL="$TMP/r206-dirlist"
-  while IFS="$(printf '\t')" read -r pkg typ s d; do
+  while IFS="$(printf '\t')" read -r pkg typ s d srcpkg; do
     [ -n "$d" ] || continue
-    src="$FILLSRC/$pkg/files/$s"
+    src="$FILLSRC/${srcpkg:-$pkg}/files/$s"   # ★ R209: 按源文件真实所在包定位
     if [ "$typ" = D ]; then
       [ -d "$src" ] || continue
       (cd "$src" && find . -type f | sed 's#^\./##') > "$DL" 2>/dev/null || : > "$DL"
       while IFS= read -r rel; do
         [ -n "$rel" ] || continue
-        [ -s "$FILES/$d/$rel" ] && continue
+          [ "$OW206" = 0 ] && [ -s "$FILES/$d/$rel" ] && continue
         mkdir -p "$FILES/$d/$(dirname "$rel")" 2>/dev/null || continue
         if cp -f "$src/$rel" "$FILES/$d/$rel" 2>/dev/null; then FILLED206=$((FILLED206+1)); fi
       done < "$DL"
     else
       [ -f "$src" ] || continue
-      [ -s "$FILES/$d" ] && continue
+      [ "$OW206" = 0 ] && [ -s "$FILES/$d" ] && continue
       mkdir -p "$FILES/$(dirname "$d")" 2>/dev/null || continue
       cp -f "$src" "$FILES/$d" 2>/dev/null || continue
       case "$d" in
@@ -394,6 +418,40 @@ if [ ! -s "$FILES/etc/ztjm/uci-defaults.allow" ]; then
   done | sort -u > "$FILES/etc/ztjm/uci-defaults.allow" 2>/dev/null || :
   say "  [R207] 从装配树实存收敛项现场生成动态允许清单: $(tr '\n' ' ' < "$FILES/etc/ztjm/uci-defaults.allow" 2>/dev/null)"
 fi
+
+  # ---- ★ R209 借鉴 6.18 仓 ztjm-fill-vendor.sh / ztjm-fetch-apk.sh unpack(): ----
+  #   6.18 仓"编译很正常"的关键: 安装包落地失败不靠 Makefile install 段拼源路径,
+  #   而是遍历解包目录【全量落地】 + 仓内预置层 nwrt/files/ 兜底必件 → 断言必过。
+  #   5.4 等价做法(源用在线最新源码树而非仓内旧快照, 保留"不放水"口径):
+  #   主路径 ipk 解包未成功(OW206=1)时, 直接遍历主题仓源码树 package/*/files/
+  #   全量落地到装配树, 保证 R311 五件套/矩阵/keep.d/中文/新版 JS 一定进固件。
+  if [ "${OW206:-0}" = 1 ] && [ -n "$FILLSRC" ] && [ -d "$FILLSRC" ]; then
+    ALL209=0
+    DL209="$TMP/r209-all-files"
+    (cd "$FILLSRC" && find . -path '*/files/*' -type f | sed 's#^\./##') > "$DL209" 2>/dev/null || : > "$DL209"
+    while IFS= read -r rel; do
+      [ -n "$rel" ] || continue
+      case "$rel" in */files/*) : ;; *) continue ;; esac
+      dst="${rel#*/files/}"
+      [ -n "$dst" ] || continue
+      src="$FILLSRC/$rel"
+      mkdir -p "$FILES/$(dirname "$dst")" 2>/dev/null || continue
+      cp -f "$src" "$FILES/$dst" 2>/dev/null || continue
+      case "$dst" in
+        usr/sbin/*|usr/bin/*|usr/libexec/*|etc/init.d/*|etc/uci-defaults/*|www/cgi-bin/*|*.sh) chmod 755 "$FILES/$dst" 2>/dev/null || : ;;
+      esac
+      ALL209=$((ALL209+1))
+    done < "$DL209"
+    # 两个改名映射(合包 install 段特有, 源码树目录里没有自然对应):
+    # ztjm-rpcd/files/usr/bin/ztjm-data.sh → www/cgi-bin/ztjm-data (取数 CGI 真身)
+    if [ -f "$FILLSRC/ztjm-rpcd/files/usr/bin/ztjm-data.sh" ]; then
+      mkdir -p "$FILES/www/cgi-bin"
+      cp -f "$FILLSRC/ztjm-rpcd/files/usr/bin/ztjm-data.sh" "$FILES/www/cgi-bin/ztjm-data" 2>/dev/null && chmod 755 "$FILES/www/cgi-bin/ztjm-data" 2>/dev/null
+      ALL209=$((ALL209+1))
+    fi
+    say "  [R209] 借鉴 6.18 全量落地: 主题仓源码树 $ALL209 项进装配树(在线最新源, 非仓内旧快照)"
+  fi
+
 # 如实记录补齐来源(核验判据据此区分"最新主题仓"与"真·仓内旧兜底", 不是放水)
 if [ -n "$FILLSRC" ] && [ -s "$FILES/etc/ztjm/uci-defaults.allow" ]; then
   SRC="$SRC + 主题仓 Makefile install 段落位补齐 ${FILLED206} 项"

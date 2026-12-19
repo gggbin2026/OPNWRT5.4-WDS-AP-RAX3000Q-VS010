@@ -1,6 +1,6 @@
 #!/bin/sh
 # ============================================================
-# ztjm-preflight.sh —— R208  编译前「主题仓包核验」门禁
+# ztjm-preflight.sh —— R209  编译前「主题仓包核验」门禁
 # ------------------------------------------------------------
 # 解决："主题版本变了是不是就拉不到了 / 保证编出来的是最新主题且适用本系统且能长用"
 #
@@ -387,7 +387,7 @@ do_verify_tree(){
   MAP="${ZTJM_DISC_MAP:-/tmp/ztjm-install-map.env}"
   if [ -s "$MAP" ]; then
     MCNT=0; MMISS=0
-    while IFS="$(printf '\t')" read -r pkg typ s d; do
+    while IFS="$(printf '\t')" read -r pkg typ s d srcpkg; do
       [ -n "$d" ] || continue; MCNT=$((MCNT+1))
       [ -e "$F/$d" ] || { MMISS=$((MMISS+1)); err "  install 段缺落位: $d (来自 $pkg Makefile)"; }
     done < "$MAP"
@@ -471,7 +471,7 @@ do_verify_tree(){
     PKGS="${ZTJM_DISC_PACKAGES:-luci-theme-ap-wds-ztjm ztjm-role ztjm-rpcd}"
     echo "$META"|tr ';' '\n'|grep '^IPK|' | awk -F'|' '{print $3}' | while read -r pk; do
       echo " $PKGS " | grep -q " $pk " || echo "META包名不在清单: $pk" >&2; done
-    echo "$META"|grep -q 'data.tar.gz' || MOK=$((MOK+1))
+    echo "$META"|grep -qE 'data\.tar\.(gz|zst)' || MOK=$((MOK+1))
     case "$META" in *'|all|'*|*'|x86_64|'*) : ;; *) MOK=$((MOK+1)) ;; esac
     ck "Release 主路径 ipk 控制元数据自洽($NROW 个包 = 期望 $EXPECT, 24.10 opkg 格式)" "$([ "$MOK" = 0 ] && echo 0 || echo 1)"
   else
@@ -479,7 +479,7 @@ do_verify_tree(){
   fi
 
   # --- 报告(进固件 + step summary) ---
-  { echo "# ZTJM 主题编译前核验报告 (R208)"
+  { echo "# ZTJM 主题编译前核验报告 (R209)"
     echo "generated=$(date -u +%FT%TZ 2>/dev/null)"
     echo "theme_repo=$REPO"
     echo "theme_tag=$TAG"
@@ -569,20 +569,28 @@ for mf in sorted(root.glob('*/Makefile')):
         if not (s and d): continue
         src=s.group(1).rstrip('/'); dst=d.group(1).rstrip('/')
         if not src or not dst: continue
+        # ★ R209: 合包(R318)的 install 段引用 $(TOPDIR)/package/ztjm/<源包>/files/...,
+        #   源码树里这些文件在 package/<源包>/files/ 下, 不在 package/ztjm-suite/files/。
+        #   旧版 map 把 pkg 一律记成 ztjm-suite, R205/R206 拼源路径全部落空 → 补 0 项 →
+        #   只剩仓内旧兜底 → #9 的 10 个 R311/矩阵/mediaurlbase 判红。新增第 5 列 srcpkg。
+        sp=re.search(r'package/ztjm/([^/\s]+)/files/',line)
+        if sp: srcpkg=sp.group(1)
+        elif './files/' in line: srcpkg=pkg
+        else: srcpkg=pkg
         if src.endswith('/.') or line.strip().startswith('$(CP)'):
             src=src.rstrip('/.')
             typ='D'
         else:
             if d.group(1).endswith('/'): dst=dst+'/'+src.split('/')[-1]
             typ='F'
-        rows.append((pkg,typ,src,dst))
+        rows.append((pkg,typ,src,dst,srcpkg))
 seen=set(); uniq=[]
 for r in rows:
     k=tuple(r)
     if k not in seen: seen.add(k); uniq.append(r)
 with out.open('w',encoding='utf8') as f:
-    for pkg,typ,src,dst in uniq: f.write('%s\t%s\t%s\t%s\n'%(pkg,typ,src,dst))
-print('  [ztjm-map] 解析 %d 条 install 落位(包: %s)'%(len(uniq),",".join(sorted(set(r[0] for r in uniq))) or "-"))
+    for pkg,typ,src,dst,srcpkg in uniq: f.write('%s\t%s\t%s\t%s\t%s\n'%(pkg,typ,src,dst,srcpkg))
+print('  [ztjm-map] 解析 %d 条 install 落位(包: %s; 源包: %s)'%(len(uniq),",".join(sorted(set(r[0] for r in uniq))) or "-",",".join(sorted(set(r[4] for r in uniq))) or "-"))
 PYMAP
   N="$(wc -l < "$MAP" 2>/dev/null || echo 0)"
   say "  自动推导 install 落位 $N 条 (主题仓以后加文件/改版本自动跟上, 不再硬编码)"

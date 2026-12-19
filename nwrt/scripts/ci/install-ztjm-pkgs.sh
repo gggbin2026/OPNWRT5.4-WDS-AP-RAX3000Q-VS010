@@ -1,9 +1,12 @@
 #!/bin/sh
 # ============================================================
-# install-ztjm-pkgs.sh  ——  R207  编译期拉取主题仓【最新安装包】进固件
+# install-ztjm-pkgs.sh  ——  R208  编译期拉取主题仓【最新安装包】进固件
 #                          （动态发现版本/资产名 + 在线三路免疫 + 仓内全量兜底 + 编译前核验）
 # 主题来源(唯一): https://github.com/gggbin2026/AP-WDS-ZTJM
 #
+# ★ R208: 主题仓 R318 单包化 —— packages=[ztjm-suite] / single_package=true,
+#   compat.ipk 把 THEME/ROLE/RPCD 全映射到同一个合包 URL。本脚本用 ZTJM_DISC_EXPECT
+#   与去重后的资产列表, 单包时只下载/校验/解包【一次】, 三包形态仍兼容; 不重复解包。
 # ★ R207: 主题仓 main 可能被清空重建成文档仓 → 源码树由 preflight --map 自动降级到
 #   最新正式 tag tarball; 固定清单 latest-release.json(README R312 契约)提供真实资产名
 #   与 sha256, 不需要用户提供版本号/文件。主路径解包时读 control.tar.gz 的
@@ -44,13 +47,18 @@ THEME="${ZTJM_DISC_THEME:-luci-theme-ap-wds-ztjm_${VER}-r1_all.ipk}"
 ROLE="${ZTJM_DISC_ROLE:-ztjm-role_${VER}-r1_all.ipk}"
 RPCD="${ZTJM_DISC_RPCD:-ztjm-rpcd_${VER}-r1_x86_64.ipk}"
 [ -s "$DISC" ] || echo "[ztjm-pkgs] ⚠ 无 preflight 发现结果(资产名退回拼接), 主题仓改 PKGRELEASE/架构后缀会拉不到"
-DISC_NOTE="  动态发现: TAG=$TAG 资产源=${ZTJM_DISC_ASRC:-拼接兜底} tag源=${ZTJM_DISC_TSRC:-unknown}"
+# ★ R208: 去重后的独立 ipk 资产列表(单包时 3 个键同值 → 1 个)
+ASSETS="$(printf '%s\n' "$THEME" "$ROLE" "$RPCD" | awk '!seen[$0]++' | tr '\n' ' ')"
+EXPECT="${ZTJM_DISC_EXPECT:-3}"
+SINGLE="${ZTJM_DISC_SINGLE:-0}"
+PKGS_LIST="${ZTJM_DISC_PACKAGES:-}"
+DISC_NOTE="  动态发现: TAG=$TAG 资产源=${ZTJM_DISC_ASRC:-拼接兜底} tag源=${ZTJM_DISC_TSRC:-unknown} 口径=$([ "$SINGLE" = 1 ] && echo '单包合体' || echo '多包') 期望=$EXPECT"
 TMP="$(mktemp -d /tmp/ztjm-pkgs.XXXXXX)"
 trap 'rm -rf "$TMP"' EXIT
 say(){ echo "[ztjm-pkgs] $*"; }
 mkdir -p "$FILES"
 [ -n "${DISC_NOTE:-}" ] && say "$DISC_NOTE"
-say "  资产: $THEME / $ROLE / $RPCD"
+say "  资产($EXPECT 个独立 ipk): $ASSETS"
 
 # ---- ★ R207: ipk 控制元数据核验(实证"装得上") ----
 # 读 ar 归档里 control.tar.gz → ./control, 取 Package/Version/Architecture;
@@ -96,7 +104,7 @@ PKG_OK=0
 say "========== 主题来源(唯一) =========="
 say "  $REPO  Release $TAG"
 say "====================================="
-for f in "$THEME" "$ROLE" "$RPCD"; do
+for f in $ASSETS; do
   curl -fsSL --max-time 90 -o "$TMP/$f" "$BASE/$f" 2>/dev/null || { say "⚠ 下载失败: $f"; PKG_OK=0; break; }
   sz=$(stat -c%s "$TMP/$f" 2>/dev/null || echo 0)
   [ "$sz" -gt 4096 ] || { say "⚠ 文件过小(疑 403 页): $f ${sz}B"; PKG_OK=0; break; }
@@ -121,11 +129,12 @@ for f in "$THEME" "$ROLE" "$RPCD"; do
 done
 # 用文件数判定(循环内不置位, 三个齐才算主路径成功)
 n=$(find "$TMP" -maxdepth 1 -name '*.ipk' -size +4k | wc -l)
-if [ "$n" -eq 3 ]; then PKG_OK=1; else PKG_OK=0; fi
+if [ "$n" -eq "$EXPECT" ]; then PKG_OK=1; else PKG_OK=0; fi
 if [ "$PKG_OK" = 1 ]; then
-  say "解包 3 个 ipk 到固件 files/ (ar → data.tar.gz → files/)"
+  if [ "$SINGLE" = 1 ]; then say "解包 1 个 ipk 到固件 files/ (ar → data.tar.gz → files/; R318 单包一次铺齐全套)"
+  else say "解包 $EXPECT 个 ipk 到固件 files/ (ar → data.tar.gz → files/)"; fi
   UNPACK_OK=1
-  for f in "$THEME" "$ROLE" "$RPCD"; do
+  for f in $ASSETS; do
     if command -v ar >/dev/null 2>&1; then
       # ★ R196: 原写法无 ||, 任一 ipk 成员名/压缩格式不符 → set -e 静默退出,
       #   CI 上只留 "安装包拉取脚本失败" 无诊断。改成显式降级, 由统一补齐兜底。
@@ -152,7 +161,9 @@ PY
       [ $? -eq 0 ] || { say "⚠ 解包失败(python): $f"; UNPACK_OK=0; break; }
     fi
   done
-  if [ "$UNPACK_OK" = 1 ]; then SRC="$TAG (3 个 ipk 安装包)"
+  if [ "$UNPACK_OK" = 1 ]; then
+    if [ "$SINGLE" = 1 ]; then SRC="$TAG (ztjm-suite 单包合体, 1 个 ipk 装全套)"
+    else SRC="$TAG ($EXPECT 个 ipk 安装包)"; fi
   else say "⚠ 主路径解包不完整 → 交给 R206 统一落位补齐(最新主题仓源码树, 不再是仓内旧快照)"; SRC="$TAG (ipk 解包部分失败)"; fi
 else
   # ---- 回退 A: 主题仓 main tarball 源码树, 按 Makefile install 段铺 ----
@@ -445,8 +456,10 @@ mkdir -p "$FILES/etc"
   echo "ZTJM_FILL=R206:主题仓Makefile落位补齐 ${FILLED206:-0} 项(只补缺不覆盖在线版)"
   echo "ZTJM_DISC_TREE=${ZTJM_DISC_TREE:-unknown}"
   echo "ZTJM_MANIFEST=${ZTJM_DISC_MANIFEST_SRC:-no}"
+  echo "ZTJM_SINGLE=$SINGLE"; echo "ZTJM_EXPECT=$EXPECT"
+  echo "ZTJM_PACKAGES=${PKGS_LIST:-unknown}"; echo "ZTJM_ASSET_LIST=$ASSETS"
   echo "ZTJM_IPK_META=$([ -s "$IPKMETA" ] && tr '\n' ';' < "$IPKMETA" || echo none)"
-  echo "ZTJM_PKGS=$THEME $ROLE $RPCD"; echo "ZTJM_BUILT=$(date -u +%FT%TZ)"; } > "$FILES/etc/ztjm-pkgs-release"
+  echo "ZTJM_PKGS=$ASSETS"; echo "ZTJM_BUILT=$(date -u +%FT%TZ)"; } > "$FILES/etc/ztjm-pkgs-release"
 say "版本戳: $(cat "$FILES/etc/ztjm-pkgs-release" | tr '\n' ' ')"
 if [ "$MISS" -gt 0 ]; then
   if [ "${ZTJM_REQUIRED:-1}" = 1 ]; then

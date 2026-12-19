@@ -42,7 +42,7 @@ is_protected(){
   case "$1" in
     修复日志.md|README.md|0-先看我-怎么上传.txt|CHECKSUMS.sha256|\
     VS010-54-需求配置界面基准清单.md|更新日志.sh|vs010-build.yml|\
-    逐行排查报告-R203.md|逐行排查报告-R204.md|逐行排查报告-R205.md|逐行排查报告-R206.md|逐行排查报告-R207.md|编译修复速查日志-R204.md|\
+    逐行排查报告-R203.md|逐行排查报告-R204.md|逐行排查报告-R205.md|逐行排查报告-R206.md|逐行排查报告-R207.md|逐行排查报告-R208.md|编译修复速查日志-R204.md|\
     配置清单核验-R200.md|逐行排查报告-R202.md|清理仓库多余日志-一键.sh) return 0 ;;
     *) return 1 ;;
   esac
@@ -102,7 +102,7 @@ fi
 echo
 echo "---------- 保留(白名单 + 最近 $KEEP 份历史报告) ----------"
 for x in 修复日志.md README.md 0-先看我-怎么上传.txt CHECKSUMS.sha256 VS010-54-需求配置界面基准清单.md \
-         逐行排查报告-R203.md 逐行排查报告-R205.md 逐行排查报告-R206.md 逐行排查报告-R207.md 编译修复速查日志-R204.md 配置清单核验-R200.md; do
+         逐行排查报告-R203.md 逐行排查报告-R205.md 逐行排查报告-R206.md 逐行排查报告-R207.md 逐行排查报告-R208.md 编译修复速查日志-R204.md 配置清单核验-R200.md; do
   [ -f "$ROOT/$x" ] && echo "  [保护] $x"
 done
 grep '^A' "$TMP" | awk -F'\t' '{print $2}' | while read -r n; do grep -qxF "$n" "$KEEPLIST" || echo "  [保留] $n"; done

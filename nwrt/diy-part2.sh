@@ -11,6 +11,7 @@ done
 #   (R309/R310 插件管控唯一设置源, 主题仓配置优先), 主路径 ipk 成功时必带。
 #   旧白名单只有 3 项 → ipk 可达即判红拒编, 属跨仓契约断裂, 这里精确放行第 4 项;
 #   其它任何 uci-defaults 仍然判红, 护栏不松。
+# ★ R208: 兼容主题仓独立中文包形态(32_ztjm-i18n-zh-cn); 单包合体口径不用它。
 # ★ R205: 主题仓 R311 又新增第 5 个 uci-defaults(32_ztjm-version-adapt, 跨版本运行期
 #   适配探测)。固定白名单扩到 5 项; 并支持 files/etc/ztjm/uci-defaults.allow ——
 #   由 install-ztjm-pkgs.sh 从【主题仓 Makefile install 段】自动推导, 主题仓以后再加
@@ -20,7 +21,7 @@ done
 ALLOW=files/etc/ztjm/uci-defaults.allow
 is_allowed(){
   case "$1" in
-    30_luci-theme-ap-wds-ztjm|30_ztjm-role|30_ztjm-rpcd|31_ztjm-plugin-policy|32_ztjm-version-adapt) return 0 ;;
+    30_luci-theme-ap-wds-ztjm|30_ztjm-role|30_ztjm-rpcd|31_ztjm-plugin-policy|32_ztjm-version-adapt|32_ztjm-i18n-zh-cn) return 0 ;;
   esac
   [ -s "$ALLOW" ] || return 1
   case "$1" in

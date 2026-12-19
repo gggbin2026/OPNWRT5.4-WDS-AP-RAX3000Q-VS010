@@ -1,6 +1,6 @@
 #!/bin/sh
 # ============================================================
-# ztjm-preflight.sh —— R207  编译前「主题仓包核验」门禁
+# ztjm-preflight.sh —— R208  编译前「主题仓包核验」门禁
 # ------------------------------------------------------------
 # 解决："主题版本变了是不是就拉不到了 / 保证编出来的是最新主题且适用本系统且能长用"
 #
@@ -29,6 +29,7 @@
 #   ③ releases/expanded_assets/<tag> (取 3 个真实 .ipk 资产名, 不靠版本拼接)
 #   ④ 主题仓 main/VERSION + 资产名拼接 (最后手段; -r1 / 架构后缀变化会失败 → 显式告警)
 #
+# ★ R208 单包化: 主题仓 R318 起 packages=[ztjm-suite] / single_package=true / compat.ipk 把 THEME/ROLE/RPCD 全映射到同一合包; --discover 与 --map 按清单 packages 自适应, 单包时只解析 suite 的 install 段。
 # ★ R207 源码树口径: 主题仓 main 可能被「清空重建」成文档仓(R314 实测 24 文件, 无 package/),
 #   --map 自动降级到最新正式 tag 的 tarball(v1.0.1 含 114 文件 + 三个 Makefile),
 #   保证 install 段落位清单与动态白名单在任何主题仓形态下都能生成。
@@ -64,9 +65,12 @@ ver_cmp(){ # $1 $2 -> 1:前者新 / 0:相等 / -1:前者旧
     print 0 }'
 }
 
-# ---------- ⓪ R207: 主题仓固定清单 latest-release.json ----------
-# 主题仓 README「编译期接入：直接拉最新」承诺固定名字清单, 永远指向最新 Release。
-# 递归扫描 JSON(不依赖具体结构), 取 tag 与 3 个 .ipk 真实资产名 + sha256 + size。
+# ---------- ⓪ R208: 主题仓固定清单 latest-release.json (单包/多包自适应) ----------
+# 主题仓 R318 单包化：packages=['ztjm-suite']、single_package=true、compat.ipk 把
+# THEME/ROLE/RPCD/SUITE/I18N 全部映射到同一个合包 URL。解析以清单 packages 为唯一真源,
+# 同时保留旧三包形态(3 个资产)。输出 ZTJM_MF_N(期望独立 ipk 数) / ZTJM_MF_SINGLE /
+# ZTJM_MF_PACKAGES 供 install 与 --map 使用；THEME/ROLE/RPCD 键按 compat 口径保留,
+# 单包时三者等于同一个合包资产名(install 会去重, 只下载/解包一次)。
 MANIFEST_JSON=/tmp/ztjm-release-manifest.json
 MANIFEST_ENV=/tmp/ztjm-manifest.env
 discover_manifest(){
@@ -74,46 +78,74 @@ discover_manifest(){
   curl -fsSL --max-time 60 -A "$UA" \
     "$REPO/releases/latest/download/latest-release.json" -o "$MANIFEST_JSON" 2>/dev/null || return 1
   python3 - "$MANIFEST_JSON" "$MANIFEST_ENV" <<'PYMANIFEST' 2>/dev/null || return 1
-import json,sys,re
+import json,sys,os
 inp,out=sys.argv[1],sys.argv[2]
 d=json.load(open(inp,encoding='utf8'))
-# tag
-tag=d.get('tag') or d.get('tag_name') or d.get('version') or ''
-if not tag.startswith('v'): tag='v'+str(tag) if re.match(r'^[0-9]',str(tag)) else ''
-want={'luci-theme-ap-wds-ztjm':'THEME','ztjm-role':'ROLE','ztjm-rpcd':'RPCD'}
-found={}
-def walk(o, sha='', size=''):
-    if isinstance(o,dict):
-        s=sha or str(o.get('sha256') or o.get('sha') or '')
-        z=size or str(o.get('size') or '')
-        for k,v in o.items():
-            if isinstance(v,str) and v.endswith('.ipk'):
-                for pre,key in want.items():
-                    if (v.startswith(pre+'_') or v.startswith(pre+'-')) and key not in found:
-                        found[key]=(v,s,z)
-            else: walk(v,s,z)
-    elif isinstance(o,list):
-        for v in o: walk(v,sha,size)
-    elif isinstance(o,str) and o.endswith('.ipk'):
-        for pre,key in want.items():
-            if (o.startswith(pre+'_') or o.startswith(pre+'-')) and key not in found:
-                found[key]=(o,sha,size)
-walk(d)
+tag=d.get('tag') or ('v'+str(d.get('version','')) if d.get('version') else '')
+pkgs=[str(x) for x in (d.get('packages') or []) if x]
+ipk=(d.get('assets') or {}).get('ipk') or {}
+rec=(d.get('recommended') or {}).get('ipk') or ''
+single=bool(d.get('single_package')) or (pkgs==['ztjm-suite'])
 lines=[]
-if tag: lines.append('ZTJM_MF_TAG='+tag)
+def put(k,v): lines.append('%s=%s'%(k,v))
+if tag.startswith('v'): put('ZTJM_MF_TAG',tag)
+if single: put('ZTJM_MF_SINGLE','1')
+else: put('ZTJM_MF_SINGLE','0')
+if pkgs: put('ZTJM_MF_PACKAGES',' '.join(pkgs))
+# 真实 ipk 资产名: 优先 assets.ipk 结构, 其次递归扫描字符串
+names={}
+for k,v in ipk.items():
+    if isinstance(v,dict) and str(v.get('name','')).endswith('.ipk'):
+        names[str(k)]=str(v['name'])
+    elif isinstance(v,str) and v.endswith('.ipk'): names[str(k)]=v
+if not names:
+    def walk(o):
+        if isinstance(o,dict):
+            for k,v in o.items():
+                if isinstance(v,str) and v.endswith('.ipk'): names[k]=v
+                else: walk(v)
+        elif isinstance(o,list):
+            for v in o: walk(v)
+    walk(d)
+sha={}; size={}
+for k,v in ipk.items():
+    if isinstance(v,dict):
+        n=str(v.get('name',''))
+        if n: sha[n]=str(v.get('sha256') or ''); size[n]=str(v.get('size') or '')
+if not sha and os.path.isfile('SHA256SUMS.txt'):
+    for l in open('SHA256SUMS.txt',encoding='utf8',errors='replace'):
+        p=l.split()
+        if len(p)>=2: sha[os.path.basename(p[-1])]=p[0]
+# 键映射: 旧三包键 + SUITE 键, 单包时按 compat 全部指向合包
+slug=lambda s: s.upper().replace('-','_')
+suite=rec or names.get('ztjm-suite') or ''
+compat=bool((d.get('compat') or {}).get('ipk'))
 for k in ('THEME','ROLE','RPCD'):
-    if k in found:
-        n,s,z=found[k]
-        lines.append('ZTJM_MF_'+k+'='+n)
-        if s: lines.append('ZTJM_MF_SHA_'+k+'='+s)
-        if z: lines.append('ZTJM_MF_SIZE_'+k+'='+z)
+    old={'THEME':'luci-theme-ap-wds-ztjm','ROLE':'ztjm-role','RPCD':'ztjm-rpcd'}[k]
+    n=(suite if single else (names.get(old) or ''))
+    if n:
+        put('ZTJM_MF_'+k,n)
+        if sha.get(n): put('ZTJM_MF_SHA_'+k,sha[n])
+        if size.get(n): put('ZTJM_MF_SIZE_'+k,size[n])
+if suite:
+    put('ZTJM_MF_SUITE',suite)
+    if sha.get(suite): put('ZTJM_MF_SHA_SUITE',sha[suite])
+# 期望独立 ipk 数
+if single: n_expect=1
+elif names: n_expect=len([1 for x in set(names.values()) if x.endswith('.ipk')])
+else: n_expect=3
+put('ZTJM_MF_N',str(n_expect))
+put('ZTJM_MF_COMPAT','yes' if compat else 'no')
+for p in pkgs:
+    n=names.get(p,'')
+    if n:
+        put('ZTJM_MF_ASSET_'+slug(p),n)
+        if sha.get(n): put('ZTJM_MF_SHA_ASSET_'+slug(p),sha[n])
 open(out,'w',encoding='utf8').write('\n'.join(lines)+'\n')
-sys.exit(0 if ('ZTJM_MF_TAG' in '\n'.join(lines) and len(found)==3) else 1)
+sys.exit(0 if ('ZTJM_MF_TAG' in '\n'.join(lines) and n_expect>=1 and (suite or len(names)>=3)) else 1)
 PYMANIFEST
   [ -s "$MANIFEST_ENV" ] || return 1
-  # ★ 日志必须走 stderr: do_discover 用 R="$(discover_tag)" 捕获 stdout 取 tag,
-  #   任何 say 输出都会混进 TAG 变量(实测踩过, 版本比对直接误判红)。
-  say "  ⓪ 固定清单 latest-release.json 命中: $(grep -c '^ZTJM_MF_' "$MANIFEST_ENV") 项(tag + 3 个 ipk 真实资产名 + sha256)" >&2
+  say "  ⓪ 固定清单 latest-release.json 命中: $(grep -c '^ZTJM_MF_' "$MANIFEST_ENV") 项, tag + $(sed -n 's/^ZTJM_MF_N=//p' "$MANIFEST_ENV") 个独立 ipk 真实资产名 + sha256" >&2
 }
 
 # ---------- ①/② 发现最新正式 tag ----------
@@ -159,11 +191,12 @@ for e in re.findall(r"<entry>(.*?)</entry>",s,re.S):
 
 # ---------- ③ 从 expanded_assets 解析 3 个真实 .ipk 资产名 ----------
 discover_assets(){ # $1=tag
-  # ⓪ R207: 固定清单里的真实 ipk 资产名优先(带 sha256/size, 不拼版本)
+  # ⓪ R208: 固定清单优先(单包 compat 或旧三包真实名)
   if [ -s "$MANIFEST_ENV" ]; then
     A="$(sed -n 's/^ZTJM_MF_THEME=/THEME=/p;s/^ZTJM_MF_ROLE=/ROLE=/p;s/^ZTJM_MF_RPCD=/RPCD=/p' "$MANIFEST_ENV")"
     case "$A" in *THEME=*ROLE=*RPCD=*) echo "$A"; return 0;; esac
   fi
+  # ③ expanded_assets: 取真实 .ipk 资产名, 单包/三包都自适应
   curl -fsSL --max-time 60 -A "$UA" "$REPO/releases/expanded_assets/$1" -o /tmp/ztjm-assets.html 2>/dev/null || return 1
   python3 -c '
 import re,sys
@@ -172,9 +205,14 @@ ns=sorted(set(re.findall(r"/"+re.escape(sys.argv[1])+r"/"+re.escape(sys.argv[2])
 ipk=[n for n in ns if n.endswith(".ipk")]           # 只认 5.4 的 ipk, 排除 6.18 的 .apk
 want={"luci-theme-ap-wds-ztjm":"THEME","ztjm-role":"ROLE","ztjm-rpcd":"RPCD"}
 out={}
-for n in ipk:
-    for p,k in want.items():
-        if n.startswith(p+"_") and k not in out: out[k]=n
+# ★ R318: 出现 ztjm-suite 单包 → THEME/ROLE/RPCD 全指向同一合包(install 去重只拉一次)
+suite=[n for n in ipk if n.startswith("ztjm-suite_") or n.startswith("ztjm-suite-")]
+if suite:
+    for k in ("THEME","ROLE","RPCD"): out[k]=suite[0]
+else:
+    for n in ipk:
+        for p,k in want.items():
+            if n.startswith(p+"_") and k not in out: out[k]=n
 if len(out)==3:
     for k in ("THEME","ROLE","RPCD"): print(k+"="+out[k])
     sys.exit(0)
@@ -240,13 +278,31 @@ do_discover(){
     *) say "  ✅ 版本与基线一致, 无需升级" ;;
   esac
 
+  # ★ R208: 期望独立 ipk 数 / 单包标志 / 包名清单, 以固定清单为唯一真源
+  EXPECT=3; SINGLE=0; PACKAGES=""
+  if [ -s "$MANIFEST_ENV" ]; then
+    EXPECT="$(sed -n 's/^ZTJM_MF_N=//p' "$MANIFEST_ENV"|head -1)"; [ -n "$EXPECT" ] || EXPECT=3
+    SINGLE="$(sed -n 's/^ZTJM_MF_SINGLE=//p' "$MANIFEST_ENV"|head -1)"; [ -n "$SINGLE" ] || SINGLE=0
+    PACKAGES="$(sed -n 's/^ZTJM_MF_PACKAGES=//p' "$MANIFEST_ENV"|head -1|tr -d '"')"
+  fi
+  # 清单不可达时从已发现的资产名推断(单包 = 三个键同名)
+  if [ "$THEME" = "$ROLE" ] && [ "$ROLE" = "$RPCD" ]; then
+    EXPECT=1; SINGLE=1
+    [ -n "$PACKAGES" ] || PACKAGES="ztjm-suite"   # ★ 清单不可达但资产名是合包时, 也要让 --map 只解析 suite
+  fi
+  say "  安装口径: $([ "$SINGLE" = 1 ] && echo "单包合体(ztjm-suite, 1 个 ipk 装全套)" || echo "三包($EXPECT 个 ipk)")  包名清单=${PACKAGES:-<未声明>}"
+
   # 写 env 供 install-ztjm-pkgs.sh 直接 source (不重复发网络请求)
   { echo "ZTJM_DISC_TAG=$TAG"; echo "ZTJM_DISC_VER=$VER"
+    echo "ZTJM_DISC_EXPECT=$EXPECT"; echo "ZTJM_DISC_SINGLE=$SINGLE"
+    echo "ZTJM_DISC_PACKAGES=\"$PACKAGES\""   # ★ 空格分隔必须加引号, 否则 source 时当成命令
     echo "ZTJM_DISC_THEME=$THEME"; echo "ZTJM_DISC_ROLE=$ROLE"; echo "ZTJM_DISC_RPCD=$RPCD"
     echo "ZTJM_DISC_TSRC=$TSRC"; echo "ZTJM_DISC_ASRC=$ASRC"
     echo "ZTJM_DISC_BASELINE=$BV"; echo "ZTJM_DISC_KERNEL=${BK:-5.4}"
     echo "ZTJM_DISC_MANIFEST=$MANIFEST_ENV"; echo "ZTJM_DISC_MANIFEST_SRC=$([ "$TSRC" = "latest-release.json" ] && echo yes || echo no)"
-    [ -s "$MANIFEST_ENV" ] && sed 's/^ZTJM_MF_/ZTJM_DISC_MF_/' "$MANIFEST_ENV"; } > "$DISC"
+    if [ -s "$MANIFEST_ENV" ]; then
+      sed -e 's/^ZTJM_MF_PACKAGES=\(.*\)/ZTJM_DISC_MF_PACKAGES="\1"/' -e 's/^ZTJM_MF_/ZTJM_DISC_MF_/' "$MANIFEST_ENV"
+    fi; } > "$DISC"
   say "  发现结果已写 $DISC (install-ztjm-pkgs.sh 将用真实资产名, 版本变化自动适应)"
   say "========== 编译前核验①完成 =========="
 }
@@ -305,7 +361,7 @@ do_verify_tree(){
     [ -e "$x" ] || continue
     n="$(basename "$x")"
     case "$n" in
-      30_luci-theme-ap-wds-ztjm|30_ztjm-role|30_ztjm-rpcd|31_ztjm-plugin-policy|32_ztjm-version-adapt) : ;;
+      30_luci-theme-ap-wds-ztjm|30_ztjm-role|30_ztjm-rpcd|31_ztjm-plugin-policy|32_ztjm-version-adapt|32_ztjm-i18n-zh-cn) : ;;
       *) if [ -s "$ALLOW" ] && grep -qxF "$n" "$ALLOW" 2>/dev/null; then :; else BAD=$((BAD+1)); fi ;;
     esac
   done
@@ -409,15 +465,21 @@ do_verify_tree(){
   META="$(sed -n 's/^ZTJM_IPK_META=//p' "$STAMP" 2>/dev/null|head -1)"
   if [ -n "$META" ] && [ "$META" != none ]; then
     MOK=0
-    for pk in luci-theme-ap-wds-ztjm ztjm-role ztjm-rpcd; do echo "$META"|grep -q "|$pk|" || MOK=$((MOK+1)); done
+    NROW="$(echo "$META"|tr ';' '\n'|grep -c '^IPK|')"
+    EXPECT="${ZTJM_DISC_EXPECT:-3}"
+    [ "$NROW" = "$EXPECT" ] || MOK=$((MOK+1))
+    PKGS="${ZTJM_DISC_PACKAGES:-luci-theme-ap-wds-ztjm ztjm-role ztjm-rpcd}"
+    echo "$META"|tr ';' '\n'|grep '^IPK|' | awk -F'|' '{print $3}' | while read -r pk; do
+      echo " $PKGS " | grep -q " $pk " || echo "META包名不在清单: $pk" >&2; done
     echo "$META"|grep -q 'data.tar.gz' || MOK=$((MOK+1))
-    ck "Release 主路径 ipk 控制元数据自洽(3 个 Package + 24.10 opkg 格式)" "$([ "$MOK" = 0 ] && echo 0 || echo 1)"
+    case "$META" in *'|all|'*|*'|x86_64|'*) : ;; *) MOK=$((MOK+1)) ;; esac
+    ck "Release 主路径 ipk 控制元数据自洽($NROW 个包 = 期望 $EXPECT, 24.10 opkg 格式)" "$([ "$MOK" = 0 ] && echo 0 || echo 1)"
   else
     say "  ⓘ 本次走主题仓源码树等价装配(非 ipk 主路径), 无 ipk 控制元数据, 按 R206 落位清单核验"
   fi
 
   # --- 报告(进固件 + step summary) ---
-  { echo "# ZTJM 主题编译前核验报告 (R207)"
+  { echo "# ZTJM 主题编译前核验报告 (R208)"
     echo "generated=$(date -u +%FT%TZ 2>/dev/null)"
     echo "theme_repo=$REPO"
     echo "theme_tag=$TAG"
@@ -483,11 +545,19 @@ do_map(){
     return 0
   fi
   say "  源码树来源: $TSRC  ($ROOT)"
-  python3 - "$ROOT/package" "$MAP" <<'PYMAP' 2>/dev/null || warn "Makefile 解析失败, map 可能为空"
+  # ★ R208: 按主题仓清单 packages 过滤 Makefile —— 单包化后源码树仍保留旧 4 包,
+  #   全解析会得到 53 条混杂落位(实测判红缺 usr/share/ztjm-i18n), 而发布的只有 suite 一个包。
+  PKG_FILTER="$(sed -n 's/^ZTJM_DISC_PACKAGES=//p' "$DISC" 2>/dev/null|head -1|tr -d '"')"
+  [ -n "$PKG_FILTER" ] || PKG_FILTER="$(sed -n 's/^ZTJM_MF_PACKAGES=//p' "$MANIFEST_ENV" 2>/dev/null|head -1|tr -d '"')"
+  echo "$PKG_FILTER" > /tmp/ztjm-pkg-filter
+  say "  Makefile 解析范围: $([ -n "$PKG_FILTER" ] && echo "清单 packages = $PKG_FILTER" || echo '未声明 packages, 全量(兼容旧形态)')"
+  python3 - "$ROOT/package" "$MAP" "/tmp/ztjm-pkg-filter" <<'PYMAP' 2>/dev/null || warn "Makefile 解析失败, map 可能为空"
 import sys,re,pathlib
 root=pathlib.Path(sys.argv[1]); out=pathlib.Path(sys.argv[2])
+allow=set(pathlib.Path(sys.argv[3]).read_text('utf8',errors='replace').split())
 rows=[]
 for mf in sorted(root.glob('*/Makefile')):
+    if allow and mf.parent.name not in allow: continue
     pkg=mf.parent.name
     txt=mf.read_text('utf8',errors='replace')
     m=re.search(r'define Package/[^/]+/install(.*?)endef',txt,re.S)
@@ -512,7 +582,7 @@ for r in rows:
     if k not in seen: seen.add(k); uniq.append(r)
 with out.open('w',encoding='utf8') as f:
     for pkg,typ,src,dst in uniq: f.write('%s\t%s\t%s\t%s\n'%(pkg,typ,src,dst))
-print('  [ztjm-map] 解析 %d 条 install 落位'%len(uniq))
+print('  [ztjm-map] 解析 %d 条 install 落位(包: %s)'%(len(uniq),",".join(sorted(set(r[0] for r in uniq))) or "-"))
 PYMAP
   N="$(wc -l < "$MAP" 2>/dev/null || echo 0)"
   say "  自动推导 install 落位 $N 条 (主题仓以后加文件/改版本自动跟上, 不再硬编码)"

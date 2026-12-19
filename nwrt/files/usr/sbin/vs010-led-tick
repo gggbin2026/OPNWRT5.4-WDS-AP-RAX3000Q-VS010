@@ -1,0 +1,48 @@
+#!/bin/sh
+# 绿灯常亮 / 红灯灭 / 黄灯仅在「无线口有数据」时闪烁
+# 优先用内核 netdev trigger；不支持时退化为 100ms 统计增量轮询（只统计 wlan*，不算 eth*）
+[ -f /etc/vs010/led.conf ] && . /etc/vs010/led.conf
+LED_GREEN=${LED_GREEN:-mesh}
+LED_RED=${LED_RED:-pwr}
+LED_YELLOW=${LED_YELLOW:-yellow:system}
+WIFI_IFS=${WIFI_IFS:-"wlan1"}
+[ "$(cat /etc/vs010/mode 2>/dev/null)" = "ap" ] && WIFI_IFS="wlan0 wlan1"
+
+G="/sys/class/leds/$LED_GREEN"
+R="/sys/class/leds/$LED_RED"
+Y="/sys/class/leds/$LED_YELLOW"
+
+[ -d "$G" ] && { echo none > "$G/trigger" 2>/dev/null; echo 1 > "$G/brightness" 2>/dev/null; }
+[ -d "$R" ] && { echo none > "$R/trigger" 2>/dev/null; echo 0 > "$R/brightness" 2>/dev/null; }
+
+if [ -f "$Y/trigger" ] && grep -q netdev "$Y/trigger" 2>/dev/null; then
+	echo netdev > "$Y/trigger" 2>/dev/null
+	for i in $WIFI_IFS; do
+		[ -d "/sys/class/net/$i" ] && { echo "$i" > "$Y/device_name" 2>/dev/null; break; }
+	done
+	echo "tx rx" > "$Y/mode" 2>/dev/null
+	echo 50 > "$Y/interval" 2>/dev/null
+	logger -t vs010-led "yellow=netdev trigger, wifi_ifs=$WIFI_IFS"
+	exit 0
+fi
+
+# 兜底：无 netdev trigger，用统计增量 toggle
+bytes(){
+	local s=0 i
+	for i in $WIFI_IFS; do
+		[ -f "/sys/class/net/$i/statistics/rx_bytes" ] || continue
+		s=$((s + $(cat /sys/class/net/$i/statistics/rx_bytes 2>/dev/null || echo 0)))
+		s=$((s + $(cat /sys/class/net/$i/statistics/tx_bytes 2>/dev/null || echo 0)))
+	done
+	echo "$s"
+}
+
+prev=$(bytes)
+while :; do
+	sleep 0.1
+	cur=$(bytes)
+	if [ "$cur" != "$prev" ]; then
+		[ -f "$Y/brightness" ] && { echo 1 > "$Y/brightness" 2>/dev/null; sleep 0.05; echo 0 > "$Y/brightness" 2>/dev/null; }
+	fi
+	prev=$cur
+done

@@ -1,0 +1,22 @@
+{
+	"admin/ztjm/role": {
+		"title": "模式切换",
+		"order": 10,
+		"action": { "type": "firstchild" }
+	},
+	"admin/ztjm/role/view": {
+		"title": "WDS / AP 切换",
+		"order": 10,
+		"action": { "type": "luci.template" }
+	},
+	"admin/ztjm/wds": {
+		"title": "WDS 网桥",
+		"order": 20,
+		"action": { "type": "firstchild" }
+	},
+	"admin/ztjm/ap": {
+		"title": "AP 接入点",
+		"order": 30,
+		"action": { "type": "firstchild" }
+	}
+}

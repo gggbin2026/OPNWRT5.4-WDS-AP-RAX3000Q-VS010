@@ -1,0 +1,185 @@
+<%+header%>
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZTJM · 系统后台</title>
+<link rel="stylesheet" href="/luci-static/ztjm/css/cascade.css">
+</head>
+<body data-page="admin">
+
+<header class="uf-top">
+  <div class="uf-top-l">
+    <span class="uf-logo">ZTJM</span>
+    <nav class="uf-crumb">系统 / <b>后台</b></nav>
+  </div>
+  <div class="uf-top-r">
+    <div class="uf-clock"><span id="devTime">--</span><em id="timeSrc">--</em></div>
+  </div>
+</header>
+
+<div class="uf-body">
+  <aside class="uf-side">
+    <a href="/luci-static/ztjm/ap.htm">AP 接入点</a>
+    <a href="/luci-static/ztjm/wds.htm">WDS 网桥</a>
+    <a href="/luci-static/ztjm/admin.htm" class="is-on">系统后台</a>
+    <div class="uf-side-foot">
+      <div>运行 <b data-uptime="boot">--</b></div>
+      <div>固件 <b data-k="system.firmware">--</b></div>
+    </div>
+  </aside>
+
+  <main class="uf-main">
+    <section class="uf-metrics">
+      <div class="uf-metric"><span>型号</span><strong data-k="system.model">--</strong></div>
+      <div class="uf-metric"><span>运行时长</span><strong data-uptime="boot">--</strong></div>
+      <div class="uf-metric"><span>内存占用</span><strong data-barval="mem">--</strong></div>
+      <div class="uf-metric"><span>负载</span><strong data-barval="load">--</strong></div>
+    </section>
+
+    <nav class="uf-tabs" role="tablist">
+      <button class="uf-tab is-on" data-tab="ov">总览</button>
+      <button class="uf-tab" data-tab="net">网络</button>
+      <button class="uf-tab" data-tab="wl">无线</button>
+      <button class="uf-tab" data-tab="sys">系统</button>
+      <button class="uf-tab" data-tab="svc">服务</button>
+      <button class="uf-tab" data-tab="log">日志</button>
+    </nav>
+
+    <!-- 总览 -->
+    <section class="uf-pane is-on" data-pane="ov">
+      <div class="uf-cols">
+        <div class="uf-card">
+          <h3 class="uf-card-h">系统</h3>
+          <div class="uf-kv"><span>主机名</span><b data-k="system.hostname">--</b></div>
+          <div class="uf-kv"><span>型号</span><b data-k="system.model">--</b></div>
+          <div class="uf-kv"><span>板型</span><b data-k="system.board">--</b></div>
+          <div class="uf-kv"><span>固件</span><b data-k="system.firmware">--</b></div>
+          <div class="uf-kv"><span>内核</span><b data-k="system.kernel">--</b></div>
+          <div class="uf-kv"><span>运行</span><b data-uptime="boot">--</b></div>
+        </div>
+        <div class="uf-card">
+          <h3 class="uf-card-h">资源</h3>
+          <div class="uf-bar-row"><span>内存</span><div class="bar"><i data-bar="mem"></i></div><b data-barval="mem">--</b></div>
+          <div class="uf-bar-row"><span>负载</span><div class="bar"><i data-bar="load"></i></div><b data-barval="load">--</b></div>
+          <div class="uf-bar-row"><span>存储</span><div class="bar"><i data-bar="disk"></i></div><b data-barval="disk">--</b></div>
+          <div class="uf-bar-row"><span>温度</span><div class="bar"><i data-bar="temp"></i></div><b><i data-k="system.temp_c">--</i> ℃</b></div>
+          <p class="uf-note">全部读系统实时值；取不到显示 --，不填示例。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 网络 -->
+    <section class="uf-pane" data-pane="net">
+      <div class="uf-card">
+        <h3 class="uf-card-h">接口</h3>
+        <table class="uf-tb"><thead><tr>
+          <th>名称</th><th>协议</th><th>IP</th><th>MAC</th><th>RX</th><th>TX</th>
+        </tr></thead><tbody id="tblIfaces"><tr><td colspan="6" class="td-na">--</td></tr></tbody></table>
+      </div>
+      <div class="uf-card">
+        <h3 class="uf-card-h">路由表</h3>
+        <table class="uf-tb"><thead><tr>
+          <th>目标</th><th>网关</th><th>设备</th><th>度量</th>
+        </tr></thead><tbody id="tblRoutes"><tr><td colspan="4" class="td-na">--</td></tr></tbody></table>
+      </div>
+      <div class="uf-card">
+        <h3 class="uf-card-h">DHCP 租约</h3>
+        <table class="uf-tb"><thead><tr>
+          <th>MAC</th><th>IP</th><th>主机名</th><th>到期</th>
+        </tr></thead><tbody id="tblLeases"><tr><td colspan="4" class="td-na">--</td></tr></tbody></table>
+      </div>
+    </section>
+
+    <!-- 无线 -->
+    <section class="uf-pane" data-pane="wl">
+      <div class="uf-cols">
+        <div class="uf-card">
+          <h3 class="uf-card-h">射频</h3>
+          <div class="uf-kv"><span>模式</span><b data-mode-label>--</b></div>
+          <div class="uf-kv"><span>SSID</span><b data-k="wireless.ssid">--</b></div>
+          <div class="uf-kv"><span>信道</span><b data-k="wireless.channel">--</b></div>
+          <div class="uf-kv"><span>频点</span><b><i data-k="wireless.freq_mhz">--</i> MHz</b></div>
+          <div class="uf-kv"><span>协商速率</span><b><i data-k="wireless.rate_mbps">--</i> Mbps</b></div>
+          <div class="uf-kv"><span>RSSI</span><b><i data-k="wireless.rssi">--</i> dBm</b></div>
+          <div class="uf-kv"><span>噪声</span><b><i data-k="wireless.noise">--</i> dBm</b></div>
+          <div class="uf-kv"><span>发射</span><b><i data-k="wireless.txpower">--</i> dBm</b></div>
+        </div>
+        <div class="uf-card">
+          <h3 class="uf-card-h">WDS 对端</h3>
+          <div class="uf-kv"><span>MAC</span><b data-k="peer.mac">--</b></div>
+          <div class="uf-kv"><span>IP</span><b data-k="peer.ip">--</b></div>
+          <div class="uf-kv"><span>RSSI</span><b><i data-k="peer.rssi">--</i> dBm</b></div>
+          <div class="uf-kv"><span>距离</span><b id="linkDist">--</b></div>
+          <div class="uf-kv"><span>本端坐标</span><b id="selfCoord">--</b></div>
+          <div class="uf-kv"><span>对端坐标</span><b id="peerCoord">--</b></div>
+        </div>
+      </div>
+      <div class="uf-card">
+        <h3 class="uf-card-h">已关联终端</h3>
+        <table class="uf-tb"><thead><tr>
+          <th>MAC</th><th>IP</th><th>RSSI</th><th>速率</th><th>距离</th>
+        </tr></thead><tbody id="tblClients"><tr><td colspan="5" class="td-na">--</td></tr></tbody></table>
+      </div>
+    </section>
+
+    <!-- 系统 -->
+    <section class="uf-pane" data-pane="sys">
+      <div class="uf-card">
+        <h3 class="uf-card-h">时间与坐标</h3>
+        <div class="uf-kv"><span>设备时间</span><b id="devTime2">--</b></div>
+        <div class="uf-kv"><span>时间来源</span><b id="timeSrc2">--</b></div>
+        <div class="uf-kv"><span>运行时长</span><b data-uptime="boot">--</b></div>
+        <div class="uf-kv"><span>坐标</span><b id="selfCoord">--</b></div>
+        <p class="uf-note">时间以设备 epoch 为准，前端按秒走时；坐标只认装点配置或 GPS，无源即 --。</p>
+      </div>
+    </section>
+
+    <!-- 服务 -->
+    <section class="uf-pane" data-pane="svc">
+      <div class="uf-card">
+        <h3 class="uf-card-h">服务状态</h3>
+        <table class="uf-tb"><thead><tr>
+          <th>服务</th><th>状态</th>
+        </tr></thead><tbody id="tblSvc"><tr><td colspan="2" class="td-na">--</td></tr></tbody></table>
+      </div>
+    </section>
+
+    <!-- 日志 -->
+    <section class="uf-pane" data-pane="log">
+      <div class="uf-card">
+        <h3 class="uf-card-h">日志</h3>
+        <div class="uf-row-btn">
+          <input class="uf-in" id="logFilter" placeholder="关键字过滤">
+          <button class="uf-btn" id="btnLogRefresh">刷新</button>
+        </div>
+        <div class="logbox" id="tblLog"><div class="td-na">--</div></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="/luci-static/ztjm/js/ztjm.js"></script>
+<script>
+/* 页签切换 + 后台第二时钟镜像 */
+document.addEventListener('DOMContentLoaded', function () {
+  var tabs = document.querySelectorAll('[data-tab]');
+  tabs.forEach(function (t) {
+    t.addEventListener('click', function () {
+      tabs.forEach(function (x) { x.classList.remove('is-on'); });
+      document.querySelectorAll('[data-pane]').forEach(function (p) {
+        p.classList.toggle('is-on', p.dataset.pane === t.dataset.tab);
+      });
+      t.classList.add('is-on');
+    });
+  });
+  var a = document.getElementById('devTime'), b = document.getElementById('devTime2'),
+    sa = document.getElementById('timeSrc'), sb = document.getElementById('timeSrc2');
+  if (a && b) setInterval(function () { b.textContent = a.textContent; }, 1000);
+  if (sa && sb) setInterval(function () { sb.textContent = sa.textContent; }, 1000);
+});
+</script>
+</body>
+</html>
+<%+footer%>

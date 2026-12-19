@@ -1,0 +1,63 @@
+#!/bin/sh
+# VS010-5.4 · QCN6122 board-2.bin 「实机满格档」校验 / 同档补缺（R151）
+#
+# 🔴 WDS 日志 ① 原话：
+#   /lib/firmware/ath11k/IPQ5018/hw1.0/board-2.bin
+#     size=131156  sha256=d5e813cd0e523fffbe69246f8f8a4db6a7af8b379ad60d49de762fdb4ebba68b
+#   🔴 缺 /lib/firmware/ath11k/QCN6122/hw1.0/board-2.bin —— 无线可能起不来
+#   同时 ⑤ 实证：两个 phy 已注册、两次 qmi caldata downloaded: type: 2
+#   ⇒ 缺文件是【警告】不是致命；缺它时 5G 靠 caldata_1.bin（本机 ART）也起得来。
+#
+# 🔴 R151 实机满格专用档（本仓冻结档逐字节复制，零构造）：
+#   IPQ5018  d5e813cd…  qmi-board-id=36  @493=5   ← 实机正在加载、2.4G 信号满格
+#   QCN6122  b6cbcddc…  qmi-board-id=96  @493=3   ← 同档配对专属，不是复制 IPQ5018
+#   compile/inject-verified-bdf.sh 可在编译期把两份放进注入层；
+#   装上后本脚本直接认可配对档，不再做复制。
+#
+# 若编译期没注入：本脚本仍做「同档补缺」——核源 sha 后把 IPQ5018 那份逐字节复制到
+# QCN6122 目录（零改动容器/payload/@493），只消掉「缺文件」警告，不换档。
+# 🔴 不改容器名、不改 payload、不改 @493、不引入 6.18 官方 payload，也不碰 R148 的
+#    131133 B 简版头实验档（容器格式与实机 131156 B 档不同，默认不要混刷）。
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+TAG=vs010-bdf
+SRC=/lib/firmware/ath11k/IPQ5018/hw1.0/board-2.bin
+DSTDIR=/lib/firmware/ath11k/QCN6122/hw1.0
+DST=$DSTDIR/board-2.bin
+WANT=d5e813cd0e523fffbe69246f8f8a4db6a7af8b379ad60d49de762fdb4ebba68b
+WANT_Q=b6cbcddc3395d0f5f199da3919e50d2d5a932d0f8c3baf9a588ea68b1eecb090
+log(){ logger -t "$TAG" "$*"; }
+
+[ -f "$SRC" ] || { echo "🔴 缺源 $SRC，拒绝补缺"; log "缺源，拒绝"; exit 1; }
+SZ=$(wc -c < "$SRC")
+SHA=$(sha256sum "$SRC" | awk '{print $1}')
+if [ "$SZ" != 131156 ] || [ "$SHA" != "$WANT" ]; then
+  echo "🔴 实机档不符（size=$SZ sha=$SHA），拒绝对未知档做复制"
+  echo "   → 回退 Actions board_bdf=stable 后重刷；或用 R151 实机满格专用档重编"
+  log "实机档不符，拒绝：size=$SZ sha=$SHA"
+  exit 1
+fi
+
+if [ -f "$DST" ]; then
+  DSZ=$(wc -c < "$DST"); DSHA=$(sha256sum "$DST" | awk '{print $1}')
+  if [ "$DSZ" = 131156 ] && [ "$DSHA" = "$WANT_Q" ]; then
+    echo "OK ✅ R151 实机满格专用档：QCN6122 配对专属文件（qmi-board-id=96 / @493=3），无需改动"
+    log "QCN6122 已是同档配对专属档（b6cbcddc…）"
+    exit 0
+  fi
+  if [ "$DSZ" = 131156 ] && [ "$DSHA" = "$WANT" ]; then
+    echo "OK 已是同档补缺（131156 B，与 IPQ5018 逐字节一致），无需改动"; exit 0
+  fi
+  echo "🔴 QCN6122 已有文件但非同档（size=$DSZ sha=$DSHA），不覆盖，请人工核对"
+  echo "   → 期望配对专属档 $WANT_Q 或同档 $WANT"
+  log "QCN6122 已有非同档文件，不覆盖"
+  exit 1
+fi
+
+mkdir -p "$DSTDIR"
+cp -p "$SRC" "$DST" || { echo "🔴 复制失败"; exit 1; }
+NSZ=$(wc -c < "$DST"); NSHA=$(sha256sum "$DST" | awk '{print $1}')
+[ "$NSZ" = 131156 ] && [ "$NSHA" = "$WANT" ] || { echo "🔴 复制后校验失败"; rm -f "$DST"; exit 1; }
+log "OK QCN6122 同档补缺完成（131156 B / sha 一致 / 零字节改动）"
+echo "OK 同档补缺：QCN6122/hw1.0/board-2.bin（131156 B，与 IPQ5018 逐字节一致）"
+echo "🔴 这是补缺不是换 BDF：BDF 补不了 ART，逐机校准仍从本机 0:ART 取；"
+echo "   起不来立刻 Actions board_bdf=stable → sysupgrade -c 回退。"

@@ -1,0 +1,15 @@
+/* 网口/射频按物理数量自适应：几列由 nw-cols-N 决定，不写死 4/5 列 */
+.nw-port-grid,.nw-radio-grid{display:grid;gap:10px}
+.nw-cols-1{grid-template-columns:1fr}
+.nw-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.nw-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.nw-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.nw-cols-5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.nw-cols-6{grid-template-columns:repeat(6,minmax(0,1fr))}
+@media(max-width:900px){.nw-cols-4,.nw-cols-5,.nw-cols-6{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.nw-port{--nw-spd:#16a34a;border:1px solid var(--nw-line,#d7dbe0);border-radius:10px;padding:10px 12px;background:var(--nw-card,#fff)}
+.nw-port .ok{color:#16a34a}.nw-port .bad{color:#e11d48}.nw-port .off{color:#94a3b8}
+.nw-port.is-down{opacity:.72}
+.nw-dot.g{background:#16a34a}.nw-dot.o{background:#94a3b8}
+.nw-dot{display:inline-block;width:8px;height:8px;border-radius:50%}
+.nw-empty{color:#94a3b8;font-size:12px;padding:8px 0}

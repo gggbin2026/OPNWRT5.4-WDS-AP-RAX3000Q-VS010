@@ -1,0 +1,33 @@
+【VS010-5.4 · R206 完整仓库全包 · 怎么传】
+
+★ 这是一个【完整仓库快照】，不是覆盖补丁。
+  用法：把 GitHub 仓库里的文件全部清空（或新建空仓库），
+        解压本 zip → 把解压出来的全部内容（含 .github 隐藏目录）上传到仓库根目录。
+        push 后直接在 Actions 里点 build.yml 的 Run workflow，不需要再叠任何 Rxxx 补丁。
+
+★ 本包已含 R189~R206 全部修复，当前版本 R206：
+  - #8 编译失败(50 errors)已修：统一落位补齐层，与 ipk 路径无关，从最新主题仓源码树
+    按 Makefile install 段只补缺不覆盖；核验 48 项。
+  - #7 的 6 个 build / publish / cleanup 全绿口径保持。
+  - 24.10 口径：5.4 QSDK ↔ Lua LuCI ↔ .ipk/opkg（25.12/ucode/apk 是另一条线，不混）。
+  - 多余历史日志已清掉（保留权威日志 + 最新排查报告 + 最近 2 份历史报告），
+    CHECKSUMS.sha256 已同步，sha256sum -c 全过。
+
+★ 传完怎么确认编译没问题（CI 日志搜这些）：
+  [R206] 按主题仓 Makefile install 段从最新源码树补齐
+  [R196] 仓内全量补齐 0 项
+  passed=48  failed=0  result=OK
+  [diy-p2] ✅ 完成
+
+★ 核验/排障索引：
+  编译修复速查日志-R204.md（R206 更新版）—— 编译前清单 + 关键字反查
+  逐行排查报告-R206.md —— #8 编译失败专项
+  逐行排查报告-R205.md —— 24.X 主题版本能否装上专项
+  修复日志.md —— 唯一权威日志（19 轮）
+  清理仓库多余日志-一键.sh —— 以后再堆日志可先 dry-run 再 --apply --fix-checksums
+
+★ 红线资产（本包完整保留，勿删）：
+  .github/workflows/build.yml(1489 行 / build 24 步)
+  nwrt/ 全部（tools / scripts/ci / config / files / reference / variant / vendor / demo / bdf-verified）
+  5.4系统备份文件 / ATR文件 / DTS / 满格 BDF / ART / 三份 .config / manifest(80行)
+  K6 留 5 次

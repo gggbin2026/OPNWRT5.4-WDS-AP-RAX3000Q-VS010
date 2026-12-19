@@ -1,0 +1,76 @@
+#!/bin/sh
+# R147 · 5.4 配置唯一应用入口（由 /cgi-bin/luci/admin/vs010/save 调用，零参数）
+#   对照 6.18 仓 nwrt-apply-config：字段白名单 / 值校验 / 原子写 / 唯一一次 wifi reload。
+#   🔴 5.4 QSDK 口径：hwmode=11axa/11axg + htmode=HE80/HE40，绝不下发 6.18 主线
+#      的 HT160 / ucode / db_rssi_thr 等私有项；radio1 是 5G（QCN6122），不能写 11axg+HT40。
+#   🔴 与 vs010-mode-apply / vs010-uci-converge 互斥：收敛锁期间直接跳过，防并发重建 VAP。
+if [ -r /etc/vs010/log.sh ]; then . /etc/vs010/log.sh; fi
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+C=/etc/vs010/user.cfg
+TAG=vs010-apply-config
+log(){ logger -t "$TAG" "$*"; }
+[ -f /run/vs010/converge.lock ] && { log "WARN 收敛锁在，跳过（防并发）"; exit 0; }
+[ -r "$C" ] || { echo "FAILED: 无 $C"; exit 1; }
+cfg(){ grep -m1 "^$1=" "$C" 2>/dev/null | cut -d= -f2-; }
+num(){ case "$1" in ''|*[!0-9-]*) return 1 ;; *) return 0 ;; esac; }
+
+CH5=$(cfg ch5g); case "$CH5" in auto|36|40|44|48|149|153|157|161|165) ;; *) CH5=149 ;; esac
+HT5=$(cfg htmode); case "$HT5" in HE80|HE40|HE20) ;; *) HT5=HE80 ;; esac
+CH2=$(cfg ch24g); case "$CH2" in auto|1|2|3|4|5|6|7|8|9|10|11|12|13) ;; *) CH2=auto ;; esac
+HT2=$(cfg ht24); case "$HT2" in HE40|HE20) ;; *) HT2=HE40 ;; esac
+TX=$(cfg txpower); num "$TX" || TX=28; { [ "$TX" -ge 1 ] && [ "$TX" -le 33 ]; } || TX=28
+SSID=$(cfg ssid2); [ -n "$SSID" ] || SSID=AP
+KEY=$(cfg key2);   [ -n "$KEY" ]   || KEY=AP123456
+# WDS 档：5G 单 VAP / WDS-Z / 2.4G 全关；AP 档：双频同 SSID
+PROFILE=$(cat /etc/vs010/profile 2>/dev/null || cat /etc/vs010/variant 2>/dev/null || echo ap)
+case "$PROFILE" in wds) MODE=wds ;; *) MODE=ap; PROFILE=ap ;; esac
+
+flock -n 9 || { log "WARN 已有实例，跳过"; exit 0; }
+if [ "$MODE" = ap ]; then
+  uci -q batch <<-EOF
+	set wireless.radio0.hwmode='11axg'
+	set wireless.radio0.htmode='$HT2'
+	set wireless.radio0.channel='$CH2'
+	set wireless.radio0.country='US'
+	set wireless.radio0.disabled='0'
+	set wireless.default_radio0.ssid='$SSID'
+	set wireless.default_radio0.key='$KEY'
+	set wireless.radio1.hwmode='11axa'
+	set wireless.radio1.htmode='$HT5'
+	set wireless.radio1.channel='$CH5'
+	set wireless.radio1.country='US'
+	set wireless.radio1.txpower='$TX'
+	set wireless.radio1.disabled='0'
+	set wireless.default_radio1.ssid='$SSID'
+	set wireless.default_radio1.key='$KEY'
+	EOF
+else
+  uci -q batch <<-EOF
+	set wireless.radio0.disabled='1'
+	set wireless.radio1.hwmode='11axa'
+	set wireless.radio1.htmode='$HT5'
+	set wireless.radio1.channel='$CH5'
+	set wireless.radio1.country='CN'
+	set wireless.radio1.txpower='$TX'
+	set wireless.radio1.disabled='0'
+	set wireless.default_radio1.ssid='WDS-Z'
+	EOF
+fi
+uci commit wireless
+timeout 15 wifi reload >/dev/null 2>&1
+RC=$?
+# ★ R198 主题唯一口径(对齐 6.18 R173): 只认 ZTJM, 绝不写回旧皮路径。
+#   旧逻辑: 旧皮 CSS + bootstrap 都在就把 mediaurlbase 写回旧皮 →
+#   后台一保存设置, ZTJM 主题被抢走(用户交叉核验报告第 3 类雷)。
+#   现: 仅当 ZTJM 静态资源真在位时把 mediaurlbase 归一到 /luci-static/ztjm;
+#       缺资源则保持原样, 任何情况下都不出现旧皮路径写回。
+MB=$(uci -q get luci.main.mediaurlbase 2>/dev/null)
+if [ -f /www/luci-static/ztjm/css/cascade.css ]; then
+  [ "$MB" = /luci-static/ztjm ] || { uci -q set luci.main.mediaurlbase='/luci-static/ztjm'; uci -q commit luci; }
+else
+  log "WARN ZTJM 静态资源缺失，mediaurlbase 保持原样（不回退旧皮）"
+fi
+rm -f /tmp/luci-indexcache* /tmp/luci-modulecache* 2>/dev/null || true
+[ "$RC" = 0 ] || log "WARN wifi reload rc=$RC（只记不回滚、不重启）"
+echo "OK act=apply mode=$MODE 5G=$CH5/$HT5 2.4G=$CH2/$HT2 txpower=$TX ssid=$SSID 唯一一次 wifi reload"
+exit 0

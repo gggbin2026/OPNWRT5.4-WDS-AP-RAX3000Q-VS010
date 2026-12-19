@@ -1,0 +1,10 @@
+#!/bin/sh
+# VS010-5.4 · R198 旧主题注入器已停用
+#
+# 原 R149 脚本往旧皮的 footer/header 模板追加网口面板 JS, 属废弃路径注入。
+# 现主题唯一来源 = ZTJM 安装包, 模板由 R193 的 themes/ztjm/ 提供;
+# 若还往 ZTJM 模板里塞废弃 JS, 等于把旧路径又带回固件并可能抢回旧皮。
+# ★ 本脚本保留为可调用入口(旧调用点无需改), 但恒为零动作, 绝不写任何文件。
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+echo "OK R198: ZTJM 单一主题口径, 旧网口面板注入已停用(零动作)"
+exit 0

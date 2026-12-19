@@ -1,0 +1,105 @@
+#!/bin/sh
+# r29.65ci · 6.18 主界面在 5.4 QSDK 上的只读数据适配层（零写入 / 零常驻）
+# 输出契约：key<TAB>value（与 6.18 nwrt-state 的 parse() 一致）
+o(){ printf '%s\t%s\n' "$1" "$2"; }
+rd(){ [ -r "$1" ] && { read -r v < "$1" 2>/dev/null; printf '%s' "$v"; } || printf ''; }
+case "${QUERY_STRING:-}" in
+  *check=1*)
+    printf 'Content-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
+    echo '[wifi]'; /usr/sbin/vs010-wifi-check 2>/dev/null | head -40 || echo 'vs010-wifi-check 不可用'
+    echo; echo '[ports]'; /usr/sbin/portstat --rows-all 2>/dev/null | head -5 || echo 'portstat 不可用'
+    echo; echo '[uci]'; uci -q show wireless 2>/dev/null | grep -E 'hwmode|htmode|country|txpower|disabled' | head -20
+    exit 0 ;;
+  *scan=1*)
+    printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
+    if [ -x /usr/sbin/vs010-wds-pair ]; then
+      /usr/sbin/vs010-wds-pair scan 2>/dev/null || printf '{"ok":0,"aps":[],"msg":"扫描未完成"}\n'
+    else printf '{"ok":0,"aps":[],"msg":"扫描脚本不存在"}\n'; fi
+    exit 0 ;;
+esac
+printf 'Content-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n\r\n'
+V=$(rd /etc/vs010/variant); case "$V" in ap|wds) ;; *) V=wds ;; esac
+o profile "$V"; o profile_src file
+# ★ R158 · 发射模式（用户口径）：AP 恒为「接入点AP」；WDS 按主/客户端二选一。
+#   两套固件各自单独，绝不出现「接入点AP（WDS）」这种混合文案，也不把另一模式
+#   的角色词带进来。role 双源：面板 user.cfg(master/client) 优先，旧 /etc/vs010/role(ap/sta) 兜底。
+R=$(sed -n 's/^role=//p' /etc/vs010/user.cfg 2>/dev/null | head -1 | tr -d ' \r')
+[ -n "$R" ] || { R=''; [ -r /etc/vs010/role ] && read -r R < /etc/vs010/role 2>/dev/null; }
+case "$R" in client|sta) R=client ;; *) R=master ;; esac
+o role "$R"
+if [ "$V" = ap ]; then o emit_mode '接入点AP'
+elif [ "$R" = client ]; then o emit_mode '客户端'
+else o emit_mode 'WDS主'; fi
+o hostname "$(rd /proc/sys/kernel/hostname)"
+o uptime_s "$(awk '{print int($1)}' /proc/uptime 2>/dev/null)"
+o memavail "$(awk '/^MemAvailable:/{print $2}' /proc/meminfo 2>/dev/null)"
+o nssfw "$(dmesg 2>/dev/null | grep -q 'nss core 0 booted successfully' && echo 'QSDK 11.5 NSS 已加载' || echo '未确认')"
+o lan_ip "$(ip -4 addr show br-lan 2>/dev/null | sed -n 's/.*inet \([0-9.]*\).*/\1/p' | head -1)"
+o lan_mask "$(uci -q get network.lan.netmask 2>/dev/null || echo 255.255.252.0)"
+o lan_proto "$(uci -q get network.lan.proto 2>/dev/null || echo static)"
+o lan_ip_src static
+o cfg_rev "$(rd /etc/vs010/variant)-$(rd /etc/firmware_model)"
+o build "$(rd /etc/firmware_build)"
+o kernel "$(uname -r 2>/dev/null)"
+o delegate "$(uci -q get network.lan.ipv6 2>/dev/null || echo 0)"
+o mediaurlbase "$(uci -q get luci.main.mediaurlbase 2>/dev/null)"
+o index_page "$(uci -q get uhttpd.main.index_page 2>/dev/null)"
+PHY=0; for q in /sys/class/ieee80211/phy*; do [ -e "$q" ] && PHY=$((PHY+1)); done
+o phy "$PHY phy (ath11k / QSDK 11.5)"
+o net "$(ip -o link show 2>/dev/null | sed -n 's/^[0-9]*: \([^:]*\):.*/\1/p' | tr '\n' ' ')"
+o ts "$(date +%s 2>/dev/null)"
+o rx "$(rd /sys/class/net/br-lan/statistics/rx_bytes)"; o tx "$(rd /sys/class/net/br-lan/statistics/tx_bytes)"
+# 出厂默认口令提示（与 vs010-mode 同 hash 判据）
+SH=$(sed -n 's/^root:\([^:]*\):.*/\1/p' /etc/shadow 2>/dev/null | head -1)
+case "$SH" in
+  '$1$VS010Z$UZ4qew78etSeRS5gXbjrR1') o passwd_default 1 ;;
+  *) o passwd_default 0 ;;
+esac
+# 网口：portstat --rows-all 的逐口真值（含上一轮补的全局分段 PHY 探测），格式 LANn=link:speed
+PORTS=''
+PJ=$(/usr/sbin/portstat --rows-all 2>/dev/null)
+if [ -n "$PJ" ]; then
+  # 逐口对象拆行；只取 4 个物理 RJ45
+  printf '%s\n' "$PJ" | sed 's/},{/}\n{/g' | grep '"if"' | while IFS= read -r ln; do
+    n=$((n+1)); [ "$n" -le 4 ] || break
+    sp=$(printf '%s\n' "$ln" | sed -n 's/.*"speed":\([0-9]*\).*/\1/p')
+    lk=$(printf '%s\n' "$ln" | sed -n 's/.*"link":"\([a-z]*\)".*/\1/p')
+    [ "$lk" = up ] && c=1 || c=0
+    printf 'LAN%s=%s:%s;' "$n" "$c" "${sp:-0}"
+  done > /tmp/.vs010-nwrt-ports
+  PORTS=$(cat /tmp/.vs010-nwrt-ports 2>/dev/null); rm -f /tmp/.vs010-nwrt-ports
+fi
+o ports "$PORTS"
+# 双频射频真值（按 hwmode 判 5G / 2.4G，不硬编码 radio 名）
+R5=''; R2=''
+for x in $(uci -q show wireless 2>/dev/null | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+  case "$(uci -q get wireless.$x.hwmode 2>/dev/null | tr 'A-Z' 'a-z')" in
+    *axa*|*ac*|*a) [ -n "$R5" ] || R5=$x ;;
+    *) [ -n "$R2" ] || R2=$x ;;
+  esac
+done
+radio(){ # $1=前缀 $2=radio 名
+  p=$1; r=$2; [ -n "$r" ] || return 0
+  o "${p}_mode" "$(uci -q get wireless.$r.hwmode 2>/dev/null)"
+  o "${p}_ch" "$(uci -q get wireless.$r.channel 2>/dev/null)"
+  o "${p}_ht" "$(uci -q get wireless.$r.htmode 2>/dev/null)"
+  o "${p}_tx" "$(uci -q get wireless.$r.txpower 2>/dev/null)"
+  o "${p}_country" "$(uci -q get wireless.$r.country 2>/dev/null)"
+  o "${p}_disabled" "$(uci -q get wireless.$r.disabled 2>/dev/null || echo 0)"
+  sec=''
+  for s in $(uci -q show wireless 2>/dev/null | sed -n 's/^wireless\.\([^.=]*\)=wifi-iface$/\1/p'); do
+    [ "$(uci -q get wireless.$s.device 2>/dev/null)" = "$r" ] && { sec=$s; break; }
+  done
+  [ -n "$sec" ] && {
+    o "${p}_ssid" "$(uci -q get wireless.$sec.ssid 2>/dev/null)"
+    o "${p}_enc" "$(uci -q get wireless.$sec.encryption 2>/dev/null)"
+    o "${p}_wds" "$(uci -q get wireless.$sec.wds 2>/dev/null || echo 0)"
+  }
+}
+radio r1 "$R5"; radio r0 "$R2"
+# 表单回填（只回非密码字段；密码不进公开只读接口）
+U=/etc/vs010/user.cfg
+for k in ch5g ch24g htmode ht24 txpower mgmt_ip mgmt_mask role ap5_ssid ap2_ssid; do
+  val=$(sed -n "s/^$k=//p" "$U" 2>/dev/null | head -1 | tr -d ' \r')
+  [ -n "$val" ] && o "cfg_$k" "$val"
+done

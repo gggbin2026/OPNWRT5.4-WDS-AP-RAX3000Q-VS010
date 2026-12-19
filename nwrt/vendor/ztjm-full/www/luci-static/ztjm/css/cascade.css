@@ -1,0 +1,166 @@
+/* ============================================================
+ *  ZTJM 主题样式 (R254) — UBNT 深蓝皮 · 满屏自适应不缩放
+ *  深浅色只切变量；结构不变。深色画布=卡片同色，靠边框分层。
+ * ============================================================ */
+:root{
+  --uf-bg:#0d1117; --uf-card:#0d1117; --uf-line:#1f2733; --uf-line2:#2b3543;
+  --uf-tx:#e6edf3; --uf-tx2:#8b949e; --uf-blue:#2f81f7; --uf-blue2:#1f6feb;
+  --uf-good:#3fb950; --uf-warn:#d29922; --uf-bad:#f85149; --uf-rail:#30363d;
+  --uf-nav:280px; --uf-r:10px;
+}
+html[data-theme="light"]{
+  --uf-bg:#ffffff; --uf-card:#ffffff; --uf-line:#e5e9f0; --uf-line2:#d0d7e2;
+  --uf-tx:#1f2328; --uf-tx2:#656d76; --uf-blue:#0969da; --uf-blue2:#0860ca;
+  --uf-rail:#eaeef3;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;height:100%}
+body{
+  background:var(--uf-bg); color:var(--uf-tx);
+  font:14px/1.5 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+a{color:inherit;text-decoration:none}
+
+/* ---- 顶栏 ---- */
+.uf-top{height:56px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 18px;border-bottom:1px solid var(--uf-line);background:var(--uf-bg);
+  position:sticky;top:0;z-index:20}
+.uf-top-l{display:flex;align-items:center;gap:14px}
+.uf-logo{font-weight:700;letter-spacing:.14em;color:var(--uf-blue);font-size:15px}
+.uf-crumb{color:var(--uf-tx2);font-size:13px}
+.uf-crumb b{color:var(--uf-tx);font-weight:600}
+.uf-top-r{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:flex-end}
+.uf-clock{font-size:12px;color:var(--uf-tx2);text-align:right;line-height:1.35}
+.uf-clock span{display:block;color:var(--uf-tx);font-size:13px;letter-spacing:-.02em}
+.uf-clock em{font-style:normal;font-size:11px;opacity:.8}
+
+/* ---- 模式胶囊（互斥）---- */
+.uf-segmented{display:inline-flex;border:1px solid var(--uf-line2);border-radius:8px;overflow:hidden}
+.uf-seg{padding:7px 14px;background:transparent;border:0;color:var(--uf-tx2);
+  font-size:12.5px;cursor:pointer;white-space:nowrap;min-height:34px}
+.uf-seg+.uf-seg{border-left:1px solid var(--uf-line2)}
+.uf-seg.is-on{background:var(--uf-blue);color:#fff;font-weight:600}
+.uf-seg:not(.is-on):hover{color:var(--uf-tx)}
+
+/* ---- 主体两栏 ---- */
+.uf-body{display:flex;min-height:calc(100% - 56px)}
+.uf-side{width:var(--uf-nav);flex:0 0 var(--uf-nav);border-right:1px solid var(--uf-line);
+  padding:14px 10px;display:flex;flex-direction:column;gap:2px}
+.uf-side a{padding:9px 12px;border-radius:7px;color:var(--uf-tx2);font-size:13.5px}
+.uf-side a:hover{background:var(--uf-line);color:var(--uf-tx)}
+.uf-side a.is-on{background:var(--uf-line);color:var(--uf-tx);font-weight:600}
+.uf-side-foot{margin-top:auto;padding:10px 12px;border-top:1px solid var(--uf-line);
+  font-size:11.5px;color:var(--uf-tx2);line-height:1.7}
+.uf-main{flex:1;min-width:0;padding:16px 18px 40px;display:flex;flex-direction:column;gap:14px}
+
+/* ---- 四宫格指标 ---- */
+.uf-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  border:1px solid var(--uf-line);border-radius:var(--uf-r);overflow:hidden;background:var(--uf-card)}
+.uf-metric{padding:12px 14px;border-right:1px solid var(--uf-line);min-width:0}
+.uf-metric:last-child{border-right:0}
+.uf-metric span{display:block;font-size:11.5px;color:var(--uf-tx2);margin-bottom:4px}
+.uf-metric strong{display:block;font-size:25px;font-weight:600;letter-spacing:-.035em;
+  line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uf-metric em{font-style:normal;font-size:11px;color:var(--uf-tx2)}
+
+/* ---- 状态条 ---- */
+.uf-bar-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  border:1px solid var(--uf-line);border-radius:var(--uf-r);padding:10px 14px;
+  font-size:12.5px;color:var(--uf-tx2);background:var(--uf-card)}
+.uf-bar-line b{color:var(--uf-tx);font-weight:600}
+.uf-sep{opacity:.4}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--uf-rail);flex:0 0 8px}
+[data-linkstate="up"] .dot{background:var(--uf-good);box-shadow:0 0 0 3px rgba(63,185,80,.15)}
+[data-linkstate="down"] .dot{background:var(--uf-bad)}
+
+/* ---- 卡片 ---- */
+.uf-card{border:1px solid var(--uf-line);border-radius:var(--uf-r);
+  padding:14px;background:var(--uf-card);min-width:0}
+.uf-card-h{margin:0 0 10px;font-size:13px;font-weight:600;color:var(--uf-tx)}
+.uf-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.uf-note{margin:8px 0 0;font-size:11px;color:var(--uf-tx2);line-height:1.6}
+
+/* ---- 键值行：标签左 / 值右，逐行同基线 ---- */
+.uf-kv{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:7.5px 0;border-bottom:1px dashed var(--uf-line);min-height:32px}
+.uf-kv:last-child{border-bottom:0}
+.uf-kv>span{color:var(--uf-tx2);font-size:12.5px;flex:0 0 auto}
+.uf-kv>b{font-weight:600;font-size:13px;text-align:right;min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.uf-kv>b i{font-style:normal;color:var(--uf-tx2);font-weight:500}
+.uf-kv-meter{align-items:center}
+.td-na,.uf-kv>b:empty::after{content:"--"}
+
+/* ---- 信号条：数值在条右侧，同一基线 ---- */
+.meter{display:flex;align-items:center;gap:10px;flex:1;min-width:0;justify-content:flex-end}
+.meter-track{position:relative;width:150px;height:13px;border-radius:3px;overflow:hidden;
+  background:var(--uf-rail);flex:0 0 150px}
+.meter-seg{position:absolute;top:0;height:100%}
+.meter-seg.s1{left:0;width:33.3%;background:rgba(248,81,73,.85)}
+.meter-seg.s2{left:33.3%;width:33.3%;background:rgba(210,153,34,.85)}
+.meter-seg.s3{left:66.6%;width:33.4%;background:rgba(63,185,80,.85)}
+.meter-fill{position:absolute;left:0;top:0;height:100%;width:0;
+  background:linear-gradient(90deg,rgba(255,255,255,.10),rgba(255,255,255,.28));
+  mix-blend-mode:screen;pointer-events:none}
+.meter-cursor{position:absolute;top:-2px;width:3px;height:17px;background:#fff;
+  left:50%;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.35);transition:left .25s}
+.meter-val{font-size:13px;font-weight:600;white-space:nowrap;min-width:74px;text-align:right;
+  font-variant-numeric:tabular-nums}
+.meter-track.is-na .meter-seg{opacity:.28}
+.meter-track.is-na .meter-fill{display:none}
+
+/* ---- 表格 ---- */
+.uf-tb{width:100%;border-collapse:collapse;font-size:12.5px}
+.uf-tb th{text-align:left;color:var(--uf-tx2);font-weight:500;padding:8px 10px;
+  border-bottom:1px solid var(--uf-line2);white-space:nowrap}
+.uf-tb td{padding:8px 10px;border-bottom:1px solid var(--uf-line);color:var(--uf-tx);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px}
+.uf-tb tbody tr:last-child td{border-bottom:0}
+.uf-tb td[data-tone="good"]{color:var(--uf-good)}
+.uf-tb td[data-tone="warn"]{color:var(--uf-warn)}
+.uf-tb td[data-tone="bad"]{color:var(--uf-bad)}
+.uf-tb td.td-na{color:var(--uf-tx2)}
+
+/* ---- 按钮 / 输入 ---- */
+.uf-btn{min-height:42px;padding:0 16px;border:1px solid var(--uf-line2);border-radius:8px;
+  background:var(--uf-blue);color:#fff;font-size:13px;font-weight:600;cursor:pointer}
+.uf-btn:disabled{opacity:.45;cursor:not-allowed}
+.uf-in{min-height:42px;padding:0 12px;border:1px solid var(--uf-line2);border-radius:8px;
+  background:transparent;color:var(--uf-tx);font-size:13px;min-width:180px;flex:1}
+.uf-row-btn{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.uf-hint{font-size:11px;color:var(--uf-tx2)}
+
+/* ---- 页签 ---- */
+.uf-tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--uf-line)}
+.uf-tab{padding:9px 14px;min-height:40px;background:transparent;border:0;border-bottom:2px solid transparent;
+  color:var(--uf-tx2);font-size:13px;cursor:pointer}
+.uf-tab.is-on{color:var(--uf-tx);border-bottom-color:var(--uf-blue);font-weight:600}
+.uf-pane{display:none}
+.uf-pane.is-on{display:block}
+
+/* ---- 进度条 ---- */
+.uf-bar-row{display:flex;align-items:center;gap:10px;padding:7.5px 0;font-size:12.5px}
+.uf-bar-row>span{flex:0 0 52px;color:var(--uf-tx2)}
+.uf-bar-row>b{flex:0 0 46px;text-align:right;font-weight:600}
+.bar{flex:1;height:8px;border-radius:5px;background:var(--uf-rail);overflow:hidden}
+.bar>i{display:block;height:100%;width:0;background:var(--uf-blue);transition:width .4s}
+.bar.is-na>i{background:var(--uf-rail)}
+
+/* ---- 日志 ---- */
+.logbox{max-height:420px;overflow:auto;border:1px solid var(--uf-line);border-radius:8px;
+  padding:10px;font:12px/1.65 ui-monospace,Menlo,Consolas,monospace;background:var(--uf-bg)}
+.logline{white-space:pre-wrap;word-break:break-all;color:var(--uf-tx2)}
+
+/* 无数据时整体不加"假"高亮 */
+body[data-have-data="0"] .uf-metric strong{color:var(--uf-tx2)}
+
+/* ---- 断点：1250 / 900 / 680 ---- */
+@media (max-width:1250px){ .uf-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .uf-metric{border-bottom:1px solid var(--uf-line)} }
+@media (max-width:900px){ .uf-side{width:64px;flex:0 0 64px}
+  .uf-side a,.uf-side-foot{font-size:0}.uf-side a{text-align:center;padding:10px 0}
+  .uf-cols{grid-template-columns:minmax(0,1fr)} }
+@media (max-width:680px){ .uf-metrics{grid-template-columns:minmax(0,1fr)}
+  .uf-segmented{width:100%;overflow-x:auto}.uf-clock{display:none}
+  .uf-tb td,.uf-tb th{padding:7px 8px} }

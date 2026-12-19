@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZTJM · AP</title>
+<link rel="stylesheet" href="/luci-static/ztjm/css/cascade.css">
+</head>
+<body data-page="ap">
+
+<header class="uf-top">
+  <div class="uf-top-l">
+    <span class="uf-logo">ZTJM</span>
+    <nav class="uf-crumb">无线 / <b data-mode-label>--</b></nav>
+  </div>
+  <div class="uf-top-r">
+    <div class="uf-segmented" role="group" aria-label="运行模式">
+      <button class="uf-seg" data-mode-pill="AP" aria-pressed="false">AP</button>
+      <button class="uf-seg" data-mode-pill="WDS 主模式" aria-pressed="false">WDS 主模式</button>
+      <button class="uf-seg" data-mode-pill="WDS 客户端" aria-pressed="false">WDS 客户端</button>
+    </div>
+    <div class="uf-clock"><span id="devTime">--</span><em id="timeSrc">--</em></div>
+  </div>
+</header>
+
+<div class="uf-body">
+  <aside class="uf-side">
+    <a href="/luci-static/ztjm/ap.htm" class="is-on">AP 接入点</a>
+    <a href="/luci-static/ztjm/wds.htm">WDS 网桥</a>
+    <a href="/luci-static/ztjm/admin.htm">系统后台</a>
+    <div class="uf-side-foot">
+      <div>运行 <b data-uptime="boot">--</b></div>
+      <div>固件 <b data-k="system.firmware">--</b></div>
+    </div>
+  </aside>
+
+  <main class="uf-main">
+    <section class="uf-metrics">
+      <div class="uf-metric"><span>运行模式</span><strong data-mode-label>--</strong></div>
+      <div class="uf-metric"><span>已关联终端</span><strong data-k="wireless.assoc_count">--</strong><em>台</em></div>
+      <div class="uf-metric"><span>信道</span><strong data-k="wireless.channel">--</strong><em>频</em></div>
+      <div class="uf-metric"><span>发射功率</span><strong data-k="wireless.txpower">--</strong><em>dBm</em></div>
+    </section>
+
+    <section class="uf-bar-line" data-linkstate>
+      <i class="dot"></i><span data-linkstate-txt>--</span>
+      <span class="uf-sep">|</span><span>SSID <b data-k="wireless.ssid">--</b></span>
+      <span class="uf-sep">|</span><span>频段 <b data-k="wireless.freq_mhz">--</b> MHz</span>
+      <span class="uf-sep">|</span><span>噪声 <b data-k="wireless.noise">--</b> dBm</span>
+    </section>
+
+    <section class="uf-cols">
+      <div class="uf-card">
+        <h3 class="uf-card-h">射频状态</h3>
+        <div class="uf-kv"><span>工作模式</span><b data-mode-label>--</b></div>
+        <div class="uf-kv"><span>SSID</span><b data-k="wireless.ssid">--</b></div>
+        <div class="uf-kv"><span>信道 / 频点</span><b><i data-k="wireless.channel">--</i> / <i data-k="wireless.freq_mhz">--</i> MHz</b></div>
+        <div class="uf-kv"><span>发射功率</span><b data-k="wireless.txpower">--</b></div>
+        <div class="uf-kv"><span>噪声</span><b><i data-k="wireless.noise">--</i> dBm</b></div>
+        <div class="uf-kv"><span>射频接口</span><b data-k="wireless._if">--</b></div>
+      </div>
+
+      <div class="uf-card">
+        <h3 class="uf-card-h">本机信息</h3>
+        <div class="uf-kv"><span>主机名</span><b data-k="self.hostname">--</b></div>
+        <div class="uf-kv"><span>设备型号</span><b data-k="self.model">--</b></div>
+        <div class="uf-kv"><span>IP / MAC</span><b><i data-k="self.ip">--</i> / <i data-k="self.mac">--</i></b></div>
+        <div class="uf-kv"><span>运行时长</span><b data-uptime="boot">--</b></div>
+        <div class="uf-kv"><span>固件</span><b data-k="system.firmware">--</b></div>
+        <div class="uf-kv"><span>坐标</span><b id="selfCoord">--</b></div>
+      </div>
+    </section>
+
+    <section class="uf-card">
+      <h3 class="uf-card-h">已关联终端</h3>
+      <table class="uf-tb"><thead><tr>
+        <th>MAC</th><th>IP</th><th>RSSI</th><th>速率</th><th>距离</th>
+      </tr></thead><tbody id="tblClients">
+        <tr><td colspan="5" class="td-na">--</td></tr>
+      </tbody></table>
+      <p class="uf-note">终端距离仅在装点坐标齐备时按坐标计算；无坐标显示 --，不用信号强度估算。</p>
+    </section>
+
+    <section class="uf-card">
+      <h3 class="uf-card-h">有线网口</h3>
+      <table class="uf-tb"><thead><tr>
+        <th>网口</th><th>速率</th><th>状态</th><th>MAC</th>
+      </tr></thead><tbody id="tblIfaces">
+        <tr><td colspan="4" class="td-na">--</td></tr>
+      </tbody></table>
+    </section>
+  </main>
+</div>
+<script src="/luci-static/ztjm/js/ztjm.js"></script>
+<!-- ZTJM 模式切换：AP 页（无切换，只进后台，不出现 WDS） -->
+<div data-ztjm-panel="ap" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">
+  <a data-ztjm-goto="admin">进系统后台</a>
+</div>
+<script src="/luci-static/ztjm/js/ztjm-role.js"></script>
+</body>
+</html>

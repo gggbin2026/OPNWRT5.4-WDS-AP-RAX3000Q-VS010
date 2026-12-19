@@ -43,7 +43,9 @@ is_protected(){
     修复日志.md|README.md|0-先看我-怎么上传.txt|CHECKSUMS.sha256|\
     VS010-54-需求配置界面基准清单.md|更新日志.sh|vs010-build.yml|\
     逐行排查报告-R203.md|逐行排查报告-R204.md|逐行排查报告-R205.md|逐行排查报告-R206.md|逐行排查报告-R207.md|逐行排查报告-R208.md|逐行排查报告-R209.md|优化减量与中文显示-R210.md|清理重复镜像-一键.sh|编译修复速查日志-R204.md|\
-    配置清单核验-R200.md|逐行排查报告-R202.md|清理仓库多余日志-一键.sh) return 0 ;;
+    配置清单核验-R200.md|逐行排查报告-R202.md|清理仓库多余日志-一键.sh|\
+      固定资产清单.md|固定资产核对-一键.sh|清单-R198.md|核验报告-R198.md|\
+      R211-编译前一键自检.sh|优化后验收终检-R211.md) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -66,7 +68,7 @@ for f in "$ROOT"/*; do
 done
 
 # A 类按 R 编号倒序, 前 KEEP 份保留
-A_TOTAL="$(grep -c '^A' "$TMP" 2>/dev/null || echo 0)"
+A_TOTAL="$(grep -c '^A' "$TMP" 2>/dev/null)"; [ -n "$A_TOTAL" ] || A_TOTAL=0
 KEEPLIST="$ROOT/.cleanup-keep.$$"
 grep '^A' "$TMP" | awk -F'\t' '{n=$2; gsub(/[^0-9]/,"",n); print n"\t"$2"\t"$3}' \
   | sort -k1,1nr -k2,2 | awk -F'\t' -v k="$KEEP" 'NR>k{print $2}' > "$KEEPLIST"
@@ -85,7 +87,8 @@ while IFS="$(printf '\t')" read -r c n s; do
   fi
 done < "$TMP"
 
-NA="$(grep -c '^A' "$DEL" 2>/dev/null || echo 0)"; NB="$(grep -c '^B' "$DEL" 2>/dev/null || echo 0)"
+NA="$(grep -c '^A' "$DEL" 2>/dev/null)"; [ -n "$NA" ] || NA=0
+NB="$(grep -c '^B' "$DEL" 2>/dev/null)"; [ -n "$NB" ] || NB=0
 SZ="$(awk -F'\t' '{s+=$3} END{printf "%d",s+0}' "$DEL")"
 say "仓库根: $ROOT"
 say "历史报告类(A): 共 $A_TOTAL 个, 保留最近 $KEEP 份, 待清 $NA 个"
@@ -102,7 +105,8 @@ fi
 echo
 echo "---------- 保留(白名单 + 最近 $KEEP 份历史报告) ----------"
 for x in 修复日志.md README.md 0-先看我-怎么上传.txt CHECKSUMS.sha256 VS010-54-需求配置界面基准清单.md \
-         逐行排查报告-R203.md 逐行排查报告-R205.md 逐行排查报告-R206.md 逐行排查报告-R207.md 逐行排查报告-R208.md 逐行排查报告-R209.md 编译修复速查日志-R204.md 配置清单核验-R200.md; do
+         逐行排查报告-R203.md 逐行排查报告-R205.md 逐行排查报告-R206.md 逐行排查报告-R207.md 逐行排查报告-R208.md 逐行排查报告-R209.md 编译修复速查日志-R204.md 配置清单核验-R200.md \
+         清单-R198.md 核验报告-R198.md 固定资产清单.md 固定资产核对-一键.sh R211-编译前一键自检.sh 优化后验收终检-R211.md; do
   [ -f "$ROOT/$x" ] && echo "  [保护] $x"
 done
 grep '^A' "$TMP" | awk -F'\t' '{print $2}' | while read -r n; do grep -qxF "$n" "$KEEPLIST" || echo "  [保留] $n"; done

@@ -1,6 +1,6 @@
 ee93a6cb469638d50abaa41397c60e50cb032905ad0cced7bc11c3df172001c3  ./.github/workflows/build.yml
-824d4ea20f5315b8a959b187635dada9ceb054511f20e08eba77f66769cc7d50  ./README.md
-51c65f3a8135b7e62b833c9661a1388abed3ddb991318738fb55e86546fdf028  ./RELEASE_NOTES.md
+9a7548970253e6f9cfce501b367cd863a6dd7f1252b709746b12a34f3cb89cf9  ./README.md
+46691e52919b535fadcb0e5b6cca8fc40a7f2926a2aeb32107ca7ad0512cc050  ./RELEASE_NOTES.md
 76194d62979742c20e4addcbcd0e90b51092e6a2ae0986f59ccb1e316e2cd240  ./assets/boards/cmcc_mr3000d-ci/5.4-line/IPQ5018/hw1.0/board-2.bin
 56ef3da4f28f94a6d77b5a037e09827c876a152f27ef14edbfd97abb9367ed6b  ./assets/boards/cmcc_mr3000d-ci/5.4-line/QCN6122/hw1.0/board-2.bin
 2022bd1fe583224b3872a3b6907ea36159e85df3cd909952c74e6d4590893a61  ./assets/boards/cmcc_mr3000d-ci/5.4-line/README.md
@@ -27,9 +27,9 @@ abeeda4b06cb425616b3cc64913ce958bf68513cf57021261a4edbd9eb485f93  ./config/.conf
 703885acc1bea177cfe9e26ca40d580418cf9b499122464d357696ddc4c1c7dd  ./config/.config.vs010
 78fee409ad42b964462cb90d42c44ae29f4d68c68be8a8936d891d64f6cb6f88  ./tools/apply-led-dts-mode.py
 57ec60c4f8d7be466a7b493fb836c3def209e4dc255ba70175b16add98a1a90d  ./tools/check-no-protocols.py
-8575eec31ee94bd02de3c7f863141593b10c6a45cd23e7508055cb256440bb36  ./tools/check-theme-r322-align.sh
+4f00b953738432fd70292ccb97eb52c14e7a2469e06ad1210c59cc51b555927c  ./tools/check-theme-r322-align.sh
 dac3011688c02a2aaaa00935fadb7a2c7e17649bc04532944851e138f92e6c97  ./tools/ensure-deps.sh
-579f0eef5849ee164f5863aa706410a4d0586f2d897271d592c700bffde60c6a  ./tools/ensure-fullspeed.sh
+a35a5ee7f5b577ece3244a5f754f38b5767bd423a91b00a79668dbffa7ad77e2  ./tools/ensure-fullspeed.sh
 bbdb0b101d754c1798e4d729b1113399474abc200c3d5b8b1ac6b3936fd2b989  ./tools/fetch-ztjm-clean.sh
 cbf86ed295e9687c74659d23a9957a8817f9d782402d93d39b7215c965dc463a  ./tools/make-download-page.py
 71e2c7c778f21984b04f78f65557f728edb557fe0c6c38f219ebbcc6344841ea  ./tools/minimal-defaults.sh
@@ -41,7 +41,7 @@ e2ede8c592a30ef7fa1ecd88b873610d499a66be297ad6bd607ebae870c16940  ./tools/stage-
 72aa60187da99738435b4d415af6cadd4013db9882c533670d9b6fc415de8731  ./tools/strip-upstream-basefiles.py
 13beef4ce591605bc80304d7fe326631eb506cf76db5cb28dbcce9a06c4221a1  ./tools/test-download-page.py
 60dd7a53d4c6ffdc18668f98f9cf88553cc01799d65e60cabf9ca2d0426560d3  ./tools/test-fetch-unpack.py
-8d94d6b550c773ddf112a734cfdd40467795b0049783b88d36f94836f9ccb465  ./tools/test-local-board-assets.py
+572518ccb625e998fe0000ebb1968667c86ce1c6724075d18edb7967258fe751  ./tools/test-local-board-assets.py
 b3db444660ec018932ff8adc171286661cdb4688d7d95fea2e3a17a746416ab8  ./tools/upstream-first.py
-7d0dc39696814f9c16a656929de7198c28f1ff60418573638cae7e2c18caa0b4  ./变更日志.md
-ceed8c73e949cbeb226987145eeda017fa1e766fe8f677926f49373d73ab649d  ./配置与模式清单.md
+2505991b694c706e1c9895733f317b66967aa2074603d01316a4a9f04061f4b7  ./变更日志.md
+9aea125885e1b43c878063fc072c87e132f97033051343c8b9f81a0700f3a4d5  ./配置与模式清单.md

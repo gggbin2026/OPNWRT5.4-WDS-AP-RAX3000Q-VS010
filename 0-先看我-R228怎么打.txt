@@ -1,0 +1,40 @@
+R228 · 修 #14 编译失败（3000D-CI「缺满速件 CONFIG_ATH11K_MEM_PROFILE_256M=y」误判）
+
+【先说你贴的那个链接】
+ .../actions/runs/50636507187/lockfile 是 run #14 的「Lockfile」标签页，
+ 页面里的 "Lockfile not found / gh actions-lock" 只是 GitHub 的依赖锁文件提示，
+ 不是失败原因。真正的失败在 job 156246862402 第 11 步
+ 「编译依赖预置 + 满速/满格底线硬链（拒编掉档）」；另两个机型同一步已 success、
+ 已进入第 12 步编译固件。
+
+【根因（不是真缺插件，也不是 .config 漏传）】
+ CONFIG_ATH11K_MEM_PROFILE_* 是 kkstone 专有符号，直系上游 R1 的
+ mac80211/Config.in 没有，make defconfig 会丢弃。3000D-CI 是 512 MiB DDR3L，
+ 内存档由 DTS `#ifndef CONFIG_ATH11K_MEM_PROFILE_256M` 分支的
+ `reg = <0x0 0x4b000000 0x0 0x3b00000>` + 运行期 vs010-mem-check 256/512
+ 自适应承担；.config.3000d-ci 注释 r29.65p 已写明「切上游后该符号被 defconfig
+ 丢弃也不判红」。旧 ensure-fullspeed.sh 把 256M 档符号放进【全机型统一】的
+ 13 项 NEED 列表 → 机型差异化口径被当成掉档误杀。
+
+【修复（不是删断言，是用等价真值替代）】
+ · tools/ensure-fullspeed.sh：12 项公共满速件全机型逐项 =y 强校验不变；
+   3000D-CI 改验 512M 档真值链（本仓 DTS 的 #ifndef 256M 分支 + 0x3b00000
+   + CONFIG_PACKAGE_ipq-wifi-cmcc_mr3000d-ci=y），并禁止误带 256M 档符号；
+   rax3000q / vs010 仍硬要 CONFIG_ATH11K_MEM_PROFILE_256M=y。三机型仍 13/13。
+ · tools/test-local-board-assets.py：桩按机型分档，自检 45→46 项（含 3000D
+   误带 256M 档符号判红负例）。
+ · tools/check-theme-r322-align.sh：D8 静态护栏 + 内联实桩真跑三机型与两类负例，
+   复核 176→184 项（接线步自动跑）。
+ · 四份文档 / 变更日志 / CHECKSUMS.sha256 同步。
+ · .github/workflows/build.yml 一字未动，三份 .config 一字未动，主题仓不用动。
+
+【用法】包内文件按原路径【覆盖】到自己仓库根目录（含 tools）→ push → 重新 Run。
+【看日志】第 11 步 3000D-CI 应出现：
+   [fullspeed] ✅ 3000D-CI 512M 档：DTS #ifndef 256M 分支 + 0x3b00000 + 机型专属 ipq-wifi
+   [fullspeed] ✅ 满速编译件 13/13 全在(...)
+ 第 10 步应打出 OK R228 定版契约全过。
+【不放水】误带 256M 档符号 / 删任一公共满速件 / 缺 512M 档 DTS 真值 / 专属 BDF
+ 掉档 / IPv6 =y 残留，全部仍当场判红。
+【边界】改的是编译期硬链判定口径，不增删编译包；真实 1 小时 make、3000D-CI
+ 实机满速与 512M 档表现、长稳未验证；另两机型 #14 正在编译固件，若 make 阶段
+ 另有报错需另贴日志定位。

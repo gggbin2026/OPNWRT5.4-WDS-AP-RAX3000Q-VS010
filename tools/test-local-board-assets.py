@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""R224 · 本仓板级资产兜底自检（临时树实桩，零联网、零编译）。
+"""R224/R228 · 本仓板级资产兜底自检（临时树实桩，零联网、零编译）。
 真跑 stage-local-board-assets.py / apply-led-dts-mode.py / upstream-first.py /
 ensure-fullspeed.sh，覆盖「上游有 / 上游缺 / 上游改地址 / 上游整个没有 / 真掉档」。
 """
@@ -38,17 +38,23 @@ def apply(tree, dev, dts_dir=''):
 def dtsdir_from(log):
     return next((l.split('=',1)[1] for l in reversed(log.splitlines()) if l.startswith('DTS_DIR=')), 'target/linux/ipq50xx/dts')
 
-def framework(tree):
-    """造最小上游编译框架（不含任何 DTS / ipq-wifi BDF）"""
+def framework(tree, dev=None):
+    """造最小上游编译框架（不含任何 DTS / ipq-wifi BDF）。
+    R228：3000D-CI 是 512M 档机型（上游无 ATH11K_MEM_PROFILE 符号），桩 .config
+    去掉 256M 档符号、补机型专属 ipq-wifi 包，并带上本仓 assets/dts 供 512M 档真值链核验。"""
     (tree/'target/linux/ipq50xx/image').mkdir(parents=True,exist_ok=True)
     (tree/'target/linux/ipq50xx/Makefile').write_text('BOARD:=ipq50xx\nKERNEL_PATCHVER:=5.4\nd5fcb18e5420670c8734c6a659873e73adab6dac\n','utf8')
     (tree/'target/linux/ipq50xx/image/Makefile').write_text('define Device/cmcc_rax3000q\nendef\n','utf8')
     (tree/'package/kernel/qca/qca-nss-drv').mkdir(parents=True,exist_ok=True)
     (tree/'package/kernel/qca/qca-nss-drv/Makefile').write_text('PKG_NAME:=qca-nss-drv\n','utf8')
     (tree/'openwrt/files').mkdir(parents=True,exist_ok=True)
-    (tree/'openwrt/.config').write_text('\n'.join(k+'=y' for k in NEED)+'\n','utf8')
+    need = NEED if dev != 'cmcc_mr3000d-ci' else \
+        [k for k in NEED if k != 'CONFIG_ATH11K_MEM_PROFILE_256M'] + ['CONFIG_PACKAGE_ipq-wifi-cmcc_mr3000d-ci']
+    (tree/'openwrt/.config').write_text('\n'.join(k+'=y' for k in need)+'\n','utf8')
     # GITHUB_WORKSPACE 根就是本仓 checkout, assets/ 在位（ensure-fullspeed.sh 从此处取 BDF）
     shutil.copytree(B, tree/'assets/boards')
+    if dev == 'cmcc_mr3000d-ci':
+        shutil.copytree(A, tree/'assets/dts')
 
 def upstream_dts(tree, rel, names, mutate=False):
     d=tree/rel; d.mkdir(parents=True,exist_ok=True)
@@ -147,7 +153,7 @@ with tempfile.TemporaryDirectory(prefix='r224-assets-') as td:
       'cmcc_mr3000d-ci': {'IPQ5018':'76194d62979742c2','QCN6122':'56ef3da4f28f94a6'},
     }
     for dev,wants in EXPECT.items():
-        tree=T/('c7-'+dev); framework(tree)
+        tree=T/('c7-'+dev); framework(tree, dev)
         ck(not (tree/'package/firmware/ipq-wifi').exists(), dev+' 桩树刻意无 ipq-wifi 目录')
         r=run(['sh',str(FULL),dev],env={'GITHUB_WORKSPACE':str(tree)})
         ck(r.returncode==0 and '满速编译件 13/13' in r.stdout,
@@ -176,9 +182,15 @@ with tempfile.TemporaryDirectory(prefix='r224-assets-') as td:
     ck(r2.returncode==1 and ('禁止共用' in r2.stdout+r2.stderr or '掉档' in r2.stdout+r2.stderr),
        '3000D 档被换成 3000Q 共用档 → 判红', (r2.stdout+r2.stderr)[-300:])
     # 只用环境变量传机型也能生效
-    tree3=T/'c8c'; framework(tree3)
+    tree3=T/'c8c'; framework(tree3, 'cmcc_mr3000d-ci')
     r3=run(['sh',str(FULL)],env={'GITHUB_WORKSPACE':str(tree3),'ZTJM_DEVICE':'cmcc_mr3000d-ci'})
-    ck(r3.returncode==0 and '机型 cmcc_mr3000d-ci' in r3.stdout, 'ZTJM_DEVICE 环境变量传机型生效', r3.stdout[-300:])
+    ck(r3.returncode==0 and '机型 cmcc_mr3000d-ci' in r3.stdout and '512M 档' in r3.stdout,
+       'ZTJM_DEVICE 环境变量传机型生效（3000D 走 512M 档）', r3.stdout[-300:])
+    # R228 负例：把 256M 档符号塞回 3000D 桩 → 分档硬护栏判红
+    (tree3/'openwrt/.config').write_text((tree3/'openwrt/.config').read_text('utf8')+'CONFIG_ATH11K_MEM_PROFILE_256M=y\n','utf8')
+    r4=run(['sh',str(FULL)],env={'GITHUB_WORKSPACE':str(tree3),'ZTJM_DEVICE':'cmcc_mr3000d-ci'})
+    ck(r4.returncode==1 and '误带 256M 档符号' in r4.stdout+r4.stderr,
+       'R228 负例：3000D 误带 256M 档符号判红', (r4.stdout+r4.stderr)[-300:])
 
 print('\nRESULT: ' + ('PASS (%d checks)' % total if not fail else 'FAIL ' + str(fail)),flush=True)
 sys.exit(1 if fail else 0)

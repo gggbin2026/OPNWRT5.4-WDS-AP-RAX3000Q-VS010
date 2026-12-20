@@ -1,12 +1,19 @@
 #!/bin/sh
-# R215/R225 · 满速/满格底线硬链（精简包不许掉性能）
+# R215/R225/R228 · 满速/满格底线硬链（精简包不许掉性能）
+# R228: 修 #14「3000D-CI 缺满速件 CONFIG_ATH11K_MEM_PROFILE_256M=y」误判 ——
+#   该符号是 kkstone 专有，直系上游 R1 的 mac80211/Config.in 没有，make defconfig 会丢弃；
+#   3000D-CI 是 512 MiB DDR3L，内存档由 DTS reserved-memory 0x3b00000 分支 + 运行期
+#   vs010-mem-check 承担，不该强求 256M 档符号（.config.3000d-ci 注释 r29.65p 已写明）。
+#   改为机型分档：3000D-CI 验 512M 等价真值链且禁止误带 256M 档；另两机型仍硬要 256M 档。
+#   12 项公共满速件全机型 =y 强校验不变，不放水。
 # 只做三件硬校验 + 一份逐字节真值注入; 不加插件、不加配置层、不加常驻、不 reload。
 #  ① 机型专属 BDF 真值 → 注入固件 files/lib/firmware/ath11k/...
 #  R225: 三机型各自读本仓 assets/boards/<机型>/5.4-line/ 下专属 BDF，
 #        cmcc_mr3000d-ci 用 5.4 移植专属档(76194d62/56ef3da4)，
 #        VS010 / RAX3000Q 用逐字节相同的实机满格档(d5e813cd/b6cbcddc)但各自落位；
 #        护栏强制 3000D-CI 专属 sha ≠ 共用档 sha，防「共用」悄悄回来。
-#  ② .config 有线/无线满速件(NSS/ECM/SSDK/ath11k/NSS固件/256M档) 全在
+#  ② .config 有线/无线满速件(NSS/ECM/SSDK/ath11k/NSS固件/zram) 全在
+#     + 机型内存档分口径(3000D-CI=512M 档 DTS 真值 / 其余=256M 档符号)
 #  ③ IPv6 编译项仍全关(精简没误伤全速件)
 # 任一不满足 → ::error:: + exit 1（拒编，不放水、不回退 stable）。
 set -eu
@@ -83,7 +90,6 @@ CONFIG_PACKAGE_ath11k-firmware-ipq5018
 CONFIG_PACKAGE_ath11k-firmware-qcn6122
 CONFIG_PACKAGE_qca-nss-fw-ipq50xx-retail
 CONFIG_ATH11K_NSS_SUPPORT
-CONFIG_ATH11K_MEM_PROFILE_256M
 CONFIG_PACKAGE_kmod-zram
 CONFIG_PACKAGE_zram-swap'
 N=0; BAD=0
@@ -91,8 +97,29 @@ for k in $NEED; do
   if grep -qxF "$k=y" "$CFG"; then N=$((N+1));
   else say "❌ 缺满速件 $k=y"; BAD=$((BAD+1)); fi
 done
+# ---------- ②b R228 机型内存档分口径（不放水：用等价真值替代，不是删断言） ----------
+if [ "$DEV" = cmcc_mr3000d-ci ]; then
+  # 上游 R1 mac80211/Config.in 无 ATH11K_MEM_PROFILE 符号(kkstone 专有)，defconfig 会丢弃；
+  # 3000D-CI 512M 档真值链 = DTS #ifndef 256M 分支 + reg 0x3b00000 + 机型专属 ipq-wifi 包。
+  if grep -qxF 'CONFIG_ATH11K_MEM_PROFILE_256M=y' "$CFG"; then
+    die "3000D-CI 误带 256M 档符号（应走 512M 档 DTS reserved-memory 0x3b00000）"
+  fi
+  DTS="$WS/assets/dts/ipq5000-mr3000d-ci.dts"
+  [ -s "$DTS" ] || die "缺 3000D-CI 512M 档 DTS 真源 $DTS"
+  grep -q '#ifndef CONFIG_ATH11K_MEM_PROFILE_256M' "$DTS" || die "3000D-CI DTS 缺 512M 档 #ifndef 256M 分支"
+  grep -q '0x3b00000' "$DTS" || die "3000D-CI DTS 缺 0x3b00000 reserved-memory 真值"
+  if ! grep -qxF 'CONFIG_PACKAGE_ipq-wifi-cmcc_mr3000d-ci=y' "$CFG"; then
+    say "❌ 缺满速件 CONFIG_PACKAGE_ipq-wifi-cmcc_mr3000d-ci=y"; BAD=$((BAD+1))
+  fi
+  say "✅ 3000D-CI 512M 档：DTS #ifndef 256M 分支 + 0x3b00000 + 机型专属 ipq-wifi（上游无 MEM_PROFILE 符号，跳过 256M 档断言）"
+else
+  if grep -qxF 'CONFIG_ATH11K_MEM_PROFILE_256M=y' "$CFG"; then :;
+  else say "❌ 缺满速件 CONFIG_ATH11K_MEM_PROFILE_256M=y"; BAD=$((BAD+1)); fi
+  say "✅ $DEV 256M 档：CONFIG_ATH11K_MEM_PROFILE_256M=y 硬链在"
+fi
+N=$((N+1))
 [ "$BAD" = 0 ] || die "缺 $BAD 个满速件，拒绝编出降速固件"
-say "✅ 满速编译件 $N/$N 全在(NSS数据面/ECM/SSDK/wifi-meshmgr/ath11k双固件/NSS固件/256M档/zram)"
+say "✅ 满速编译件 $N/$N 全在(NSS数据面/ECM/SSDK/wifi-meshmgr/ath11k双固件/NSS固件/内存档/zram)"
 
 # ---------- ③ 精简没误伤：IPv6 仍全关 ----------
 V=$(grep -cE '^[A-Z_0-9]*(IPV6|ipv6)[A-Z_0-9]*=y' "$CFG" || true)

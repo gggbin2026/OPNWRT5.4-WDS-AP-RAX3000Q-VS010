@@ -11,7 +11,7 @@
 # 不写 mediaurlbase / uci / index_page / wireless；不删任何界面页。
 # ============================================================
 set -u
-DEV=""; PROF=""; STRICT="0"
+DEV=""; PROF=""; STRICT="1"   # R331：默认严格，忘传 --strict 也不静默回退旧皮
 while [ $# -gt 0 ]; do
   case "$1" in
     --device)  DEV="${2:-}";   shift 2 ;;
@@ -26,7 +26,7 @@ WS="${GITHUB_WORKSPACE:-$(pwd)}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 echo "[ztjm-sync-5.4] device=${DEV:-unset} profile=$PROF strict=$STRICT 单包接入（不删模式页）"
 ZTJM_FIRMWARE_PROFILE="$PROF" \
-ZTJM_STRICT="${ZTJM_STRICT:-$STRICT}" \
+ZTJM_STRICT="${ZTJM_STRICT:-$STRICT}"   # 仍可显式 0 关闭（调试用） \
 ZTJM_FILES="${ZTJM_FILES:-$WS/openwrt/files}" \
 ZTJM_DEST="${ZTJM_DEST:-$WS/openwrt/ztjm-latest}" \
 sh "$HERE/ztjm-install-suite.sh" || exit 1

@@ -74,7 +74,16 @@ for m in t.getmembers():
 print('[ztjm-suite-5.4] 解包落地 %d 文件 → %s'%(n,files))
 PY
 
-# ---- 3. 26 项装机映射逐项断言（三包 24 项 + R324 两项自愈装机）----
+# ---- 2b. R331：开机角色收敛链（原由固件仓 harden-ztjm-ui.sh 补，覆盖后停用第二套脚本即断）----
+# 包内不含 etc/rc.d（编译进固件是解包进 files/，不走 opkg/apk postinst enable），
+# 解包循环只取 isfile 会跳过 symlink，故由主件在装配树里幂等补一条相对软链。
+# 作用：开机 S96 跑 ztjm-role boot → R328 双分支 / 按已存角色回灌 / 出厂配置落 uci 全活，
+#       非常驻、不启服务、不写 uci，WDS 主/客重启不乱。
+mkdir -p "$FILES/etc/rc.d"
+ln -sfn ../init.d/ztjm-role "$FILES/etc/rc.d/S96ztjm-role"
+[ -L "$FILES/etc/rc.d/S96ztjm-role" ] || die "S96ztjm-role 开机收敛链未落地"
+
+# ---- 3. 27 项装机映射逐项断言（三包 24 项 + R324 两项自愈装机 + R331 开机链）----
 MISS=0
 for p in \
   www/luci-static/ztjm/css/cascade.css \
@@ -89,14 +98,18 @@ for p in \
   usr/sbin/ztjm-role usr/sbin/ztjm-update usr/libexec/rpcd/ztjm \
   usr/lib/rpcd/acl.d/ztjm.json usr/lib/ztjm/ztjm-role.js usr/share/luci/menu.d/ztjm-role.json \
   usr/share/luci/menu.d/ztjm-zh-cn.json etc/ztjm/i18n/zh-cn.json \
-  etc/config/ztjm etc/init.d/ztjm-role \
+  etc/config/ztjm etc/init.d/ztjm-role etc/rc.d/S96ztjm-role \
   etc/uci-defaults/30_luci-theme-ap-wds-ztjm etc/uci-defaults/30_ztjm-rpcd etc/uci-defaults/30_ztjm-role \
   etc/uci-defaults/31_ztjm-plugin-policy etc/uci-defaults/32_ztjm-version-adapt \
   etc/uci-defaults/33_ztjm-ui-entry \
   etc/ztjm/plugin-policy-5.4.conf etc/ztjm/plugin-policy-6.18.conf \
   etc/ztjm/version-adapt-matrix.conf usr/lib/ztjm/policy/plugin-policy-5.4.conf \
   usr/lib/ztjm/policy/plugin-policy-6.18.conf lib/upgrade/keep.d/ztjm; do
-  [ -s "$FILES/$p" ] || { say "❌ 缺 $p"; MISS=$((MISS+1)); }
+  if [ "$p" = "etc/rc.d/S96ztjm-role" ]; then
+    [ -L "$FILES/$p" ] || { say "❌ 缺 $p（开机收敛链）"; MISS=$((MISS+1)); }
+  else
+    [ -s "$FILES/$p" ] || { say "❌ 缺 $p"; MISS=$((MISS+1)); }
+  fi
 done
 # 防白屏/防旧皮硬断言
 [ "$(find "$FILES/www/luci-static/ztjm" -maxdepth 1 -name '*.ut' 2>/dev/null | wc -l)" -eq 0 ] || { say "❌ 5.4 混入 .ut（会白屏）"; MISS=$((MISS+1)); }
@@ -114,7 +127,7 @@ grep -qF 'cfgget) cfgget' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ 
 grep -qF 'cfgsave) cfgsave' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R328 配置保存入口缺失"; MISS=$((MISS+1)); }
 grep -qF 'if [ -f "$USERCFG" ]; then' "$FILES/usr/sbin/ztjm-role" 2>/dev/null || { say "❌ R328 boot 双分支缺失（用户改过会被回滚）"; MISS=$((MISS+1)); }
 grep -qF 'data-cfg-dirty' "$FILES/www/luci-static/ztjm/admin.htm" 2>/dev/null || { say "❌ R328 右上角未保存红徽缺失"; MISS=$((MISS+1)); }
-[ "$MISS" -eq 0 ] || die "装配树缺 $MISS 项/断言不符（防白屏/防空壳）"
+[ "$MISS" -eq 0 ] || die "装配树缺 $MISS 项/断言不符（防白屏/防空壳/防断开机链）"
 
 # ---- 4. 版本戳（只追加，不删页、不写 uci、不碰 wireless/mode）----
 mkdir -p "$FILES/etc"
@@ -122,5 +135,5 @@ mkdir -p "$FILES/etc"
   echo "ZTJM_FIRMWARE_KERNEL=5.4"; echo "ZTJM_FIRMWARE_PROFILE=${PROFILE:-unset}";
   echo "ZTJM_INSTALL_NOTE=单包解包进 files; 不删模式页; 模式由 /etc/vs010/role 与 30_ztjm-role 继承"; } \
   >> "$FILES/etc/ztjm-release"
-say "✅ 单包装机完成: 26 项映射齐 + UBNT 灰/双路径/图标/R326 出厂/R328 可改可存断言过 + 版本戳已写（profile=${PROFILE:-unset}）"
+say "✅ 单包装机完成: 27 项映射齐 + UBNT 灰/双路径/图标/R326 出厂/R328 可改可存断言过 + 版本戳已写（profile=${PROFILE:-unset}）"
 exit 0

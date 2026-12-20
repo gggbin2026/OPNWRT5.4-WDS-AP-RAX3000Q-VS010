@@ -197,7 +197,7 @@ def main():
           '逐项真值与"哪个键管哪一项"见仓库 [`配置与模式清单.md`](https://github.com/%s/blob/main/配置与模式清单.md)。'
           % a.repo, '',
           '> 主题包版本戳 `ZTJM_TAG` 见本次 Run 的 Summary 与固件内 `/etc/ztjm-pkgs-release`；'
-          '主题仓补齐前 NTP 服务端仍是 `.254`、5G 频宽 `HE160`（5.4 QSDK 未实证支持）。', '',
+          '主题仓 R335 现行口径：NTP 服务端 `.254`（勘误回正）；出厂 `HE160/HE40` 由主题包按内核矩阵在 5.4 QSDK 归一 `HT160/HT40`（R334），固件仓不归一。', '',
           '> 构建批次 `%s` · %s · 内核 5.4 QSDK11.5 · NSS 12.2-156 · Run `%s`。'
           % (a.build_stamp or '—', a.build_time, a.run_id)]
     (rel / 'release-body.md').write_text('\n'.join(M) + '\n', encoding='utf-8')

@@ -1,9 +1,10 @@
 #!/bin/sh
-# R214/R221 · 只做一件事 —— 拿主题仓最新 Release 的 .ipk 安装包, 解包装进固件 files/
+# R223 · 只做一件事 —— 拿主题仓最新 Release 的 .ipk 安装包, 解包装进固件 files/
 # R221 推倒: 拉包后【不改包内任何配置】(不归一 conffile / 不写 wireless / 不回灌 uci)。
 #   配置 100% 由主题包安装文件自带, 保证别人单独用主题安装包也不缺配置。
 # R218 · 对齐主题仓 R318 单包化 / latest-release.json schema 5：
 #   清单递归只收【纯资产名】(过滤 latest_url/url 等完整 URL)，并校验恰好 1 个 ztjm-suite*.ipk
+# R223: 修 v1.0.32 SDK ipk 的 ar 成员名带 / 后缀导致的解包误判(对齐主题仓 R325 主件口径)。
 # 不做任何 Rxxx 兜底/补齐/加固/54 项核验; 拉不到或解包不全就判红(不放水)。
 set -eu
 WS="${GITHUB_WORKSPACE:-$(pwd)}"
@@ -73,17 +74,61 @@ for a in $ASSETS; do
   say "  ✅ $a ($(stat -c%s "$TMP/$a")B)"
 done
 
-# 解包: ar → data.tar.gz / data.tar.zst → files/ (24.10 opkg 格式, 不跑 opkg install)
+# 解包: R223 对齐主题仓 R325 官方接线主件口径 —— 纯 python 读 ar 头, 不依赖 ar t 输出。
+#   根因: 主题仓 v1.0.32 起用 24.10 SDK 出 ipk, ar 成员名带 / 后缀(如 data.tar.gz/),
+#         旧写法 `ar t | grep -E '^data.tar.(gz|zst)$'` 匹配不上 → 误判"不是 opkg ipk" → 停编。
+#   兼容: 带/不带 / 后缀的 data.tar.gz / data.tar.zst; zst 走 zstd -dc; 拒绝路径穿越; 执行位同官方主件。
+#   铁律不变: 只解包进 files/, 不改包内任何配置, 不跑 opkg install。
 UNPACKED=0
 for a in $ASSETS; do
-  MEM="$(ar t "$TMP/$a" 2>/dev/null | grep -E '^data\.tar\.(gz|zst)$' | head -1 || true)"
-  [ -n "$MEM" ] || { echo "::error::[ztjm] $a 不是 24.10 opkg ipk(缺 data.tar.gz/zst)"; exit 1; }
-  case "$MEM" in
-    data.tar.gz) ar p "$TMP/$a" data.tar.gz | tar -xz -C "$FILES" || { echo "::error::[ztjm] 解包失败 $a"; exit 1; } ;;
-    data.tar.zst) command -v zstd >/dev/null 2>&1 || { echo "::error::[ztjm] 需 zstd 解 $a"; exit 1; }
-                  ar p "$TMP/$a" data.tar.zst | zstd -dc | tar -x -C "$FILES" || { echo "::error::[ztjm] 解包失败 $a"; exit 1; } ;;
-  esac
-  UNPACKED=$((UNPACKED+1)); say "  ✅ 解包 $a ($MEM)"
+  python3 - "$TMP/$a" "$FILES" <<'PYUNPACK' || { echo "::error::[ztjm] 解包失败/格式不支持: $a"; exit 1; }
+import sys, io, os, tarfile, subprocess
+pkg, files = sys.argv[1], sys.argv[2]
+d = open(pkg, 'rb').read()
+if d[:8] != b'!<arch>\n':
+    raise SystemExit('不是 opkg ipk(ar) 包')
+off, name, body = 8, '', None
+while off + 60 <= len(d):
+    h = d[off:off+60]
+    n = h[0:16].decode(errors='replace').strip().rstrip('/')
+    try:
+        size = int(h[48:58].decode(errors='replace').strip() or 0)
+    except ValueError:
+        break
+    b = d[off+60:off+60+size]
+    if n in ('data.tar.gz', 'data.tar.zst'):
+        name, body = n, b
+        break
+    off += 60 + size + (size % 2)
+if body is None:
+    raise SystemExit('包内缺 data.tar.gz / data.tar.zst（含 / 后缀成员名已兼容）')
+if name.endswith('.zst'):
+    try:
+        raw = subprocess.run(['zstd', '-dc'], input=body, capture_output=True, check=True).stdout
+    except Exception as e:
+        raise SystemExit('data.tar.zst 需 zstd: %s' % e)
+    tf = tarfile.open(fileobj=io.BytesIO(raw), mode='r:')
+else:
+    tf = tarfile.open(fileobj=io.BytesIO(body), mode='r:gz')
+cnt = 0
+for m in tf.getmembers():
+    if not m.isfile():
+        continue
+    rel = m.name.lstrip('/')
+    if rel.startswith('.') or '..' in rel.split('/'):
+        continue
+    dst = os.path.join(files, rel)
+    os.makedirs(os.path.dirname(dst) or files, exist_ok=True)
+    with open(dst, 'wb') as o:
+        o.write(tf.extractfile(m).read())
+    if rel.startswith(('www/cgi-bin/', 'etc/init.d/', 'etc/uci-defaults/',
+                       'usr/sbin/', 'usr/bin/', 'usr/libexec/', 'lib/upgrade/keep.d/')) \
+       or rel.endswith(('.sh', 'ztjm-data', 'ztjm-role', 'ztjm-update', 'ztjm')):
+        os.chmod(dst, 0o755)
+    cnt += 1
+print('[ztjm]   解包 %d 文件 (%s)' % (cnt, name))
+PYUNPACK
+  UNPACKED=$((UNPACKED+1)); say "  ✅ 解包 $a (纯 python ar 解析, 兼容 data.tar.gz/ 与 data.tar.zst/)"
 done
 
 # 最小断言: 主题/界面/配置/取数/切换 五类关键件齐, 缺一项判红

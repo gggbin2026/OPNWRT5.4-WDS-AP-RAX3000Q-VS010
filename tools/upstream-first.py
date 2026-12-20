@@ -13,14 +13,19 @@
 """
 import sys, pathlib, re
 
+# R224: 切树依据只看「编译框架」(board Makefile / image 设备定义 / NSS 驱动)。
+#   DTS 与 ipq-wifi BDF 已由本仓 assets 兜底(stage-local-board-assets.py /
+#   ensure-fullspeed.sh), 上游有没有、地址变没变都不该触发整树回退 → 降级为软提示。
 UPSTREAM_CHECKS = [
     ('target/linux/ipq50xx/Makefile', ['BOARD:=ipq50xx', 'KERNEL_PATCHVER:=5.4',
                                        'd5fcb18e5420670c8734c6a659873e73adab6dac']),
     ('target/linux/ipq50xx/image/Makefile', ['define Device/cmcc_rax3000q']),
+    ('package/kernel/qca/qca-nss-drv/Makefile', []),
+]
+UPSTREAM_SOFT = [
     ('target/linux/ipq50xx/dts/ipq5000-rax3000q.dts', ['model = "CMCC RAX3000Q"']),
     ('package/firmware/ipq-wifi/board-cmcc_rax3000q.ipq5018', []),
     ('package/firmware/ipq-wifi/board-cmcc_rax3000q.qcn6122', []),
-    ('package/kernel/qca/qca-nss-drv/Makefile', []),
 ]
 # 上游 r14 自带 8 条同线修复；前 2 条正是 r29.65o 的元补丁目标
 UPSTREAM_FIXES = [
@@ -47,8 +52,21 @@ def check(root):
         for m in miss: print('::warning::[upstream] 预检不通过 → '+m)
         print('[upstream] 将自动回退 kkstone 基线（编译继续，不判红）')
         return 1
+    soft=[]
+    for rel, keys in UPSTREAM_SOFT:
+        p=root/rel
+        if not p.is_file():
+            soft.append(rel+' (上游缺/已变址)')
+        else:
+            s=p.read_text(errors='replace')
+            for k in keys:
+                if k not in s: soft.append(rel+' 缺 '+k)
+    for m in soft:
+        print('::warning::[upstream] 板级资产软提示（不切树、不判红）: '+m)
+    if soft:
+        print('[upstream] ℹ DTS/BDF 由本仓 assets 兜底补位，上游缺失或改地址不影响编译（R224）')
     have=[f for f in UPSTREAM_FIXES if (root/f).is_file()]
-    print(f'[upstream] ✅ 直系 5.4 上游树预检通过（r14 自带 {len(have)}/8 条同线修复）')
+    print(f'[upstream] ✅ 直系 5.4 上游树预检通过（r14 自带 {len(have)}/8 条同线修复；板级资产软提示 {len(soft)} 条）')
     return 0
 
 def dedup(root, patches):

@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-# R216 · 把「开机绿灯 + WIFI 有数据黄闪」固化进【编译树 DTS】(不去上游取口径)
+# R216/R224 · 把「开机绿灯 + WIFI 有数据黄闪」固化进【编译树 DTS】(不去上游取口径)
+#
+# R224: 编译树 DTS 定位不再写死单一上游路径 —— 上游树缺该文件/改了目录,
+#       直接从【本仓 assets/dts】整份兜底落位再归一 LED 行, 不再判红停编。
+#       (此时本来就没有上游文件可替换, 与「不整份替换」的 R213 实证不冲突)
 #
 # 真源 = assets/dts/ 下本仓三份实机 DTS(逐字节来自 R213 nwrt/target/ipq50xx/)。
 # 只归一 LED 相关行, 不整份替换 DTS(分区/内存档/switch_bmp/校准节点一律不碰,
@@ -18,7 +22,7 @@
 #
 # 用法: python3 apply-led-dts-mode.py --device <机型> --tree <编译树根> --assets <assets/dts>
 # 命中不足 → ::error:: + exit 1 (开机绿灯是底线, 不放过)
-import argparse, hashlib, pathlib, re, sys
+import argparse, hashlib, pathlib, re, shutil, sys
 
 DEV2DTS = {
     'cucc_vs010': 'ipq5000-vs010.dts',
@@ -75,11 +79,37 @@ def normalize(text, green, red):
     return t, na, n1 + n2
 
 
+def locate_dst(tree, assets, name, explicit=''):
+    """R224: 编译树 DTS 定位 —— 显式目录 → 标准路径 → 上游改址反查 → 本仓兜底落位。
+    返回 (dst, source)；source 用于日志标明是上游已有还是本仓补齐。"""
+    ref = assets / name
+    std = tree / 'target/linux/ipq50xx/dts'
+    cands = []
+    if explicit:
+        cands.append(tree / explicit)
+    cands.append(std)
+    base = tree / 'target/linux/ipq50xx'
+    if base.is_dir():
+        cands += [p.parent for p in sorted(base.rglob(name))]
+    for d in cands:
+        p = d / name
+        if p.is_file():
+            return p, '编译树已有(见 stage 留痕)'
+    d = (tree / explicit) if explicit else std
+    if not d.is_dir():
+        d.mkdir(parents=True, exist_ok=True)
+    dst = d / name
+    shutil.copyfile(ref, dst)
+    print('::notice::[led-dts] 编译树缺 %s / 上游 DTS 目录已变址 → 由【本仓 assets/dts】整份兜底落位: %s' % (name, d), flush=True)
+    return dst, '本仓兜底'
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--device', required=True)
     ap.add_argument('--tree', required=True, help='编译树根(openwrt/)')
     ap.add_argument('--assets', required=True, help='本仓 assets/dts')
+    ap.add_argument('--dts-dir', default='', help='编译树内 DTS 目录(相对 tree)，由 stage-local-board-assets.py 探测')
     ap.add_argument('--check', action='store_true')
     a = ap.parse_args()
     name = DEV2DTS.get(a.device)
@@ -88,9 +118,7 @@ def main():
     ref = pathlib.Path(a.assets) / name
     if not ref.is_file():
         fail('缺本仓真源 DTS: ' + str(ref))
-    dst = pathlib.Path(a.tree) / 'target/linux/ipq50xx/dts' / name
-    if not dst.is_file():
-        fail('编译树缺 DTS: ' + str(dst) + '（上游树结构变了？）')
+    dst, origin = locate_dst(pathlib.Path(a.tree), pathlib.Path(a.assets), name, a.dts_dir)
     ref_txt = ref.read_text('utf-8')
     src = dst.read_text('utf-8')
     green, red = phandles(ref_txt)
@@ -114,13 +142,13 @@ def main():
             fail('归一后核验失败: ' + label)
     if not a.check:
         dst.write_text(out, 'utf-8')
-    print('[led-dts] ✅ %s: 真源=本仓 %s (sha=%s)' % (a.device, name, hashlib.sha256(ref_txt.encode()).hexdigest()[:8]))
+    print('[led-dts] ✅ %s: 真源=本仓 %s (sha=%s) / 编译树来源=%s' % (a.device, name, hashlib.sha256(ref_txt.encode()).hexdigest()[:8], origin))
     print('[led-dts]   绿 phandle=&%s / 红 phandle=&%s / aliases %d 行 / LED 节点 %d 个 / 改 %d 字符'
           % (green, red, na, nn, abs(len(out) - len(src))))
     for label, _ in checks:
         print('[led-dts]   ✅ ' + label)
     print('[led-dts] ✅ 编译产物 DTB 自带: 上电→内核 leds-gpio probe→diag.sh 全程绿灯; 网卡有收发才黄闪')
-    print('[led-dts]   不去上游取 BDF/DTS 口径, 只归一编译树 DTS 的 LED 相关行')
+    print('[led-dts]   不去上游取 BDF/DTS 口径, 只归一编译树 DTS 的 LED 相关行；上游缺/改址由本仓兜底，不停编')
 
 
 if __name__ == '__main__':

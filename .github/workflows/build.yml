@@ -130,6 +130,8 @@ jobs:
         run: |
           set -eu
           sh "$GITHUB_WORKSPACE/tools/minimal-defaults.sh"
+          python3 "$GITHUB_WORKSPACE/tools/test-fetch-unpack.py"
+          python3 "$GITHUB_WORKSPACE/tools/test-local-board-assets.py"
           sh "$GITHUB_WORKSPACE/tools/check-theme-r322-align.sh"
           echo "[defaults] 固件 files/ 内容清单:"
           find openwrt/files -type f | sed "s#openwrt/files/##" | sort | awk 'NR<=60' 
@@ -149,17 +151,26 @@ jobs:
             url=${u%%|*}; name=${u##*|}
             [ -s "dl/$name" ] || curl -fsSL --max-time 180 "$url" -o "dl/$name" || echo "[dl] $name 预置失败，交给 make download 兜底"
           done
+          # 🔴 R224 板级资产本仓兜底：三机型 DTS + 满格 BDF 真值全部取自本仓 assets，
+          #    上游树缺 DTS / 改了目录也不停编；DTS 主体不整份替换（R213 实证）。
+          python3 "$GITHUB_WORKSPACE/tools/stage-local-board-assets.py" \
+            --tree "$GITHUB_WORKSPACE/openwrt" \
+            --assets "$GITHUB_WORKSPACE/assets/dts" \
+            --boards "$GITHUB_WORKSPACE/assets/boards" \
+            --report "$GITHUB_WORKSPACE/local-assets-report.json" | tee /tmp/local-assets.log
+          DTS_DIR="$(grep '^DTS_DIR=' /tmp/local-assets.log | tail -1 | cut -d= -f2-)"
           # 🔴 满速/满格底线：满格 BDF 真值逐字节注入 + 13 个满速编译件硬校验
           #    任一缺失/掉档直接判红, 绝不回退 stable、绝不 || true 放过
           #    BDF 真源 = 本仓 assets/boards 满格档, 不去上游取任何 BDF
-          sh "$GITHUB_WORKSPACE/tools/ensure-fullspeed.sh"
+          sh "$GITHUB_WORKSPACE/tools/ensure-fullspeed.sh" '${{ matrix.device }}'
           # 🔴 开机绿灯 + WIFI 数据黄闪: 用本仓 assets/dts 实机 DTS 作真源,
           #    把 LED 模式归一进编译树 DTS(只改 LED 相关行, 不整份替换)。
           #    编译产物 DTB 自带该模式, 开机即绿, 不靠运行期点灯。
           python3 "$GITHUB_WORKSPACE/tools/apply-led-dts-mode.py" \
             --device '${{ matrix.device }}' \
             --tree "$GITHUB_WORKSPACE/openwrt" \
-            --assets "$GITHUB_WORKSPACE/assets/dts"
+            --assets "$GITHUB_WORKSPACE/assets/dts" \
+            --dts-dir "$DTS_DIR"
 
       - name: 编译固件
         if: steps.gate.outputs.go == 'true'

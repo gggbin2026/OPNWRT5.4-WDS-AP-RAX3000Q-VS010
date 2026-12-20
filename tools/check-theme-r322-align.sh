@@ -1,5 +1,5 @@
 #!/bin/sh
-# R222-2 · 定版契约复核（含页面/下载页可点直链）（静态断言，零联网、零改文件、非常驻）
+# R225 · 定版契约复核（含页面/下载页可点直链）（静态断言，零联网、零改文件、非常驻）
 # 定版口径：本仓只出精简固件 + 编译期硬链 + 拉包 + 2 条接线；
 #           所有运行期配置 100% 由主题包安装文件自带（别人单装主题包也不缺配置）。
 set -u
@@ -12,7 +12,7 @@ M=tools/minimal-defaults.sh; F=tools/fetch-ztjm-clean.sh
 B=.github/workflows/build.yml; R=tools/rename-uboot-sys.sh
 RD=README.md; RN=RELEASE_NOTES.md; CL=配置与模式清单.md; LG=变更日志.md
 
-echo "== R222-2 定版契约复核 =="
+echo "== R225 定版契约复核 =="
 # ---- A. 固件侧零运行期配置写入（推倒核心） ----
 ck "[ \$(grep -cE '^[^#]*uci (-q )?(set|commit|add_list|delete|batch)' '$M') -eq 0 ]" "接线脚本零 uci 写入"
 ck "[ \$(grep -cE '^[^#]*uci-defaults' '$M') -eq 0 ]" "不再生成 99_vs010-minimal uci-defaults"
@@ -51,6 +51,52 @@ ck "grep -q 'ztjm-suite\*)' '$F'" "单包名前缀校验在"
 ck "grep -q 'etc/uci-defaults/31_ztjm-plugin-policy' '$F'" "8 项关键件断言未缩水"
 ck "! grep -qE 'R206|R209|install-ztjm-pkgs|harden-ztjm-ui|restore-package-baseline' '$F'" "没把旧线补齐/加固带回来"
 ck "grep -q 'ztjm-pkgs-release' '$F'" "版本戳留痕在"
+# ---- D2. R223 解包兼容（v1.0.32 SDK ipk 编译失败根因修复） ----
+ck "grep -q '!<arch>' '$F'" "纯 python ar 解析（不依赖 ar t 输出）"
+ck "grep -q 'rstrip' '$F'" "ar 成员名带 / 后缀兼容（主题仓 R325 官方口径）"
+ck "grep -q 'data.tar.zst' '$F'" "data.tar.zst 成员兼容"
+ck "grep -q 'PYUNPACK' '$F'" "解包段已换成嵌入式 python 实现"
+ck "! grep -qE '^[^#]*ar t ' '$F'" "旧的严格 ar t 匹配已移除"
+ck "grep -q '\.\.' '$F'" "解包路径穿越防护在"
+ck "[ -s tools/test-fetch-unpack.py ]" "拉包解包 11 项自检脚本在位"
+ck "grep -q 'test-fetch-unpack.py' '$B'" "自检已接进 CI 接线步（防回归）"
+ck "[ \$(grep -cE '^[^#]*uci (-q )?(set|commit|add_list|delete|batch)' '$F') -eq 0 ]" "解包修复没带回任何配置写入"
+# ---- D3. 现行口径（主题仓 R335 / R334）防漂移 ----
+for d in "$RD" "$RN" "$CL"; do
+  ck "grep -q '172.10.10.254' '$d'" "$d 写明 NTP 服务端 .254 现行口径"
+  ck "! grep -q '目标服务端 \`172.10.10.241\`\|目标 \`172.10.10.241\`\|HE80（目标）\|主题仓补齐' '$d'" "$d 无过时 NTP/HE80/补齐口径"
+done
+ck "grep -q 'R335' '$CL'" "清单记 R335 勘误回正"
+ck "grep -q 'HT160' '$CL'" "清单记 R334 内核归一 HT160/HT40"
+ck "grep -q 'R223' '$LG'" "变更日志含本轮修复"
+# ---- D4. R224 板级资产本仓兜底（上游没有/改地址也不停编） ----
+ck "[ -s assets/dts/ipq5000-vs010.dts ] && [ -s assets/dts/ipq5000-rax3000q.dts ] && [ -s assets/dts/ipq5000-mr3000d-ci.dts ]" "三机型实机 DTS 3/3 在本仓 assets/dts"
+ck "[ -s 'assets/boards/cucc_vs010/5.4-line/cucc_vs010-VS010实机满格档-5.4.164专用/IPQ5018/hw1.0/board-2.bin' ] && [ -s 'assets/boards/cucc_vs010/5.4-line/cucc_vs010-VS010实机满格档-5.4.164专用/QCN6122/hw1.0/board-2.bin' ]" "满格 BDF 2/2 在本仓 assets/boards"
+ck "[ -s tools/stage-local-board-assets.py ]" "本仓板级资产兜底主件在位"
+ck "grep -q 'DTS_TRUE' tools/stage-local-board-assets.py && grep -q 'BDF_PROFILES' tools/stage-local-board-assets.py" "DTS/BDF 真值 sha 硬校验在位（机型专属矩阵）"
+ck "grep -q 'detect_dts_dir' tools/stage-local-board-assets.py" "上游 DTS 目录变址反查在位"
+ck "grep -q '本仓兜底' tools/stage-local-board-assets.py" "缺文件由本仓整份兜底落位"
+ck "grep -q 'locate_dst' tools/apply-led-dts-mode.py" "LED 归一主件支持定位/兜底"
+ck "! grep -q '上游树结构变了' tools/apply-led-dts-mode.py" "旧的「上游树结构变了」判红已移除"
+ck "! grep -q '编译树缺 DTS' tools/apply-led-dts-mode.py" "上游缺 DTS 不再判红停编"
+ck "grep -q 'UPSTREAM_SOFT' tools/upstream-first.py" "上游预检把 DTS/BDF 降为软提示"
+ck "! grep -q "'target/linux/ipq50xx/dts/ipq5000-rax3000q.dts'" tools/upstream-first.py || grep -q 'UPSTREAM_SOFT' tools/upstream-first.py" "DTS 不再是切树硬检查"
+ck "grep -q 'assets/boards' tools/ensure-fullspeed.sh && ! grep -q 'package/firmware/ipq-wifi' tools/ensure-fullspeed.sh" "BDF 注入只认本仓 assets/boards"
+ck "grep -q 'stage-local-board-assets.py' '$B'" "CI step10 已接本仓兜底预置"
+ck "grep -q -- '--dts-dir' '$B'" "探测到的 DTS 目录传进 LED 归一"
+ck "[ -s tools/test-local-board-assets.py ] && grep -q 'test-local-board-assets.py' '$B'" "板级资产 27 项自检接进 CI"
+ck "grep -q 'R224' '$LG'" "变更日志含本轮加固"
+# ---- D5. R225 机型专属板级资产（3000Q / 3000D-CI 不再共用） ----
+ck "[ -s 'assets/boards/cmcc_rax3000q/5.4-line/IPQ5018/hw1.0/board-2.bin' ] && [ -s 'assets/boards/cmcc_rax3000q/5.4-line/QCN6122/hw1.0/board-2.bin' ]" "3000Q 专属 BDF 2/2 在本仓"
+ck "[ -s 'assets/boards/cmcc_mr3000d-ci/5.4-line/IPQ5018/hw1.0/board-2.bin' ] && [ -s 'assets/boards/cmcc_mr3000d-ci/5.4-line/QCN6122/hw1.0/board-2.bin' ]" "3000D-CI 专属 BDF 2/2 在本仓"
+ck "[ \$(sha256sum 'assets/boards/cmcc_mr3000d-ci/5.4-line/IPQ5018/hw1.0/board-2.bin' | cut -c1-16) = 76194d62979742c2 ] && [ \$(sha256sum 'assets/boards/cmcc_mr3000d-ci/5.4-line/QCN6122/hw1.0/board-2.bin' | cut -c1-16) = 56ef3da4f28f94a6 ]" "3000D-CI 专属档 sha 为 5.4 移植真值"
+ck "grep -q '76194d62979742c2' tools/stage-local-board-assets.py && grep -q '76194d62979742c20e4add' tools/ensure-fullspeed.sh" "两份主件都锁 3000D-CI 专属真值"
+ck "grep -q '禁止共用' tools/stage-local-board-assets.py && grep -q '禁止共用' tools/ensure-fullspeed.sh" "3000D-CI ≠ 共用档 硬护栏在位"
+ck "grep -q 'matrix.device' '$B' && grep -q 'ensure-fullspeed.sh' '$B'" "CI 按机型传参注入不同 BDF"
+ck "grep -q '三机型 DTS 互异' tools/stage-local-board-assets.py" "三机型 DTS 互异护栏在位"
+ck "[ -s assets/dts/optional/ipq5000-mr3000d-ci-oem.dts ]" "3000D-CI 专属 OEM DTS 留档在位"
+ck "! grep -q 'optional/' tools/apply-led-dts-mode.py" "OEM 可选 DTS 不参与 LED 归一（默认不启用）"
+ck "grep -q 'R225' '$LG'" "变更日志含本轮机型专属记录"
 # ---- E. 形态 ----
 ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' '$B' | grep -c '^      - name:') -eq 13 ]" "build job 仍 13 步（release 汇总 job 不并入计数）"
 # ---- F. 产物命名 + 下载页说明 ----
@@ -110,6 +156,9 @@ sh -n "$F" >/dev/null 2>&1 && ok "fetch-ztjm-clean.sh sh -n" || bad "fetch-ztjm-
 sh -n "$R" >/dev/null 2>&1 && ok "rename-uboot-sys.sh sh -n" || bad "rename-uboot-sys.sh sh -n"
 python3 -m py_compile tools/make-download-page.py >/dev/null 2>&1 && ok "make-download-page.py py_compile" || bad "make-download-page.py py_compile"
 python3 -m py_compile tools/test-download-page.py >/dev/null 2>&1 && ok "test-download-page.py py_compile" || bad "test-download-page.py py_compile"
+python3 -m py_compile tools/test-fetch-unpack.py >/dev/null 2>&1 && ok "test-fetch-unpack.py py_compile" || bad "test-fetch-unpack.py py_compile"
+python3 -m py_compile tools/stage-local-board-assets.py >/dev/null 2>&1 && ok "stage-local-board-assets.py py_compile" || bad "stage-local-board-assets.py py_compile"
+python3 -m py_compile tools/test-local-board-assets.py >/dev/null 2>&1 && ok "test-local-board-assets.py py_compile" || bad "test-local-board-assets.py py_compile"
 sh -n tools/check-theme-r322-align.sh >/dev/null 2>&1 && ok "本脚本 sh -n" || bad "本脚本 sh -n"
-[ $fail -eq 0 ] && echo "OK  R222-2 定版契约全过：只出固件，配置全归主题包，介绍页可点直链" || echo "FAIL R222-2 复核有失败项"
+[ $fail -eq 0 ] && echo "OK  R225 定版契约全过：机型专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R225 复核有失败项"
 exit $fail

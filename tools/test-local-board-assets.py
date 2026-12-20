@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""R224/R228 · 本仓板级资产兜底自检（临时树实桩，零联网、零编译）。
+"""R224/R228/R229 · 本仓板级资产兜底自检（临时树实桩，零联网、零编译）。
+R229：桩 .config 模拟 make defconfig 之后的真实形态 —— 上游 R1 树无
+ipq-wifi-cmcc_mr3000d-ci 包定义，该 CONFIG_PACKAGE_* 行按设计被丢弃。
 真跑 stage-local-board-assets.py / apply-led-dts-mode.py / upstream-first.py /
 ensure-fullspeed.sh，覆盖「上游有 / 上游缺 / 上游改地址 / 上游整个没有 / 真掉档」。
 """
@@ -48,8 +50,9 @@ def framework(tree, dev=None):
     (tree/'package/kernel/qca/qca-nss-drv').mkdir(parents=True,exist_ok=True)
     (tree/'package/kernel/qca/qca-nss-drv/Makefile').write_text('PKG_NAME:=qca-nss-drv\n','utf8')
     (tree/'openwrt/files').mkdir(parents=True,exist_ok=True)
+    # R229：3000D-CI 桩 = defconfig 后形态（无 MEM_PROFILE 符号、无上游 ipq-wifi 包）
     need = NEED if dev != 'cmcc_mr3000d-ci' else \
-        [k for k in NEED if k != 'CONFIG_ATH11K_MEM_PROFILE_256M'] + ['CONFIG_PACKAGE_ipq-wifi-cmcc_mr3000d-ci']
+        [k for k in NEED if k != 'CONFIG_ATH11K_MEM_PROFILE_256M']
     (tree/'openwrt/.config').write_text('\n'.join(k+'=y' for k in need)+'\n','utf8')
     # GITHUB_WORKSPACE 根就是本仓 checkout, assets/ 在位（ensure-fullspeed.sh 从此处取 BDF）
     shutil.copytree(B, tree/'assets/boards')
@@ -184,8 +187,17 @@ with tempfile.TemporaryDirectory(prefix='r224-assets-') as td:
     # 只用环境变量传机型也能生效
     tree3=T/'c8c'; framework(tree3, 'cmcc_mr3000d-ci')
     r3=run(['sh',str(FULL)],env={'GITHUB_WORKSPACE':str(tree3),'ZTJM_DEVICE':'cmcc_mr3000d-ci'})
-    ck(r3.returncode==0 and '机型 cmcc_mr3000d-ci' in r3.stdout and '512M 档' in r3.stdout,
-       'ZTJM_DEVICE 环境变量传机型生效（3000D 走 512M 档）', r3.stdout[-300:])
+    ck(r3.returncode==0 and '机型 cmcc_mr3000d-ci' in r3.stdout and '512M 档' in r3.stdout
+       and '不依赖上游 ipq-wifi 包' in r3.stdout,
+       'ZTJM_DEVICE 环境变量传机型生效（3000D 走 512M 档 / defconfig 已丢上游包不判红）', r3.stdout[-400:])
+    # R229 正例：上游树恰有该包定义（defconfig 保留）也只是软诊断，不判红
+    (tree3/'openwrt/.config').write_text(
+        (tree3/'openwrt/.config').read_text('utf8')+'CONFIG_PACKAGE_ipq-wifi-cmcc_mr3000d-ci=y\n','utf8')
+    r3b=run(['sh',str(FULL)],env={'GITHUB_WORKSPACE':str(tree3),'ZTJM_DEVICE':'cmcc_mr3000d-ci'})
+    ck(r3b.returncode==0 and 'defconfig 保留' in r3b.stdout and '13/13' in r3b.stdout,
+       'R229 正例：上游树恰有 ipq-wifi 包定义也不判红（软诊断）', r3b.stdout[-400:])
+    (tree3/'openwrt/.config').write_text(
+        (tree3/'openwrt/.config').read_text('utf8').replace('CONFIG_PACKAGE_ipq-wifi-cmcc_mr3000d-ci=y\n',''),'utf8')
     # R228 负例：把 256M 档符号塞回 3000D 桩 → 分档硬护栏判红
     (tree3/'openwrt/.config').write_text((tree3/'openwrt/.config').read_text('utf8')+'CONFIG_ATH11K_MEM_PROFILE_256M=y\n','utf8')
     r4=run(['sh',str(FULL)],env={'GITHUB_WORKSPACE':str(tree3),'ZTJM_DEVICE':'cmcc_mr3000d-ci'})

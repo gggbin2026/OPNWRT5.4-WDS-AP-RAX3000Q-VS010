@@ -1,5 +1,13 @@
 #!/bin/sh
-# R215/R225/R228 · 满速/满格底线硬链（精简包不许掉性能）
+# R215/R225/R228/R229 · 满速/满格底线硬链（精简包不许掉性能）
+# R229: 修 R228 后 3000D-CI 又被「上游 ipq-wifi 包符号」误判 ——
+#   R228 把「机型专属 ipq-wifi 包」放进 512M 档真值链，但 make defconfig 会丢弃
+#   【上游源码树无定义】的 CONFIG_PACKAGE_*（本仓 check-no-protocols.py 注释 r29.65ae
+#   早已写明「这不是漏选」）。上游 R1 树没有 ipq-wifi-cmcc_mr3000d-ci 包定义，
+#   .config.3000d-ci 里那行 defconfig 后必消失 → 又把合法机型误杀了，且违背
+#   「BDF 注入只认本仓 assets/boards、不去上游取任何 BDF」的既有口径。
+#   R229 把该符号降为软诊断，512M 档真值链改用不受 defconfig 漂移的实物锚点：
+#   本仓 DTS #ifndef 256M 分支 + 0x3b00000 + ①已注入的专属 BDF 逐字节实物。
 # R228: 修 #14「3000D-CI 缺满速件 CONFIG_ATH11K_MEM_PROFILE_256M=y」误判 ——
 #   该符号是 kkstone 专有，直系上游 R1 的 mac80211/Config.in 没有，make defconfig 会丢弃；
 #   3000D-CI 是 512 MiB DDR3L，内存档由 DTS reserved-memory 0x3b00000 分支 + 运行期
@@ -108,10 +116,17 @@ if [ "$DEV" = cmcc_mr3000d-ci ]; then
   [ -s "$DTS" ] || die "缺 3000D-CI 512M 档 DTS 真源 $DTS"
   grep -q '#ifndef CONFIG_ATH11K_MEM_PROFILE_256M' "$DTS" || die "3000D-CI DTS 缺 512M 档 #ifndef 256M 分支"
   grep -q '0x3b00000' "$DTS" || die "3000D-CI DTS 缺 0x3b00000 reserved-memory 真值"
-  if ! grep -qxF 'CONFIG_PACKAGE_ipq-wifi-cmcc_mr3000d-ci=y' "$CFG"; then
-    say "❌ 缺满速件 CONFIG_PACKAGE_ipq-wifi-cmcc_mr3000d-ci=y"; BAD=$((BAD+1))
+  # R229 实物锚点：① 已注入的专属 BDF 必须仍是 3000D-CI 真值（不受 defconfig 漂移）
+  BDF="$FILES/lib/firmware/ath11k/IPQ5018/hw1.0/board-2.bin"
+  [ "$(sha "$BDF")" = "$WANT_IPQ" ] || die "3000D-CI 512M 档实物锚点丢失：专属 BDF 未注入/被覆盖"
+  # R229 软诊断：上游源码树无该包定义时 defconfig 必丢弃，不是掉档、不判红；
+  #   专属板级数据由本仓 assets/boards 注入 files/，不依赖上游 ipq-wifi 包。
+  if grep -qxF 'CONFIG_PACKAGE_ipq-wifi-cmcc_mr3000d-ci=y' "$CFG"; then
+    say "ℹ 上游树恰有 ipq-wifi-cmcc_mr3000d-ci 包定义（defconfig 保留）；专属 BDF 仍由本仓注入"
+  else
+    say "ℹ 上游树无 ipq-wifi-cmcc_mr3000d-ci 包定义（defconfig 按设计丢弃），专属 BDF 已由本仓 assets/boards 注入 files/，不依赖上游 ipq-wifi 包"
   fi
-  say "✅ 3000D-CI 512M 档：DTS #ifndef 256M 分支 + 0x3b00000 + 机型专属 ipq-wifi（上游无 MEM_PROFILE 符号，跳过 256M 档断言）"
+  say "✅ 3000D-CI 512M 档：DTS #ifndef 256M 分支 + 0x3b00000 + 专属 BDF 实物 76194d62…（上游无 MEM_PROFILE 符号，跳过 256M 档断言）"
 else
   if grep -qxF 'CONFIG_ATH11K_MEM_PROFILE_256M=y' "$CFG"; then :;
   else say "❌ 缺满速件 CONFIG_ATH11K_MEM_PROFILE_256M=y"; BAD=$((BAD+1)); fi

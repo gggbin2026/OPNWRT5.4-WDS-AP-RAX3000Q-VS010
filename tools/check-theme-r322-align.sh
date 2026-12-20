@@ -1,5 +1,5 @@
 #!/bin/sh
-# R228 · 定版契约复核（含页面/下载页可点直链）（静态断言，零联网、零改文件、非常驻）
+# R229 · 定版契约复核（含页面/下载页可点直链）（静态断言，零联网、零改文件、非常驻）
 # 定版口径：本仓只出精简固件 + 编译期硬链 + 拉包 + 2 条接线；
 #           所有运行期配置 100% 由主题包安装文件自带（别人单装主题包也不缺配置）。
 set -u
@@ -12,7 +12,7 @@ M=tools/minimal-defaults.sh; F=tools/fetch-ztjm-clean.sh
 B=.github/workflows/build.yml; R=tools/rename-uboot-sys.sh
 RD=README.md; RN=RELEASE_NOTES.md; CL=配置与模式清单.md; LG=变更日志.md
 
-echo "== R228 定版契约复核 =="
+echo "== R229 定版契约复核 =="
 # ---- A. 固件侧零运行期配置写入（推倒核心） ----
 ck "[ \$(grep -cE '^[^#]*uci (-q )?(set|commit|add_list|delete|batch)' '$M') -eq 0 ]" "接线脚本零 uci 写入"
 ck "[ \$(grep -cE '^[^#]*uci-defaults' '$M') -eq 0 ]" "不再生成 99_vs010-minimal uci-defaults"
@@ -126,7 +126,10 @@ ck "grep -q 'test-fetch-unpack.py' '$B'" "CI 接线步跑新版自检（workflow
 ck "grep -q 'R227' '$LG'" "变更日志含本轮修复记录"
 # ---- D8. R228 机型内存档分口径（修 #14「3000D-CI 缺满速件 256M 档」误判） ----
 ck "grep -q '512M 档' tools/ensure-fullspeed.sh && grep -q '0x3b00000' tools/ensure-fullspeed.sh" "3000D-CI 512M 档等价真值链在"
-ck "grep -q '#ifndef CONFIG_ATH11K_MEM_PROFILE_256M' tools/ensure-fullspeed.sh && grep -q 'ipq-wifi-cmcc_mr3000d-ci' tools/ensure-fullspeed.sh" "512M 档验 DTS 分支与机型专属 ipq-wifi 包"
+ck "grep -q '#ifndef CONFIG_ATH11K_MEM_PROFILE_256M' tools/ensure-fullspeed.sh && grep -q '实物锚点' tools/ensure-fullspeed.sh" "512M 档验 DTS 分支与专属 BDF 实物锚点（不受 defconfig 漂移）"
+ck "grep -q '不依赖上游 ipq-wifi 包' tools/ensure-fullspeed.sh && grep -q 'defconfig 按设计丢弃' tools/ensure-fullspeed.sh" "R229：上游 ipq-wifi 包降级为软诊断，不再硬判红"
+ck "! grep -qE '^[[:space:]]*say \"❌ 缺满速件 CONFIG_PACKAGE_ipq-wifi' tools/ensure-fullspeed.sh" "R229：defconfig 会丢弃的上游包符号不再计入 BAD"
+ck "grep -q 'BDF 注入只认本仓 assets/boards' tools/ensure-fullspeed.sh" "既有口径：BDF 注入只认本仓 assets/boards（不被上游包顶替）"
 ck "grep -q '误带 256M 档符号' tools/ensure-fullspeed.sh && grep -q 'CONFIG_ATH11K_MEM_PROFILE_256M=y' tools/ensure-fullspeed.sh" "禁止 3000D 误带 256M 档 / 其余机型仍硬要 256M 档"
 ck "! grep -qxF 'CONFIG_ATH11K_MEM_PROFILE_256M=y' config/.config.3000d-ci" "3000D-CI 配置不带 256M 档符号（上游无该符号）"
 ck "grep -qxF 'CONFIG_ATH11K_MEM_PROFILE_256M=y' config/.config.rax3000q && grep -qxF 'CONFIG_ATH11K_MEM_PROFILE_256M=y' config/.config.vs010" "另两机型 256M 档符号仍在（不放水）"
@@ -135,15 +138,19 @@ ck "grep -q 'R228' '$LG' && grep -q 'R228' '$CL'" "变更日志与配置清单�
 python3 - <<'PYFULLSPEED'
 import pathlib, shutil, subprocess, tempfile, os, sys
 ROOT = pathlib.Path.cwd()
-T = pathlib.Path(tempfile.mkdtemp(prefix='r228-fs-align-'))
+T = pathlib.Path(tempfile.mkdtemp(prefix='r229-fs-align-'))
 WS = T/'ws'; (WS/'openwrt/files').mkdir(parents=True)
 shutil.copytree(ROOT/'assets/boards', WS/'assets/boards')
 shutil.copytree(ROOT/'assets/dts', WS/'assets/dts')
 env = {**os.environ, 'GITHUB_WORKSPACE': str(WS)}
-def run(dev, cfg, extra=None):
-    c = (ROOT/'config'/cfg).read_text('utf8')
-    if extra: c += extra
-    (WS/'openwrt/.config').write_text(c, 'utf8')
+def cfg_text(dev):
+    c = (ROOT/'config'/dev).read_text('utf8')
+    # R229 关键：模拟 make defconfig 之后 —— 上游树无 ipq-wifi-cmcc_mr3000d-ci 包定义，该行按设计丢弃
+    if dev == '.config.3000d-ci':
+        c = '\n'.join(l for l in c.splitlines() if l != 'CONFIG_PACKAGE_ipq-wifi-cmcc_mr3000d-ci=y') + '\n'
+    return c
+def run(dev, cfg, extra=''):
+    (WS/'openwrt/.config').write_text(cfg_text(cfg) + extra, 'utf8')
     r = subprocess.run(['sh', str(ROOT/'tools/ensure-fullspeed.sh'), dev], env=env, capture_output=True, text=True, timeout=60)
     return r.returncode, r.stdout + r.stderr
 bad = []
@@ -153,22 +160,29 @@ cases = [('cmcc_mr3000d-ci','.config.3000d-ci','512M 档'),
 for dev,cfg,mark in cases:
     rc,log = run(dev,cfg)
     if rc != 0 or '13/13' not in log or mark not in log: bad.append('%s rc=%d log=%s'%(dev,rc,log[-200:]))
-# 负例：3000D-CI 误带 256M 档符号必须判红
+# 3000D defconfig 后丢上游包 → 必须软诊断放行且带实物锚点
+rc,log = run('cmcc_mr3000d-ci','.config.3000d-ci')
+if '不依赖上游 ipq-wifi 包' not in log or '专属 BDF 实物' not in log:
+    bad.append('3000D 软诊断/实物锚点日志缺失: '+log[-200:])
+# 上游树恰有该包定义（defconfig 保留）也不判红
+rc,log = run('cmcc_mr3000d-ci','.config.3000d-ci','CONFIG_PACKAGE_ipq-wifi-cmcc_mr3000d-ci=y\n')
+if rc != 0 or 'defconfig 保留' not in log: bad.append('含上游包形态未软放行: '+log[-200:])
+# 负例：3000D 误带 256M 档符号必须判红
 rc,log = run('cmcc_mr3000d-ci','.config.3000d-ci','CONFIG_ATH11K_MEM_PROFILE_256M=y\n')
 if rc == 0 or '误带 256M 档符号' not in log: bad.append('负例未判红: '+log[-200:])
 # 负例：公共满速件被删仍判红（不放水）
-c = (ROOT/'config/.config.3000d-ci').read_text('utf8').replace(
-    'CONFIG_PACKAGE_kmod-qca-nss-ecm-standard=y',
-    '# CONFIG_PACKAGE_kmod-qca-nss-ecm-standard is not set')
+c = cfg_text('.config.3000d-ci').replace('CONFIG_PACKAGE_kmod-qca-nss-ecm-standard=y',
+                                       '# CONFIG_PACKAGE_kmod-qca-nss-ecm-standard is not set')
 (WS/'openwrt/.config').write_text(c, 'utf8')
 r = subprocess.run(['sh', str(ROOT/'tools/ensure-fullspeed.sh'), 'cmcc_mr3000d-ci'], env=env, capture_output=True, text=True, timeout=60)
 if r.returncode == 0 or '缺 1 个满速件' not in (r.stdout+r.stderr):
     bad.append('公共满速件删掉未判红: '+(r.stdout+r.stderr)[-200:])
 shutil.rmtree(T, ignore_errors=True)
 if bad:
-    print('R228 实桩失败: '+' | '.join(bad), file=sys.stderr); sys.exit(1)
-print('R228 实桩通过：三机型 13/13 + 3000D 512M 档 / 另两机型 256M 档 / 两类负例判红')
+    print('R229 实桩失败: '+' | '.join(bad), file=sys.stderr); sys.exit(1)
+print('R229 实桩通过：三机型 13/13 + 3000D 512M 档实物锚点 / defconfig 丢上游包软放行 / 两类负例判红')
 PYFULLSPEED
+[ $? -eq 0 ] && ok "实桩真跑 ensure-fullspeed.sh 三机型 + defconfig 形态 + 两类负例（不放水）" || bad "实桩真跑 ensure-fullspeed.sh 三机型 + defconfig 形态 + 两类负例（不放水）"
 [ $? -eq 0 ] && ok "实桩真跑 ensure-fullspeed.sh 三机型 + 两类负例（不放水）" || bad "实桩真跑 ensure-fullspeed.sh 三机型 + 两类负例（不放水）"
 # ---- E. 形态 ----
 ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' '$B' | grep -c '^      - name:') -eq 13 ]" "build job 仍 13 步（release 汇总 job 不并入计数）"
@@ -233,5 +247,5 @@ python3 -m py_compile tools/test-fetch-unpack.py >/dev/null 2>&1 && ok "test-fet
 python3 -m py_compile tools/stage-local-board-assets.py >/dev/null 2>&1 && ok "stage-local-board-assets.py py_compile" || bad "stage-local-board-assets.py py_compile"
 python3 -m py_compile tools/test-local-board-assets.py >/dev/null 2>&1 && ok "test-local-board-assets.py py_compile" || bad "test-local-board-assets.py py_compile"
 sh -n tools/check-theme-r322-align.sh >/dev/null 2>&1 && ok "本脚本 sh -n" || bad "本脚本 sh -n"
-[ $fail -eq 0 ] && echo "OK  R228 定版契约全过：机型内存档分口径+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R228 复核有失败项"
+[ $fail -eq 0 ] && echo "OK  R229 定版契约全过：512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R229 复核有失败项"
 exit $fail

@@ -84,7 +84,7 @@ README、`RELEASE_NOTES.md`、`配置与模式清单.md`、`变更日志.md` 为
 | `配置与模式清单.md` | **唯一权威清单**：防歧义口径表、出厂共同配置、三模式矩阵、生效链路、现行内核口径演进 |
 | `变更日志.md` | R214~R222 合并精简史，只留定版口径与关键决策 |
 
-满速硬链（R228）按机型分内存档（3000D-CI=512M 档 DTS 真值 / 另两机型=`CONFIG_ATH11K_MEM_PROFILE_256M=y` 符号），12 项公共满速件全机型强校验；接线步跑 `tools/test-fetch-unpack.py`（37 项拉包/解包自检）与复核脚本 `tools/check-theme-r322-align.sh`：固件仓又写配置、拉包后又归一、BDF/DTS 掉档或机型共用回归、S96 链断、页面/命名/直链口径漂移，任一即判红。
+满速硬链（R228/R229）按机型分内存档（3000D-CI=512M 档 DTS `0x3b00000` 分支 + 本仓注入的专属 BDF 实物 / 另两机型=`CONFIG_ATH11K_MEM_PROFILE_256M=y` 符号）；上游树无定义的 `ipq-wifi` 包符号被 `make defconfig` 丢弃属预期、只软诊断不判红，12 项公共满速件全机型强校验不放水；接线步跑 `tools/test-fetch-unpack.py`（37 项拉包/解包自检）与复核脚本 `tools/check-theme-r322-align.sh`：固件仓又写配置、拉包后又归一、BDF/DTS 掉档或机型共用回归、S96 链断、页面/命名/直链口径漂移，任一即判红。
 
 ## 如实边界
 

@@ -1,0 +1,194 @@
+name: VS010-5.4 · 干净版（一机型两包：UBOOT + SYS）
+
+on:
+  workflow_dispatch:
+    inputs:
+      device:
+        description: '机型（默认三机型各出一套）'
+        required: true
+        default: 'all'
+        type: choice
+        options: ['cmcc_rax3000q', 'cucc_vs010', 'cmcc_mr3000d-ci', 'all']
+
+env:
+  REPO_URL: https://github.com/FlyFish-go/H3C-RT3000-Product-R1
+  REPO_BRANCH: main
+  REPO_REF: ec46e0e179bc1f8577c77cf311365f46aabe810f
+  FALLBACK_URL: https://github.com/kkstone/immortalwrt-ipq50xx
+  FALLBACK_BRANCH: openwrt-21.02
+  FALLBACK_REF: e1ea5628d486979252a5dd7e507f335381b3ed59
+  TZ: Asia/Shanghai
+  ZTJM_REPO: https://github.com/gggbin2026/AP-WDS-ZTJM
+
+jobs:
+  build:
+    name: '${{ matrix.device }}（一套两包：UBOOT + SYS）'
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        device: ['cmcc_rax3000q', 'cucc_vs010', 'cmcc_mr3000d-ci']
+    steps:
+      - name: 编译入口校验
+        id: gate
+        run: |
+          D='${{ github.event.inputs.device }}'
+          GO=true
+          [ "$D" = all ] || [ "$D" = '${{ matrix.device }}' ] || GO=false
+          echo "go=$GO" >> $GITHUB_OUTPUT
+          echo "[gate] device=${{ matrix.device }} → $GO"
+
+      - name: 检出干净仓
+        if: steps.gate.outputs.go == 'true'
+        uses: actions/checkout@v4
+
+      - name: 初始化编译环境
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -qq install -y build-essential clang flex bison g++ gawk gcc-multilib \
+            g++-multilib gettext git libncurses5-dev libssl-dev python3 python3-distutils \
+            rsync unzip zlib1g-dev file wget cpio bc squashfs-tools device-tree-compiler zstd
+          sudo timedatectl set-timezone "$TZ" || true
+          sudo mkdir -p /workdir && sudo chown $USER:$GROUPS /workdir
+
+      - name: 拉取上游源码树
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          set -eu
+          git clone --depth 1 "$REPO_URL" -b "$REPO_BRANCH" openwrt
+          cd openwrt
+          if [ "$(git rev-parse HEAD)" != "$REPO_REF" ]; then
+            git fetch --depth 1 origin "$REPO_REF" || true
+            git checkout -q FETCH_HEAD
+          fi
+          if ! python3 "$GITHUB_WORKSPACE/tools/upstream-first.py" --check .; then
+            echo "::warning::[upstream] 预检不通过 → 回退 kkstone 基线"
+            git remote set-url origin "$FALLBACK_URL"
+            git fetch --depth 1 origin "$FALLBACK_REF" || true
+            git checkout -q FETCH_HEAD
+          fi
+          git rev-parse HEAD | tee "$GITHUB_WORKSPACE/source-commit.txt"
+          ln -sf /workdir/openwrt "$GITHUB_WORKSPACE/openwrt"
+
+      - name: 净化上游板级 base-files
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          cd openwrt
+          python3 "$GITHUB_WORKSPACE/tools/strip-upstream-basefiles.py" --apply target/linux/ipq50xx/base-files || true
+
+      - name: Feeds（仅 4 个官方源）
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          set -eu
+          cd openwrt
+          python3 - <<'PYFEEDS'
+          from pathlib import Path
+          src=Path('feeds.conf.default').read_text().splitlines()
+          keep=[l for l in src if l.strip() and not l.lstrip().startswith('#')
+                and not any(k in l for k in ('passwall','openclash'))]
+          if len(keep)==4 and len(src)>=7:
+              Path('feeds.conf').write_text('\n'.join(keep)+'\n')
+              print('[feeds] 仅保留 4 个官方 feed')
+          else:
+              print('::warning::[feeds] 结构非预期，沿用默认清单')
+          PYFEEDS
+          ok=0
+          for i in 1 2 3; do
+            if timeout 900 ./scripts/feeds update -a; then ok=1; break; fi
+            echo "::warning::[feeds] 第 $i 次失败，重试"; sleep 10
+          done
+          [ "$ok" = 1 ] || { echo "::error::feeds update 三次均失败"; exit 1; }
+          ./scripts/feeds install -a
+
+      - name: 装配精简 .config（关 IPv6 / 少插件）
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          set -eu
+          D='${{ matrix.device }}'
+          case "$D" in cucc_vs010) CFG="$GITHUB_WORKSPACE/config/.config.vs010" ;;
+                       cmcc_mr3000d-ci) CFG="$GITHUB_WORKSPACE/config/.config.3000d-ci" ;;
+                       *) CFG="$GITHUB_WORKSPACE/config/.config.rax3000q" ;; esac
+          cp "$CFG" openwrt/.config
+          sh "$GITHUB_WORKSPACE/tools/slim-config.sh" openwrt/.config
+          cd openwrt
+          sh "$GITHUB_WORKSPACE/tools/ensure-deps.sh" .config
+          make defconfig
+          python3 "$GITHUB_WORKSPACE/tools/check-no-protocols.py" --repair .config
+          echo "[cfg] 编译包基线: $(grep -c '^CONFIG_PACKAGE_.*=y' .config) 个 =y"
+
+      - name: 拉取主题仓最新安装包并装进固件（配置/界面/切换/取数唯一来源）
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          set -eu
+          mkdir -p openwrt/files
+          sh "$GITHUB_WORKSPACE/tools/fetch-ztjm-clean.sh"
+          cat openwrt/files/etc/ztjm-pkgs-release
+
+      - name: 极简出厂项（默认IP / NTP客户端 / 关IPv6；LED 已进 DTS）
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          set -eu
+          sh "$GITHUB_WORKSPACE/tools/minimal-defaults.sh"
+          echo "[defaults] 固件 files/ 内容清单:"
+          find openwrt/files -type f | sed "s#openwrt/files/##" | sort | awk 'NR<=60' 
+          echo "[defaults] 本仓定制层文件数(应为 0): $(find openwrt/files/usr/sbin openwrt/files/etc/init.d openwrt/files/etc/rc.d -type f 2>/dev/null | wc -l)"
+
+      - name: 编译依赖预置 + 满速/满格底线硬链（拒编掉档）
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          set -eu
+          cd openwrt
+          mkdir -p dl
+          sh "$GITHUB_WORKSPACE/tools/stage-vendor-dl.sh" . "$GITHUB_WORKSPACE/assets/dl" || true
+          python3 "$GITHUB_WORKSPACE/tools/pin-backports-offline.py" . || true
+          for u in \
+            "https://www.dropbox.com/scl/fi/gu7ge6jmefn72ttuop1zs/linux-5.4-qsdk-11.5.0.5.tar.xz?rlkey=tdpq0ye35x290frbh7i8uqrm8&st=jjvegqrr&dl=1|linux-5.4-qsdk-11.5.0.5.tar.xz" \
+            "https://www.dropbox.com/scl/fi/9ts30p2csnlb9imaf8k68/backports-20210222-5.4-qsdk-11.5.0.5.tar.xz?rlkey=sntbyfjgg86gu2uoocgb9ggp1&st=7w81hl56&dl=1|backports-20210222-5.4-qsdk-11.5.0.5.tar.xz" ; do
+            url=${u%%|*}; name=${u##*|}
+            [ -s "dl/$name" ] || curl -fsSL --max-time 180 "$url" -o "dl/$name" || echo "[dl] $name 预置失败，交给 make download 兜底"
+          done
+          # 🔴 满速/满格底线：满格 BDF 真值逐字节注入 + 13 个满速编译件硬校验
+          #    任一缺失/掉档直接判红, 绝不回退 stable、绝不 || true 放过
+          #    BDF 真源 = 本仓 assets/boards 满格档, 不去上游取任何 BDF
+          sh "$GITHUB_WORKSPACE/tools/ensure-fullspeed.sh"
+          # 🔴 开机绿灯 + WIFI 数据黄闪: 用本仓 assets/dts 实机 DTS 作真源,
+          #    把 LED 模式归一进编译树 DTS(只改 LED 相关行, 不整份替换)。
+          #    编译产物 DTB 自带该模式, 开机即绿, 不靠运行期点灯。
+          python3 "$GITHUB_WORKSPACE/tools/apply-led-dts-mode.py" \
+            --device '${{ matrix.device }}' \
+            --tree "$GITHUB_WORKSPACE/openwrt" \
+            --assets "$GITHUB_WORKSPACE/assets/dts"
+
+      - name: 编译固件
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          set -eu
+          cd openwrt
+          sh "$GITHUB_WORKSPACE/tools/stage-vendor-dl.sh" . "$GITHUB_WORKSPACE/assets/dl" || true
+          python3 "$GITHUB_WORKSPACE/tools/pin-backports-offline.py" . || true
+          BUILD_EPOCH=$(date -u +%s)
+          export SOURCE_DATE_EPOCH="$BUILD_EPOCH"
+          export KBUILD_BUILD_TIMESTAMP="$(TZ=Asia/Shanghai date '+%a %b %e %H:%M:%S %Z %Y')"
+          if [ -f scripts/get_source_date_epoch.sh ]; then
+            printf '#!/bin/sh\necho %s\n' "$BUILD_EPOCH" > scripts/get_source_date_epoch.sh
+            chmod +x scripts/get_source_date_epoch.sh
+          fi
+          echo "[compile] $(nproc) 线程, SOURCE_DATE_EPOCH=$BUILD_EPOCH"
+          make -j$(nproc)
+
+      - name: 定位产物并改名（一机型两包：UBOOT / SYS）
+        if: steps.gate.outputs.go == 'true'
+        id: art
+        run: |
+          set -eu
+          sh "$GITHUB_WORKSPACE/tools/rename-uboot-sys.sh" '${{ matrix.device }}' "$(date -u +%Y%m%d-%H%M%S)"
+          ls -lh "$GITHUB_WORKSPACE/out"
+
+      - name: 上传本套（UBOOT + SYS 两份）
+        if: steps.gate.outputs.go == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: 'VS010-5.4-clean-${{ matrix.device }}'
+          path: out/
+          if-no-files-found: error

@@ -184,6 +184,7 @@ jobs:
         run: |
           set -eu
           sh "$GITHUB_WORKSPACE/tools/rename-uboot-sys.sh" '${{ matrix.device }}' "$(date -u +%Y%m%d-%H%M%S)"
+          cp "$GITHUB_WORKSPACE/openwrt/files/etc/ztjm-pkgs-release" "$GITHUB_WORKSPACE/ztjm-version.txt"
           ls -lh "$GITHUB_WORKSPACE/out"
           # 下载页说明：写进本次 run 的 Summary（下载 artifact 的页面直接可见）
           {
@@ -201,5 +202,55 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: '${{ steps.art.outputs.tag }}'
-          path: out/
+          path: |
+            out/
+            ztjm-version.txt
           if-no-files-found: error
+
+  release:
+    name: 下载页与 Release（一个页面全找齐 · 介绍页可点直链）
+    needs: build
+    if: ${{ needs.build.result == 'success' }}
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: 检出干净仓
+        uses: actions/checkout@v4
+
+      - name: 合并三机型产物
+        uses: actions/download-artifact@v4
+        with:
+          pattern: '*+5.4+*'
+          path: out-all
+          merge-multiple: true
+
+      - name: 生成下载页（HTML / Release 正文 / Summary 三处可点直链）
+        id: page
+        run: |
+          set -eu
+          TAG="fw-5.4-${{ github.run_id }}"
+          STAMP="$(date -u +%Y%m%d-%H%M%S)"
+          ZTJM="$(grep '^ZTJM_TAG=' out-all/ztjm-version.txt 2>/dev/null | head -1 | cut -d= -f2 || true)"
+          python3 tools/make-download-page.py \
+            --out-dir out-all/out --release-dir release \
+            --repo '${{ github.repository }}' --run-id '${{ github.run_id }}' \
+            --tag "$TAG" --build-stamp "$STAMP" \
+            --build-time "$(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M:%S CST')" \
+            --ztjm-version "$ZTJM"
+          cat release/step-summary.md >> "$GITHUB_STEP_SUMMARY"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "[page] ✅ 一个 Release 全找齐: $TAG"
+
+      - name: 发布 Release（介绍页里直接点下载）
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          TAG="${{ steps.page.outputs.tag }}"
+          gh release create "$TAG" \
+            --title "5.4 干净版 · 各机型 UBOOT + SYS · Run ${{ github.run_id }}" \
+            --notes-file release/release-body.md \
+            out-all/out/*.ubi release/固件下载页.html release/sha256sums-all.txt
+          echo "[release] ✅ $TAG 介绍页与下载页直链已发布"

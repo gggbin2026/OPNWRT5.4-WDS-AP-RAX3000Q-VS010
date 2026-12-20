@@ -1,0 +1,7 @@
+R222-2 · 页面/下载页对齐 6.18 仓：介绍页里能直接点下载
+用法：包内文件按原路径【覆盖】到自己仓库根目录（含 .github），push → Run workflow。
+新增：tools/make-download-page.py（HTML 卡片页 + Release 正文 + Summary 三处可点直链）、
+      tools/test-download-page.py（27 项自检）、workflow 的 release 汇总 job（一个 Release 全找齐）。
+首页 README 改成 6.18 同款「这个仓库是什么总表 + 🔴 刷机必读 + 现行口径」直观结构。
+固件定版口径与 <机型>+5.4+R222+<大小标识> 命名一字未动；build job 仍 13 步，out/ 仍恰好 2 包。
+无删除文件（旧 6 份文档已在 R222 删完）。

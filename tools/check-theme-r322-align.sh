@@ -1,5 +1,5 @@
 #!/bin/sh
-# R226 · 定版契约复核（含页面/下载页可点直链）（静态断言，零联网、零改文件、非常驻）
+# R227 · 定版契约复核（含页面/下载页可点直链）（静态断言，零联网、零改文件、非常驻）
 # 定版口径：本仓只出精简固件 + 编译期硬链 + 拉包 + 2 条接线；
 #           所有运行期配置 100% 由主题包安装文件自带（别人单装主题包也不缺配置）。
 set -u
@@ -104,12 +104,26 @@ ck "grep -q '魔数自适应' tools/fetch-ztjm-clean.sh && grep -q 'zstd' tools/
 ck "grep -q 'formats' tools/fetch-ztjm-clean.sh && grep -q 'kernel_series' tools/fetch-ztjm-clean.sh" "R336 formats 内核↔格式硬隔离在用"
 ck "grep -q 'ztjm-want-sha256' tools/fetch-ztjm-clean.sh && grep -q 'sha256 与清单不符' tools/fetch-ztjm-clean.sh" "清单 sha256 强校验在用"
 ck "grep -q '内核格式错配' tools/fetch-ztjm-clean.sh" "apk 体错配明确判红（不静默放行 6.18 包）"
-ck "grep -q 'ztjm-unpack] diag' tools/fetch-ztjm-clean.sh && grep -q 'ar 成员:' tools/fetch-ztjm-clean.sh" "失败可诊断：包体 magic/sha + ar 成员清单进日志"
+ck "grep -q 'ztjm-unpack] diag' tools/fetch-ztjm-clean.sh && grep -q '容器=' tools/fetch-ztjm-clean.sh && grep -q '成员:' tools/fetch-ztjm-clean.sh" "失败可诊断：包体 magic/sha + 容器与成员清单进日志"
 ck "grep -q 'PYUNPACK' tools/fetch-ztjm-clean.sh && grep -q 'UNPACKED' tools/fetch-ztjm-clean.sh" "只解包进 files/ 的版本戳路径未破"
-ck "grep -q 'v1.0.33' tools/test-fetch-unpack.py && grep -q 'R336' tools/test-fetch-unpack.py" "自检复现 v1.0.33 形态与 R336 契约"
+ck "grep -q 'v1.0.37' tools/test-fetch-unpack.py && grep -q 'R346' tools/test-fetch-unpack.py && grep -q 'R336' tools/test-fetch-unpack.py" "自检复现 v1.0.37 形态与 R346/R336 契约"
 ck "grep -q 'zst_named_gz' tools/test-fetch-unpack.py && grep -q "'bsd'" tools/test-fetch-unpack.py && grep -q "'gnu'" tools/test-fetch-unpack.py" "自检覆盖魔数不一致/BSD/GNU 长名"
 ck "grep -q 'test-fetch-unpack.py' '$B'" "CI 接线步跑新版自检（workflow 无需改）"
 ck "grep -q 'R226' '$LG'" "变更日志含本轮修复记录"
+# ---- D7. R227 对齐主题仓 R346「24.10 opkg ipk 真口径」（修 #13 v1.0.37） ----
+ck "grep -q '24.10 opkg' tools/fetch-ztjm-clean.sh && grep -q 'gzip-tar' tools/fetch-ztjm-clean.sh" "解包器认主题仓 R346 双容器口径"
+ck "grep -q 'IPK_MEMBERS' tools/fetch-ztjm-clean.sh && grep -q 'gzip.GzipFile' tools/fetch-ztjm-clean.sh" "按外层 tar 三件套区分 24.10 ipk 与 6.18 apk v2 段"
+ck "grep -q 'Architecture: all' tools/fetch-ztjm-clean.sh && grep -q 'noarch 口径被破坏' tools/fetch-ztjm-clean.sh" "两种 ipk 容器都验 control 的 Architecture: all"
+ck "grep -qF \"while rel.startswith('./')\" tools/fetch-ztjm-clean.sh" "R346 真缺口：./ 前缀归一化（不落地 0 文件）"
+ck "grep -q '很可能拉到 6.18 的 apk v2 段' tools/fetch-ztjm-clean.sh && grep -q 'ADBd' tools/fetch-ztjm-clean.sh" "坏串包(apk v2/ADBd)仍当场判红，硬隔离不退化"
+ck "grep -q 'magic_allowed' tools/fetch-ztjm-clean.sh && grep -q 'magic_actual' tools/fetch-ztjm-clean.sh" "R346 清单允许集/真值对照在用"
+ck "grep -q 'ipk:gzip-tar(24.10 opkg)' tools/fetch-ztjm-clean.sh" "expected_magic 双形态允许集含 24.10 gzip-tar"
+ck "grep -q '通用 ar' tools/fetch-ztjm-clean.sh && grep -q 'longtable' tools/fetch-ztjm-clean.sh && grep -q '#1/' tools/fetch-ztjm-clean.sh" "R226 通用 ar 成果未退化"
+ck "grep -q '魔数自适应' tools/fetch-ztjm-clean.sh && grep -q 'lzma' tools/fetch-ztjm-clean.sh" "魔数自适应解压未退化"
+ck "grep -q 'v1.0.37' tools/test-fetch-unpack.py && grep -q 'gz24' tools/test-fetch-unpack.py" "自检复现 v1.0.37 gzip-tar 形态"
+ck "grep -q 'apk_v2' tools/test-fetch-unpack.py && grep -q 'gz24_arch' tools/test-fetch-unpack.py && grep -q 'adb_v3' tools/test-fetch-unpack.py" "自检覆盖 apk v2 段/缺 Architecture/ADBd 三类坏包"
+ck "grep -q 'test-fetch-unpack.py' '$B'" "CI 接线步跑新版自检（workflow 无需改）"
+ck "grep -q 'R227' '$LG'" "变更日志含本轮修复记录"
 # ---- E. 形态 ----
 ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' '$B' | grep -c '^      - name:') -eq 13 ]" "build job 仍 13 步（release 汇总 job 不并入计数）"
 # ---- F. 产物命名 + 下载页说明 ----
@@ -173,5 +187,5 @@ python3 -m py_compile tools/test-fetch-unpack.py >/dev/null 2>&1 && ok "test-fet
 python3 -m py_compile tools/stage-local-board-assets.py >/dev/null 2>&1 && ok "stage-local-board-assets.py py_compile" || bad "stage-local-board-assets.py py_compile"
 python3 -m py_compile tools/test-local-board-assets.py >/dev/null 2>&1 && ok "test-local-board-assets.py py_compile" || bad "test-local-board-assets.py py_compile"
 sh -n tools/check-theme-r322-align.sh >/dev/null 2>&1 && ok "本脚本 sh -n" || bad "本脚本 sh -n"
-[ $fail -eq 0 ] && echo "OK  R226 定版契约全过：解包健壮+机型专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R226 复核有失败项"
+[ $fail -eq 0 ] && echo "OK  R227 定版契约全过：R346 双容器+机型专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R227 复核有失败项"
 exit $fail

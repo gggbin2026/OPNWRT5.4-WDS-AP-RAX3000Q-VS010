@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""R227 · fetch-ztjm-clean.sh 拉包/解包自检（本地 HTTP 桩，零联网）。
-复现线上 v1.0.37 形态：主题仓 R346「24.10 opkg ipk 真口径」，即合法 .ipk 是
+"""R230 · fetch-ztjm-clean.sh 拉包/解包自检（本地 HTTP 桩，零联网）。
+复现线上 v1.0.38（主题仓 R347 后）形态：主题仓 R346「24.10 opkg ipk 真口径」，即合法 .ipk 是
 gzip(tar of ./debian-binary ./data.tar.gz ./control.tar.gz)，头 1f8b08(gzip -n)，
 清单带 R336 formats / magic_actual / magic_allowed / sha256 与 .ipk 结尾 URL。
 覆盖：ipk 双容器(ar / 24.10 gzip-tar)、按 tar 成员区分 apk v2 段、./ 前缀归一化、
@@ -13,14 +13,14 @@ import http.server, threading, functools
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FETCH = ROOT / 'tools/fetch-ztjm-clean.sh'
-TAG = 'v1.0.37'
-NAME = 'ztjm-suite_1.0.37-r1_all.ipk'
+TAG = 'v1.0.38'
+NAME = 'ztjm-suite_1.0.38-r1_all.ipk'
 KEY = ['www/luci-static/ztjm/css/cascade.css', 'www/luci-static/ztjm/js/ztjm.js',
        'etc/config/ztjm', 'www/cgi-bin/ztjm-data', 'usr/sbin/ztjm-role',
        'usr/lib/rpcd/acl.d/ztjm.json', 'etc/uci-defaults/30_ztjm-role',
        'etc/uci-defaults/31_ztjm-plugin-policy']
 CONF = b"config global 'global'\n\toption ntp '172.10.10.254'\n\toption htmode_5g 'HE160'\n\tfiller %s\n"
-CTL = 'Package: ztjm-suite\nVersion: 1.0.37\nArchitecture: %s\nMaintainer: ztjm\nDescription: ZTJM suite\n'
+CTL = 'Package: ztjm-suite\nVersion: 1.0.38\nArchitecture: %s\nMaintainer: ztjm\nDescription: ZTJM suite\n'
 AR_MAGIC = 'ar:!<arch>+debian-binary+control.tar.gz+data.tar.gz'
 GZ_MAGIC = 'ipk:gzip-tar(24.10 opkg)'
 
@@ -79,7 +79,7 @@ def gzip_ipk(comp='gz', arch='all', traversal=False, outer=None, mtime=0):
 
 def build_pkg(kind):
     ctl = control_gz()
-    if kind == 'gz24':      return gzip_ipk()                    # v1.0.37 线上形态
+    if kind == 'gz24':      return gzip_ipk()                    # v1.0.38 线上形态
     if kind == 'gz24_zst':  return gzip_ipk('zst')              # data 段是 zstd，魔数自适应
     if kind == 'gz24_arch': return gzip_ipk(arch='ipq50xx')     # control 缺 Architecture: all
     if kind == 'gz24_trav': return gzip_ipk(traversal=True)
@@ -110,17 +110,17 @@ def manifest(extra_names=(), url_noise=True, fmt=None, sha_override=None, magic_
                     'expected_magic':'apk:adb-v3(ADBd)','magic_actual':'apk:adb-v3(ADBd)',
                     'magic_allowed':['apk:adb-v3(ADBd)','apk:gzip-tar-segments(v2)'],'architecture':'all'}}
     if fmt: fmts['ipk'].update(fmt)
-    d = {'tag': TAG, 'version': '1.0.37', 'run_number': 1036, 'single_package': True,
+    d = {'tag': TAG, 'version': '1.0.38', 'run_number': 1036, 'single_package': True,
          'recommended': 'ztjm-suite', 'formats': fmts,
          'assets': {'ipk': {'ztjm-suite': {'name': NAME, 'sha256': '', 'size': 0,
                        'latest_url': 'https://github.com/gggbin2026/AP-WDS-ZTJM/releases/latest/download/' + NAME}},
-                    'apk': {'ztjm-suite': {'name': 'ztjm-suite-1.0.37-r1.apk', 'sha256': '',
-                       'latest_url': 'https://github.com/gggbin2026/AP-WDS-ZTJM/releases/latest/download/ztjm-suite-1.0.37-r1.apk'}}},
+                    'apk': {'ztjm-suite': {'name': 'ztjm-suite-1.0.38-r1.apk', 'sha256': '',
+                       'latest_url': 'https://github.com/gggbin2026/AP-WDS-ZTJM/releases/latest/download/ztjm-suite-1.0.38-r1.apk'}}},
          'ipk': {'ztjm-suite': {'name': NAME, 'sha256': '', 'size': 0,
-                 'latest_url': 'https://github.com/gggbin2026/AP-WDS-ZTJM/releases/download/v1.0.37/' + NAME}},
-         'apk': {'ztjm-suite': {'name': 'ztjm-suite-1.0.37-r1.apk',
-                 'latest_url': 'https://github.com/gggbin2026/AP-WDS-ZTJM/releases/download/v1.0.37/ztjm-suite-1.0.37-r1.apk'}},
-         'compat': {'old': 'https://github.com/gggbin2026/AP-WDS-ZTJM/releases/download/v1.0.37/legacy_1.0.37-r1_all.ipk'} if url_noise else {},
+                 'latest_url': 'https://github.com/gggbin2026/AP-WDS-ZTJM/releases/download/v1.0.38/' + NAME}},
+         'apk': {'ztjm-suite': {'name': 'ztjm-suite-1.0.38-r1.apk',
+                 'latest_url': 'https://github.com/gggbin2026/AP-WDS-ZTJM/releases/download/v1.0.38/ztjm-suite-1.0.38-r1.apk'}},
+         'compat': {'old': 'https://github.com/gggbin2026/AP-WDS-ZTJM/releases/download/v1.0.38/legacy_1.0.38-r1_all.ipk'} if url_noise else {},
          'signing': {'algo': 'RSA-SHA256', 'pubkey': 'ztjm-release.pub'}}
     for i, n in enumerate(extra_names): d['assets']['ipk']['extra%d' % i] = {'name': n}
     if sha_override: d['assets']['ipk']['ztjm-suite']['sha256'] = sha_override
@@ -158,7 +158,7 @@ def run_case(root, pkg, man, expect_ok=True, expect_log=''):
 ZSTD = subprocess.run(['zstd','--version'],capture_output=True).returncode == 0
 with tempfile.TemporaryDirectory(prefix='r227-fetch-') as td:
     T = pathlib.Path(td)
-    print('--- 场景 1：v1.0.37 线上形态（R346 24.10 gzip-tar ipk + ./ 前缀 + R336 契约）---', flush=True)
+    print('--- 场景 1：v1.0.38 线上形态（R346 24.10 gzip-tar ipk + ./ 前缀 + R336 契约）---', flush=True)
     out, r, log, ok = run_case(T/'c1', build_pkg('gz24'), manifest())
     ck(ok and '[ztjm] ✅ 主题安装包' in log, '拉包+解包 exit=0（#13 失败已修）', log[-800:])
     ck('发现源=manifest' in log and '1 个 ipk' in log and NAME in log, '发现源/单包化契约/资产名正确', log[:400])
@@ -170,7 +170,7 @@ with tempfile.TemporaryDirectory(prefix='r227-fetch-') as td:
     ck('控制段校验 OK: Architecture: all' in log, '两种 ipk 容器都验 Architecture: all', log[:900])
     ck('data 成员=data.tar.gz / 压缩=gzip' in log, '压缩类型可审计（防下次看不见根因）', log[:900])
     ck(all((out/'openwrt/files'/p).is_file() for p in KEY), '8 项关键件全部落地（./ 前缀归一化生效）')
-    ck('ZTJM_TAG=v1.0.37' in (out/'openwrt/files/etc/ztjm-pkgs-release').read_text('utf8'), '版本戳 ZTJM_TAG=v1.0.37')
+    ck('ZTJM_TAG=v1.0.38' in (out/'openwrt/files/etc/ztjm-pkgs-release').read_text('utf8'), '版本戳 ZTJM_TAG=v1.0.38')
     ck((out/'openwrt/files/etc/config/ztjm').read_bytes().startswith(CONF.split(b'filler')[0]), '包内 conffile 未被代改（零配置写入）')
 
     print('--- 场景 2：gzip-tar 容器内 data 段是 zstd（双容器 + 魔数自适应）---', flush=True)
@@ -197,7 +197,7 @@ with tempfile.TemporaryDirectory(prefix='r227-fetch-') as td:
     o10,r10,l10,ok10 = run_case(T/'c10', build_pkg('nodata'), manifest(magic_actual=AR_MAGIC), expect_ok=False, expect_log='包内缺 data.tar.*')
     ck(ok10 and '::error::[ztjm] 解包失败/格式不支持' in l10 and '[ztjm-unpack] 容器=ar / 成员:' in l10,
        '缺 data 判红且诊断打印容器与成员', l10[-500:])
-    o11,r11,l11,ok11 = run_case(T/'c11', build_pkg('gz24'), manifest(extra_names=['ztjm-suite_extra_1.0.37-r1_all.ipk']), expect_ok=False, expect_log='单包化契约被破')
+    o11,r11,l11,ok11 = run_case(T/'c11', build_pkg('gz24'), manifest(extra_names=['ztjm-suite_extra_1.0.38-r1_all.ipk']), expect_ok=False, expect_log='单包化契约被破')
     ck(ok11, 'N=2 单包化护栏不退化', l11[:400])
     o12,r12,l12,ok12 = run_case(T/'c12', build_pkg('gz24'), manifest())
     ck(ok12 and '1 个 ipk' in l12 and 'https://' not in l12.split('资产:')[1].split('\n')[0], '只收纯资产名', l12[:400])

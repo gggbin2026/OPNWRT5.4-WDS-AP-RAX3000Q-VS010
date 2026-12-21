@@ -1,5 +1,5 @@
 #!/bin/sh
-# R229 · 定版契约复核（含页面/下载页可点直链）（静态断言，零联网、零改文件、非常驻）
+# R230 · 定版契约复核（含页面/下载页可点直链）（静态断言，零联网、零改文件、非常驻）
 # 定版口径：本仓只出精简固件 + 编译期硬链 + 拉包 + 2 条接线；
 #           所有运行期配置 100% 由主题包安装文件自带（别人单装主题包也不缺配置）。
 set -u
@@ -12,7 +12,7 @@ M=tools/minimal-defaults.sh; F=tools/fetch-ztjm-clean.sh
 B=.github/workflows/build.yml; R=tools/rename-uboot-sys.sh
 RD=README.md; RN=RELEASE_NOTES.md; CL=配置与模式清单.md; LG=变更日志.md
 
-echo "== R229 定版契约复核 =="
+echo "== R230 定版契约复核 =="
 # ---- A. 固件侧零运行期配置写入（推倒核心） ----
 ck "[ \$(grep -cE '^[^#]*uci (-q )?(set|commit|add_list|delete|batch)' '$M') -eq 0 ]" "接线脚本零 uci 写入"
 ck "[ \$(grep -cE '^[^#]*uci-defaults' '$M') -eq 0 ]" "不再生成 99_vs010-minimal uci-defaults"
@@ -106,7 +106,7 @@ ck "grep -q 'ztjm-want-sha256' tools/fetch-ztjm-clean.sh && grep -q 'sha256 与�
 ck "grep -q '内核格式错配' tools/fetch-ztjm-clean.sh" "apk 体错配明确判红（不静默放行 6.18 包）"
 ck "grep -q 'ztjm-unpack] diag' tools/fetch-ztjm-clean.sh && grep -q '容器=' tools/fetch-ztjm-clean.sh && grep -q '成员:' tools/fetch-ztjm-clean.sh" "失败可诊断：包体 magic/sha + 容器与成员清单进日志"
 ck "grep -q 'PYUNPACK' tools/fetch-ztjm-clean.sh && grep -q 'UNPACKED' tools/fetch-ztjm-clean.sh" "只解包进 files/ 的版本戳路径未破"
-ck "grep -q 'v1.0.37' tools/test-fetch-unpack.py && grep -q 'R346' tools/test-fetch-unpack.py && grep -q 'R336' tools/test-fetch-unpack.py" "自检复现 v1.0.37 形态与 R346/R336 契约"
+ck "grep -q 'v1.0.38' tools/test-fetch-unpack.py && grep -q 'R346' tools/test-fetch-unpack.py && grep -q 'R336' tools/test-fetch-unpack.py" "自检复现 v1.0.38(R347 后)形态与 R346/R336 契约"
 ck "grep -q 'zst_named_gz' tools/test-fetch-unpack.py && grep -q "'bsd'" tools/test-fetch-unpack.py && grep -q "'gnu'" tools/test-fetch-unpack.py" "自检覆盖魔数不一致/BSD/GNU 长名"
 ck "grep -q 'test-fetch-unpack.py' '$B'" "CI 接线步跑新版自检（workflow 无需改）"
 ck "grep -q 'R226' '$LG'" "变更日志含本轮修复记录"
@@ -120,7 +120,7 @@ ck "grep -q 'magic_allowed' tools/fetch-ztjm-clean.sh && grep -q 'magic_actual' 
 ck "grep -q 'ipk:gzip-tar(24.10 opkg)' tools/fetch-ztjm-clean.sh" "expected_magic 双形态允许集含 24.10 gzip-tar"
 ck "grep -q '通用 ar' tools/fetch-ztjm-clean.sh && grep -q 'longtable' tools/fetch-ztjm-clean.sh && grep -q '#1/' tools/fetch-ztjm-clean.sh" "R226 通用 ar 成果未退化"
 ck "grep -q '魔数自适应' tools/fetch-ztjm-clean.sh && grep -q 'lzma' tools/fetch-ztjm-clean.sh" "魔数自适应解压未退化"
-ck "grep -q 'v1.0.37' tools/test-fetch-unpack.py && grep -q 'gz24' tools/test-fetch-unpack.py" "自检复现 v1.0.37 gzip-tar 形态"
+ck "grep -q 'v1.0.38' tools/test-fetch-unpack.py && grep -q 'gz24' tools/test-fetch-unpack.py" "自检复现 v1.0.38 gzip-tar 形态"
 ck "grep -q 'apk_v2' tools/test-fetch-unpack.py && grep -q 'gz24_arch' tools/test-fetch-unpack.py && grep -q 'adb_v3' tools/test-fetch-unpack.py" "自检覆盖 apk v2 段/缺 Architecture/ADBd 三类坏包"
 ck "grep -q 'test-fetch-unpack.py' '$B'" "CI 接线步跑新版自检（workflow 无需改）"
 ck "grep -q 'R227' '$LG'" "变更日志含本轮修复记录"
@@ -247,5 +247,13 @@ python3 -m py_compile tools/test-fetch-unpack.py >/dev/null 2>&1 && ok "test-fet
 python3 -m py_compile tools/stage-local-board-assets.py >/dev/null 2>&1 && ok "stage-local-board-assets.py py_compile" || bad "stage-local-board-assets.py py_compile"
 python3 -m py_compile tools/test-local-board-assets.py >/dev/null 2>&1 && ok "test-local-board-assets.py py_compile" || bad "test-local-board-assets.py py_compile"
 sh -n tools/check-theme-r322-align.sh >/dev/null 2>&1 && ok "本脚本 sh -n" || bad "本脚本 sh -n"
-[ $fail -eq 0 ] && echo "OK  R229 定版契约全过：512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R229 复核有失败项"
+# ---- D9. R230 核验：主题仓 R347 / v1.0.38 接线补丁与干净版编译链边界 ----
+ck "grep -q 'v1.0.38' tools/test-fetch-unpack.py && grep -q 'ZTJM_TAG=v1.0.38' tools/test-fetch-unpack.py" "自检桩对齐主题仓现行 Release v1.0.38（R347 后）"
+ck "! grep -q 'nwrt/scripts/ci/' '$B'" "干净版编译链零引用 nwrt/ 留档层（R347 接线补丁不进 13 步）"
+ck "[ ! -f nwrt/scripts/ci/ztjm-install-suite.sh ] || ( grep -q 'R346' nwrt/scripts/ci/ztjm-install-suite.sh && grep -q 'R344' nwrt/scripts/ci/ztjm-install-suite.sh )" "R347 接线补丁若落位须对齐 R346/R344 双容器口径（留档，不强制存在）"
+ck "grep -q 'R347' README.md && grep -q 'v1.0.38' 配置与模式清单.md" "四份文档同步 R347 / v1.0.38 现行口径"
+ck "grep -q 'R230' '$LG'" "变更日志含本轮核验记录"
+ck "grep -q 'fetch-ztjm-clean.sh' '$B' && ! grep -q 'ztjm-install-suite.sh' '$B'" "拉包唯一解包器仍是 tools/fetch-ztjm-clean.sh（接线补丁不被误接）"
+
+[ $fail -eq 0 ] && echo "OK  R230 定版契约全过：v1.0.38/R347 口径 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R230 复核有失败项"
 exit $fail

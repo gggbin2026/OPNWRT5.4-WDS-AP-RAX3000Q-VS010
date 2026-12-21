@@ -1,0 +1,37 @@
+R230 · 核验主题仓 R347 / v1.0.38 接线补丁（结论：能正常编译，编译链无需改）
+
+【你上传的补丁核过了】
+ 线上最新提交 6d8d695e，只改 nwrt/scripts/ci/ztjm-install-suite.sh（47+/16-）；
+ 与主题仓 firmware-integration/5.4/.../ztjm-install-suite.sh 20112 B 逐字节一致，
+ 是 R347 交付说明里「接线补丁覆盖到两仓 nwrt/scripts/ci/」的那一份（R346 双容器 + R344 ADBd +
+ ./ 前缀归一化）。R347 明确写「5.4 仓无需改」。
+ 但干净版 build.yml 13 步的脚本引用全在 tools/、config/、assets/，零 nwrt/scripts/ci/ 引用：
+ 该目录是留档层，不进编译链；唯一解包器仍是 tools/fetch-ztjm-clean.sh（线上与 R229 逐字节一致）。
+
+【能否正常编译：能】
+ · #16（run 50641910754，head ced025164）已实证 13 步 + 真实 1 小时 make 全绿，三机型各出 2 包；
+ · 本轮补丁没碰任何编译链文件（workflow 13 步 / 三份 .config / 满速硬链 / BDF·DTS / 接线步全未动）；
+ · 主题仓现行 v1.0.38（R347 后）：18 资产，ztjm-suite_1.0.38-r1_all.ipk 137830 B，
+   与 #16 成功的 v1.0.37（137834 B）同为 24.10 gzip-tar ipk，清单 schema5 / R336 formats /
+   magic_actual=ipk:gzip-tar(24.10 opkg) 同构；sha 由清单动态取，无版本硬编码；
+   R227 双容器 + 通用 ar + 魔数自适应 + R336 契约 + 8 项关键件断言全部覆盖。
+
+【本轮优化（只防下次改错，不动编译链）】
+ · tools/test-fetch-unpack.py：桩形态 v1.0.37 → v1.0.38（TAG/NAME/CTL/version/清单/场景标题），
+   37 项自检不变，CI 接线步自动跑，等于每次编译前实证当前最新主题包形态；
+ · tools/check-theme-r322-align.sh：两条静态断言同步 v1.0.38，新增 D9 六条护栏：
+   自检对齐现行 Release / workflow 零引用 nwrt/scripts/ci/ / 留档主件若存在须含 R346·R344 口径 /
+   四份文档 R347·v1.0.38 / 变更日志 R230 / 唯一解包器仍是 fetch-ztjm-clean.sh；188→194 项；
+ · README / RELEASE_NOTES / 配置与模式清单 / 变更日志同步 R347·v1.0.38 口径，
+   写明「nwrt/ 是留档层，5.4 仓无需改」；CHECKSUMS.sha256 重算。
+
+【用法】包内文件按原路径【覆盖】到自己仓库根目录（含 tools）→ push → 想验证就 Run 一次；
+ nwrt/scripts/ci/ztjm-install-suite.sh 保持你上传的版本，不要删、也不要接进 workflow。
+ 重编后第 9 步应见 [ztjm] 最新主题: v1.0.38 / 发现源=manifest、清单 sha 一致、
+ [ztjm-unpack] 识别 24.10 opkg ipk 的 gzip-tar 容器、8 项关键件 ✅；第 10 步 OK R230 定版契约全过。
+
+【实测】自检 37/0、复核 194/0、板级资产 47/0、下载页 27/0、三机型第 11 步完整桩全 0、
+ 线上 97 blob 形态工作树（含真实 nwrt 留档主件）复核与自检全过、sha256sum -c 0 失败、
+ sh -n / py_compile / YAML 0 失败；v1.0.38 清单/sha 用主题仓 API 真值 + 同构离线桩验证。
+【边界】真包 CDN 在沙盒 403；本轮未重跑 CI（#16 已绿且真链未变），实机刷机/长稳/NSS 4addr 降速未验；
+ 主题仓 R347 的 6.18 侧修复不在本仓职责内。

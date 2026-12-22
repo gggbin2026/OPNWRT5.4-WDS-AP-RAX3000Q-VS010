@@ -388,5 +388,16 @@ python3 tools/test-keep-five-runs.py > /tmp/r238-inline-k5.log 2>&1
 ck "[ \$? = 0 ] && grep -q 'RESULT: PASS (18 checks, 0 failed)' /tmp/r238-inline-k5.log" "内联实跑编译条目清理 18 项（19 条→留 5 / 当前 run 不动 / 永不阻断）"
 ck "grep -q 'R238' README.md && grep -q 'R238' RELEASE_NOTES.md && grep -q 'R238' 配置与模式清单.md && grep -q 'R238' 变更日志.md" "四份文档同步 R238 清理与 #19 修复口径"
 
-[ $fail -eq 0 ] && echo "OK  R238 定版契约全过：编译条目自动清理/系统版本/内核/口令三态/满速满格/机型专用/TTYD登录/全仓逐行核验/TTL紫色框真实值/TTL完整显示/编译页面清理/机型镜像内容断言/ubi.block/v1.0.38/R347 口径 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R238 复核有失败项"
+# ---- D18. R239 device 注入位置（修 #20 出包时零 factory 产物） ----
+ck "grep -q 'BuildImage 锚点' tools/stage-local-devices.py && grep -q 'strip_injected' tools/stage-local-devices.py" "注入脚本带 BuildImage 锚点定位 + 历史误位剥离（不再追加到文件末尾）"
+ck "grep -q '严格在 BuildImage 之前' tools/stage-local-devices.py && grep -q '位于 BuildImage 之前' tools/stage-local-devices.py" "注入后核验 define/TARGET_DEVICES 严格在锚点之前"
+ck "[ -f tools/test-device-inject-order.py ] && python3 -m py_compile tools/test-device-inject-order.py" "注入位置自检桩在位且语法通过"
+python3 tools/test-device-inject-order.py > /tmp/r239-inline-order.log 2>&1
+ck "[ \$? = 0 ] && grep -q 'RESULT: PASS (18 checks, 0 failed)' /tmp/r239-inline-order.log" "内联实跑注入位置 18 项（GNU make 真解析 + #20 负例复现 + 幂等/误位修复/护栏）"
+ck "grep -q 'BuildImage' tools/rename-uboot-sys.sh && grep -q 'stage-local-devices.py' tools/rename-uboot-sys.sh" "零 factory 产物时给注入位置诊断（防下次含糊报错）"
+ck "grep -q 'BuildImage' tools/test-build-boot-sanity.py && grep -q 'BuildImage' tools/test-per-device-assets.py" "两个旧桩的 R1 结构桩同步锚点（不放水）"
+ck "grep -q 'R239' README.md && grep -q 'R239' RELEASE_NOTES.md && grep -q 'R239' 配置与模式清单.md && grep -q 'R239' 变更日志.md" "四份文档同步 R239 出包修复口径"
+ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' .github/workflows/build.yml | grep -c '^      - name:') -eq 13 ]" "R239 build 仍 13 步（编译链不扩改）"
+
+[ $fail -eq 0 ] && echo "OK  R239 定版契约全过：device注入位置/编译条目自动清理/系统版本/内核/口令三态/满速满格/机型专用/TTYD登录/全仓逐行核验/TTL紫色框真实值/TTL完整显示/编译页面清理/机型镜像内容断言/ubi.block/v1.0.38/R347 口径 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R239 复核有失败项"
 exit $fail

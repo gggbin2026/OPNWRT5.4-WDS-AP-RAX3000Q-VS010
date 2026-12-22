@@ -35,6 +35,14 @@
 - 首次刷 UBOOT 包**别勾「保留配置」**；留另一个系统槽作退路；VS010 TTL 是 **1.8V**，3.3V 模块必须加电平转换、禁止直连。
 - **没有 7×24 长稳实机数据**，不编造结论；真实 `make`、实机刷机、界面丝滑、NSS 对 WDS 4addr 降速未验证。
 
+### 🔴 R239：修 #20「出包时报 [art] 未找到任何 factory(UBOOT) 产物」
+
+- **现象**：#20（head `a931325`）跑 59m31s，`meta` 清理成功、三机型 step9/10/11 全绿、`make` 成功，但 **rax3000q 出 1 个 artifact，cucc_vs010 与 cmcc_mr3000d-ci 在 step13 改名出包时报 `[art] 未找到任何 factory(UBOOT) 产物`**，release job skipped。
+- **根因（真实上游 R1 `image/Makefile` + GNU make 实证）**：上游 Makefile 最后一行是 `$(eval $(call BuildImage))`，GNU make 在**读到这一行时立即展开**其中的 `$(foreach device,$(TARGET_DEVICES),...)`。R231 旧写法把两个机型块**追加到文件末尾（锚点之后）**，那两行 `TARGET_DEVICES += ...` 还没被解析 → 设备根本没实例化：make 不报错、但 `bin/targets` 零 factory；同时 `DUMP=1` 的 `.targetinfo` 也看不到它们 → defconfig 把 profile 回落到 `cmcc_rax3000q`（#20 日志里的 `[pin-profile]` notice 就是旁证）。rax3000q 是上游原生设备，所以只有它出包。
+- **修法**：`tools/stage-local-devices.py` 改为**插到 `$(eval $(call BuildImage))` 之前**，并剥离历史误位的同名块（可修复旧树）、空白行归一保证逐字节幂等；缺锚点/结构漂移明确判红。`tools/rename-uboot-sys.sh` 补零产物时的锚点行号诊断，下次不再含糊报错。
+- **实证**：真实上游 Makefile（12.6KB）注入后 GNU make 真解析 `AT_BUILDIMAGE=[... cucc_vs010 cmcc_mr3000d-ci]`（旧口径复现时两机型**不在**清单里）；自检桩 `tools/test-device-inject-order.py` 18/0（负例/正例/幂等/误位修复/护栏）；D18 护栏 9 项；复核与全仓逐行核验全过。
+- **边界**：改的是编译期 device 实例化位置，不动 `.config`、DTS、BDF、满速件、主题包配置、13 步编译链、清理 job；未跑真实 1 小时 `make`、未实机刷机。
+
 ### 🟣 R238：编译条目自动清理（6.18 仓同款）+ #19 接线步失败修复
 
 - **6.18 仓核验结论**：它页面正好 **5 条 run、1 个 active workflow**，能自动清不是靠手点，而是把清理接进 `build.yml` 顶层 `permissions: actions: write` + **第一个 `meta` job**（`continue-on-error: true`、`GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}`、`KEEP: ${{ vars.KEEP_RUNS || 5 }}`、仓库级 `/actions/runs` 全局口径），workflow 注释写明「参考 5.4 仓 r29.65a：清理放第一个 job（总在跑）」。另有 `nwrt/scripts/ci/keep-five.sh`（MODE=all 连 Release 也留 5）、`prune-runs.sh`（stamp job 自动 --apply、删除失败忽略）。**5.4 干净版仓之前只有独立脚本、要用户手头 admin PAT 才执行 → 一直停在 dry-run**，这就是"它反而正常了"的全部原因。
@@ -192,6 +200,7 @@ README、`RELEASE_NOTES.md`、`配置与模式清单.md`、`变更日志.md` 为
 - 主题仓 R335 已把 NTP 服务端回正 `.254`（现行口径）；5G/2.4G 出厂基线 `HE160/HE40`，由主题包按内核矩阵与本机 radio 真值在 5.4 QSDK 归一 `HT160/HT40`（R334）——**固件仓不归一、不代改包内配置**，随最新 Release 自动拉到。
 - 主题包 boot 首次 `wifi reload` 与满格 BDF/Q6 panic 风险、LED 黄闪恢复、升级后 LED 重绑 —— 入口全在主题仓；当前开机纯绿不闪。
 - 主题仓 R347 的接线补丁落在 `nwrt/scripts/ci/ztjm-install-suite.sh`，与主题仓 5.4 主件逐字节一致；**该目录是留档层，workflow 13 步零引用**，干净版唯一解包器仍是 `tools/fetch-ztjm-clean.sh`。主题仓 R347 明确「5.4 仓无需改」。
+- **R239 修 #20 出包时零 factory 产物**（device 注入位置移到 BuildImage 之前 / GNU make 实证 / 18+9 项核验）；
 - **R238 编译条目自动清理 + #19 接线步失败修复**（6.18 同款 meta job / 自带 R1 桩 / 17+154 项核验）；
 - **R237 固件包含系统版本 24.10 + 定版号 R237、首页写明内核 5.4.164 / QSDK 11.5.0.5**（61 项逐行核验）；
 - **R236 口令三态（改完不显示密码）+ 满速满格逐行核验**（TTL 44/0、TTYD 67/0、满速 78/0）；

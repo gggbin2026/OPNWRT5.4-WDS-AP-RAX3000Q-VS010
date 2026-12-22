@@ -43,6 +43,8 @@ define Device/cmcc_rax3000q
   IMAGES := nand-factory.ubi release.json
 endef
 TARGET_DEVICES += cmcc_rax3000q
+
+$(eval $(call BuildImage))
 '''
 
 def make_ubi(p, model, dev):

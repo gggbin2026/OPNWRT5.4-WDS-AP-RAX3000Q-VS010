@@ -1,0 +1,36 @@
+R239 · 本次【未上传增量】补丁包（只补线上还没有 / 还没改的）
+
+用户口径：补丁 = 我没补的那些；不是历史全部累积、不是全包。
+线上 head a931325（113 文件，已含 R231~R238 全部内容）→ R239 干净版：
+  逐字节比对结果 = 11 个要改 + 1 个新增 = 12 个文件；
+  线上独有的 46 个留档层文件（ATR文件/ 等）一律不动、不删、不覆盖。
+
+【本包 12 个文件 · 按原路径覆盖即可】
+ 1. tools/stage-local-devices.py            改 ★核心修复：device 块插到 $(eval $(call BuildImage)) 之前（旧口径追加文件末尾 → 两机型不实例化 → 零 factory）；新增 ANCHOR/MARKER/strip_injected、位置硬核验、历史误位剥离、幂等、漂移判红
+ 2. tools/rename-uboot-sys.sh              改：零 factory 产物时打印 BuildImage 锚点行号 / define 行号 / profile 与注入位置诊断
+ 3. tools/test-device-inject-order.py      新增：注入位置自检桩 18 项（GNU make 真解析 + #20 负例复现 + 正例 + 幂等 + 误位修复 + 护栏 + 接线）
+ 4. tools/test-build-boot-sanity.py        改：R1 结构桩补 $(eval $(call BuildImage)) 锚点（旧桩同步，不放水）
+ 5. tools/test-per-device-assets.py        改：同上，结构桩补锚点
+ 6. tools/check-theme-r322-align.sh        改：新增 D18 护栏 9 项（含内联实跑注入位置 18 项）；复核抬头 R238→R239
+ 7. tools/verify-full-repo.py              改：自检桩列表 10→11（纳入 test-device-inject-order.py）、报告口径 10→11
+ 8. CHECKSUMS.sha256                      改：63 行重算（68 文件逐行回算，sha256sum -c 0 失败）
+ 9. README.md                             改：补 R239 章节（#20 现象/根因/修法/实证/边界）+ 版本列表
+10. RELEASE_NOTES.md                      改：补 R239 出包修复段
+11. 配置与模式清单.md                      改：新增「十七、R239 机型实例化位置」
+12. 变更日志.md                           改：新增 R239 行 + R239 记录段（根因链/实证/修法/实测/边界）
+
+【本包不含】
+ · R231~R238 的任何历史文件（线上 head 已有，逐字节一致，无需重传）
+ · assets/ 大文件（DTS/BDF/满速件/主题包）、三份 .config、.github/workflows/build.yml —— 本轮一字未动
+ · 线上 46 个留档层文件
+ · 本地测试造的镜像/桩
+
+【改了什么一句话】
+ #20 出包报错的根因不是 make 失败，是上游 image/Makefile 末行 $(eval $(call BuildImage))
+ 在读到时立即展开 TARGET_DEVICES，而 R231 把两机型块追加到锚点之后 → 设备没实例化 →
+ make 成功但 bin/targets 零 factory、只有原生 rax3000q 出包。本增量只把注入位置提到锚点前。
+
+【用法】按原路径覆盖 → push → Run workflow（meta 自动清到 5 条）。
+ 开编盯 step7「✅ 注入 ... 位于 BuildImage 之前」「BuildImage 展开前 TARGET_DEVICES(14)」；
+ 出包步应见「[art] ✅ 机型内容断言 ... 内含 CUCC VS010 / CMCC MR3000D-CI」。
+【边界】未跑真实 1 小时 make、未实机刷机；真实产物与刷后无线/绿灯仍待实机确认。

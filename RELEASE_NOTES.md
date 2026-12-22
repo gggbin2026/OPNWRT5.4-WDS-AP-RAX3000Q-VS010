@@ -97,3 +97,9 @@ TTYD 是 xterm.js（256 色）：紫色 `38;5;141` 与 Unicode 框线逐行对�
 - 编译页面清理改为 **6.18 仓同款自动模式**：workflow 顶层 `actions: write` + 第一个 `meta` job（`continue-on-error: true`、CI 自带 `GITHUB_TOKEN`、仓库级 `/actions/runs` 全局口径只留最新 5 条、当前 run/进行中不删、删除失败忽略、不动 Release）。`build` 加 `needs: meta`，13 步 / 4 步不变。
 - 修 #19：机型专用性自检桩不再依赖 `/tmp/r233-r1`（自带最小等价 R1 桩），清单断言排除留档层；线上 110 文件形态复核 284/0。
 - `tools/test-keep-five-runs.py` 17/0；D17 护栏 12 项；四份文档同步。
+
+## 🔴 R239：修 #20 出包时零 factory 产物
+
+- 根因：上游 `image/Makefile` 末行 `$(eval $(call BuildImage))` 在读到该行时立即展开 `TARGET_DEVICES`；R231 把两机型块追加到文件末尾（锚点之后），设备未被实例化 → make success 但 `bin/targets` 零 factory，仅上游原生 rax3000q 出包。
+- 修法：`tools/stage-local-devices.py` 改为锚点前注入 + 剥离历史误位块 + 幂等；`rename-uboot-sys.sh` 补锚点行号诊断。新增 `tools/test-device-inject-order.py` 18/0、复核 D18 护栏、四份文档同步。
+- 编译链 13 步、release 4 步、meta 清理、DTS/BDF/满速件/主题包配置口径一字未动。

@@ -27,7 +27,21 @@ case "$DEV" in cucc_vs010) M=vs010; MODEL='CUCC VS010' ;;
 DESC="ARM OpenWrt $DEV device tree blob"
 cd "$WS/openwrt/bin/targets" || { echo "::error::缺 bin/targets"; exit 1; }
 CANDS="$(find . -type f \( -name '*nand-factory.ubi' -o -name '*-factory.bin' \) | sort || true)"
-[ -n "$CANDS" ] || { echo "::error::[art] 未找到任何 factory(UBOOT) 产物"; find . -type f | head -20; exit 1; }
+[ -n "$CANDS" ] || {
+  echo "::error::[art] 未找到任何 factory(UBOOT) 产物"
+  # R239 诊断（#20 实证）：make success 但零 factory，多半是 device 定义没被实例化
+  MK="$WS/openwrt/target/linux/ipq50xx/image/Makefile"
+  if [ -f "$MK" ]; then
+    ANCHOR=$(grep -n '^\$(eval \$(call BuildImage))' "$MK" | tail -1 | cut -d: -f1)
+    DI=$(grep -n "^define Device/$DEV\$" "$MK" | tail -1 | cut -d: -f1)
+    echo "::error::[art] 诊断: BuildImage 锚点行=${ANCHOR:-缺} / 本机型 define 行=${DI:-缺}（define 必须在锚点之前，否则 make 不实例化该设备、零 factory 产物）"
+    echo "::error::[art] 检查 tools/stage-local-devices.py 是否把块插到 '\$(eval \$(call BuildImage))' 之前；R231 旧口径追加到文件末尾是错的（#20 根因）"
+    grep -n "TARGET_DEVICES += $DEV\|^\$(eval \$(call BuildImage))" "$MK" | sed 's/^/  /' || true
+  fi
+  echo "::error::[art] .config profile: $(grep '^CONFIG_TARGET_PROFILE=' "$WS/openwrt/.config" 2>/dev/null || echo 缺)"
+  find . -type f | head -20
+  exit 1
+}
 # ---- R231 机型内容断言：FIT 内 fdt 子镜像未压缩，model/description 是明文 ----
 FAC=""; HITS=0; LIST=''
 for x in $CANDS; do

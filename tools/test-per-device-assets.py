@@ -36,6 +36,8 @@ define Device/cmcc_rax3000q
   SOC := ipq5000
 endef
 TARGET_DEVICES += cmcc_rax3000q
+
+$(eval $(call BuildImage))
 ''', 'utf8')
 # 「上游已有」分支用本仓 DTS 真源作桩，不改写主体（R213 实证口径）
 shutil.copy(AS/'dts'/'ipq5000-rax3000q.dts', R1/'target/linux/ipq50xx/dts'/'ipq5000-rax3000q.dts')

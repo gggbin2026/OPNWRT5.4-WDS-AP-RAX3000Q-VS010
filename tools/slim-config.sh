@@ -14,7 +14,9 @@ OFF=['CONFIG_IPV6','CONFIG_KERNEL_IPV6','CONFIG_KERNEL_IPV6_MULTIPLE_TABLES',
      'CONFIG_BUSYBOX_DEFAULT_FEATURE_IFUPDOWN_IPV6','CONFIG_PACKAGE_htop',
      'CONFIG_PACKAGE_ipv6helper','CONFIG_PACKAGE_odhcpd','CONFIG_PACKAGE_odhcpd-ipv6only',
      'CONFIG_PACKAGE_luci-proto-ipv6','CONFIG_PACKAGE_rpcd-mod-rrdns',
-     'CONFIG_DEFAULT_luci-app-turboacc']
+     'CONFIG_DEFAULT_luci-app-turboacc',
+     # R232: TTL 串口要能完整显示 preinit/init 输出（关 stderr 抑制），defconfig 前再钉一次
+     'CONFIG_TARGET_PREINIT_SUPPRESS_STDERR','CONFIG_TARGET_INIT_SUPPRESS_STDERR']
 n=0
 for i,l in enumerate(L):
     s=l.strip()

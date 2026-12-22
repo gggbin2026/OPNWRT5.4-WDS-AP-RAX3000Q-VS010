@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-# R216/R224 · 把「开机绿灯 + WIFI 有数据黄闪」固化进【编译树 DTS】(不去上游取口径)
+# R216/R224/R231 · 把「开机绿灯 + WIFI 有数据黄闪 + ubi.block root 挂载」固化进【编译树 DTS】(不去上游取口径)
+#
+# R231: 增加 bootargs-append 行级归一（与 LED 归一同类、不整份替换）。
+#       #18 实机卡 Waiting for root device：上游 R1 的 cmcc_rax3000q DTS 只有
+#       " root=/dev/ubiblock0_1 coherent_pool=2M"，缺 ubi.block=0,1 → 内核不创建
+#       /dev/ubiblock0_1。本仓三份真源 DTS 已补 ubi.block=0,1（并补 swiotlb/panic），
+#       本脚本把该行写回编译树 DTS（含上游已有的 rax3000q DTS，stage 不动其主体）。
 #
 # R224: 编译树 DTS 定位不再写死单一上游路径 —— 上游树缺该文件/改了目录,
 #       直接从【本仓 assets/dts】整份兜底落位再归一 LED 行, 不再判红停编。
@@ -30,6 +36,7 @@ DEV2DTS = {
     'cmcc_mr3000d-ci': 'ipq5000-mr3000d-ci.dts',
 }
 BOOT_ALIASES = ('led-boot', 'led-running')
+BOOTARGS_RE = re.compile(r'^\s*bootargs-append\s*=\s*"[^"]*"\s*;', re.M)
 
 
 def fail(m):
@@ -72,11 +79,28 @@ def set_node(text, ph, state, trigger):
     return text[:m.start()] + m.group(1) + body + m.group(3) + text[m.end():], 1
 
 
-def normalize(text, green, red):
+def bootargs_line(ref):
+    """从本仓真源 DTS 取 bootargs-append 整行（必须含 ubi.block=0,1）。"""
+    m = BOOTARGS_RE.search(ref)
+    if not m:
+        fail('本仓真源 DTS 缺 bootargs-append 行')
+    line = m.group(0).strip()
+    if 'ubi.block=0,1' not in line:
+        fail('本仓真源 DTS 的 bootargs-append 缺 ubi.block=0,1（刷机后内核等不到 /dev/ubiblock0_1）')
+    return line
+
+
+def set_bootargs(text, line):
+    t, n = BOOTARGS_RE.subn(lambda m: m.group(0)[:len(m.group(0)) - len(m.group(0).lstrip())] + line, text, count=1)
+    return t, n
+
+
+def normalize(text, green, red, ba):
     t, na = set_aliases(text, green)
     t, n1 = set_node(t, green, 'on', 'none')
     t, n2 = set_node(t, red, 'off', 'netdev')
-    return t, na, n1 + n2
+    t, nb = set_bootargs(t, ba)
+    return t, na, n1 + n2, nb
 
 
 def locate_dst(tree, assets, name, explicit=''):
@@ -122,12 +146,13 @@ def main():
     ref_txt = ref.read_text('utf-8')
     src = dst.read_text('utf-8')
     green, red = phandles(ref_txt)
-    out, na, nn = normalize(src, green, red)
-    again, _, _ = normalize(out, green, red)
+    ba = bootargs_line(ref_txt)
+    out, na, nn, nb = normalize(src, green, red, ba)
+    again, _, _, _ = normalize(out, green, red, ba)
     if again != out:
         fail('LED DTS 归一不幂等')
-    if na != 2 or nn != 2:
-        fail('命中不足(aliases=%d 节点=%d), 开机绿灯是底线, 拒编' % (na, nn))
+    if na != 2 or nn != 2 or nb != 1:
+        fail('命中不足(aliases=%d 节点=%d bootargs=%d), 开机绿灯与 root 挂载是底线, 拒编' % (na, nn, nb))
     # 硬核验: 归一后 LED 模式必须落在 DTS 里
     checks = [
         ('led-boot 指绿', re.search(r'^\s*led-boot\s*=\s*&' + re.escape(green) + r'\s*;', out, re.M)),
@@ -136,6 +161,7 @@ def main():
         ('绿 trigger=none', re.search(re.escape(green) + r'\s*:\s*[\w-]+\s*\{[^{}]*linux,default-trigger\s*=\s*"none"', out, re.S)),
         ('红 default-state=off', re.search(re.escape(red) + r'\s*:\s*[\w-]+\s*\{[^{}]*default-state\s*=\s*"off"', out, re.S)),
         ('红 trigger=netdev', re.search(re.escape(red) + r'\s*:\s*[\w-]+\s*\{[^{}]*linux,default-trigger\s*=\s*"netdev"', out, re.S)),
+        ('bootargs 含 ubi.block=0,1', re.search(r'^\s*bootargs-append\s*=\s*"[^"]*ubi\.block=0,1[^"]*"\s*;', out, re.M)),
     ]
     for label, ok in checks:
         if not ok:
@@ -143,11 +169,13 @@ def main():
     if not a.check:
         dst.write_text(out, 'utf-8')
     print('[led-dts] ✅ %s: 真源=本仓 %s (sha=%s) / 编译树来源=%s' % (a.device, name, hashlib.sha256(ref_txt.encode()).hexdigest()[:8], origin))
-    print('[led-dts]   绿 phandle=&%s / 红 phandle=&%s / aliases %d 行 / LED 节点 %d 个 / 改 %d 字符'
-          % (green, red, na, nn, abs(len(out) - len(src))))
+    print('[led-dts]   绿 phandle=&%s / 红 phandle=&%s / aliases %d 行 / LED 节点 %d 个 / bootargs 归一 %d 行 / 改 %d 字符'
+          % (green, red, na, nn, nb, abs(len(out) - len(src))))
+    print('[led-dts]   bootargs-append → %s' % ba)
     for label, _ in checks:
         print('[led-dts]   ✅ ' + label)
     print('[led-dts] ✅ 编译产物 DTB 自带: 上电→内核 leds-gpio probe→diag.sh 全程绿灯; 网卡有收发才黄闪')
+    print('[led-dts] ✅ bootargs 自带 ubi.block=0,1 → 内核创建 /dev/ubiblock0_1, 不再卡 Waiting for root device')
     print('[led-dts]   不去上游取 BDF/DTS 口径, 只归一编译树 DTS 的 LED 相关行；上游缺/改址由本仓兜底，不停编')
 
 

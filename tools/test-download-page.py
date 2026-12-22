@@ -14,7 +14,7 @@ SIZETAG = '8.3MB'
 
 
 def names(devs=ORDER, kinds=('UBOOT', 'SYS')):
-    return ['%s+5.4+R222+%s-%s.ubi' % (d, SIZETAG, k) for d in devs for k in kinds]
+    return ['%s+5.4+24.10+R237+%s-%s.ubi' % (d, SIZETAG, k) for d in devs for k in kinds]
 
 
 F = names()
@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory(prefix='r222-dp-') as td:
        '%s/%s/%s' % (nh, nm, ns))
     ck(h.count('<div class="card">') == 3, '页面恰好 3 张卡（按机型）')
     ck(h.count('⬇ 下载') == 6, '6 个下载按钮')
-    ck(all('%s+5.4+R222+' % d in h for d in ORDER), '三机型新命名口径都在页面')
+    ck(all('%s+5.4+24.10+R237+' % d in h for d in ORDER), '三机型新命名口径都在页面')
     ck('UBOOT / TTL 首次刷机' in h and 'SYS 系统内升级' in h, '两种格式都标注')
     ck('实际 IP 是主题仓库安装包里的 IP' in h, 'HTML 写清实际 IP 归主题包')
     ck('本机不发 DHCP' in h and '172.10.10.241' in m, '标红必读与 IP 口径在')
@@ -67,8 +67,12 @@ with tempfile.TemporaryDirectory(prefix='r222-dp-') as td:
     ck(len(sums) == len(F) and all(hashlib.sha256((rel.parent / 'out' / n).read_bytes()).hexdigest() in '\n'.join(sums) for n in F),
        '6 份校验和逐字节正确')
     js = json.loads((rel / 'download-summary.json').read_text(encoding='utf-8'))
-    ck(js['firmware_count'] == 6 and js['device_count'] == 3 and js['version'] == 'R222',
-       'JSON 汇总：6 文件 / 3 机型 / R222')
+    ck(js['firmware_count'] == 6 and js['device_count'] == 3 and js['version'] == '24.10+R237',
+       'JSON 汇总：6 文件 / 3 机型 / 版本段 24.10+R237')
+    ck(js['sys_version'] == '24.10' and js['kver_full'] == '5.4.164 / QSDK 11.5.0.5',
+       'JSON 明确系统版本 24.10 与内核细版本 5.4.164 / QSDK 11.5.0.5')
+    ck('系统版本 <b>24.10</b>' in h and '5.4 QSDK11.5（5.4.164）' in h,
+       '下载页首页明示系统版本与内核（人家一眼知道编出来是什么）')
     ck(all(f['url'].startswith('https://github.com/%s/releases/download/%s/' % (REPO, TAG)) for f in js['firmware']),
        '直链 URL 格式正确')
     ck('<html' in h and '</html>' in h and h.count('<style>') == 1, 'HTML 结构闭合')
@@ -84,7 +88,7 @@ with tempfile.TemporaryDirectory(prefix='r222-dp-') as td:
     ck('本次 Run 未产出该机型' in h2 and '不提供假链接' in h2, '缺机型如实标注')
 
     # ③ 缺 SYS
-    fs3 = [n for n in F if not n.endswith('vs010+5.4+R222+8.3MB-SYS.ubi')]
+    fs3 = [n for n in F if not n.endswith('vs010+5.4+24.10+R237+8.3MB-SYS.ubi')]
     rel3, _ = run(pathlib.Path(td) / 'c', fs3)
     h3, m3, s3, n3, _, _ = links(rel3)
     print('--- 场景 3：某机型缺 SYS ---', flush=True)

@@ -3,7 +3,7 @@
 `ipq5000-mr3000d-ci-oem.dts`（14782 B）是 **MR3000D-CI 专属 OEM 真值 DTS**，来自老仓
 `vs010-custom/sourcebuild/target/ipq50xx/`，字段取自 OpenWrt main 正式
 `ipq5018-mr3000d-ci.dts`（6.x 线），但保留 5.4 QSDK 的 ess-switch / Q6 / nss-dp 语法。
-与本仓现行 `assets/dts/ipq5000-mr3000d-ci.dts`（14289 B）的差异：
+与本仓现行 `assets/dts/ipq5000-mr3000d-ci.dts`（14303 B，R231 后）的差异：
 LED GPIO 30/46 高有效、按键 27/38、QCA8337 reset 39、MAC ART 0x0/0x6/0xc/0x12。
 
 🔴 **默认不启用**：老仓标注「未实机验证，仅由 `apply-3000d-ci-oem.py` 显式开关启用」。

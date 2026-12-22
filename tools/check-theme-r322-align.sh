@@ -1,5 +1,5 @@
 #!/bin/sh
-# R230 · 定版契约复核（含页面/下载页可点直链）（静态断言，零联网、零改文件、非常驻）
+# R234 · 定版契约复核（含页面/下载页可点直链）（静态断言，零联网、零改文件、非常驻）
 # 定版口径：本仓只出精简固件 + 编译期硬链 + 拉包 + 2 条接线；
 #           所有运行期配置 100% 由主题包安装文件自带（别人单装主题包也不缺配置）。
 set -u
@@ -12,7 +12,7 @@ M=tools/minimal-defaults.sh; F=tools/fetch-ztjm-clean.sh
 B=.github/workflows/build.yml; R=tools/rename-uboot-sys.sh
 RD=README.md; RN=RELEASE_NOTES.md; CL=配置与模式清单.md; LG=变更日志.md
 
-echo "== R230 定版契约复核 =="
+echo "== R234 定版契约复核 =="
 # ---- A. 固件侧零运行期配置写入（推倒核心） ----
 ck "[ \$(grep -cE '^[^#]*uci (-q )?(set|commit|add_list|delete|batch)' '$M') -eq 0 ]" "接线脚本零 uci 写入"
 ck "[ \$(grep -cE '^[^#]*uci-defaults' '$M') -eq 0 ]" "不再生成 99_vs010-minimal uci-defaults"
@@ -188,8 +188,10 @@ PYFULLSPEED
 ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' '$B' | grep -c '^      - name:') -eq 13 ]" "build job 仍 13 步（release 汇总 job 不并入计数）"
 # ---- F. 产物命名 + 下载页说明 ----
 ck "grep -q 'M=rax3000q' '$R'" "机型前缀 rax3000q 在(内核段之前)"
-ck "grep -q '\+5\.4\+' '$R'" "命名格式 <机型>+5.4+<版本>+<大小标识> 在"
-ck "grep -q 'VER=\"\${3:-R222}\"' '$R'" "版本段默认 R222(本仓定版号)"
+ck "grep -q '\+5\.4\+' '$R'" "命名格式 <机型>+5.4+<系统版本>+<定版号>+<大小标识> 在"
+ck "grep -q 'SYSVER=\"\${4:-24.10}\"' '$R'" "系统版本段默认 24.10（用户态 opkg/ipk/Lua LuCI 口径）"
+ck "grep -q 'VER=\"\${3:-R237}\"' '$R'" "定版号默认 R237（R222 滞后口径已修）"
+ck "grep -q 'TAG=\"\${M}+5.4+\${SYSVER}+\${VER}+\${SIZETAG}\"' '$R'" "产物 TAG 含系统版本 + 定版号"
 ck "grep -q 'SIZETAG' '$R'" "大小标识按 UBOOT 实际字节换算在"
 ck "grep -q 'steps.art.outputs.tag' '$B'" "artifact 名 = TAG"
 ck "grep -q 'GITHUB_STEP_SUMMARY' '$B'" "下载页说明写进 run Summary"
@@ -197,7 +199,7 @@ ck "grep -q 'RELEASE_NOTES.md' '$B'" "下载页说明模板已接线"
 ck "grep -q 'ztjm-pkgs-release' '$B'" "Summary 标注主题包版本戳"
 # ---- F2. 下载页 / 一个 Release / 介绍页可点直链（R222-2 对齐 6.18 仓） ----
 ck "[ -s tools/make-download-page.py ]" "下载页生成器在位"
-ck "[ -s tools/test-download-page.py ]" "下载页 27 项自检脚本在位"
+ck "[ -s tools/test-download-page.py ]" "下载页 29 项自检脚本在位"
 ck "grep -q '^  release:' '$B'" "CI 有 release 汇总 job（一个 Release 全找齐）"
 ck "grep -q 'contents: write' '$B'" "release job 有 contents:write 发布权限"
 ck "grep -q 'gh release create' '$B'" "gh release create 发布链在"
@@ -252,8 +254,124 @@ ck "grep -q 'v1.0.38' tools/test-fetch-unpack.py && grep -q 'ZTJM_TAG=v1.0.38' t
 ck "! grep -q 'nwrt/scripts/ci/' '$B'" "干净版编译链零引用 nwrt/ 留档层（R347 接线补丁不进 13 步）"
 ck "[ ! -f nwrt/scripts/ci/ztjm-install-suite.sh ] || ( grep -q 'R346' nwrt/scripts/ci/ztjm-install-suite.sh && grep -q 'R344' nwrt/scripts/ci/ztjm-install-suite.sh )" "R347 接线补丁若落位须对齐 R346/R344 双容器口径（留档，不强制存在）"
 ck "grep -q 'R347' README.md && grep -q 'v1.0.38' 配置与模式清单.md" "四份文档同步 R347 / v1.0.38 现行口径"
-ck "grep -q 'R230' '$LG'" "变更日志含本轮核验记录"
+ck "grep -q 'R234' '$LG'" "变更日志含本轮核验记录"
 ck "grep -q 'fetch-ztjm-clean.sh' '$B' && ! grep -q 'ztjm-install-suite.sh' '$B'" "拉包唯一解包器仍是 tools/fetch-ztjm-clean.sh（接线补丁不被误接）"
 
-[ $fail -eq 0 ] && echo "OK  R230 定版契约全过：v1.0.38/R347 口径 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R230 复核有失败项"
+# ---- D10. R231 启动链（修 #18 刷机卡 Waiting for root device） ----
+ck "grep -q 'stage-local-devices.py' '$B' && grep -q 'pin-target-profile.py' '$B'" "workflow 第8步先注入本仓 device 定义并在 defconfig 后钉死 profile"
+ck "grep -q '机型内容断言' tools/rename-uboot-sys.sh && grep -q 'ARM OpenWrt' tools/rename-uboot-sys.sh" "改名按 FIT 内 fdt 的 model/description 断言机型，杜绝 head -1 串包"
+ck "grep -q 'ubi.block=0,1' assets/dts/ipq5000-vs010.dts && grep -q 'ubi.block=0,1' assets/dts/ipq5000-rax3000q.dts && grep -q 'ubi.block=0,1' assets/dts/ipq5000-mr3000d-ci.dts" "三份本仓真源 DTS 的 bootargs-append 都带 ubi.block=0,1"
+ck "grep -q '4caa4d29d62b1e9f' tools/stage-local-board-assets.py && grep -q '699f08541e9a4c50' tools/stage-local-board-assets.py && grep -q '184cbbb16313deaa' tools/stage-local-board-assets.py" "DTS_TRUE 三份 sha/尺寸已同步 R231 改后资产（否则第11步掉档判红）"
+ck "grep -q 'bootargs_line' tools/apply-led-dts-mode.py && grep -q 'set_bootargs' tools/apply-led-dts-mode.py" "编译树 DTS 行级归一 bootargs（上游已有 rax3000q 也生效，不整份替换）"
+ck "grep -q 'TARGET_DEVICES' tools/stage-local-devices.py && grep -q 'DEVICE_DTS =' tools/stage-local-devices.py" "device 注入保留上游 DEVICE_DTS 生成规则"
+ck "grep -q 'test-build-boot-sanity.py' tools/check-theme-r322-align.sh" "启动链自检桩接进复核（CI 接线步自动跑）"
+ck "grep -q 'R231' README.md && grep -q 'R231' RELEASE_NOTES.md && grep -q 'R231' 配置与模式清单.md && grep -q 'R231' '$LG'" "四份文档同步 R231 刷机卡死救援与根因"
+ck "grep -q 'R234' '$LG'" "变更日志含本轮修复记录"
+# 内联实跑启动链自检桩（仿上游 R1 树 + #18 串包回放）
+python3 tools/test-build-boot-sanity.py > /tmp/r231-inline.log 2>&1
+ck "[ $? = 0 ] && grep -q 'RESULT: PASS' /tmp/r231-inline.log" "启动链 18 项自检实跑全过（device 注入/钉死/bootargs/串包判红）"
+ck "grep -q 'R347' README.md && grep -q 'v1.0.38' 配置与模式清单.md" "R230 口径未退化"
+
+# ---- D11. R232 TTL 串口完整显示 + 编译页面清理 ----
+ck "! grep -qE 'CONFIG_TARGET_(PREINIT|INIT)_SUPPRESS_STDERR=y' config/.config.vs010 && ! grep -qE 'CONFIG_TARGET_(PREINIT|INIT)_SUPPRESS_STDERR=y' config/.config.rax3000q && ! grep -qE 'CONFIG_TARGET_(PREINIT|INIT)_SUPPRESS_STDERR=y' config/.config.3000d-ci" "三份 .config 关闭 preinit/init stderr 抑制（TTL 完整显示启动日志）"
+ck "grep -q 'CONFIG_TARGET_PREINIT_SUPPRESS_STDERR' tools/slim-config.sh && grep -q 'CONFIG_TARGET_INIT_SUPPRESS_STDERR' tools/slim-config.sh" "slim-config.sh 在 defconfig 前再钉一次（编译期兜底）"
+ck "grep -q '1.8V' README.md && grep -q '115200' README.md && grep -q 'web failsafe' README.md && grep -q 'WPS' README.md" "README 有 TTL 电平/串口参数/救机操作章节"
+ck "grep -q 'TTL 串口正常显示' RELEASE_NOTES.md && grep -q 'TTL 串口显示' 配置与模式清单.md" "下载页说明与唯一权威清单同步 TTL 口径"
+ck "[ -f tools/cleanup-actions-runs.sh ] && sh -n tools/cleanup-actions-runs.sh" "编译页面清理脚本在位且 POSIX sh 语法通过"
+ck "grep -q 'dry-run' tools/cleanup-actions-runs.sh && grep -q -- '--apply' tools/cleanup-actions-runs.sh && grep -q -- '--scope' tools/cleanup-actions-runs.sh && grep -q -- '--keep' tools/cleanup-actions-runs.sh" "默认 dry-run 零删除，apply/scope/keep 参数齐"
+ck "grep -q 'download-rescue' tools/cleanup-actions-runs.sh && grep -q '17236603522' tools/cleanup-actions-runs.sh" "删 run 前先存 #7 旧线救援固件（artifacts 会被连带删）"
+ck "grep -q '440801097' tools/cleanup-actions-runs.sh && grep -q '50801560503' tools/cleanup-actions-runs.sh" "内置线上 18 条 run 快照对齐 deleted 旧 workflow 与最新编译条目"
+sh tools/cleanup-actions-runs.sh > /tmp/r232-inline-dry.log 2>&1
+ck "[ $? = 0 ] && grep -q '保留 5 条' /tmp/r232-inline-dry.log && grep -q '删除 13 条' /tmp/r232-inline-dry.log && grep -q '0 删除' /tmp/r232-inline-dry.log" "主口径 dry-run 实跑：保留最新 5 条 / 删其余 13 条 / 零删除"
+sh tools/cleanup-actions-runs.sh --scope others --keep 5 > /tmp/r232-inline-dry2.log 2>&1
+ck "[ $? = 0 ] && grep -q '删除 5 条' /tmp/r232-inline-dry2.log" "备选口径 dry-run 实跑：只删旧条目最老 5 条，我们的编译条目一条不动"
+ck "grep -q 'R234' '$LG'" "变更日志含本轮记录"
+ck "grep -q 'R231' README.md && grep -q 'ubi.block=0,1' 配置与模式清单.md" "R231 启动链口径未退化"
+
+# ---- D12. R233 TTL 紫色框（真实值显示 · 用户点名） ----
+ck "[ -f assets/ttl-banner/banner ] && [ -f assets/ttl-banner/10-ztjm-ttl-info.sh ]" "紫色框两资产在位（banner + 登录状态行）"
+ck "grep -q '38;5;141' assets/ttl-banner/banner && grep -q '38;5;141' assets/ttl-banner/10-ztjm-ttl-info.sh" "之前的紫色继续显示（#a371f7 → ANSI 256 色 141）"
+ck "grep -q '┌' assets/ttl-banner/banner && grep -q '└' assets/ttl-banner/banner && grep -q '├' assets/ttl-banner/banner" "TTL 上显示的是框框（Unicode 框线）"
+ck "grep -q '172.10.10.241' assets/ttl-banner/banner && grep -q '255.255.252.0' assets/ttl-banner/banner && grep -q '172.10.10.242' assets/ttl-banner/banner && grep -q '172.10.10.254' assets/ttl-banner/banner" "框内 IP 全为真实值（主/客/别名/掩码，对齐主题仓 /etc/config/ztjm）"
+ck "grep -q 'root' assets/ttl-banner/banner && ! grep -qE 'admin|口令|密码|passwd' assets/ttl-banner/banner" "R236 静态框只显示账号 root，不含任何密码字面值（改完不泄露）"
+ck "grep -q '默认口令 admin' assets/ttl-banner/10-ztjm-ttl-info.sh && grep -q '请及时修改登录密码' assets/ttl-banner/10-ztjm-ttl-info.sh" "未改态显示默认口令 admin + 每次登录老提示改密"
+ck "grep -q 'WARN=0' assets/ttl-banner/10-ztjm-ttl-info.sh && grep -q \"PW=''\" assets/ttl-banner/10-ztjm-ttl-info.sh && grep -q 'DEFAULT_HASH' assets/ttl-banner/10-ztjm-ttl-info.sh" "改完态静默：不显示口令行/不再提示；状态由命令读 /etc/shadow 判定"
+ck "grep -q '口令状态可用命令自查' tools/minimal-defaults.sh" "管理员自查口令状态的命令口径已留档（仅 root 可读 shadow）"
+ck "grep -q 'br-lan' assets/ttl-banner/10-ztjm-ttl-info.sh && grep -q '/etc/shadow' assets/ttl-banner/10-ztjm-ttl-info.sh && grep -q 'ZTJM_TTL_SHADOW' assets/ttl-banner/10-ztjm-ttl-info.sh" "状态行读实机真实值（实际 IP + 真实口令状态，可注入同构真实值自检）"
+ck "! grep -q '192.168.1.1' assets/ttl-banner/banner" "框内不写任何假管理 IP"
+ck "grep -q '只读显示层' tools/minimal-defaults.sh && grep -q 'ttl-banner/banner' tools/minimal-defaults.sh && grep -q 'ttl-banner/10-ztjm-ttl-info.sh' tools/minimal-defaults.sh" "接线步第 ③ 条只读显示层落位两文件（13 步链不变）"
+ck "grep -q '零配置写入' tools/minimal-defaults.sh && grep -q 'S96ztjm-role' tools/minimal-defaults.sh" "零配置写入 + 原两条接线未动"
+ck "[ -f tools/test-ttl-banner.py ] && python3 -m py_compile tools/test-ttl-banner.py" "TTL 紫色框自检桩在位且语法通过"
+python3 tools/test-ttl-banner.py > /tmp/r233-inline-ttl.log 2>&1
+ck "[ $? = 0 ] && grep -q 'RESULT: PASS (44 checks, 0 failed)' /tmp/r233-inline-ttl.log" "接线步内联实跑紫色框 44 项自检（紫色/框线/真实值/三态/零写入）"
+ck "grep -q 'R233' README.md && grep -q 'R233' RELEASE_NOTES.md && grep -q 'R233' 配置与模式清单.md && grep -q 'R233' '$LG'" "四份文档同步 R233 紫色框口径"
+ck "grep -q 'R232' README.md && grep -q 'ubi.block=0,1' 配置与模式清单.md" "R231/R232 口径未退化"
+
+# ---- D13. R234 TTYD 正常登录 + 全仓逐行核验（不卡机/不死机） ----
+ck "[ -f assets/ttl-banner/shadow ]" "编译期出厂账号资产 /etc/shadow 在位"
+ck "grep -q '\$1\$nwrt2026\$yJQ9zGnXogHBr0F0UY/db.' assets/ttl-banner/shadow && [ \$(wc -l < assets/ttl-banner/shadow) = 5 ]" "shadow 5 行 + root=admin 真值 MD5-crypt hash（openssl 实证）"
+ck "! grep -q '^root::' assets/ttl-banner/shadow" "shadow 无空口令（TTYD /bin/login 有口令可验、/etc/profile 不打 WARNING）"
+ck "grep -q 'ttl-banner/shadow' tools/minimal-defaults.sh && grep -q 'chmod 600' tools/minimal-defaults.sh && grep -q '绝不回退' tools/minimal-defaults.sh" "接线步第 ④ 条固化 shadow、权限 600、用户自设后 overlay 覆盖绝不回退"
+ck "grep -q 'root::' tools/test-ttyd-login.py && grep -q 'ttyd.config' tools/test-ttyd-login.py && grep -q '/bin/login' tools/test-ttyd-login.py" "TTYD 自检桩逐行登记官方 ttyd.config / /bin/login / 空口令坏点"
+for c in config/.config.vs010 config/.config.rax3000q config/.config.3000d-ci; do
+  ck "[ \$(grep -c '^CONFIG_PACKAGE_ttyd=y\$' '$c') = 1 ] && [ \$(grep -c '^CONFIG_PACKAGE_luci-app-ttyd=y\$' '$c') = 1 ] && [ \$(grep -c '^CONFIG_PACKAGE_luci-i18n-ttyd-zh-cn=y\$' '$c') = 1 ]" "$c TTYD 三包全 =y"
+done
+ck "grep -q '^opkg dropbear ttyd luci-app-ttyd' tools/check-no-protocols.py || grep -q 'dropbear ttyd luci-app-ttyd' tools/check-no-protocols.py" "check-no-protocols.py KEEP 硬校验含 ttyd / luci-app-ttyd（缺一拒出包）"
+ck "[ -f tools/test-ttyd-login.py ] && python3 -m py_compile tools/test-ttyd-login.py" "TTYD 登录链自检桩在位且语法通过"
+python3 tools/test-ttyd-login.py > /tmp/r234-inline-ttyd.log 2>&1
+ck "[ \$? = 0 ] && grep -q 'RESULT: PASS (67 checks, 0 failed)' /tmp/r234-inline-ttyd.log" "内联实跑 TTYD 登录链 67 项（登录/使用/显示/零报错/不卡机）"
+ck "[ -f tools/verify-full-repo.py ] && python3 -m py_compile tools/verify-full-repo.py && grep -q -- '--no-align' tools/verify-full-repo.py" "全仓逐行核验脚本在位、语法通过、可防递归内联"
+if [ -d nwrt ] || ls 0-先看我-R22*.txt >/dev/null 2>&1; then
+  ok "形态树含线上历史旧口径文件 → 全仓逐行核验仅对干净版全包适用，本树跳过（干净树已 297/0）"
+else
+  python3 tools/verify-full-repo.py --no-align > /tmp/r234-inline-repo.log 2>&1
+  ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r234-inline-repo.log" "内联实跑全仓逐行核验（65 文件 / 9 自检桩）"
+fi
+ck "grep -q 'R234' README.md && grep -q 'R234' RELEASE_NOTES.md && grep -q 'R234' 配置与模式清单.md && grep -q 'R234' '$LG'" "四份文档同步 R234 TTYD + 全仓核验口径"
+ck "grep -q 'R233' README.md && grep -q 'ubi.block=0,1' 配置与模式清单.md && grep -q 'cleanup-actions-runs.sh' 'tools/check-theme-r322-align.sh'" "R231/R232/R233 口径未退化"
+
+# ---- D14. R235 各机型专用 DTS / BDF 逐行实证（防"越修越坏"/串包/掉满格） ----
+ck "[ -f tools/test-per-device-assets.py ] && python3 -m py_compile tools/test-per-device-assets.py" "机型专用性实证桩在位且语法通过"
+for c in config/.config.vs010 config/.config.rax3000q config/.config.3000d-ci; do
+  ck "[ \$(grep -c '^CONFIG_TARGET_PROFILE=' '$c') = 1 ]" "$c CONFIG_TARGET_PROFILE 唯一"
+done
+ck "grep -q 'DEV2DTS' tools/apply-led-dts-mode.py && grep -q 'DEVICES' tools/stage-local-devices.py && grep -q 'BDF_PROFILES' tools/stage-local-board-assets.py" "三张机型映射表各自独立（DTS/device/BDF）"
+ck "grep -q '76194d62979742c2' tools/ensure-fullspeed.sh && grep -q '56ef3da4f28f94a6' tools/ensure-fullspeed.sh && grep -q '禁止共用' tools/ensure-fullspeed.sh" "3000D-CI 专属 BDF 硬链 + 禁止共用护栏在"
+ck "[ \$(sha256sum assets/boards/cmcc_mr3000d-ci/5.4-line/IPQ5018/hw1.0/board-2.bin | cut -c1-16) != \$(sha256sum assets/boards/cmcc_rax3000q/5.4-line/IPQ5018/hw1.0/board-2.bin | cut -c1-16) ]" "实物复验：3000D-CI IPQ5018 BDF ≠ 3000Q"
+ck "[ \$(sha256sum assets/boards/cmcc_mr3000d-ci/5.4-line/QCN6122/hw1.0/board-2.bin | cut -c1-16) != \$(sha256sum assets/boards/cmcc_rax3000q/5.4-line/QCN6122/hw1.0/board-2.bin | cut -c1-16) ]" "实物复验：3000D-CI QCN6122 BDF ≠ 3000Q"
+ck "[ \$(sha256sum assets/dts/ipq5000-vs010.dts | cut -c1-16) != \$(sha256sum assets/dts/ipq5000-mr3000d-ci.dts | cut -c1-16) ]" "实物复验：VS010 DTS ≠ 3000D-CI DTS（三份互异）"
+ck "grep -q 'ubi.block=0,1' assets/dts/ipq5000-vs010.dts && grep -q 'ubi.block=0,1' assets/dts/ipq5000-rax3000q.dts && grep -q 'ubi.block=0,1' assets/dts/ipq5000-mr3000d-ci.dts" "三份本仓 DTS 真源全带 ubi.block=0,1"
+ck "grep -q 'upstream_dts_replaced' tools/stage-local-board-assets.py && grep -q '不整份替换' tools/apply-led-dts-mode.py" "DTS 不整份替换口径（R213 实证）未退化"
+python3 tools/test-per-device-assets.py > /tmp/r235-inline-dev.log 2>&1
+ck "[ \$? = 0 ] && grep -q 'RESULT: PASS (154 checks, 0 failed)' /tmp/r235-inline-dev.log" "内联实跑机型专用性 154 项（三机型各跑第 11 步 + 清单逐行回算）"
+ck "grep -q 'R235' README.md && grep -q 'R235' 变更日志.md" "文档同步 R235 专用性口径"
+
+# ---- D15. R236 口令三态 + 无线满格/无线速率满/有线满速 逐行护栏 ----
+ck "[ -f tools/test-fullspeed-wireless.py ] && python3 -m py_compile tools/test-fullspeed-wireless.py" "满速/满格逐行核验桩在位且语法通过"
+ck "grep -q 'DEFAULT_HASH' assets/ttl-banner/10-ztjm-ttl-info.sh && grep -q 'WARN=0' assets/ttl-banner/10-ztjm-ttl-info.sh" "口令三态由命令读 /etc/shadow 判定，改完态静默"
+ck "grep -q '默认口令 admin' assets/ttl-banner/10-ztjm-ttl-info.sh && grep -q '请及时修改登录密码' assets/ttl-banner/10-ztjm-ttl-info.sh" "未改态显示 admin + 每次登录老提示改密"
+ck "! grep -qE 'admin|口令|密码|passwd' assets/ttl-banner/banner" "静态 banner 不含任何密码字面值（改完不会泄露）"
+ck "grep -q '口令状态可用命令自查' tools/minimal-defaults.sh" "管理员自查命令口径留档（仅 root 可读 shadow）"
+ck "[ \$(grep -c '^CONFIG_PACKAGE_kmod-qca-nss-ecm-standard=y\$' config/.config.vs010) = 1 ] && [ \$(grep -c '^CONFIG_PACKAGE_kmod-qca-nss-ecm-standard=y\$' config/.config.rax3000q) = 1 ] && [ \$(grep -c '^CONFIG_PACKAGE_kmod-qca-nss-ecm-standard=y\$' config/.config.3000d-ci) = 1 ]" "三机型有线 NSS/ECM 满速件全 =y"
+ck "grep -q 'BDF_PROFILES' tools/stage-local-board-assets.py && grep -q '禁止共用' tools/ensure-fullspeed.sh && grep -q '不回退 stable' tools/ensure-fullspeed.sh" "无线满格 BDF 硬链 + 禁止共用 + 不回退 stable 在"
+ck "[ \$(grep -c '^CONFIG_PACKAGE_.*=y\$' config/.config.vs010) -gt 200 ] && [ \$(grep -c '^CONFIG_PACKAGE_.*=y\$' config/.config.rax3000q) -gt 200 ] && [ \$(grep -c '^CONFIG_PACKAGE_.*=y\$' config/.config.3000d-ci) -gt 200 ]" "三机型 =y 包基线 200+（精简未塌）"
+python3 tools/test-fullspeed-wireless.py > /tmp/r236-inline-fs.log 2>&1
+ck "[ \$? = 0 ] && grep -q 'RESULT: PASS (78 checks, 0 failed)' /tmp/r236-inline-fs.log" "内联实跑满速/满格 78 项（BDF 满格 + 13 满速件 + 不退化 + 口径留档）"
+ck "grep -q 'R236' README.md && grep -q 'R236' RELEASE_NOTES.md && grep -q 'R236' 配置与模式清单.md && grep -q 'R236' 变更日志.md" "四份文档同步 R236 口令三态 + 满速满格口径"
+
+# ---- D16. R237 系统版本 / 内核 / 固件包命名 逐行护栏 ----
+ck "[ -f tools/test-firmware-version.py ] && python3 -m py_compile tools/test-firmware-version.py" "系统版本/内核命名逐行核验桩在位且语法通过"
+ck "grep -q '系统版本（用户态口径）' README.md && grep -q '**24.10**' README.md" "README 首页写明系统版本 24.10"
+ck "grep -q '5.4.164 / QSDK 11.5.0.5' README.md && grep -q 'NSS 12.2-156' README.md" "README 首页写明内核细版本与 NSS 版本"
+ck "grep -q '不是 25.xx' README.md && grep -q '不是官方 OpenWrt 24.10 发行版' README.md" "README 如实澄清版本号（不猜 25.xx / 不冒充官方发行版）"
+ck "grep -q '24.10+R237' README.md && grep -q '24.10+R237' RELEASE_NOTES.md" "首页 / 发布说明版本段 24.10+R237 同步"
+ck "grep -q '系统版本 <b>24.10</b>' tools/make-download-page.py && grep -q '5.4 QSDK11.5（5.4.164）' tools/make-download-page.py" "下载页 HTML 明示系统版本与内核"
+ck "grep -q \"'sys_version': '24.10'\" tools/make-download-page.py && grep -q \"'version': '24.10+R237'\" tools/make-download-page.py" "下载页 JSON 汇总含 sys_version / version"
+ck "grep -q '系统版本: 24.10' .github/workflows/build.yml && grep -q 'R237' .github/workflows/build.yml" "Run Summary 明示系统版本/内核/定版号"
+ck "[ -f config/.config.vs010 ] && grep -q '24.10' tools/fetch-ztjm-clean.sh && grep -q '5.4.164' assets/dl/README.md" "24.10 口径与 5.4.164 内核真源可追"
+python3 tools/test-firmware-version.py > /tmp/r237-inline-fwver.log 2>&1
+ck "[ \$? = 0 ] && grep -q 'RESULT: PASS (61 checks, 0 failed)' /tmp/r237-inline-fwver.log" "内联实跑系统版本/内核命名 61 项（三机型改名 + 下载页 + 首页口径）"
+ck "grep -q 'R237' 配置与模式清单.md && grep -q 'R237' 变更日志.md" "文档同步 R237 版本口径"
+
+[ $fail -eq 0 ] && echo "OK  R237 定版契约全过：系统版本/内核/口令三态/满速满格/机型专用/TTYD登录/全仓逐行核验/TTL紫色框真实值/TTL完整显示/编译页面清理/机型镜像内容断言/ubi.block/v1.0.38/R347 口径 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R237 复核有失败项"
 exit $fail

@@ -15,7 +15,7 @@
 
 只给**真实存在**的固件出直链，缺的如实标「本次未产出，不提供假链接」；`sha256sums-all.txt` 与 HTML 页也随 Release 发布。
 
-每个机型恰好 2 个固件包：`<机型>+5.4+R222+<大小标识>-UBOOT.ubi`（U-Boot / factory 首次刷）与 `-SYS.ubi`（系统内升级）。命名段：机型 `rax3000q`/`vs010`/`mr3000d-ci`（在内核前）· 内核固定 `5.4` · 版本段 = 本仓定版号 `R222`（**不是主题包版本**）· 大小标识 = UBOOT 实际大小换算 MB（SYS 共用同一 TAG）。例：`rax3000q+5.4+R222+8.3MB-UBOOT.ubi`。
+每个机型恰好 2 个固件包：`<机型>+5.4+24.10+R237+<大小标识>-UBOOT.ubi`（U-Boot / factory 首次刷）与 `-SYS.ubi`（系统内升级）。命名段：机型 `rax3000q`/`vs010`/`mr3000d-ci`（在内核前）· 内核固定 `5.4`（细版本 **5.4.164 / QSDK 11.5.0.5**）· **系统版本 24.10**（opkg/ipk/Lua LuCI 用户态口径，主题仓 R346 实证；不是 25.xx、不是官方 24.10 发行版）· 本仓定版号 `R237`（**不是主题包版本**）· 大小标识 = UBOOT 实际大小换算 MB（SYS 共用同一 TAG）。例：`rax3000q+5.4+24.10+R237+8.3MB-UBOOT.ubi`。**看文件名即知系统版本、内核系与定版号**；主题包版本 `v1.0.38` 见固件内 `/etc/ztjm-pkgs-release`。
 
 ## 刷机后实际配置（重要）
 
@@ -47,3 +47,47 @@
 - 开机绿灯由固件仓 DTS 保证；当前纯绿不闪（黄闪需主题仓补回 LED 段）。主题包 boot 首次 `wifi reload` 在 5.4 满格 BDF 下的稳定性、真实刷机与长稳浸泡未实机验证。
 
 > **R347 / v1.0.38 上线说明**：主题仓 R347 修的是它自己 6.18 接线主件的断言口径，明确「5.4 仓无需改」；同步给本仓的 `nwrt/scripts/ci/ztjm-install-suite.sh` 接线补丁只作留档，与干净版 13 步编译链零引用。真编译链唯一解包器 `tools/fetch-ztjm-clean.sh` 自 R227 起已支持 24.10 gzip-tar ipk，v1.0.38 与 #16 编译成功的 v1.0.37 同构（18 资产、schema5 清单、sha 由清单动态取），无需改动。
+
+## 🔴 R231：R222 期产物作废，机型不能混刷
+
+**R222 期的 6 份 `.ubi`（#16 / #17 / #18 的 Release）请不要刷**：上游 R1 树缺 `cucc_vs010` / `cmcc_mr3000d-ci` 的 device 定义，`make defconfig` 回落成 `cmcc_rax3000q`，三套固件其实是同一个 RAX3000Q 镜像（FIT 内 `ARM OpenWrt cmcc_rax3000q device tree blob`、`Machine model: CMCC RAX3000Q`），只是文件名按机型贴了不同标签；且该 DTB 的 `bootargs-append` 缺 `ubi.block=0,1`，刷上后内核停在 `Waiting for root device /dev/ubiblock0_1...`。
+
+R231 修法（编译期，不动主题仓）：① `tools/stage-local-devices.py` 在 `make defconfig` 前把两机型 device 定义幂等注入编译树 `image/Makefile`；② `tools/pin-target-profile.py` 在 defconfig 后钉死 `CONFIG_TARGET_PROFILE`（防回落）；③ 三份本仓 DTS 的 `bootargs-append` 补 `ubi.block=0,1`，`apply-led-dts-mode.py` 行级归一写回编译树 DTS（含上游已有的 rax3000q，不整份替换）；④ `rename-uboot-sys.sh` 出货前按镜像内 `model` / FIT fdt description 断言机型，串包当场拒编。**workflow 13 步结构不变**，只在第 8 步 run 块加 4 行。
+
+**已刷坏的救援**：按住 WPS 3 闪进 U-Boot web failsafe（`http://192.168.1.1/`），刷回 #7 的旧线 `Nwrt-QSDK12.2-VS010-...-factory.ubi`（实证能起），或覆盖 R231 补丁重编后刷本机型新 `UBOOT.ubi`。机型严格对应、首次刷别勾"保留配置"。
+
+## 🔴 TTL 串口正常显示与救机操作（R232）
+
+VS010 板载 TTL 是 **1.8V**，3.3V 模块必须加电平转换、禁止直连；串口 **115200/8N1/无流控**（`console=ttyMSM0,115200n8`），只接 GND/TX/RX 不接 VCC，先开串口工具再上电并开日志落盘。按住 WPS **3 闪**进 web failsafe（`Web failsafe UI started / http://192.168.1.1/`），电脑手动设 `192.168.1.x`，浏览器上传**本机型** `UBOOT.ubi`，出现 `DO NOT POWER OFF DEVICE` 别断电，等 `reboot:true`。
+
+正常日志应见 `ARM OpenWrt cucc_vs010 device tree blob`（VS010）/ `Machine model: CUCC VS010` / `ubi.block=0,1` / `block ubiblock0_1: created` / `VFS: Mounted root`；出现 `cmcc_rax3000q` 或卡 `Waiting for root device` 就是机型串包或 DTB 缺 `ubi.block=0,1`。R232 起关闭 `CONFIG_TARGET_PREINIT_SUPPRESS_STDERR` / `CONFIG_TARGET_INIT_SUPPRESS_STDERR`，preinit/init 输出在 TTL 上完整显示，不再被吞。
+
+> **编译页面清理**：`tools/cleanup-actions-runs.sh` 默认 dry-run 列出「保留最新 5 条、其余 13 条删除」（我们的编译条目外那些旧名/旧 workflow 记录），`--download-rescue` 先存 #7 旧线救援固件，`--apply` 才真删（删 run 会连带删 artifacts）。
+
+## 🟣 R233：TTL 紫色框显示真实 IP / 账号密码 / 改密提示
+
+TTL 串口登录的**那个框框继续用之前的紫色**（`--uf-purple:#a371f7` → ANSI 256 色 141）：`/etc/banner` 出厂基准框 + `/etc/profile.d/10-ztjm-ttl-info.sh` 每次登录的「实机状态」框，结束复位。
+
+框内全是**真实值**：管理地址 `http://172.10.10.241` / `255.255.252.0 (/22)`（WDS 主/AP `.241`、客 `172.10.10.242`、别名 `172.10.10.254`，取自主题仓 `/etc/config/ztjm`）；账号 `root`、出厂口令 `admin`（主题仓 `resources-5.4/login.htm` 口径）；**⚠ 请及时修改登录密码**（`passwd` 或界面「系统 → 管理权」）。静态框是出厂基准，登录后状态行只读 `br-lan` 实际 IP 与 `/etc/shadow` 真实口令状态，已改密码就不显示 admin、绝不冒充；不 `uci set`、不写任何配置，零配置写入不变。自检 `tools/test-ttl-banner.py` 31/0，接线步自动跑。
+
+## 🔵 R234：TTYD 正常登录 + 全仓逐行核验（不卡机 / 不死机）
+
+TTYD 官方链路是 `option command '/bin/login'`（openwrt/packages `utils/ttyd`），`/etc/profile` 登录后 `cat /etc/banner` 再加载 `/etc/profile.d/*.sh`。上游 base-files 的 `/etc/shadow` 默认是 `root::` 空口令 → `/bin/login` 无口令可验，且必打 `WARNING! There is no root password defined` 报错，紫色框里的 admin 也会变成假值。
+
+R234 在接线步第 ④ 条**编译期一次性固化** `files/etc/shadow` 的 root 口令为 `admin` 真值 MD5-crypt hash（`$1$nwrt2026$yJQ9zGnXogHBr0F0UY/db.`，openssl 实证，与 6.18 仓 `nwrt-passwd` 同口径，权限 600）：TTYD 用 `root / admin` 正常登录、无空口令 WARNING、紫色框 admin 是真值；用户 `passwd` 自设后写 overlay 覆盖，绝不回退。**不是运行期归一**，IP/NTP/无线/LED 等运行期配置仍 100% 归主题包，13 步编译链与两条接线不动。
+
+TTYD 是 xterm.js（256 色）：紫色 `38;5;141` 与 Unicode 框线逐行对齐，banner 恰 2 个 ESC、无 NUL/CR/BEL 等扰终端控制字符；状态行在 5 种 TERM 下 stderr 全为空（零报错）。全仓 `tools/verify-full-repo.py` 逐行核验 62 文件 / 28844 行，297 项 0 失败；`tools/test-ttyd-login.py` 53 项专验登录链。显示层只读、无网络/服务/常驻/循环，全仓代码行危险执行语句命中 0 条，不卡机不死机。
+
+## 🟢 R235：机型专用性逐行实证（防越修越坏）
+
+三份 DTS 互异、6 份 BDF 按机型独立落位（3000D-CI 专属档与另两机型逐字节不同）；`tools/test-per-device-assets.py` 对 3 机型分别实跑第 11 步全部板级/满速动作，**154 项 0 失败**：注入 BDF = 本机型真值、profile 只留本机型一个 DEVICE=y、LED 归一不改其它机型 DTS、本机型 DTS 自带 `ubi.block=0,1`。6 份 sha 清单、2 份 `.meta` payload、7 个硬编码真值、三份 config 逐行回算 0 漂移。R232→R234 的 3 份 config / 3 份 DTS / 6 份 BDF / 7 个板级脚本逐字节相同，这几轮没有改动板级链路。复核 D14 内联实跑防退化。
+
+## 🟣 R236：口令显示三态 + 无线满格/无线速率满/有线满速 逐行核验
+
+**口令显示**：`/etc/banner` 静态框删掉所有密码字面值（admin / 口令 / 密码 / passwd / 改密提示），改完密码后 TTL/TTYD 登录画面不再泄露。`/etc/profile.d/10-ztjm-ttl-info.sh` 用命令读 `/etc/shadow` 与出厂真值 hash 比对：仍是默认 → 显示 `默认口令 admin（出厂，尚未修改）` 且每次登录老提示改密；用户已改 → 不显示口令行、不再提示（只留真实 IP 与账号）；空口令 → 如实显示未设置（桩形态）。管理员自查：`awk -F: '$1=="root"{print $2}' /etc/shadow`（仅 root 可读，600），与 `openssl passwd -1 -salt nwrt2026 admin` 结果相同即仍是默认；登录画面不打印 hash。实测 TTL 44/0、TTYD 67/0（三态 × 5 种 TERM stderr 全空、框线 66 列等宽）。
+
+**满速满格**：6 份机型专属 BDF 满格真值 + 12 项公共满速件 + 机型内存档（13 项硬链）三份 `.config` 逐行全 `=y`，IPv6 残留 0、不回退 stable、禁止共用；出厂无线基线只 AX / 28dBm / 自动信道 / HE160 / HE40 由主题包归一 HT160/HT40。`tools/test-fullspeed-wireless.py` **78 项 0 失败**，报告《满速满格逐行核验报告-R236.md》。边界：离线核验，未跑真实 make、未实机复测信号/速率。
+
+## 🔵 R237：系统版本 / 内核 / 包名
+
+本仓固件：**系统版本 24.10 口径**（opkg / ipk / Lua LuCI 用户态，主题仓 R346/R347、主题包 v1.0.38；不是 25.xx，不是官方 OpenWrt 24.10 发行版），**内核 Linux 5.4.164 / QSDK 11.5.0.5**（5.4 QSDK11.5）+ NSS 12.2-156，**本仓定版号 R237**。产物名 `<机型>+5.4+24.10+R237+<大小>-UBOOT.ubi / -SYS.ubi` 含系统版本与定版号；下载页 HTML/JSON 与 Run Summary 同样明示。`tools/test-firmware-version.py` 61 项 0 失败，报告《系统版本与内核口径核验报告-R237.md》。

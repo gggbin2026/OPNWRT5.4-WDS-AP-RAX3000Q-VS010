@@ -66,7 +66,7 @@
 	chosen {
 		// Override the root parameter from u-boot
 		// Increase coherent_pool size for WiFi
-		bootargs-append = " ubi.mtd=rootfs root=/dev/ubiblock0_1 swiotlb=1 coherent_pool=2M panic=0";
+		bootargs-append = " ubi.mtd=rootfs root=/dev/ubiblock0_1 swiotlb=1 coherent_pool=2M panic=0 ubi.block=0,1";
 		stdout-path = "serial0:115200n8";
 	};
 

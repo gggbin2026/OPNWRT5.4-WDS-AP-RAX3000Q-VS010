@@ -1,0 +1,27 @@
+R236 · 你点名的两件事：口令显示三态 + 无线满格/速率满/有线满速
+
+一、TTL / TTYD 登录时的密码
+  · /etc/banner 静态框已删掉全部密码字面值（admin / 口令 / 密码 / passwd / 改密提示），
+    改完密码后不会有人一进 TTL 就看到密码。
+  · /etc/profile.d/10-ztjm-ttl-info.sh 用命令读 /etc/shadow 与出厂真值 hash 比对：
+      未改默认 → 显示「默认口令 admin（出厂，尚未修改）」+ 每次登录都提示修改密码；
+      用户改完 → 不显示任何口令/密码行、不再提示改密，只显示真实 IP 与账号；
+      空口令   → 如实显示「未设置」+ 提示（仅自检桩形态，生产由编译期 shadow 固化排除）。
+  · 管理员可以用命令查口令状态（/etc/shadow 权限 600，仅 root 可读）：
+      awk -F: '$1=="root"{print $2}' /etc/shadow
+    与 openssl passwd -1 -salt nwrt2026 admin 的结果
+    （$1$nwrt2026$yJQ9zGnXogHBr0F0UY/db.）相同即仍是出厂默认；登录画面不打印 hash。
+  · 实测 TTL 44/0、TTYD 67/0：三态 × 5 种 TERM stderr 全空、框线 66 列等宽、
+    连登两次老提示不漏、改完态完全不出现 admin/口令/密码字样。
+
+二、无线信号满格 / 无线速率满 / 有线数据满速
+  · 无线满格：6 份机型专属 BDF（QCA-ATH11K-BOARD / 131156B / payload@84），
+    VS010 档 .meta 的 qmi-board-id=36/96、@493=5/3 逐行回算一致；
+    3000D-CI 专属档与另两机型不同、禁止共用。
+  · 有线/无线满速：12 项公共满速件 + 机型内存档 = 13 项硬链，三份 .config 逐行全 =y，
+    IPv6 残留 0、不 || true 放过、不回退 stable；出厂基线只 AX / 28dBm / 自动信道 /
+    HE160·HE40（5.4 由主题包归一 HT160/HT40）；NSS/ECM 有线加速串口实证留档。
+  · tools/test-fullspeed-wireless.py 78 项 0 失败，报告见《满速满格逐行核验报告-R236.md》。
+
+本包 = R231~R236 全部累积（线上 R230 一次覆盖到 R236），打法见 0-先看我-R234怎么打.txt。
+边界：离线逐行核验，未跑真实 1 小时 make、未实机刷机复测信号/速率。

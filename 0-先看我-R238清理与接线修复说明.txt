@@ -1,0 +1,39 @@
+R238 · 两件事：核验 6.18 清理方式 / 修 #19 编译失败
+
+一、6.18 仓为什么能自动清理（实读）
+  · 线上 5 条 run、1 个 active workflow。
+  · build.yml 顶层 permissions: actions: write；第一个 meta job
+    「编译时只留5条编译条目」continue-on-error: true，
+    GH_TOKEN=${{ secrets.GITHUB_TOKEN }}（CI 自带写权限），按【仓库级
+    /actions/runs】全局统计只留最新 5 条（含当前 run），删除失败静默忽略；
+    build needs meta。注释写明「参考 5.4 仓 r29.65a：清理放第一个 job」。
+  · 另有 nwrt/scripts/ci/keep-five.sh（MODE=all 连 Release 留 5）、
+    prune-runs.sh（stamp job 自动 --apply、失败忽略）、cleanup-all.sh。
+  · 结论：删除模式同源，差别在【执行者】——6.18 用 CI 自带 token 自动执行，
+    5.4 干净版仓原来只有需要用户 admin PAT 的独立脚本，一直停在 dry-run。
+  · R238 已移植：tools/keep-five-runs.py + meta job + build needs meta；
+    build 13 步 / release 4 步不变；每次 Run（哪怕失败）自动清，不用手跑脚本。
+    只删 completed 历史条目、当前 run/进行中不动、失败忽略、不动 Release。
+
+二、#19 编译失败根因（三机型同挂 step10 接线，非编译、非主题包）
+  · run 50973399677 (head 8be347d0)，annotations 仅「Process completed with
+    exit code 1.」且无 ::error:: → 不是 minimal-defaults.sh，是复核脚本的 FAIL 行。
+  · 110 文件形态复现：check-theme-r322-align.sh 282 OK / 2 FAIL
+    「内联实跑机型专用性 154 项」+「R237 复核有失败项」。
+  · 根因：tools/test-per-device-assets.py 依赖沙盒私有路径 /tmp/r233-r1，
+    线上 CI 没有 → 第 3 节 SKIP + exit 2 → D14 内联判红 → 接线步 exit 1。
+    潜在第二处：线上留档层 ATR文件/ 下的清单副本会让「6 份 sha 清单」断言扫出 11 份。
+  · 修法：脚本内自带最小等价 R1 桩（image/Makefile 两条结构锚点 + 上游已有 DTS 桩），
+    第 3 节永远实跑；清单断言排除 ARCHIVE 留档层，只认 6 份交付层清单。
+
+三、实测
+  清理自检 18/0（19 条→留 5、当前 run 强制保留、进行中跳过、无 token 跳过且 exit 0）
+  机型专用性 154/0（干净树 + 线上 110 文件形态各一遍）
+  线上 110 文件形态复现接线步：4 脚本全 0、复核 296/0
+  复核 296/0 · 全仓逐行核验 403/0 · sha256sum -c 0 失败 · YAML 13/4/2
+
+四、边界
+  · 本会话未跑真 CI、未代删任何 run；只在真实 Run 后页面才变 5 条。
+  · 删 run 连带删 artifacts，旧线救援固件（#7/#10/#6/#48）删前请自行下载。
+  · 真实 1 小时 make / 实机刷机仍未验证。
+本包 = R231~R238 全部累积（线上 R230 一次覆盖到 R238），打法见 0-先看我-R234怎么打.txt。

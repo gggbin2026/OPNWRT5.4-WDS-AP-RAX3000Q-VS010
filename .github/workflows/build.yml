@@ -10,6 +10,12 @@ on:
         type: choice
         options: ['cmcc_rax3000q', 'cucc_vs010', 'cmcc_mr3000d-ci', 'all']
 
+# R238 · 编译条目自动清理（移植 6.18 仓 meta job 模式）：CI 自带 GITHUB_TOKEN 需要
+#   actions: write 才能删历史 run；清理放第一个 job、continue-on-error，永不阻断编译。
+permissions:
+  contents: write
+  actions: write
+
 env:
   REPO_URL: https://github.com/FlyFish-go/H3C-RT3000-Product-R1
   REPO_BRANCH: main
@@ -21,7 +27,25 @@ env:
   ZTJM_REPO: https://github.com/gggbin2026/AP-WDS-ZTJM
 
 jobs:
+  meta:
+    name: 编译条目清理（只留 5 条 · 6.18 仓同款自动执行）
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      # ★ 参考 6.18 仓 R169/R205：清理放第一个 job（总在跑、continue-on-error），
+      #   release 被 skipped 也照样清；仓库级 /actions/runs 全局统计，按 created_at
+      #   只留最新 KEEP 条（含当前 run），其余 completed 且非当前的一律删除。
+      - name: 编译时只留 5 条编译条目
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KEEP_RUNS: ${{ vars.KEEP_RUNS || 5 }}
+        run: |
+          set -u
+          python3 "$GITHUB_WORKSPACE/tools/keep-five-runs.py"
+
   build:
+    needs: meta
     name: '${{ matrix.device }}（一套两包：UBOOT + SYS）'
     runs-on: ubuntu-22.04
     strategy:

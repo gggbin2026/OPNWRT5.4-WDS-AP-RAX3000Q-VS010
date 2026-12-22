@@ -373,5 +373,20 @@ python3 tools/test-firmware-version.py > /tmp/r237-inline-fwver.log 2>&1
 ck "[ \$? = 0 ] && grep -q 'RESULT: PASS (61 checks, 0 failed)' /tmp/r237-inline-fwver.log" "内联实跑系统版本/内核命名 61 项（三机型改名 + 下载页 + 首页口径）"
 ck "grep -q 'R237' 配置与模式清单.md && grep -q 'R237' 变更日志.md" "文档同步 R237 版本口径"
 
-[ $fail -eq 0 ] && echo "OK  R237 定版契约全过：系统版本/内核/口令三态/满速满格/机型专用/TTYD登录/全仓逐行核验/TTL紫色框真实值/TTL完整显示/编译页面清理/机型镜像内容断言/ubi.block/v1.0.38/R347 口径 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R237 复核有失败项"
+# ---- D17. R238 编译条目自动清理（6.18 仓同款）+ #19 接线步失败回归 ----
+ck "[ -f tools/keep-five-runs.py ] && python3 -m py_compile tools/keep-five-runs.py" "编译条目自动清理脚本在位且语法通过"
+ck "[ -f tools/test-keep-five-runs.py ] && python3 -m py_compile tools/test-keep-five-runs.py" "清理自检桩在位且语法通过"
+ck "grep -q 'actions: write' .github/workflows/build.yml && grep -q '^  meta:' .github/workflows/build.yml" "workflow 顶层 actions: write + 第一个 meta 清理 job（6.18 仓同款）"
+ck "grep -q 'continue-on-error: true' .github/workflows/build.yml && grep -q 'secrets.GITHUB_TOKEN' .github/workflows/build.yml" "清理总在跑、用 CI 自带 GITHUB_TOKEN（不需要用户 PAT）"
+ck "grep -q 'needs: meta' .github/workflows/build.yml && grep -q 'keep-five-runs.py' .github/workflows/build.yml" "build 依赖 meta 且接线到清理脚本"
+ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' .github/workflows/build.yml | grep -c '^      - name:') -eq 13 ]" "R238 build 仍 13 步（meta 是独立 job，不挤进编译链）"
+ck "[ \$(awk '/^  release:/{f=1} f' .github/workflows/build.yml | grep -c '^      - name:') -eq 4 ]" "R238 release 仍 4 步"
+ck "grep -q 'KEEP5_FIXTURE' tools/keep-five-runs.py && grep -q 'status.*completed' tools/keep-five-runs.py" "全局 /actions/runs 口径：只删 completed、当前 run/进行中不动"
+ck "grep -q 'R1_TMP = tempfile.TemporaryDirectory' tools/test-per-device-assets.py && ! grep -q 'SKIP 上游 R1 树不在' tools/test-per-device-assets.py" "#19 根因回归：机型专用性桩自带等价 R1 桩、不再 SKIP（否则线上 CI 接线步必挂）"
+ck "grep -q 'ARCHIVE=' tools/test-per-device-assets.py && grep -q 'R238 自带最小等价 R1 桩' tools/test-per-device-assets.py" "自带最小等价 R1 桩 + 清单断言排除留档层（线上 110 文件形态也能过）"
+python3 tools/test-keep-five-runs.py > /tmp/r238-inline-k5.log 2>&1
+ck "[ \$? = 0 ] && grep -q 'RESULT: PASS (18 checks, 0 failed)' /tmp/r238-inline-k5.log" "内联实跑编译条目清理 18 项（19 条→留 5 / 当前 run 不动 / 永不阻断）"
+ck "grep -q 'R238' README.md && grep -q 'R238' RELEASE_NOTES.md && grep -q 'R238' 配置与模式清单.md && grep -q 'R238' 变更日志.md" "四份文档同步 R238 清理与 #19 修复口径"
+
+[ $fail -eq 0 ] && echo "OK  R238 定版契约全过：编译条目自动清理/系统版本/内核/口令三态/满速满格/机型专用/TTYD登录/全仓逐行核验/TTL紫色框真实值/TTL完整显示/编译页面清理/机型镜像内容断言/ubi.block/v1.0.38/R347 口径 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R238 复核有失败项"
 exit $fail

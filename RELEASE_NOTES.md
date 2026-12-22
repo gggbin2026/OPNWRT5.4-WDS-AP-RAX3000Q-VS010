@@ -91,3 +91,9 @@ TTYD 是 xterm.js（256 色）：紫色 `38;5;141` 与 Unicode 框线逐行对�
 ## 🔵 R237：系统版本 / 内核 / 包名
 
 本仓固件：**系统版本 24.10 口径**（opkg / ipk / Lua LuCI 用户态，主题仓 R346/R347、主题包 v1.0.38；不是 25.xx，不是官方 OpenWrt 24.10 发行版），**内核 Linux 5.4.164 / QSDK 11.5.0.5**（5.4 QSDK11.5）+ NSS 12.2-156，**本仓定版号 R237**。产物名 `<机型>+5.4+24.10+R237+<大小>-UBOOT.ubi / -SYS.ubi` 含系统版本与定版号；下载页 HTML/JSON 与 Run Summary 同样明示。`tools/test-firmware-version.py` 61 项 0 失败，报告《系统版本与内核口径核验报告-R237.md》。
+
+## 🟣 R238：编译条目自动清理 + #19 接线步失败修复
+
+- 编译页面清理改为 **6.18 仓同款自动模式**：workflow 顶层 `actions: write` + 第一个 `meta` job（`continue-on-error: true`、CI 自带 `GITHUB_TOKEN`、仓库级 `/actions/runs` 全局口径只留最新 5 条、当前 run/进行中不删、删除失败忽略、不动 Release）。`build` 加 `needs: meta`，13 步 / 4 步不变。
+- 修 #19：机型专用性自检桩不再依赖 `/tmp/r233-r1`（自带最小等价 R1 桩），清单断言排除留档层；线上 110 文件形态复核 284/0。
+- `tools/test-keep-five-runs.py` 17/0；D17 护栏 12 项；四份文档同步。

@@ -17,7 +17,28 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 REPORT = None
 if '--report' in sys.argv: REPORT = pathlib.Path(sys.argv[sys.argv.index('--report')+1])
 AS = ROOT/'assets'; W = ROOT
-R1 = pathlib.Path('/tmp/r233-r1')
+# R238 · 修 #19 接线步失败：旧桩依赖沙盒私有路径 /tmp/r233-r1，线上 CI 不存在
+#   → 第 3 节 SKIP + sys.exit(2) → 复核脚本 D14「内联实跑机型专用性 154 项」判红
+#   → 「R237 复核有失败项」→ exit 1 → 三机型全挂在接线步（非编译、非主题包）。
+#   现改为脚本内自带【最小等价 R1 桩】：零联网、零外部路径，三机型第 11 步永远实跑。
+R1_TMP = tempfile.TemporaryDirectory(prefix='r238-r1-')
+R1 = pathlib.Path(R1_TMP.name)
+(R1/'target/linux/ipq50xx/image').mkdir(parents=True)
+(R1/'target/linux/ipq50xx/dts').mkdir(parents=True)
+# 与上游 R1 的 image/Makefile 同构锚点（stage-local-devices.py 的两条结构护栏）
+(R1/'target/linux/ipq50xx/image/Makefile').write_text('''
+define Device/Default
+  DEVICE_DTS = $$(SOC)-$(lastword $(subst _, ,$(1)))
+endef
+define Device/cmcc_rax3000q
+  $(call Device/FitImage)
+  $(call Device/UbiFit)
+  SOC := ipq5000
+endef
+TARGET_DEVICES += cmcc_rax3000q
+''', 'utf8')
+# 「上游已有」分支用本仓 DTS 真源作桩，不改写主体（R213 实证口径）
+shutil.copy(AS/'dts'/'ipq5000-rax3000q.dts', R1/'target/linux/ipq50xx/dts'/'ipq5000-rax3000q.dts')
 DEV2CFG = {'cucc_vs010':'.config.vs010','cmcc_rax3000q':'.config.rax3000q','cmcc_mr3000d-ci':'.config.3000d-ci'}
 DEV2DTS = {'cucc_vs010':'ipq5000-vs010.dts','cmcc_rax3000q':'ipq5000-rax3000q.dts','cmcc_mr3000d-ci':'ipq5000-mr3000d-ci.dts'}
 # 与 stage-local-board-assets.py 的 BDF_PROFILES / ensure-fullspeed.sh 的 WANT_* 同源真值
@@ -68,8 +89,7 @@ for dev,c in DEV2CFG.items():
     ck('CONFIG_SHADOW_PASSWORDS=y' in lines,'%s: SHADOW_PASSWORDS=y'%dev)
 
 print('--- 3. 三机型各自实跑第 11 步（DTS/BDF 落位实证）---',flush=True)
-if not (R1/'target/linux/ipq50xx/image/Makefile').is_file():
-    print('  SKIP 上游 R1 树不在 /tmp/r233-r1'); sys.exit(2)
+assert (R1/'target/linux/ipq50xx/image/Makefile').is_file() and (R1/'target/linux/ipq50xx/dts/ipq5000-rax3000q.dts').is_file(), 'R238 自带最小等价 R1 桩在位'
 for dev,c in DEV2CFG.items():
     print('  >>>> 机型 %s <<<<'%dev,flush=True)
     with tempfile.TemporaryDirectory(prefix='r235-'+dev+'-') as td:
@@ -139,7 +159,11 @@ for dev,c in DEV2CFG.items():
 
 print('--- 4. 逐行逐句核验全部清单 / 硬编码真值 ---',flush=True)
 sha64=re.compile(r'^([0-9a-f]{64})\s+\*?(.+)$')
-lists=sorted([q for q in W.rglob('*') if q.name in ('CHECKSUMS.sha256','MANIFEST.sha256')])
+# R238 · 线上工作树含留档层（ATR文件/ 33、nwrt/ 2、最新UBOOT/ 5、系统备份/ 1），
+#   其清单副本不属干净版交付层；只认 6 份交付层清单，与 verify-full-repo.py D13 同口径。
+ARCHIVE=('ATR文件/','nwrt/','最新UBOOT','5.4系统备份文件/','6.18系统备份文件/')
+lists=sorted([q for q in W.rglob('*') if q.name in ('CHECKSUMS.sha256','MANIFEST.sha256')
+              and not str(q.relative_to(W)).startswith(ARCHIVE)])
 ck(len(lists)==6,'全仓 6 份 sha 清单全部纳入逐行核验',str([str(q.relative_to(W)) for q in lists]))
 for q in lists:
     rel=str(q.relative_to(W)); base=W if rel=='CHECKSUMS.sha256' else q.parent

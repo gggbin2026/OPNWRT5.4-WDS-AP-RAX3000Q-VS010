@@ -468,5 +468,14 @@ ck "grep -q 'ath11k/qcn6122/hw1.0' tools/ensure-fullspeed.sh && grep -q '小写�
 ck "grep -q 'sha(lo)==sha(up)' tools/test-per-device-assets.py" "机型专用性桩核验小写别名与大写档同真值（禁止串档）"
 ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式清单.md" "首页与清单登记小写 BDF 路径口径"
 
+  # ---- D25. R246 修复前历史实证基线（先核验、再动手，防反复试错） ----
+  ck "[ -f tools/test-history-baseline.py ] && python3 -m py_compile tools/test-history-baseline.py" "修复前基线桩在位且语法通过"
+  python3 tools/test-history-baseline.py > /tmp/r246-inline-baseline.log 2>&1
+  ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r246-inline-baseline.log" "内联实跑修复前基线桩（实机满格档 / 绿灯 DTS / 13 满速件 / 推倒后差异）"
+  ck "grep -q '修复前先核验基线' README.md && grep -q '修复前先核验基线' RELEASE_NOTES.md && grep -q '修复前先核验基线' 配置与模式清单.md && grep -q '修复前先核验基线' 变更日志.md" "四份文档同步修复前核验基线口径"
+  ck "grep -q 'test-history-baseline.py' tools/verify-full-repo.py" "全仓核验纳入修复前基线桩（17 桩）"
+  ck "grep -q 'R246' README.md && grep -q 'R246' RELEASE_NOTES.md && grep -q 'R246' 配置与模式清单.md && grep -q 'R246' 变更日志.md" "四份文档同步 R246 口径"
+  ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' .github/workflows/build.yml | grep -c '^      - name:') -eq 13 ]" "R246 build 仍 13 步（编译链零扩改）"
+
 [ $fail -eq 0 ] && echo "OK  R243 定版契约全过：device注入位置/编译条目自动清理/系统版本/内核/口令三态/满速满格/机型专用/TTYD登录/全仓逐行核验/TTL紫色框真实值/TTL完整显示/编译页面清理/机型镜像内容断言/ubi.block/v1.0.38/R347 口径 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R243 复核有失败项"
 exit $fail

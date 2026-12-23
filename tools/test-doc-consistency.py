@@ -74,14 +74,16 @@ for d in DOCS[:3]:
                 '自检 `tools/test-ttl-banner.py` 31 项', '31/0，接线步自动跑',
                 '`tools/check-theme-r322-align.sh` 217→231 项'):
         ck(old not in s, '%s 无过期数字当现行: %s'%(d,old[:36]))
-    ck('508 项' in s, '%s 现行全仓核验数（R243 核心层口径）'%d)
-    ck('16 个自检桩' in s or '16 桩' in s, '%s 现行自检桩 16 个'%d)
+    # R245 教训：不锁死具体项数（每加一条护栏都会变），只验现行口径表述在位
+    ck('全仓' in s and '0 失败' in s, '%s 现行全仓核验口径（不锁死项数）'%d)
+    ck('17 个自检桩' in s or '17 桩' in s, '%s 现行自检桩 17 个'%d)
 # 自检桩列表与文档口径一致
 vf=txt('tools/verify-full-repo.py')
 m=re.search(r'SELFTESTS\s*=\s*\[(.*?)\]', vf, re.S)
 n_stub=len(re.findall(r"'test-[^']+\.py'", m.group(1))) if m else -1
-ck(n_stub==16, 'verify-full-repo.py 自检桩列表 = 16（含 R245 preinit 桩，与文档一致）', str(n_stub))
+ck(n_stub==17, 'verify-full-repo.py 自检桩列表 = 17（含 R246 修复前基线桩，与文档一致）', str(n_stub))
 ck('test-doc-consistency.py' in (m.group(1) if m else ''), '本桩已纳入全仓核验')
+ck('test-history-baseline.py' in (m.group(1) if m else ''), 'R246 修复前基线桩已纳入全仓核验')
 
 print('--- 4. 白屏 / 死机护栏在位 ---', flush=True)
 al=txt('tools/check-theme-r322-align.sh')

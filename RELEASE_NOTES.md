@@ -149,3 +149,13 @@ TTYD 是 xterm.js（256 色）：紫色 `38;5;141` 与 Unicode 框线逐行对�
 - 实机 `failed to fetch board-2.bin or board.bin from qcn6122/hw1.0` → `qmi failed to fetch bdf` → `-12`：ath11k 5.4 按**小写** `qcn6122/hw1.0` 查找，本仓只注入大写 `QCN6122/`。现 `ensure-fullspeed.sh` 同真值双落位、两份 sha 强等、串档判红；`test-per-device-assets.py` 与复核 D24 防回潮。
 - 刷后若仍 `192.168.1.1/24` 且 ping 不通：TTL 内 `logread | grep -i ztjm` 查 `S96ztjm-role`，并换网线到 br-lan 所桥的口；红灯读 `cat /sys/class/leds/*/brightness`。
 - **不变**：13 步 build、三份 `.config`（含 R244 iperf3）、6 份专属 BDF、3 份 DTS/绿灯、13 满速件、IPv6 关、两条接线、产物名与 6 直链、主题包口径。
+
+## 🔵 R246：修复前先核验基线（先核验、再动手，防反复试错）
+
+- **历史实证基线（你记得的那版）**：`变更日志.md` 的 **R215**（满速/满格底线硬链：满格 BDF 逐字节注入 + 13 个满速编译件，掉档拒编、不回退 stable）、**R216**（开机绿灯 + 黄闪固化进编译期 DTS，真源取本仓 `assets/dts`，只归一 LED 行）、**R217**（删 `br-lan` 回退，改为只等无线 VAP 注册，开机纯绿不闪）；`assets/boards/cucc_vs010/5.4-line/cucc_vs010-VS010实机满格档-5.4.164专用/` 的 README 与两份 `.meta`（实机日志 ①：`size=131156` / `sha=d5e813cd…` / variant 空 / **2.4G 信号满格** / 两个 phy 注册 / 两次 `qmi caldata downloaded`；日志 ⑤：缺 QCN6122 BDF 时 5G 靠 `caldata_1.bin`/ART 也能起）；`assets/dts/ipq5000-vs010.dts` 头部第 23 次（按实机 `vs010.dtb` 反编译 311 节点 + `VS010文件.txt` 实机 SSH 日志修正 GPIO：mesh GPIO33 / pwr GPIO31 / 唯一 wps GPIO34，恩山互刷变砖案例正是复位键 GPIO 不一致）；`assets/dl/README.md` 的完整串口实证（`nss core 0 booted successfully`、`ECM init complete`、**有线 NSS/ECM 加速早已在跑**）。
+- 🔴 **如实边界**：历史实证覆盖的是「开机绿灯 + 有线满速 + 2.4G 满格」；`assets/dl/README.md` 自己写明无线 NSS 模块虽编入加载，但当时 ath11k 因 Q6 解析 BDF 崩溃（`phyrf_bdf.c:6245` → `WMI ready -110`）没起来，换通用 BDF 后仍「待实机刷入验证」——**5G 无线满速 / 无线 NSS 加速生效 / 长稳，历史上没有实机结论**，不冒充。
+- **现行仓库与基线逐字节对齐**：6 份机型专属 BDF（VS010/3000Q = `d5e813cd…`/`b6cbcddc…`，3000D-CI = `76194d62…`/`56ef3da4…` 且禁止共用）、3 份互异 DTS（绿 on / 红 off、`led-boot`/`led-running` 指绿）、13 满速件三份 `.config` 全 `=y` —— **满格/满速/绿灯的料一个字节没丢**。
+- **推倒后 5 项已知差异（别当 bug 修回去）**：① `99_vs010-minimal` 运行期 uci-defaults 已推倒，配置 100% 归主题包 `S96ztjm-role` boot 收敛；② `stage-local-devices.py` 注入 device 定义 + `pin-target-profile.py` 钉死 profile；③ DTS bootargs 加 `root=/dev/ubiblock0_1` / `ubi.block=0,1` / `panic=0`；④ BDF 需大写 `QCN6122/` 与小写 `qcn6122/` 双落位（5.4 ath11k 按小写查找）；⑤ 主题包现行 v1.0.38 / 24.10 gzip-tar ipk 双容器。
+- **修复前必跑**：`python3 tools/test-history-baseline.py`（`RESULT: PASS` 才可动手）→ `sh tools/check-theme-r322-align.sh`（复核 D25 内联实跑）→ `python3 tools/verify-full-repo.py --report`（全仓逐行核验，**17 个自检桩**）。该桩已接进接线步与全仓核验，谁把基线漂移或把推倒口径改回去当场判红。
+
+**下载页与产物**：不变（仍是 6 直链 + `sha256sums-all.txt`，版本段固定 `24.10+R237`）。**全仓逐行核验现有 17 个自检桩**，R246 只增护栏与文档，不改编译期行为。

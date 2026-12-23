@@ -1,6 +1,6 @@
 26acba6c38ddcb00c7a236ca55176f41ff71c88b9ad54eff7006aeeae9529584  ./.github/workflows/build.yml
-763ef4b3b71d9ae5dd68cf48bceec7cad5f2f04ddb9ebd7f32337e965302dbd4  ./README.md
-4ea6683962318e816eebb57a781eb6d032d42eff76641c98684a1d8c2561ede6  ./RELEASE_NOTES.md
+361ac53c1e66f94355f14c81898850576dbac76287dab33a43c158eedf5f334b  ./README.md
+a556b650e198766fd9c38542eba0347406015761ff410e67d1b2f31236337f60  ./RELEASE_NOTES.md
 76194d62979742c20e4addcbcd0e90b51092e6a2ae0986f59ccb1e316e2cd240  ./assets/boards/cmcc_mr3000d-ci/5.4-line/IPQ5018/hw1.0/board-2.bin
 56ef3da4f28f94a6d77b5a037e09827c876a152f27ef14edbfd97abb9367ed6b  ./assets/boards/cmcc_mr3000d-ci/5.4-line/QCN6122/hw1.0/board-2.bin
 2022bd1fe583224b3872a3b6907ea36159e85df3cd909952c74e6d4590893a61  ./assets/boards/cmcc_mr3000d-ci/5.4-line/README.md
@@ -29,7 +29,7 @@ b2d798bb67385a322c0bacf51b0f71790bcbe46a4b845ff5372a237440614836  ./assets/dts/o
 4ae58680a58d739a16e8d1bb3cda31024b7a7b03dc2a82d7747eccf0fed6c633  ./config/.config.vs010
 31323e30f9baedf46cce144a08946190dd3e26dca8c8cd971380b326d553f90b  ./tools/apply-led-dts-mode.py
 8b5fb6b725f4a60e2d605078a1cc963925c0906768641550167195c940870b4b  ./tools/check-no-protocols.py
-71837b1273fc2cea8e51ae8f49f1312b3b69c88c36a2a78d4ad7bdbc7215b4fd  ./tools/check-theme-r322-align.sh
+45c0f42e011a8dfd723d1cb444c7d9aa4120b167a2c7ee61560ef4f070494ab2  ./tools/check-theme-r322-align.sh
 860ea2df6474fe8d3a808b4d379f4a36b9c8b7e87aaecba5116a6a9e2c7aa407  ./tools/cleanup-actions-runs.sh
 dac3011688c02a2aaaa00935fadb7a2c7e17649bc04532944851e138f92e6c97  ./tools/ensure-deps.sh
 fc9a20247bb4466b5d48edf852126af82f4b3f25565da59162ed5affa41eee5e  ./tools/ensure-fullspeed.sh
@@ -49,11 +49,12 @@ db282f71fcf5de64df1d64a997269e5139a16c248055d36e3a4ef9a061ff53a3  ./tools/strip-
 7be9cc7d30d6cb8ef733e382d1ea363e8589f282e99f6d20b820d438141d58bd  ./tools/test-brush-contract.py
 81eb5e4a9fec1ffd1e2e3921e11482c81d431a14074e87d898b8452e37d14e7e  ./tools/test-build-boot-sanity.py
 b639529a7aa0841ae62435c7b3c20b668c79c38ee58cd1f601efd93696138bf8  ./tools/test-device-inject-order.py
-5b3f6c0c69defdc1011163ce3f5126016c8b97a4b674c12beee4eff7d11e87eb  ./tools/test-doc-consistency.py
+fdd1e4eec82ca4c280279925203355225e5b61febc00b1fea1c5a425cec66964  ./tools/test-doc-consistency.py
 d87b1d28d17801c4fef595286ea90575a8e13b072f4ced848daab7390621d371  ./tools/test-download-page.py
 e31c528395794c5e18bdf5d8c30506467ff50705b12f35b74cfc8ed6661a4e40  ./tools/test-fetch-unpack.py
 84578780cbee7cda3532229cd2288c17792ac42e8bab100779d2c9dddfbcbe08  ./tools/test-firmware-version.py
 eb745fbee3ace71d92c4f9d2522ad9d9acfc12d587d350d90987dfda5e125653  ./tools/test-fullspeed-wireless.py
+b8d64844f24fe4911bbce52c779ce018c9275126cfd5ffa1ed5351f885e434c2  ./tools/test-history-baseline.py
 361d2f52e87ab54a7c2ada04ca2042ad72a7e0300824d73a989bbc519d19707b  ./tools/test-keep-five-runs.py
 d64b1e69397bcc6d15e40e42a4d3d96c27a08c77135c8880a82b6fafe0e0414a  ./tools/test-local-board-assets.py
 64ae01515d3e16135b5b4acb9536fb7e4640618da4f8b04ee7b8fc391633a6ff  ./tools/test-per-device-assets.py
@@ -62,6 +63,6 @@ c19dd7cb9ab0f56640000f75f4aae409ce97698681bd7f9562d32f9a777ec627  ./tools/test-r
 5f38a7d12f79d5d7591582d384e6ddc8e3e5b76767b41928836b180061958dc1  ./tools/test-ttl-banner.py
 84781787aaabe6f526e30158731d87c255c7a30b9df65a93ee62c8d08342479a  ./tools/test-ttyd-login.py
 b3db444660ec018932ff8adc171286661cdb4688d7d95fea2e3a17a746416ab8  ./tools/upstream-first.py
-7ddaa6b95b51dad21d742cfa9fdf3e4cd26494395b967505bcb659d43e4896f8  ./tools/verify-full-repo.py
-1604870dffc1618c15497fcebdda37b8a7030d2ec9ab316371ae9ca7ab478b36  ./变更日志.md
-7ecbab2ff5d06daead13061c213410f34e6587b1f991103203f4d36682ab6fae  ./配置与模式清单.md
+8dad18fb3877db600d07c4046b62123ed38106312c4ab2e45aca6d59dcb67581  ./tools/verify-full-repo.py
+8700feb4866c697269c0052ec2aa7ff44c68f4c04a7e5321bd6ebebe7d272e89  ./变更日志.md
+5007aa6ee48545e1a982ed8a7fc328cfa24522023db07482fb2f70ea27a7cc4c  ./配置与模式清单.md

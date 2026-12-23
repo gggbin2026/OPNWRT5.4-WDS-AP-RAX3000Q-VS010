@@ -44,7 +44,7 @@ PYDANGER = re.compile(r'^\s*(eval\(|exec\(|os\.system\(|subprocess\.(run|Popen)\
 
 BINARY_KEYS = ('.bin','.tar.xz','.meta')
 SELFTESTS = ['test-fetch-unpack.py','test-local-board-assets.py','test-download-page.py',
-             'test-build-boot-sanity.py','test-ttl-banner.py','test-ttyd-login.py','test-per-device-assets.py','test-fullspeed-wireless.py','test-firmware-version.py','test-keep-five-runs.py','test-device-inject-order.py','test-doc-consistency.py','test-boot-contract.py','test-brush-contract.py','test-repo-shape.py','test-preinit-chain.py']
+             'test-build-boot-sanity.py','test-ttl-banner.py','test-ttyd-login.py','test-per-device-assets.py','test-fullspeed-wireless.py','test-firmware-version.py','test-keep-five-runs.py','test-device-inject-order.py','test-doc-consistency.py','test-boot-contract.py','test-brush-contract.py','test-repo-shape.py','test-preinit-chain.py','test-history-baseline.py']
 TEXT_EXT = {'.sh':'sh','.py':'py','.yml':'yml','.yaml':'yml','.dts':'dts','.css':'css',
             '.htm':'htm','.json':'json','.conf':'conf','.md':'md','.txt':'txt'}
 
@@ -218,7 +218,7 @@ if REPORT:
             '- 显示层只读：`/etc/banner` 与 `/etc/profile.d/10-ztjm-ttl-info.sh` 无写文件、无网络、无服务、无常驻、无循环；接线步只复制文件，不启动服务。',
             '- 出厂账号 `/etc/shadow` 编译期一次性固化，用户 `passwd` 自设后写 overlay 覆盖，绝不回退、不覆盖用户口令。',
             '- 唯一开机收敛链 `S96ztjm-role`（START=96、一次性、零常驻）；三份 config 无 stderr 抑制、TTYD 三包全 `=y`。','',
-            '## 实跑','','- 14 个自检桩 + 定版契约复核全部 PASS（详见脚本输出）。',
+            '## 实跑','','- 17 个自检桩 + 定版契约复核全部 PASS（详见脚本输出）。',
             '- 逐行编码：UTF-8、无 CR / NUL / BOM / 超长行；banner 逐行框线等宽、恰 2 个 ESC。','']
     REPORT.write_text('\n'.join(out),'utf8'); print('  报告已写 %s'%REPORT,flush=True)
 sys.exit(1 if fail else 0)

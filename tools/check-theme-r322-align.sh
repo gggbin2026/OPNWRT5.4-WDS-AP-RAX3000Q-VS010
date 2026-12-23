@@ -345,7 +345,7 @@ ck "[ \$(sha256sum assets/dts/ipq5000-vs010.dts | cut -c1-16) != \$(sha256sum as
 ck "grep -q 'ubi.block=0,1' assets/dts/ipq5000-vs010.dts && grep -q 'ubi.block=0,1' assets/dts/ipq5000-rax3000q.dts && grep -q 'ubi.block=0,1' assets/dts/ipq5000-mr3000d-ci.dts" "三份本仓 DTS 真源全带 ubi.block=0,1"
 ck "grep -q 'upstream_dts_replaced' tools/stage-local-board-assets.py && grep -q '不整份替换' tools/apply-led-dts-mode.py" "DTS 不整份替换口径（R213 实证）未退化"
 python3 tools/test-per-device-assets.py > /tmp/r235-inline-dev.log 2>&1
-ck "[ \$? = 0 ] && grep -q 'RESULT: PASS (154 checks, 0 failed)' /tmp/r235-inline-dev.log" "内联实跑机型专用性 154 项（三机型各跑第 11 步 + 清单逐行回算）"
+ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r235-inline-dev.log && grep -q ', 0 failed)' /tmp/r235-inline-dev.log" "内联实跑机型专用性（三机型各跑第 11 步 + 清单逐行回算；不锁死项数，加断言不误挂）"
 ck "grep -q 'R235' README.md && grep -q 'R235' 变更日志.md" "文档同步 R235 专用性口径"
 
 # ---- D15. R236 口令三态 + 无线满格/无线速率满/有线满速 逐行护栏 ----
@@ -442,6 +442,31 @@ python3 tools/test-repo-shape.py > /tmp/r243-inline-shape.log 2>&1
 ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r243-inline-shape.log" "内联实跑形态无关桩（干净/清空带二进制留档/原地覆盖/GBK 文本留档）"
 ck "grep -q 'R243' README.md && grep -q 'R243' RELEASE_NOTES.md && grep -q 'R243' 配置与模式清单.md && grep -q 'R243' 变更日志.md" "四份文档同步 R243 形态无关口径"
 ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' .github/workflows/build.yml | grep -c '^      - name:') -eq 13 ]" "R243 build 仍 13 步（编译链不扩改）"
+
+# ---- D23. R244 主题包测速链 iperf3（编译期唯一新增包，防精简误砍） ----
+ck "[ \$(grep -c '^CONFIG_PACKAGE_iperf3=y\$' config/.config.vs010) -eq 1 ] && [ \$(grep -c '^CONFIG_PACKAGE_iperf3=y\$' config/.config.rax3000q) -eq 1 ] && [ \$(grep -c '^CONFIG_PACKAGE_iperf3=y\$' config/.config.3000d-ci) -eq 1 ]" "三份 .config 各恰好 1 行 iperf3=y（主题包 R300 测速唯一二进制）"
+ck "! grep -q '# CONFIG_PACKAGE_iperf3 is not set' config/.config.vs010 && ! grep -q '# CONFIG_PACKAGE_iperf3 is not set' config/.config.rax3000q && ! grep -q '# CONFIG_PACKAGE_iperf3 is not set' config/.config.3000d-ci" "无 iperf3 is not set 残留（测速不会报固件未安装）"
+ck "! grep -qE '^CONFIG_PACKAGE_(iperf|iperf3-ssl)=y\$' config/.config.vs010 && ! grep -qE '^CONFIG_PACKAGE_(iperf|iperf3-ssl)=y\$' config/.config.rax3000q && ! grep -qE '^CONFIG_PACKAGE_(iperf|iperf3-ssl)=y\$' config/.config.3000d-ci" "精简口径：只装 iperf3，iperf / iperf3-ssl 仍不装"
+ck "grep -q '^iperf3' tools/check-no-protocols.py" "check-no-protocols.py KEEP 硬校验含 iperf3（缺一拒出包）"
+ck "! grep -q 'CONFIG_PACKAGE_iperf3' tools/slim-config.sh" "slim-config.sh OFF 不误关 iperf3"
+ck "grep -q 'iperf3' tools/test-doc-consistency.py && grep -q 'iperf3' tools/check-theme-r322-align.sh" "文档一致性桩与复核都登记 iperf3 硬断言（防回潮）"
+ck "grep -q 'R244' README.md && grep -q 'R244' RELEASE_NOTES.md && grep -q 'R244' 配置与模式清单.md && grep -q 'R244' 变更日志.md" "四份文档同步 R244 测速口径"
+ck "grep -q 'iperf3' 配置与模式清单.md && grep -q 'iperf3' README.md && grep -q 'iperf3' RELEASE_NOTES.md" "清单/首页/下载页明示 iperf3 测速能力与使用前提"
+ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' .github/workflows/build.yml | grep -c '^      - name:') -eq 13 ]" "R244 build 仍 13 步（编译链零扩改）"
+
+# ---- D24. R245 preinit 启动链（净化半套 → board.json 断链 → 卡 failsafe 提示） ----
+ck "[ -f tools/test-preinit-chain.py ] && python3 -m py_compile tools/test-preinit-chain.py" "preinit 链防回归桩在位且语法通过"
+python3 tools/test-preinit-chain.py > /tmp/r245-inline-preinit.log 2>&1
+ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r245-inline-preinit.log" "内联实跑 preinit 桩（现行净化/board.json 生成/旧口径负例复现 line 13 报错）"
+ck "! sed -n '/^KEEP = {/,/^}/p' tools/strip-upstream-basefiles.py | grep -q '02_macaddr'" "净化 KEEP 不再保留 etc/board.d/02_macaddr（TTL 卡 preinit 的根因）"
+ck "grep -q 'def guard_orphan_sources' tools/strip-upstream-basefiles.py && grep -q \"ORPHAN = '/lib/rt3000/'\" tools/strip-upstream-basefiles.py" "净化脚本含孤儿 source 守卫（保留文件不得引用已删 rt3000 私有库）"
+ck "grep -q 'R245' tools/strip-upstream-basefiles.py && grep -q 'R245' tools/test-preinit-chain.py" "净化脚本与防回归桩登记 R245 口径"
+ck "grep -q 'R245' README.md && grep -q 'R245' RELEASE_NOTES.md && grep -q 'R245' 配置与模式清单.md && grep -q 'R245' 变更日志.md" "四份文档同步 R245 preinit 口径"
+ck "grep -q 'test-preinit-chain.py' tools/verify-full-repo.py" "全仓核验纳入 preinit 桩（16 桩）"
+ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' .github/workflows/build.yml | grep -c '^      - name:') -eq 13 ]" "R245 build 仍 13 步（编译链零扩改）"
+ck "grep -q 'ath11k/qcn6122/hw1.0' tools/ensure-fullspeed.sh && grep -q '小写别名' tools/ensure-fullspeed.sh" "R245 修订：QCN6122 小写别名双落位（ath11k 5.4 实际按小写查找 BDF）"
+ck "grep -q 'sha(lo)==sha(up)' tools/test-per-device-assets.py" "机型专用性桩核验小写别名与大写档同真值（禁止串档）"
+ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式清单.md" "首页与清单登记小写 BDF 路径口径"
 
 [ $fail -eq 0 ] && echo "OK  R243 定版契约全过：device注入位置/编译条目自动清理/系统版本/内核/口令三态/满速满格/机型专用/TTYD登录/全仓逐行核验/TTL紫色框真实值/TTL完整显示/编译页面清理/机型镜像内容断言/ubi.block/v1.0.38/R347 口径 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R243 复核有失败项"
 exit $fail

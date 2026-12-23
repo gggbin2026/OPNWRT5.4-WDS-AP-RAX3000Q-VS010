@@ -77,6 +77,20 @@ for pair in "IPQ5018:$WANT_IPQ" "QCN6122:$WANT_QCN"; do
   cp -f "$SRC" "$DST/board-2.bin"
   [ "$(sha "$DST/board-2.bin")" = "$WANT" ] || die "$DEV $B 注入后掉档"
   say "✅ $DEV 专属 BDF $B 注入 files/lib/firmware/ath11k/$B/hw1.0/board-2.bin (sha=$(printf '%.8s' "$GOT")… $SZ B)"
+  # 🔴 R245 修订（TTL 逐字实证）：ath11k 5.4 QSDK 对第二颗芯片按【小写 qcn6122/hw1.0】
+  #   查找固件 —— 实机日志 `ath11k soc:wifi1@c000000: qcn6122` 后紧跟
+  #   `failed to fetch board-2.bin or board.bin from qcn6122/hw1.0` → `qmi failed to fetch bdf`
+  #   → `qmi failed to load board data file:-12`（ENOMEM），5G 射频拿不到 BDF 就起不来。
+  #   Linux 文件系统大小写敏感，大写 QCN6122/ 它看不见。同一真值再落一份小写别名，
+  #   不是新档、不是跨机型串用；两份 sha 必须相同，掉档判红。
+  if [ "$B" = QCN6122 ]; then
+    DST2="$FILES/lib/firmware/ath11k/qcn6122/hw1.0"
+    mkdir -p "$DST2"
+    cp -f "$SRC" "$DST2/board-2.bin"
+    [ "$(sha "$DST2/board-2.bin")" = "$WANT" ] || die "$DEV qcn6122 小写别名掉档"
+    [ "$(sha "$DST2/board-2.bin")" = "$(sha "$DST/board-2.bin")" ] || die "$DEV QCN6122 大写/小写两份真值不一致（禁止串档）"
+    say "✅ $DEV 同真值小写别名 qcn6122/hw1.0/board-2.bin（ath11k 5.4 实际查找路径；sha 与大写档一致）"
+  fi
 done
 if [ "$DEV" = cmcc_mr3000d-ci ]; then
   say "✅ 3000D-CI 与 3000Q/VS010 分档：专属 payload 独立 FEM/功率表，5.4 容器头(qmi-board-id=36/96)不依赖 DTS variant"

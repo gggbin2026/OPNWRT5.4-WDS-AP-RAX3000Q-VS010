@@ -75,12 +75,12 @@ for d in DOCS[:3]:
                 '`tools/check-theme-r322-align.sh` 217→231 项'):
         ck(old not in s, '%s 无过期数字当现行: %s'%(d,old[:36]))
     ck('508 项' in s, '%s 现行全仓核验数（R243 核心层口径）'%d)
-    ck('15 个自检桩' in s or '15 桩' in s, '%s 现行自检桩 15 个'%d)
+    ck('16 个自检桩' in s or '16 桩' in s, '%s 现行自检桩 16 个'%d)
 # 自检桩列表与文档口径一致
 vf=txt('tools/verify-full-repo.py')
 m=re.search(r'SELFTESTS\s*=\s*\[(.*?)\]', vf, re.S)
 n_stub=len(re.findall(r"'test-[^']+\.py'", m.group(1))) if m else -1
-ck(n_stub==15, 'verify-full-repo.py 自检桩列表 = 15（含 R243 形态桩，与文档一致）', str(n_stub))
+ck(n_stub==16, 'verify-full-repo.py 自检桩列表 = 16（含 R245 preinit 桩，与文档一致）', str(n_stub))
 ck('test-doc-consistency.py' in (m.group(1) if m else ''), '本桩已纳入全仓核验')
 
 print('--- 4. 白屏 / 死机护栏在位 ---', flush=True)
@@ -114,6 +114,23 @@ fs=files()
 ck(len([f for f in fs if f.endswith('.md') and '/' not in f])==4, '根目录 md 恰好 4 份（不多不少防歧义）')
 ck('tools/test-doc-consistency.py' in fs, '本桩在交付层')
 ck(not any('__pycache__' in f or f.endswith('.pyc') for f in fs), '交付层无 pyc/缓存')
+
+print('--- 7. R244 iperf3 测速二进制（主题包 R300 桥接链路测速）---', flush=True)
+import re as _re
+for c in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
+    cs=(ROOT/'config'/c).read_text('utf8')
+    ck(len(_re.findall(r'^CONFIG_PACKAGE_iperf3=y$',cs,_re.M))==1,
+       '%s iperf3=y 恰 1 行'%c)
+    ck('# CONFIG_PACKAGE_iperf3 is not set' not in cs,'%s 无 not set 残留'%c)
+    ck(not _re.search(r'^CONFIG_PACKAGE_(iperf|iperf3-ssl)=y$',cs,_re.M),'%s 精简：iperf / iperf3-ssl 仍不装'%c)
+ck('iperf3""".split()' in (ROOT/'tools/check-no-protocols.py').read_text('utf8'),
+   'KEEP 硬校验含 iperf3（缺一拒出包，防精简误砍）')
+ck('CONFIG_PACKAGE_iperf3' not in (ROOT/'tools/slim-config.sh').read_text('utf8'),
+   'slim-config.sh OFF 不误关 iperf3')
+for d in ['配置与模式清单.md','README.md','RELEASE_NOTES.md','变更日志.md']:
+    ck('R244' in txt(d),'%s 含 R244 测速口径'%d)
+ck('iperf3 -s' in txt('配置与模式清单.md') and 'command -v iperf3' in txt('配置与模式清单.md'),
+   '清单登记主题包 R300 测速调用真值（不编造 Mbps）')
 
 print('RESULT: %s (%d checks, %d failed)'%('PASS' if not fail else 'FAIL',total,len(fail)),flush=True)
 for x in fail: print('  FAIL: '+x)

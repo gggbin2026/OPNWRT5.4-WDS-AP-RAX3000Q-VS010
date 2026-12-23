@@ -50,7 +50,12 @@ kmod-qca-nss-drv-wifi-meshmgr kmod-qca-ssdk-nohnat qca-nss-fw-ipq50xx-retail
 luci-base luci-mod-admin-full luci-mod-network luci-mod-status luci-mod-system
 uhttpd uhttpd-mod-ubus rpcd rpcd-mod-luci opkg dropbear ttyd luci-app-ttyd
 luci-app-turboacc ethtool swconfig curl jsonfilter libuci ubus wpad-wolfssl dnsmasq-full
-kmod-ppp kmod-pppoe kmod-pppox kmod-pptp""".split()   # r29.21：ECM 内核依赖链，缺一 defconfig 必取消 ECM
+kmod-ppp kmod-pppoe kmod-pppox kmod-pptp
+iperf3""".split()   # r29.21：ECM 内核依赖链，缺一 defconfig 必取消 ECM
+# R244：iperf3 = 主题包 R300 桥接链路测速的唯一测速二进制（主题包自带 CGI 能力检测、
+#   但不带二进制）。三份 .config 由 "# CONFIG_PACKAGE_iperf3 is not set" 改 =y；
+#   官方 packages feed 有 iperf3 包定义（原 not set 行即 defconfig 生成），defconfig 会保留，
+#   依赖由 defconfig 自动收敛。放进 KEEP = 缺一拒出包，防下次精简把它砍掉导致测速用不了。
 KSLIM="IP_MROUTE IPV6_MROUTE IPV6_MULTIPLE_TABLES IPV6_SUBTREES IPV6_SEG6_LWTUNNEL NAMESPACES".split()
 
 def on(n): return bool(re.search(rf'^CONFIG_PACKAGE_{re.escape(n)}=y$',s,re.M))  # r29.26：DEFAULT_* 是派生标记，不参与判定
@@ -111,7 +116,7 @@ if not NO_KEEP:
             hard.append(n)
     for n in soft:
         print(f'::notice::[r29.65ae] 上游源码树无 {n} 包定义（官方 luci feed 不含此 ImmortalWrt 特有 UI 页），按精简原则放行；LuCI 后台 / NSS 加速 / 管理通道均不依赖它')
-    for n in hard: print(f'::error::[r29.5] 缺 {n}：加速链路 / LuCI 后台 / 管理通道会被破坏')
+    for n in hard: print(f'::error::[r29.5] 缺 {n}：KEEP 基线包丢失（加速链路 / LuCI 后台 / 管理通道 / 主题包测速能力之一会被破坏）')
     if hard: rc=1
 else:
     miss=[]

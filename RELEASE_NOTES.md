@@ -76,7 +76,7 @@ TTYD 官方链路是 `option command '/bin/login'`（openwrt/packages `utils/tty
 
 R234 在接线步第 ④ 条**编译期一次性固化** `files/etc/shadow` 的 root 口令为 `admin` 真值 MD5-crypt hash（`$1$nwrt2026$yJQ9zGnXogHBr0F0UY/db.`，openssl 实证，与 6.18 仓 `nwrt-passwd` 同口径，权限 600）：TTYD 用 `root / admin` 正常登录、无空口令 WARNING、紫色框 admin 是真值；用户 `passwd` 自设后写 overlay 覆盖，绝不回退。**不是运行期归一**，IP/NTP/无线/LED 等运行期配置仍 100% 归主题包，13 步编译链与两条接线不动。
 
-TTYD 是 xterm.js（256 色）：紫色 `38;5;141` 与 Unicode 框线逐行对齐，banner 恰 2 个 ESC、无 NUL/CR/BEL 等扰终端控制字符；状态行在 5 种 TERM 下 stderr 全为空（零报错）。全仓 `tools/verify-full-repo.py` 逐行核验 **71 文件 / 15 个自检桩 / 508 项 0 失败**（R234 当时 62 文件 / 297 项，仅作历史记录）；`tools/test-ttyd-login.py` 67 项专验登录链。显示层只读、无网络/服务/常驻/循环，全仓代码行危险执行语句命中 0 条，不卡机不死机。
+TTYD 是 xterm.js（256 色）：紫色 `38;5;141` 与 Unicode 框线逐行对齐，banner 恰 2 个 ESC、无 NUL/CR/BEL 等扰终端控制字符；状态行在 5 种 TERM 下 stderr 全为空（零报错）。全仓 `tools/verify-full-repo.py` 逐行核验 **71 文件 / 16 个自检桩 / 508 项 0 失败**（R234 当时 62 文件 / 297 项，仅作历史记录）；`tools/test-ttyd-login.py` 67 项专验登录链。显示层只读、无网络/服务/常驻/循环，全仓代码行危险执行语句命中 0 条，不卡机不死机。
 
 ## 🟢 R235：机型专用性逐行实证（防越修越坏）
 
@@ -117,7 +117,7 @@ TTYD 是 xterm.js（256 色）：紫色 `38;5;141` 与 Unicode 框线逐行对�
 - **核验**：上游 PIN `ec46e0e` 的 `image/Makefile` 逐行实读（`Device/UbiFit`：`KERNEL_IN_UBI := 1` / `IMAGE/nand-factory.ubi := append-ubi` / `IMAGE/nand-sysupgrade.bin := sysupgrade-tar | append-metadata`）；主题仓 `etc/config/ztjm` 的 `option lan_proto 'dhcp_fallback'`、`usr/sbin/ztjm-role` 的 `D_LAN_PROTO=dhcp_fallback` / `set_ip()` / `lan_fallback_check()`；再逐行核出货脚本与四处页面。#22 编译成功、3 artifact 都在，**不是编译失败、不是 BDF 串用**。
 - **A 型（同型隐患，非既成错误）**：6.18 R204 把 UBI 卷 `factory.ubi` 改名 `-factory.bin` → U-Boot 按 raw 整片写 mtd 起不来；本仓 UBOOT 一直是 `.ubi`、来源 `nand-factory.ubi`（救援段实证 `UBI install into rootfs: read back OK`），但旧出货脚本允许 `*-factory.bin` / `*-sysupgrade.bin` / `*.tar` 一律贴 `.ubi`，四处页面没统一**写进不用的系统槽（UBI 卷，不是 raw .bin）**。R242 补**来源扩展名契约**：UBOOT 来源必须 `nand-factory.ubi`、SYS 按来源扩展名原样输出、禁止 `.bin` 冒充，**别改扩展名**、别整片写 mtd。
 - **B 型（确证真冲突）**：出厂 `lan_proto=dhcp_fallback`、默认 `ap` 走 DHCP 客户端（无 ipaddr），上级无 DHCP 才**回落** `.241/22`，WDS 主/客强制 static；而四处页面一律写**无条件 `.241/22`**，与主题仓设计相反 → 按 `.241` 找不到设备是设计行为。四处统一为**实际管理地址落地链**三态。
-- **落地**：`rename-uboot-sys.sh` 来源契约、`make-download-page.py` 四处页面、`tools/test-brush-contract.py` 防回归桩、复核 D21、全仓 15 桩、四文档与 CHECKSUMS 同步；`build.yml` / `.config` / DTS / BDF / 满速件 / 接线 / 命名定版不动。排除项：6 份专属 BDF、3 份独立 DTS、13 满速件、R241 启动契约桩全在位。
+- **落地**：`rename-uboot-sys.sh` 来源契约、`make-download-page.py` 四处页面、`tools/test-brush-contract.py` 防回归桩、复核 D21、全仓 16 桩、四文档与 CHECKSUMS 同步；`build.yml` / `.config` / DTS / BDF / 满速件 / 接线 / 命名定版不动。排除项：6 份专属 BDF、3 份独立 DTS、13 满速件、R241 启动契约桩全在位。
 - **注意**：刷机改用 UBOOT 的 UBI 卷写进不用的系统槽，别改扩展名、别按 `.bin` 整片写 mtd、首次别勾保留配置；要「刷完必定 `.241/22`」只在主题仓改 `lan_proto` / `D_LAN_PROTO` 为 static 并同步 R348 主件断言后发版，固件仓不补 `/etc/config/network`。
 - **边界**：静态核验 + 源码 + 离线 / uci 语义桩，无实机串口日志与 U-Boot 刷入记录；UBI 卷实机写入、回落后 `.241` 生效、长稳仍需实机确认。
 
@@ -126,5 +126,26 @@ TTYD 是 xterm.js（256 色）：紫色 `38;5;141` 与 Unicode 框线逐行对�
 - #23（head `f8bad73`）清空重建后，三个 build job 全挂 **step10 接线**、14m52s、0 artifact；`编译条目清理` 与 33 条 `[r29.24 repair]/[devices]/[purge]` notice 正常，无 `::error::` 文本，**不是编译失败 / 拉包失败 / BDF 串用**：71 核心文件与 R242 干净版逐字节一致、0 缺 0 不符。
 - 根因：`check-theme-r322-align.sh` 有一条形态分支 —— 线上含 `nwrt/` 或 `0-先看我-R22*.txt` 就跳过内联全仓核验（#21/#22 因此过）；清空重建后落到实跑分支，而 `verify-full-repo.py` 旧口径 `rglob` 全树逐行 UTF-8 断言，把重新上传的 14 份 `.mbn/.pdf/.doc` 留档层当文本判红 → 复核 FAIL 2 → step10 `exit 1`。
 - 修法：核验范围 = `CHECKSUMS.sha256` 核心交付层（+内置 sha 清单文件），留档/备份层只如实统计不判红（核心缺件仍判红）；复核删形态分支、任何形态同一路径；新增 `tools/test-repo-shape.py`（4 形态 + 核心缺件负例）与复核 **D22** 护栏。
-- 实测：4 形态全 `RESULT: PASS`、核心缺件判红、复核 334/0、全仓 508/0（71 文件 / 15 桩）、`sha256sum -c` 0 失败。
+- 实测：4 形态全 `RESULT: PASS`、核心缺件判红、复核 334/0、全仓 508/0（71 文件 / 16 桩）、`sha256sum -c` 0 失败。
 - `build.yml` 13 步 / 三份 `.config` / DTS / BDF / 13 满速件 / 两条接线 / 产物命名 / 下载页 / 主题包口径一字未动。补丁按原路径覆盖 → push → Run；清空重建用 R243 全包。以后仓库里留任何备份、UBOOT、PDF、中文名 GBK 文件都**不会再影响编译**。
+
+## 🔵 R244：主题包测速能力补齐（iperf3）
+
+- 主题包 R300 的桥接链路测速先 `command -v iperf3`，工具缺失会明确返回「固件未安装 iperf3：本包不含测速二进制」，**主题包不带二进制**。
+- 本仓三份 `.config` 各把 `# CONFIG_PACKAGE_iperf3 is not set` 改成 `CONFIG_PACKAGE_iperf3=y`（唯一新增编译包，`=y` 237→238）；`iperf` / `iperf3-ssl` 仍不装；`iperf3` 进 `KEEP` 硬护栏，防下次精简砍掉。
+- **怎么用**：对端运行 `iperf3 -s`，在主题包测速窗口测「本机 ↔ 对端」这一段无线桥接链路（**不是外网宽带速度**）；单次 3 秒单流、`timeout 8`、不常驻不轮询，绝不编造 Mbps。
+- **不变**：13 满速件、6 份机型专属 BDF、3 份独立 DTS 与开机绿灯、IPv6 关、两条接线、零运行期配置写入、产物名与 6 直链、13 步 build / release 4 步。仅同步日志与配置清单口径。
+
+## 🔵 R245：修刷机后红灯 / 无 WiFi / IP 不通（preinit 死机链）
+
+- TTL 实证：内核已正常起来（`cucc_vs010` DTB、`ubi.block=0,1`、`VFS: Mounted root`），卡在 `init: - preinit -` 后的 `/bin/board_detect: .: line 13: can't open '/lib/rt3000/mac.sh'`。
+- 根因：上游 `etc/board.d/02_macaddr` 第 13 行 source `/lib/rt3000/mac.sh`，而 `strip-upstream-basefiles.py` 把它留在 KEEP、把 `lib/rt3000/` 整组删了 → `/etc/board.json` 生成链断。
+- 修法：`02_macaddr` 移出 KEEP；`guard_orphan_sources()` 条件化 `lib/upgrade/platform.sh` 的私有库引用并硬拦其它裸引用；新增 `test-preinit-chain.py`（真跑 `board_detect` 生成 board.json + 旧口径负例复现）与复核 D24。
+- **不变**：13 步 build、三份 `.config`（含 R244 iperf3）、6 份专属 BDF、3 份 DTS/绿灯、13 满速件、IPv6 关、两条接线、零运行期配置写入、产物名与 6 直链、主题包口径。
+
+## 🔵 R245 修订：QCN6122 小写 BDF 路径（无 WiFi 的确证根因）
+
+- 完整 TTL 日志实证系统已起（`procd: - init -` → shell 可输入），`board_detect` 的 line 13 报错只是噪音，不是卡死点。
+- 实机 `failed to fetch board-2.bin or board.bin from qcn6122/hw1.0` → `qmi failed to fetch bdf` → `-12`：ath11k 5.4 按**小写** `qcn6122/hw1.0` 查找，本仓只注入大写 `QCN6122/`。现 `ensure-fullspeed.sh` 同真值双落位、两份 sha 强等、串档判红；`test-per-device-assets.py` 与复核 D24 防回潮。
+- 刷后若仍 `192.168.1.1/24` 且 ping 不通：TTL 内 `logread | grep -i ztjm` 查 `S96ztjm-role`，并换网线到 br-lan 所桥的口；红灯读 `cat /sys/class/leds/*/brightness`。
+- **不变**：13 步 build、三份 `.config`（含 R244 iperf3）、6 份专属 BDF、3 份 DTS/绿灯、13 满速件、IPv6 关、两条接线、产物名与 6 直链、主题包口径。

@@ -1,0 +1,42 @@
+R245 · 未上传增量补丁（按用户口径：补丁 = 线上没补的那些）
+
+本包 16 个文件，按原路径覆盖 → push → Run；不是历史全累积、不是整仓。
+核心两件：
+ ①净化半套消报错：strip-upstream-basefiles.py 把 etc/board.d/02_macaddr 移出 KEEP
+   （它第 13 行 source 已删的 /lib/rt3000/mac.sh），platform.sh 孤儿引用条件化 +
+   guard_orphan_sources() 硬拦；新增 test-preinit-chain.py 防回归桩。
+   注：完整 TTL 日志实证这条报错【不是卡死点】，系统已起；本项是消噪音与防回归。
+ ②无 WiFi 的确证根因：ath11k 5.4 按小写 qcn6122/hw1.0 找 BDF，本仓只注入大写
+   QCN6122/ → qmi failed to fetch bdf。ensure-fullspeed.sh 同真值双落位 + 两份 sha
+   强等；test-per-device-assets.py 每机型 4 项实跑、复核 D24 三条护栏。
+另：D14 不再锁死 154 项数（加断言不该挂复核）；四份文档与 CHECKSUMS 同步。
+
+【文件】
+  1. CHECKSUMS.sha256
+  2. README.md
+  3. RELEASE_NOTES.md
+  4. config/.config.3000d-ci
+  5. config/.config.rax3000q
+  6. config/.config.vs010
+  7. tools/check-no-protocols.py
+  8. tools/check-theme-r322-align.sh
+  9. tools/ensure-fullspeed.sh
+  10. tools/strip-upstream-basefiles.py
+  11. tools/test-doc-consistency.py
+  12. tools/test-per-device-assets.py
+  13. tools/test-preinit-chain.py
+  14. tools/verify-full-repo.py
+  15. 变更日志.md
+  16. 配置与模式清单.md
+
+【实测】复核 354/0 · 全仓 516/0（73 文件 / 16 桩）· 机型专用性 163/0
+  preinit 链 13/0 · sha256sum -c 0 失败 · 线上 + 本增量 = 干净版 DELTA_OK
+
+【实机待确认（TTL 能输入，请在设备上跑）】
+ logread | grep -i ztjm            # S96ztjm-role 收敛链是否执行
+ cat /etc/config/network           # 是否仍 192.168.1.1/24
+ ls /lib/firmware/ath11k/          # 应同时有 QCN6122/ 与 qcn6122/
+ cat /sys/class/leds/*/brightness  # 红灯落在哪个 LED
+ ip a                             # 换网线到 br-lan 所桥的口（eth0 有载波才通）
+
+【边界】上游 raw + 实机 TTL 日志 + 离线同构桩；真实 1 小时 make、重编后实机复刷与长稳未验。

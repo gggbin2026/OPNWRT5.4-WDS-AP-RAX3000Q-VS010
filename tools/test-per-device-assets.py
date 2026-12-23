@@ -128,6 +128,14 @@ for dev,c in DEV2CFG.items():
             if dev=='cmcc_mr3000d-ci':
                 other=sha(AS/'boards'/BDF['cmcc_rax3000q'][0]/chip/'hw1.0/board-2.bin')
                 ck(sha(dst)!=other,'3000D-CI 注入的 %s ≠ 3000Q 共用档'%chip)
+        # R245 修订实证：ath11k 5.4 按小写 qcn6122/hw1.0 找 BDF，
+        #   必须与大写 QCN6122 档逐字节相同（同一机型真值，不是串档）。
+        up=T/'openwrt/files/lib/firmware/ath11k/QCN6122/hw1.0/board-2.bin'
+        lo=T/'openwrt/files/lib/firmware/ath11k/qcn6122/hw1.0/board-2.bin'
+        ck(lo.is_file(),'%s 小写 qcn6122/hw1.0/board-2.bin 在位（ath11k 实际查找路径）'%dev)
+        if lo.is_file() and up.is_file():
+            ck(sha(lo)==sha(up),'%s 小写别名与大写档 sha 一致（非串档）'%dev)
+            ck(sha(lo)[:16]==BDF[dev][1]['QCN6122'],'%s 小写别名 = 本机型 QCN6122 专属真值'%dev)
         # 实证②：编译树三份 DTS 各自在位 + 本机型真源
         dd=T/'openwrt'/dtsdir
         for name,h in DTS_TRUE.items():

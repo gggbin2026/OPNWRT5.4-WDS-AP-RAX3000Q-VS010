@@ -1,6 +1,6 @@
 26acba6c38ddcb00c7a236ca55176f41ff71c88b9ad54eff7006aeeae9529584  ./.github/workflows/build.yml
-c094ac2d2a6fd6e0a96b691e570c4eeb4d49f8e755b3c7e6687a916fa9de9661  ./README.md
-84210f757382964ac02dc871476a103485aa39cdc51d77ab6d4645f8aaa65180  ./RELEASE_NOTES.md
+783d7dcdb7452360906d6fa4504695adccc2899a8a2a05119ceed9fd03992667  ./README.md
+38d850e4b078f049161a7e6481c3bd873e6d055632f189c3cad97e8247e1f028  ./RELEASE_NOTES.md
 76194d62979742c20e4addcbcd0e90b51092e6a2ae0986f59ccb1e316e2cd240  ./assets/boards/cmcc_mr3000d-ci/5.4-line/IPQ5018/hw1.0/board-2.bin
 56ef3da4f28f94a6d77b5a037e09827c876a152f27ef14edbfd97abb9367ed6b  ./assets/boards/cmcc_mr3000d-ci/5.4-line/QCN6122/hw1.0/board-2.bin
 2022bd1fe583224b3872a3b6907ea36159e85df3cd909952c74e6d4590893a61  ./assets/boards/cmcc_mr3000d-ci/5.4-line/README.md
@@ -14,7 +14,6 @@ b6cbcddc3395d0f5f199da3919e50d2d5a932d0f8c3baf9a588ea68b1eecb090  ./assets/board
 9af32b31a6bb24226eab828faf04663991c76a3eb65308562b143333bf2f84ad  ./assets/boards/cucc_vs010/5.4-line/cucc_vs010-VS010实机满格档-5.4.164专用/README.md
 59b9d277d58bb340aab007b50e53b5c711f946300de7f49dcac554bd771392e4  ./assets/boards/cucc_vs010/5.4-line/cucc_vs010-VS010实机满格档-5.4.164专用/check-verified-bdf.py
 ad3f7661b3f412df35b063423646b2a908d4436abfb467a86c2f5362acd5d1f0  ./assets/boards/cucc_vs010/5.4-line/cucc_vs010-VS010实机满格档-5.4.164专用/档位对照表.md
-302c5c6ee5ec466b6d0bd94b70a533e4322eb83c07d6e10974bdab5fa8302e06  ./assets/dl/MANIFEST.sha256
 9a18b1e2ef534cfdd7665e80e57e80204ce91a12ca90602b3d9c74167a5e2099  ./assets/dl/README.md
 a21d845ee16922e768bea041dd6264b95ee35c92f7a1bf5b0e3e8f44f362fbd9  ./assets/dl/backports-20210222-5.4-qsdk-11.5.0.5.tar.xz
 184cbbb16313deaa605fb8d8f0e998a26d45dd15140eae5ca9b49b58b2a9637c  ./assets/dts/ipq5000-mr3000d-ci.dts
@@ -30,7 +29,7 @@ f0a7633af3838faff7262ef45559bb0da18ade16580d7977bdcbf446481803d2  ./config/.conf
 ce63e56f1a051d83118ef2a78a63dc286f7e6282469f9fad93356e21a8f06843  ./config/.config.vs010
 31323e30f9baedf46cce144a08946190dd3e26dca8c8cd971380b326d553f90b  ./tools/apply-led-dts-mode.py
 57ec60c4f8d7be466a7b493fb836c3def209e4dc255ba70175b16add98a1a90d  ./tools/check-no-protocols.py
-657cfff9f5c51c300bfbaee7c853dee5f434c171c5459fc31c2927c7ea5899bd  ./tools/check-theme-r322-align.sh
+ea0d34143d397982633e2b7cfb6f6d14bd5e20acf9dd89c1ef38ada3645184cd  ./tools/check-theme-r322-align.sh
 860ea2df6474fe8d3a808b4d379f4a36b9c8b7e87aaecba5116a6a9e2c7aa407  ./tools/cleanup-actions-runs.sh
 dac3011688c02a2aaaa00935fadb7a2c7e17649bc04532944851e138f92e6c97  ./tools/ensure-deps.sh
 48c7359fee308aa90956e27d3aaf5f6078df8dcdfa7af498c24ccac4aa5f05e4  ./tools/ensure-fullspeed.sh
@@ -50,7 +49,7 @@ e2ede8c592a30ef7fa1ecd88b873610d499a66be297ad6bd607ebae870c16940  ./tools/stage-
 7be9cc7d30d6cb8ef733e382d1ea363e8589f282e99f6d20b820d438141d58bd  ./tools/test-brush-contract.py
 81eb5e4a9fec1ffd1e2e3921e11482c81d431a14074e87d898b8452e37d14e7e  ./tools/test-build-boot-sanity.py
 b639529a7aa0841ae62435c7b3c20b668c79c38ee58cd1f601efd93696138bf8  ./tools/test-device-inject-order.py
-5654e522052ea7c9425ca64c68d7ea600802335938f161a73564bd9057b55f1c  ./tools/test-doc-consistency.py
+7d2f66bf3f9c15a40b04018c5905d6e7e7fb81999207b3714aec0abe39c3d09f  ./tools/test-doc-consistency.py
 d87b1d28d17801c4fef595286ea90575a8e13b072f4ced848daab7390621d371  ./tools/test-download-page.py
 e31c528395794c5e18bdf5d8c30506467ff50705b12f35b74cfc8ed6661a4e40  ./tools/test-fetch-unpack.py
 84578780cbee7cda3532229cd2288c17792ac42e8bab100779d2c9dddfbcbe08  ./tools/test-firmware-version.py
@@ -58,9 +57,10 @@ eb745fbee3ace71d92c4f9d2522ad9d9acfc12d587d350d90987dfda5e125653  ./tools/test-f
 361d2f52e87ab54a7c2ada04ca2042ad72a7e0300824d73a989bbc519d19707b  ./tools/test-keep-five-runs.py
 d64b1e69397bcc6d15e40e42a4d3d96c27a08c77135c8880a82b6fafe0e0414a  ./tools/test-local-board-assets.py
 459c858303d4a34db36fc836dcc20b6d4ac11b7f37de0af4086374aff83f8bc1  ./tools/test-per-device-assets.py
+c19dd7cb9ab0f56640000f75f4aae409ce97698681bd7f9562d32f9a777ec627  ./tools/test-repo-shape.py
 5f38a7d12f79d5d7591582d384e6ddc8e3e5b76767b41928836b180061958dc1  ./tools/test-ttl-banner.py
 84781787aaabe6f526e30158731d87c255c7a30b9df65a93ee62c8d08342479a  ./tools/test-ttyd-login.py
 b3db444660ec018932ff8adc171286661cdb4688d7d95fea2e3a17a746416ab8  ./tools/upstream-first.py
-1a6ce678b5f2bdcf50f3952197fa3bc63390d65fa897d67b428720980dc2079a  ./tools/verify-full-repo.py
-6de222f0c85409261a79cfa0ac27039162286a54b3ab00dc38a309a664daac29  ./变更日志.md
-23e32cf6afd09b1b8deb76679d31ab879a12cb6caff71df96fed6a7ace26368b  ./配置与模式清单.md
+5f92eb83a830999b3c778344adb876674d43338b40e70ad1dca0bc686027a736  ./tools/verify-full-repo.py
+352d8f7929689d7249e14610c720881d80cecfd13accdb61debb08174c1bcaf5  ./变更日志.md
+1681c93e9b47da62a53b20d7de6eb5ec3365b3849765c6b93be4a56fbb02593f  ./配置与模式清单.md

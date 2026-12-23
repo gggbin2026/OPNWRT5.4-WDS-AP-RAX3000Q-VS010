@@ -321,12 +321,14 @@ ck "[ -f tools/test-ttyd-login.py ] && python3 -m py_compile tools/test-ttyd-log
 python3 tools/test-ttyd-login.py > /tmp/r234-inline-ttyd.log 2>&1
 ck "[ \$? = 0 ] && grep -q 'RESULT: PASS (67 checks, 0 failed)' /tmp/r234-inline-ttyd.log" "内联实跑 TTYD 登录链 67 项（登录/使用/显示/零报错/不卡机）"
 ck "[ -f tools/verify-full-repo.py ] && python3 -m py_compile tools/verify-full-repo.py && grep -q -- '--no-align' tools/verify-full-repo.py" "全仓逐行核验脚本在位、语法通过、可防递归内联"
-if [ -d nwrt ] || ls 0-先看我-R22*.txt >/dev/null 2>&1; then
-  ok "形态树含线上历史旧口径文件 → 全仓逐行核验仅对干净版全包适用，本树跳过（干净树已 297/0）"
-else
-  python3 tools/verify-full-repo.py --no-align > /tmp/r234-inline-repo.log 2>&1
-  ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r234-inline-repo.log" "内联实跑全仓逐行核验（14 自检桩 / 逐行编码与语义）"
-fi
+# 🔴 R243（修 #23「只要清空仓库就会编译失败」）：不再按"线上是否含 nwrt/ 或
+#   0-先看我-R22*.txt"决定要不要核验 —— 旧分支在清空重建后落到 else，而
+#   verify-full-repo.py 当时 rglob 全树逐行 UTF-8 断言，把用户重新上传的
+#   .mbn/.pdf/.doc 留档层当文本判红 → 本脚本 exit 1 → 三个 build job 全挂 step10。
+#   现核验范围 = CHECKSUMS.sha256 核心交付层，留档层只统计不判红；任何形态
+#   （干净 71 文件 / 清空后带留档 / 原地覆盖带 46 留档）都走同一条实跑路径。
+python3 tools/verify-full-repo.py --no-align > /tmp/r234-inline-repo.log 2>&1
+ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r234-inline-repo.log" "内联实跑全仓逐行核验（15 自检桩 / 核心层逐行编码与语义）"
 ck "grep -q 'R234' README.md && grep -q 'R234' RELEASE_NOTES.md && grep -q 'R234' 配置与模式清单.md && grep -q 'R234' '$LG'" "四份文档同步 R234 TTYD + 全仓核验口径"
 ck "grep -q 'R233' README.md && grep -q 'ubi.block=0,1' 配置与模式清单.md && grep -q 'cleanup-actions-runs.sh' 'tools/check-theme-r322-align.sh'" "R231/R232/R233 口径未退化"
 
@@ -404,9 +406,9 @@ ck "[ -f tools/test-doc-consistency.py ] && python3 -m py_compile tools/test-doc
 python3 tools/test-doc-consistency.py > /tmp/r240-inline-doc.log 2>&1
 ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r240-inline-doc.log" "内联实跑文档一致性自检（冲突表述/现行数字/口令三态/白屏死机护栏）"
 ck "grep -q '版本段固定' README.md && grep -q '版本段固定' 配置与模式清单.md && ! grep -qE '^\| \*\*本仓定版号\*\* \| \*\*R237\*\*.*随轮次走' README.md" "版本段固定 24.10+R237 口径（无裸'随轮次走'虚假承诺）"
-ck "grep -q '## 现行口径（R242' README.md && grep -q 'R239 定版契约全过' README.md" "现行口径标题 R242 / CI 搜索串与复核输出一致"
+ck "grep -q '## 现行口径（R243' README.md && grep -q 'R243 定版契约全过' README.md" "现行口径标题 R243 / CI 搜索串与复核输出一致"
 ck "grep -q '71 文件' README.md" "首页全仓核验文件数与实物一致（71 文件 / 14 自检桩）"
-ck "grep -q '431 项' README.md && grep -q '431 项' RELEASE_NOTES.md && grep -q '431 项' 配置与模式清单.md" "三文档现行核验项 431 一致"
+ck "grep -q '508 项' README.md && grep -q '508 项' RELEASE_NOTES.md && grep -q '508 项' 配置与模式清单.md" "三文档现行核验项 508 一致"
 ck "grep -q 'R240' README.md && grep -q 'R240' RELEASE_NOTES.md && grep -q 'R240' 配置与模式清单.md && grep -q 'R240' 变更日志.md" "四份文档同步 R240 一致性核验口径"
 ck "! grep -q '框内常驻提示。' README.md && ! grep -q '静态框 = 出厂基准真实值.*账号 .root. / 出厂口令' 配置与模式清单.md" "口令显示口径不与 R236 三态打架（防改错/泄露）"
 ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' .github/workflows/build.yml | grep -c '^      - name:') -eq 13 ]" "R240 build 仍 13 步（编译链不扩改）"
@@ -429,8 +431,17 @@ ck "grep -q 'nand-factory.ubi) : ;;' tools/rename-uboot-sys.sh && grep -q 'SY=.*
 ck "grep -q '实际管理地址落地链' README.md && grep -q '实际管理地址落地链' RELEASE_NOTES.md && grep -q '实际管理地址落地链' 配置与模式清单.md && grep -q '实际管理地址落地链' tools/make-download-page.py" "四处页面统一 IP 落地链三态口径"
 ck "grep -q 'UBI 卷，不是 raw .bin' tools/make-download-page.py && grep -q '写进不用的系统槽' README.md && grep -q '别改扩展名' README.md" "四处页面统一 U-Boot 救援页 UBI 卷刷入口径"
 ck "grep -q 'R242' README.md && grep -q 'R242' RELEASE_NOTES.md && grep -q 'R242' 配置与模式清单.md && grep -q 'R242' 变更日志.md" "四份文档同步 R242 口径"
-ck "grep -q 'test-brush-contract.py' tools/verify-full-repo.py" "全仓核验纳入防回归桩（14 桩）"
+ck "grep -q 'test-brush-contract.py' tools/verify-full-repo.py" "全仓核验纳入防回归桩（R242 当时 14 桩，R243 现行 15 桩）"
 ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' .github/workflows/build.yml | grep -c '^      - name:') -eq 13 ]" "R242 build 仍 13 步（编译链不扩改）"
 
-[ $fail -eq 0 ] && echo "OK  R239 定版契约全过：device注入位置/编译条目自动清理/系统版本/内核/口令三态/满速满格/机型专用/TTYD登录/全仓逐行核验/TTL紫色框真实值/TTL完整显示/编译页面清理/机型镜像内容断言/ubi.block/v1.0.38/R347 口径 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R239 复核有失败项"
+# ---- D22. R243 形态无关契约（清空仓库/原地覆盖/带任意留档层都不得再挂 step10） ----
+ck "grep -q 'def core_set' tools/verify-full-repo.py && grep -q 'archive=' tools/verify-full-repo.py && grep -q 'SHAPE_ONLY' tools/verify-full-repo.py" "全仓核验按 CHECKSUMS 核心层定义范围、留档层只统计不判红"
+ck "! grep -q 'if \[ -d nwrt \] || ls 0-先看我-R22' tools/check-theme-r322-align.sh" "复核脚本已删除脆弱的形态分支（不再靠留档目录有无决定是否核验）"
+ck "[ -f tools/test-repo-shape.py ] && python3 -m py_compile tools/test-repo-shape.py" "形态无关防回归桩在位且语法通过"
+python3 tools/test-repo-shape.py > /tmp/r243-inline-shape.log 2>&1
+ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r243-inline-shape.log" "内联实跑形态无关桩（干净/清空带二进制留档/原地覆盖/GBK 文本留档）"
+ck "grep -q 'R243' README.md && grep -q 'R243' RELEASE_NOTES.md && grep -q 'R243' 配置与模式清单.md && grep -q 'R243' 变更日志.md" "四份文档同步 R243 形态无关口径"
+ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' .github/workflows/build.yml | grep -c '^      - name:') -eq 13 ]" "R243 build 仍 13 步（编译链不扩改）"
+
+[ $fail -eq 0 ] && echo "OK  R243 定版契约全过：device注入位置/编译条目自动清理/系统版本/内核/口令三态/满速满格/机型专用/TTYD登录/全仓逐行核验/TTL紫色框真实值/TTL完整显示/编译页面清理/机型镜像内容断言/ubi.block/v1.0.38/R347 口径 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R243 复核有失败项"
 exit $fail

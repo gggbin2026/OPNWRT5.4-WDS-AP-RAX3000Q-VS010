@@ -12,6 +12,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 os.chdir(ROOT)
 REPORT = None
 NO_ALIGN = '--no-align' in sys.argv   # 复核脚本内联实跑时用，避免互相递归
+SHAPE_ONLY = '--shape-only' in sys.argv   # 形态桩专用：只做逐行/结构核验，跳过实跑桩（防递归、提速）
 if '--report' in sys.argv: REPORT = pathlib.Path(sys.argv[sys.argv.index('--report')+1])
 
 fail=[]; total=0; rows=[]
@@ -43,13 +44,38 @@ PYDANGER = re.compile(r'^\s*(eval\(|exec\(|os\.system\(|subprocess\.(run|Popen)\
 
 BINARY_KEYS = ('.bin','.tar.xz','.meta')
 SELFTESTS = ['test-fetch-unpack.py','test-local-board-assets.py','test-download-page.py',
-             'test-build-boot-sanity.py','test-ttl-banner.py','test-ttyd-login.py','test-per-device-assets.py','test-fullspeed-wireless.py','test-firmware-version.py','test-keep-five-runs.py','test-device-inject-order.py','test-doc-consistency.py','test-boot-contract.py','test-brush-contract.py']
+             'test-build-boot-sanity.py','test-ttl-banner.py','test-ttyd-login.py','test-per-device-assets.py','test-fullspeed-wireless.py','test-firmware-version.py','test-keep-five-runs.py','test-device-inject-order.py','test-doc-consistency.py','test-boot-contract.py','test-brush-contract.py','test-repo-shape.py']
 TEXT_EXT = {'.sh':'sh','.py':'py','.yml':'yml','.yaml':'yml','.dts':'dts','.css':'css',
             '.htm':'htm','.json':'json','.conf':'conf','.md':'md','.txt':'txt'}
 
-files=[p for p in sorted(ROOT.rglob('*')) if p.is_file() and '__pycache__' not in str(p)]
-print('== R234 全仓逐行逐句核验 ==',flush=True)
-print('  文件总数 %d'%len(files),flush=True)
+# 🔴 R243 · 核验范围 = 核心交付层（CHECKSUMS.sha256 清单 + 内置 sha 清单文件），
+#   留档/备份层（ATR文件/ 最新UBOOT*/ nwrt/ 5.4系统备份文件/ 0-*.txt 说明等）只如实统计、不判红。
+#   #23 实证：清空重建后重新上传 14 份 .mbn/.pdf/.doc 留档，旧口径 rglob 全树逐行 UTF-8
+#   断言把它们当文本判红 → 复核内联实跑判红 → 三个 build job 全挂在 step10。
+#   核心集由清单定义，缺任一核心文件仍判红（R235 护栏不退化）。
+def core_set(root):
+    man=root/'CHECKSUMS.sha256'
+    core=set()
+    if man.is_file():
+        for l in man.read_text('utf8').splitlines():
+            l=l.strip()
+            if not l or l.startswith('#'): continue
+            parts=l.split()
+            if len(parts)>=2: core.add(parts[-1].lstrip('*').removeprefix('./'))
+    for q in root.rglob('*'):
+        if q.is_file() and q.name in ('CHECKSUMS.sha256','MANIFEST.sha256'):
+            core.add(str(q.relative_to(root)))
+    return core
+
+allfiles=[p for p in sorted(ROOT.rglob('*')) if p.is_file() and '__pycache__' not in str(p)]
+CORE=core_set(ROOT)
+files=[p for p in allfiles if str(p.relative_to(ROOT)) in CORE]
+archive=[p for p in allfiles if p not in files]
+for c in sorted(CORE): ck((ROOT/c).is_file(),'核心清单指向文件存在: '+c)
+print('== R234 全仓逐行逐句核验（R243 核心层口径）==',flush=True)
+print('  文件总数 %d = 核心 %d + 留档层 %d（留档层只统计、不参与逐行/语义判红）'%(
+      len(allfiles),len(files),len(archive)),flush=True)
+for a in archive: print('  [archive] %s'%a.relative_to(ROOT),flush=True)
 line_sum=0; bykind={}
 for p in files:
     rel=str(p.relative_to(ROOT)); name=p.name
@@ -64,7 +90,7 @@ for p in files:
     if kind=='binary':
         # 二进制资产：与内置 CHECKSUMS/MANIFEST 逐条对 sha256
         hit=False
-        for q in files:
+        for q in files:   # 只认核心层内置清单，留档层同名文件不参与
             if q.name not in ('CHECKSUMS.sha256','MANIFEST.sha256'): continue
             for l in q.read_text('utf8','ignore').splitlines():
                 if l.strip().endswith(p.name) and hashlib.sha256(p.read_bytes()).hexdigest() in l: hit=True; break
@@ -163,11 +189,14 @@ ck('CONFIG_TARGET_PREINIT_SUPPRESS_STDERR=y' not in ''.join(p.read_text('utf8') 
 ck('S96ztjm-role' in (ROOT/'tools/minimal-defaults.sh').read_text('utf8'),'唯一开机收敛链 S96 在')
 
 print('--- 实跑全部自检桩与定版契约复核 ---',flush=True)
-for t in SELFTESTS:
+if SHAPE_ONLY:
+    print('  [shape-only] 跳过实跑桩（形态桩调用，防递归）',flush=True)
+else:
+  for t in SELFTESTS:
     r=subprocess.run([sys.executable,'tools/'+t],capture_output=True,text=True)
     last=[l for l in r.stdout.splitlines() if l.startswith('RESULT:')]
     ck(r.returncode==0 and last and 'PASS' in last[-1],'实跑 tools/%s'%t,(last[-1] if last else r.stdout[-200:]+r.stderr[-200:]))
-if not NO_ALIGN:
+if not NO_ALIGN and not SHAPE_ONLY:
     r=subprocess.run(['sh','tools/check-theme-r322-align.sh'],capture_output=True,text=True)
     ck(r.returncode==0,'实跑定版契约复核',r.stdout[-200:])
 

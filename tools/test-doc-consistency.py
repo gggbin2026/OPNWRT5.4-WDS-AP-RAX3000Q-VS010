@@ -63,24 +63,24 @@ ck('随轮次走' not in txt('tools/make-download-page.py'), '下载页生成器
 
 print('--- 3. 过时表述 / 过期数字不得当现行 ---', flush=True)
 rd=txt('README.md')
-ck('## 现行口径（R242 · 以配置清单为准）' in rd, 'README 现行口径标题为 R242')
+ck('## 现行口径（R243 · 以配置清单为准）' in rd, 'README 现行口径标题为 R242')
 ck('## 现行口径（R222' not in rd, 'README 无 R222 章节标题（历史段提及须带标注）')
-ck('`R239 定版契约全过`' in rd, 'README CI 搜索串与复核实际输出一致')
+ck('`R243 定版契约全过`' in rd, 'README CI 搜索串与复核实际输出一致')
 ci_line=[l for l in rd.splitlines() if l.startswith('**Actions →')][0]
-ck('`R239 定版契约全过`' in ci_line and '`R222 定版契约全过`' not in ci_line, 'README 编译段 CI 搜索串为 R239（非 R222）')
+ck('`R243 定版契约全过`' in ci_line and '`R222 定版契约全过`' not in ci_line, 'README 编译段 CI 搜索串为 R239（非 R222）')
 for d in DOCS[:3]:
     s=txt(d)
     for old in ('62 文件、28844 行文本逐行核验', '62 文件 / 28844 行，297 项 0 失败',
                 '自检 `tools/test-ttl-banner.py` 31 项', '31/0，接线步自动跑',
                 '`tools/check-theme-r322-align.sh` 217→231 项'):
         ck(old not in s, '%s 无过期数字当现行: %s'%(d,old[:36]))
-    ck('431 项' in s, '%s 现行全仓核验数 431 项'%d)
-    ck('14 个自检桩' in s or '14 桩' in s, '%s 现行自检桩 14 个'%d)
+    ck('508 项' in s, '%s 现行全仓核验数（R243 核心层口径）'%d)
+    ck('15 个自检桩' in s or '15 桩' in s, '%s 现行自检桩 15 个'%d)
 # 自检桩列表与文档口径一致
 vf=txt('tools/verify-full-repo.py')
 m=re.search(r'SELFTESTS\s*=\s*\[(.*?)\]', vf, re.S)
 n_stub=len(re.findall(r"'test-[^']+\.py'", m.group(1))) if m else -1
-ck(n_stub==14, 'verify-full-repo.py 自检桩列表 = 14（与文档一致）', str(n_stub))
+ck(n_stub==15, 'verify-full-repo.py 自检桩列表 = 15（含 R243 形态桩，与文档一致）', str(n_stub))
 ck('test-doc-consistency.py' in (m.group(1) if m else ''), '本桩已纳入全仓核验')
 
 print('--- 4. 白屏 / 死机护栏在位 ---', flush=True)
@@ -101,13 +101,13 @@ for d in DOCS:
 # 防递归：复核 D19 与 verify-full-repo.py 都会内联跑本桩，故本桩默认【纯静态断言】，
 # 不 subprocess 调复核脚本；--with-align 才单独实跑复核（供人工核验用）。
 al=txt('tools/check-theme-r322-align.sh')
-ck('echo "OK  R239 定版契约全过' in al, '复核脚本输出串为 R239 定版契约全过')
-ck('R239 定版契约全过' in rd, 'README 搜索串 = 复核脚本输出串（防搜不到/歧义）')
+ck('echo "OK  R243 定版契约全过' in al, '复核脚本输出串为 R243 定版契约全过')
+ck('R243 定版契约全过' in rd, 'README 搜索串 = 复核脚本输出串（防搜不到/歧义）')
 if '--with-align' in sys.argv[1:]:
     out=subprocess.run(['sh','tools/check-theme-r322-align.sh'],cwd=ROOT,capture_output=True,text=True)
     last=[l for l in out.stdout.splitlines() if l.startswith('OK  ')][-1:] or ['']
     ck(out.returncode==0, '定版契约复核 exit=0', out.stdout[-300:])
-    ck('R239 定版契约全过' in last[0], '复核实际输出含 R239 定版契约全过', last[0][:200])
+    ck('R243 定版契约全过' in last[0], '复核实际输出含 R243 定版契约全过', last[0][:200])
 
 print('--- 6. 交付层形态 ---', flush=True)
 fs=files()

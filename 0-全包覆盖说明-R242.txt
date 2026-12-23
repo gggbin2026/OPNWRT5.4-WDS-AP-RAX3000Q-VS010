@@ -1,0 +1,42 @@
+R242 · 干净版清空重建全包（全量，不是增量补丁）
+
+用户口径：补丁 = 没补的那些；全包 = 整仓干净版全部文件，一次覆盖到 R242。
+本包 = 线上 head 3b927c0e 之后所有未补内容（R241 启动契约 + R242 刷入语义/出厂口径）
+       连同全部既有核心文件，共 71 个核心文件一次给齐；
+       包内另有 1 份本说明（0-全包覆盖说明-R242.txt），不属于核心、不在 CHECKSUMS 内，提交前可删。
+
+【两种用法，二选一】
+A. 原地覆盖（保留线上 48 个留档/备份层文件）
+   解压到仓库根，按原路径覆盖 → git add -A && commit && push。
+   结果 = 71 核心文件（R242 干净版）+ 48 留档层原样；已实证 DELTA_OK。
+B. 清空重建（只留干净版，仓库最干净）
+   备份后清空仓库工作树，再解压本包全部文件到仓库根 → git add -A && commit && push。
+   删掉包内说明文件后 = 恰好 71 文件；留档层不再保留（删除前自行确认不需要）。
+   注意：线路上 0-本次待补清单-R239.txt / R240.txt 属历史留档，清空重建后不再存在。
+
+【包内 71 文件构成】
+  .github/workflows/build.yml      13 步 build / 4 步 release / meta 自动清理
+  config/.config.{vs010,rax3000q,3000d-ci}   三机型各自 PROFILE / 13 满速件 / 关 IPv6
+  assets/dts/                      3 份机型独立 DTS（含 ubi.block=0,1 与开机绿灯）
+  assets/boards/                   6 份机型专属 BDF + 清单/meta/自检
+  assets/dl/ / assets/ttl-banner/ 离线 backports / TTL 紫色框 / shadow
+  tools/                          编译期脚本 + 14 个自检桩
+  README.md / RELEASE_NOTES.md / 配置与模式清单.md / 变更日志.md / CHECKSUMS.sha256
+
+【R242 修了什么（相对线上 3b927c0e）】
+  A 刷入语义：出货脚本来源扩展名契约 —— UBOOT 来源必须 nand-factory.ubi（UBI 卷镜像），
+    禁止 *-factory.bin / *.tar 一律贴 .ubi；SYS 按来源扩展名原样输出；
+    U-Boot 救援页写进不用的系统槽（UBI 卷，不是 raw .bin），别改扩展名、别整片写 mtd。
+  B 出厂口径：四处页面 + 四文档统一「实际管理地址落地链」三态 ——
+    出厂 lan_proto=dhcp_fallback、默认 ap 走 DHCP 客户端（无 ipaddr），
+    上级无有效 IPv4 才回落 .241/22，WDS 主/客强制 static；不再写无条件 .241/22。
+  另含 R241 启动契约桩（UBI kernel 卷 / FIT config@mp02.1 / DTB ubi.block=0,1）与出货前诊断。
+  build.yml / 三份 .config / DTS / BDF / 13 满速件 / 两条接线 / 产物命名定版 一字未动。
+
+【实测】复核 328/0 · 全仓 431/0（71 文件 / 14 桩全 PASS）· sha256sum -c 0 失败（66 行）
+  防回归桩 41/0 · 启动契约 39/0 · 文档一致性 75/0 · 下载页桩 32 项 PASS
+  三机型离线出货桩：各输出 -UBOOT.ubi + -SYS.bin 且与来源逐字节相同；factory.bin 负例判红 0 产出
+  线上 head + 全包覆盖 = R242 干净版逐字节一致、48 留档层原样；清空重建 = 恰好 71 文件
+
+【边界】静态核验 + 上游/主题仓源码 + 离线/uci 语义桩，无实机串口日志与 U-Boot 刷入记录；
+  全包不修已刷坏的设备，救机靠 WPS 切槽 / web failsafe 重刷；重编后新包才带新诊断。

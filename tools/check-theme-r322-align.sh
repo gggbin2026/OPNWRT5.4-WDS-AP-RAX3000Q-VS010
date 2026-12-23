@@ -325,7 +325,7 @@ if [ -d nwrt ] || ls 0-先看我-R22*.txt >/dev/null 2>&1; then
   ok "形态树含线上历史旧口径文件 → 全仓逐行核验仅对干净版全包适用，本树跳过（干净树已 297/0）"
 else
   python3 tools/verify-full-repo.py --no-align > /tmp/r234-inline-repo.log 2>&1
-  ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r234-inline-repo.log" "内联实跑全仓逐行核验（65 文件 / 9 自检桩）"
+  ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r234-inline-repo.log" "内联实跑全仓逐行核验（12 自检桩 / 逐行编码与语义）"
 fi
 ck "grep -q 'R234' README.md && grep -q 'R234' RELEASE_NOTES.md && grep -q 'R234' 配置与模式清单.md && grep -q 'R234' '$LG'" "四份文档同步 R234 TTYD + 全仓核验口径"
 ck "grep -q 'R233' README.md && grep -q 'ubi.block=0,1' 配置与模式清单.md && grep -q 'cleanup-actions-runs.sh' 'tools/check-theme-r322-align.sh'" "R231/R232/R233 口径未退化"
@@ -398,6 +398,18 @@ ck "grep -q 'BuildImage' tools/rename-uboot-sys.sh && grep -q 'stage-local-devic
 ck "grep -q 'BuildImage' tools/test-build-boot-sanity.py && grep -q 'BuildImage' tools/test-per-device-assets.py" "两个旧桩的 R1 结构桩同步锚点（不放水）"
 ck "grep -q 'R239' README.md && grep -q 'R239' RELEASE_NOTES.md && grep -q 'R239' 配置与模式清单.md && grep -q 'R239' 变更日志.md" "四份文档同步 R239 出包修复口径"
 ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' .github/workflows/build.yml | grep -c '^      - name:') -eq 13 ]" "R239 build 仍 13 步（编译链不扩改）"
+
+# ---- D19. R240 文档/日志/清单表述一致性（防歧义 / 防白屏 / 防死机） ----
+ck "[ -f tools/test-doc-consistency.py ] && python3 -m py_compile tools/test-doc-consistency.py" "文档一致性自检桩在位且语法通过"
+python3 tools/test-doc-consistency.py > /tmp/r240-inline-doc.log 2>&1
+ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r240-inline-doc.log" "内联实跑文档一致性自检（冲突表述/现行数字/口令三态/白屏死机护栏）"
+ck "grep -q '版本段固定' README.md && grep -q '版本段固定' 配置与模式清单.md && ! grep -qE '^\| \*\*本仓定版号\*\* \| \*\*R237\*\*.*随轮次走' README.md" "版本段固定 24.10+R237 口径（无裸'随轮次走'虚假承诺）"
+ck "grep -q '## 现行口径（R240' README.md && grep -q 'R239 定版契约全过' README.md" "现行口径标题 R240 / CI 搜索串与复核输出一致"
+ck "grep -q '69 文件' README.md" "首页全仓核验文件数与实物一致（69 文件 / 12 自检桩）"
+ck "grep -q '417 项' README.md && grep -q '417 项' RELEASE_NOTES.md && grep -q '417 项' 配置与模式清单.md" "三文档现行核验项 417 一致"
+ck "grep -q 'R240' README.md && grep -q 'R240' RELEASE_NOTES.md && grep -q 'R240' 配置与模式清单.md && grep -q 'R240' 变更日志.md" "四份文档同步 R240 一致性核验口径"
+ck "! grep -q '框内常驻提示。' README.md && ! grep -q '静态框 = 出厂基准真实值.*账号 .root. / 出厂口令' 配置与模式清单.md" "口令显示口径不与 R236 三态打架（防改错/泄露）"
+ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' .github/workflows/build.yml | grep -c '^      - name:') -eq 13 ]" "R240 build 仍 13 步（编译链不扩改）"
 
 [ $fail -eq 0 ] && echo "OK  R239 定版契约全过：device注入位置/编译条目自动清理/系统版本/内核/口令三态/满速满格/机型专用/TTYD登录/全仓逐行核验/TTL紫色框真实值/TTL完整显示/编译页面清理/机型镜像内容断言/ubi.block/v1.0.38/R347 口径 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R239 复核有失败项"
 exit $fail

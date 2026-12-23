@@ -64,11 +64,11 @@ VS010 板载 TTL 是 **1.8V**，3.3V 模块必须加电平转换、禁止直连�
 
 > **编译页面清理**：`tools/cleanup-actions-runs.sh` 默认 dry-run 列出「保留最新 5 条、其余 13 条删除」（我们的编译条目外那些旧名/旧 workflow 记录），`--download-rescue` 先存 #7 旧线救援固件，`--apply` 才真删（删 run 会连带删 artifacts）。
 
-## 🟣 R233：TTL 紫色框显示真实 IP / 账号密码 / 改密提示
+## 🟣 R233：TTL 紫色框显示真实 IP / 账号（历史段 · 口令显示现行口径见 R236 三态）
 
 TTL 串口登录的**那个框框继续用之前的紫色**（`--uf-purple:#a371f7` → ANSI 256 色 141）：`/etc/banner` 出厂基准框 + `/etc/profile.d/10-ztjm-ttl-info.sh` 每次登录的「实机状态」框，结束复位。
 
-框内全是**真实值**：管理地址 `http://172.10.10.241` / `255.255.252.0 (/22)`（WDS 主/AP `.241`、客 `172.10.10.242`、别名 `172.10.10.254`，取自主题仓 `/etc/config/ztjm`）；账号 `root`、出厂口令 `admin`（主题仓 `resources-5.4/login.htm` 口径）；**⚠ 请及时修改登录密码**（`passwd` 或界面「系统 → 管理权」）。静态框是出厂基准，登录后状态行只读 `br-lan` 实际 IP 与 `/etc/shadow` 真实口令状态，已改密码就不显示 admin、绝不冒充；不 `uci set`、不写任何配置，零配置写入不变。自检 `tools/test-ttl-banner.py` 31/0，接线步自动跑。
+框内全是**真实值**：管理地址 `http://172.10.10.241` / `255.255.252.0 (/22)`（WDS 主/AP `.241`、客 `172.10.10.242`、别名 `172.10.10.254`，取自主题仓 `/etc/config/ztjm`）、账号 `root`；出厂口令 `admin` 的来源仍是主题仓 `resources-5.4/login.htm`，但 **R236 起静态框已删掉任何口令字面值**（不再有 admin / 口令 / 密码 / passwd / 改密提示）。⚠ 请及时修改登录密码的提示改由登录状态行按 `/etc/shadow` 三态判定：仍是默认才每次登录提示，用户改完后不再提示。静态框是出厂基准，登录后状态行只读 `br-lan` 实际 IP 与 `/etc/shadow` 真实口令状态，绝不冒充；不 `uci set`、不写任何配置，零配置写入不变。自检 `tools/test-ttl-banner.py` **44/0**（R233 当时 31/0），接线步自动跑。
 
 ## 🔵 R234：TTYD 正常登录 + 全仓逐行核验（不卡机 / 不死机）
 
@@ -76,7 +76,7 @@ TTYD 官方链路是 `option command '/bin/login'`（openwrt/packages `utils/tty
 
 R234 在接线步第 ④ 条**编译期一次性固化** `files/etc/shadow` 的 root 口令为 `admin` 真值 MD5-crypt hash（`$1$nwrt2026$yJQ9zGnXogHBr0F0UY/db.`，openssl 实证，与 6.18 仓 `nwrt-passwd` 同口径，权限 600）：TTYD 用 `root / admin` 正常登录、无空口令 WARNING、紫色框 admin 是真值；用户 `passwd` 自设后写 overlay 覆盖，绝不回退。**不是运行期归一**，IP/NTP/无线/LED 等运行期配置仍 100% 归主题包，13 步编译链与两条接线不动。
 
-TTYD 是 xterm.js（256 色）：紫色 `38;5;141` 与 Unicode 框线逐行对齐，banner 恰 2 个 ESC、无 NUL/CR/BEL 等扰终端控制字符；状态行在 5 种 TERM 下 stderr 全为空（零报错）。全仓 `tools/verify-full-repo.py` 逐行核验 62 文件 / 28844 行，297 项 0 失败；`tools/test-ttyd-login.py` 53 项专验登录链。显示层只读、无网络/服务/常驻/循环，全仓代码行危险执行语句命中 0 条，不卡机不死机。
+TTYD 是 xterm.js（256 色）：紫色 `38;5;141` 与 Unicode 框线逐行对齐，banner 恰 2 个 ESC、无 NUL/CR/BEL 等扰终端控制字符；状态行在 5 种 TERM 下 stderr 全为空（零报错）。全仓 `tools/verify-full-repo.py` 逐行核验 **69 文件 / 12 个自检桩 / 417 项 0 失败**（R234 当时 62 文件 / 297 项，仅作历史记录）；`tools/test-ttyd-login.py` 67 项专验登录链。显示层只读、无网络/服务/常驻/循环，全仓代码行危险执行语句命中 0 条，不卡机不死机。
 
 ## 🟢 R235：机型专用性逐行实证（防越修越坏）
 
@@ -103,3 +103,7 @@ TTYD 是 xterm.js（256 色）：紫色 `38;5;141` 与 Unicode 框线逐行对�
 - 根因：上游 `image/Makefile` 末行 `$(eval $(call BuildImage))` 在读到该行时立即展开 `TARGET_DEVICES`；R231 把两机型块追加到文件末尾（锚点之后），设备未被实例化 → make success 但 `bin/targets` 零 factory，仅上游原生 rax3000q 出包。
 - 修法：`tools/stage-local-devices.py` 改为锚点前注入 + 剥离历史误位块 + 幂等；`rename-uboot-sys.sh` 补锚点行号诊断。新增 `tools/test-device-inject-order.py` 18/0、复核 D18 护栏、四份文档同步。
 - 编译链 13 步、release 4 步、meta 清理、DTS/BDF/满速件/主题包配置口径一字未动。
+
+## 🟢 R240：全仓表述一致性核验（防歧义 / 防白屏 / 防死机）
+
+逐行逐句核完 69 文件与四份文档、日志、清单，**只修表述、不动编译行为**：① R233 历史段「框内显示账号密码 / 框内常驻改密提示」与 R236 现行三态冲突 → 统一标注历史段、静态框口径改为不含任何口令字面值；②「R237 起随轮次走」与版本段固定 `24.10+R237` 冲突 → 统一为「修订轮次不进文件名」，**产物名不变**；③ R234 当时 62 文件/297 项/6 桩、R233 的 31/0 等过期数字 → 改现行真值（69 文件 / 12 桩 / 417 项）+ 标注当时记录；④ `现行口径（R222…）` 与 CI 搜 `R222 定版契约全过` → 回正 R240 / `R239 定版契约全过`。白屏（`mediaurlbase` / `index_page` 单写者）与死机（危险语句命中 0）护栏复核在位；新增 `tools/test-doc-consistency.py` 硬断言接进复核 D19 与全仓核验，防旧表述回潮。三份 `.config`、DTS/BDF、13 满速件、workflow 13 步、两条接线、产物命名与下载页一字未动；#21 产物仍有效，不需重编。

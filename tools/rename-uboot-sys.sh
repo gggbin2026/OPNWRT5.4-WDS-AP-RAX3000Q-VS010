@@ -3,7 +3,7 @@
 #   机型     rax3000q / vs010 / mr3000d-ci （放在内核段之前，用户 R222 口径）
 #   内核     5.4（本仓固定，不写 5.4.164 等细版本）
 #   系统版本 24.10（用户态口径：opkg + ipk + Lua LuCI，主题仓 R346 实证；不是官方 24.10 发行版内核）
-#   定版号   R237（本仓定版号，R237 起随轮次走）；主题包版本不进文件名，见 ztjm-pkgs-release / 下载页
+#   定版号   R237（版本段固定 24.10+R237；本仓修订轮次不进文件名）；主题包版本不进文件名，见 ztjm-pkgs-release / 下载页
 #   大小标识 UBOOT 刷机包实际字节换算 MB（一位小数，如 8.3MB）；SYS 共用同一 TAG
 # 一机型恰好两包 + SHA256SUMS；不分 AP/WDS 双固件（模式由主题包界面选）。
 #
@@ -19,7 +19,7 @@ set -eu
 WS="${GITHUB_WORKSPACE:-$(pwd)}"
 DEV="${1:-}"; STAMP="${2:-$(date -u +%Y%m%d-%H%M%S)}"
 SYSVER="${4:-24.10}"   # 系统/用户态版本口径（5.4 QSDK 内核 + 24.10 opkg/ipk/Lua LuCI）
-VER="${3:-R237}"    # 本仓定版号（R237 起不再停留在 R222）
+VER="${3:-R237}"    # 本仓定版号（固定版本段；R237 起不再停留在 R222，修订轮次不进文件名）
 case "$DEV" in cucc_vs010) M=vs010; MODEL='CUCC VS010' ;;
              cmcc_mr3000d-ci) M=mr3000d-ci; MODEL='CMCC MR3000D-CI' ;;
              cmcc_rax3000q) M=rax3000q; MODEL='CMCC RAX3000Q' ;;

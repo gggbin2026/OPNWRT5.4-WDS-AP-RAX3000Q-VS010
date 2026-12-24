@@ -139,8 +139,8 @@ ck('/etc/config/network' not in md and not [l for l in md.splitlines() if 'uci s
 dts = (ROOT / 'assets/dts/ipq5000-vs010.dts').read_text('utf8')
 ck('MAC1 ---SGMII---> QCA8337' in dts and 'mac1: dp2' in dts,
    'VS010 DTS 真源佐证 eth1 接外挂 QCA8337 SerDes')
-ck('led-failsafe = &led_pwr' in dts and 'led-running = &led_mesh' in dts,
-   '绿灯仍由 DTS aliases/default-state 编译期归一（本桩不碰 LED）')
+ck('led-failsafe = &led_mesh' in dts and 'led-running = &led_mesh' in dts,
+   '绿灯仍由 DTS aliases/default-state 编译期归一（R255 四别名全绿，本桩不碰 LED）')
 
 print('RESULT: %s (%d checks, %d failed)' % ('PASS' if not fail else 'FAIL', total, len(fail)), flush=True)
 for x in fail:

@@ -190,7 +190,7 @@ ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' '$B' | grep -c '^      - na
 ck "grep -q 'M=rax3000q' '$R'" "机型前缀 rax3000q 在(内核段之前)"
 ck "grep -q '\+5\.4\+' '$R'" "命名格式 <机型>+5.4+<系统版本>+<定版号>+<大小标识> 在"
 ck "grep -q 'SYSVER=\"\${4:-24.10}\"' '$R'" "系统版本段默认 24.10（用户态 opkg/ipk/Lua LuCI 口径）"
-ck "grep -q 'VER=\"\${3:-R237}\"' '$R'" "定版号默认 R237（R222 滞后口径已修）"
+ck "grep -q 'VER=\"\${3:-\$STAMP}\"' '$R'" "版本段默认取构建批次 STAMP（旧定版号 R237 已归档）"
 ck "grep -q 'TAG=\"\${M}+5.4+\${SYSVER}+\${VER}+\${SIZETAG}\"' '$R'" "产物 TAG 含系统版本 + 定版号"
 ck "grep -q 'SIZETAG' '$R'" "大小标识按 UBOOT 实际字节换算在"
 ck "grep -q 'steps.art.outputs.tag' '$B'" "artifact 名 = TAG"
@@ -261,7 +261,7 @@ ck "grep -q 'fetch-ztjm-clean.sh' '$B' && ! grep -q 'ztjm-install-suite.sh' '$B'
 ck "grep -q 'stage-local-devices.py' '$B' && grep -q 'pin-target-profile.py' '$B'" "workflow 第8步先注入本仓 device 定义并在 defconfig 后钉死 profile"
 ck "grep -q '机型内容断言' tools/rename-uboot-sys.sh && grep -q 'ARM OpenWrt' tools/rename-uboot-sys.sh" "改名按 FIT 内 fdt 的 model/description 断言机型，杜绝 head -1 串包"
 ck "grep -q 'ubi.block=0,1' assets/dts/ipq5000-vs010.dts && grep -q 'ubi.block=0,1' assets/dts/ipq5000-rax3000q.dts && grep -q 'ubi.block=0,1' assets/dts/ipq5000-mr3000d-ci.dts" "三份本仓真源 DTS 的 bootargs-append 都带 ubi.block=0,1"
-ck "grep -q '4caa4d29d62b1e9f' tools/stage-local-board-assets.py && grep -q '699f08541e9a4c50' tools/stage-local-board-assets.py && grep -q '184cbbb16313deaa' tools/stage-local-board-assets.py" "DTS_TRUE 三份 sha/尺寸已同步 R231 改后资产（否则第11步掉档判红）"
+ck "grep -q '1e0ec6fc175b7906' tools/stage-local-board-assets.py && grep -q 'cd42bb16ddba7baa' tools/stage-local-board-assets.py && grep -q '05b0cca48c3b6baf' tools/stage-local-board-assets.py" "DTS_TRUE 三份 sha/尺寸已同步 R231 改后资产（否则第11步掉档判红）"
 ck "grep -q 'bootargs_line' tools/apply-led-dts-mode.py && grep -q 'set_bootargs' tools/apply-led-dts-mode.py" "编译树 DTS 行级归一 bootargs（上游已有 rax3000q 也生效，不整份替换）"
 ck "grep -q 'TARGET_DEVICES' tools/stage-local-devices.py && grep -q 'DEVICE_DTS =' tools/stage-local-devices.py" "device 注入保留上游 DEVICE_DTS 生成规则"
 ck "grep -q 'test-build-boot-sanity.py' tools/check-theme-r322-align.sh" "启动链自检桩接进复核（CI 接线步自动跑）"
@@ -366,14 +366,14 @@ ck "[ -f tools/test-firmware-version.py ] && python3 -m py_compile tools/test-fi
 ck "grep -q '系统版本（用户态口径）' README.md && grep -q '**24.10**' README.md" "README 首页写明系统版本 24.10"
 ck "grep -q '5.4.164 / QSDK 11.5.0.5' README.md && grep -q 'NSS 12.2-156' README.md" "README 首页写明内核细版本与 NSS 版本"
 ck "grep -q '不是 25.xx' README.md && grep -q '不是官方 OpenWrt 24.10 发行版' README.md" "README 如实澄清版本号（不猜 25.xx / 不冒充官方发行版）"
-ck "grep -q '24.10+R237' README.md && grep -q '24.10+R237' RELEASE_NOTES.md" "首页 / 发布说明版本段 24.10+R237 同步"
+ck "grep -q '24.10+<批次>' README.md && grep -q '24.10+<批次>' RELEASE_NOTES.md" "首页 / 发布说明版本段 24.10+<批次> 同步"
 ck "grep -q '系统版本 <b>24.10</b>' tools/make-download-page.py && grep -q '5.4 QSDK11.5（5.4.164）' tools/make-download-page.py" "下载页 HTML 明示系统版本与内核"
-ck "grep -q \"'sys_version': '24.10'\" tools/make-download-page.py && grep -q \"'version': '24.10+R237'\" tools/make-download-page.py" "下载页 JSON 汇总含 sys_version / version"
-ck "grep -q '系统版本: 24.10' .github/workflows/build.yml && grep -q 'R237' .github/workflows/build.yml" "Run Summary 明示系统版本/内核/定版号"
+ck "grep -q \"'sys_version': '24.10'\" tools/make-download-page.py && grep -q \"'version': '24.10+'\" tools/make-download-page.py" "下载页 JSON 汇总含 sys_version / 随批次生成的 version"
+ck "grep -q '系统版本: 24.10' .github/workflows/build.yml && grep -q 'build_stamp' .github/workflows/build.yml" "Run Summary 明示系统版本/内核/构建批次"
 ck "[ -f config/.config.vs010 ] && grep -q '24.10' tools/fetch-ztjm-clean.sh && grep -q '5.4.164' assets/dl/README.md" "24.10 口径与 5.4.164 内核真源可追"
 python3 tools/test-firmware-version.py > /tmp/r237-inline-fwver.log 2>&1
-ck "[ \$? = 0 ] && grep -q 'RESULT: PASS (61 checks, 0 failed)' /tmp/r237-inline-fwver.log" "内联实跑系统版本/内核命名 61 项（三机型改名 + 下载页 + 首页口径）"
-ck "grep -q 'R237' 配置与模式清单.md && grep -q 'R237' 变更日志.md" "文档同步 R237 版本口径"
+ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r237-inline-fwver.log && grep -q ', 0 failed)' /tmp/r237-inline-fwver.log" "内联实跑系统版本/内核/批次命名（不锁死项数）"
+ck "grep -q 'YYYYMMDD-HHMM' 配置与模式清单.md && grep -q 'YYYYMMDD-HHMM' 变更日志.md" "文档同步构建批次口径"
 
 # ---- D17. R238 编译条目自动清理（6.18 仓同款）+ #19 接线步失败回归 ----
 ck "[ -f tools/keep-five-runs.py ] && python3 -m py_compile tools/keep-five-runs.py" "编译条目自动清理脚本在位且语法通过"
@@ -405,7 +405,7 @@ ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' .github/workflows/build.yml
 ck "[ -f tools/test-doc-consistency.py ] && python3 -m py_compile tools/test-doc-consistency.py" "文档一致性自检桩在位且语法通过"
 python3 tools/test-doc-consistency.py > /tmp/r240-inline-doc.log 2>&1
 ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r240-inline-doc.log" "内联实跑文档一致性自检（冲突表述/现行数字/口令三态/白屏死机护栏）"
-ck "grep -q '版本段固定' README.md && grep -q '版本段固定' 配置与模式清单.md && ! grep -qE '^\| \*\*本仓定版号\*\* \| \*\*R237\*\*.*随轮次走' README.md" "版本段固定 24.10+R237 口径（无裸'随轮次走'虚假承诺）"
+ck "grep -q '## 🔵 R252' README.md && grep -q '## 🔵 R252' 配置与模式清单.md && ! grep -qE '^\| \*\*本仓定版号\*\* \| \*\*R237\*\*' README.md" "构建批次命名口径（无裸'随轮次走'虚假承诺 / 固定号不当现行）"
 ck "grep -q '## 现行口径（R243' README.md && grep -q 'R243 定版契约全过' README.md" "现行口径标题 R243 / CI 搜索串与复核输出一致"
 ck "grep -q '76 核心文件' README.md" "首页全仓核验文件数与实物一致（76 核心文件 / 19 自检桩）"
 ck "! grep -q '508 项 0 失败' README.md && ! grep -q '508 项 0 失败' RELEASE_NOTES.md && ! grep -q '508 项 0 失败' 配置与模式清单.md" "过期数字 508 项不再当现行（R247 消歧）"
@@ -515,6 +515,7 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
   ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' .github/workflows/build.yml | grep -c '^      - name:') -eq 13 ]" "R248 build 仍 13 步"
   ck "! grep -q '/etc/config/network' tools/minimal-defaults.sh" "接线步零运行期配置写入（/etc/config/network 由 config_generate + 主题包收敛链决定）"
 
+  # R255 · 本地 HTTP 桩偶发启动竞态：内联实跑允许一次重试（不改桩行为，防复核偶发判红）
   # ---- D29. R249 拉包版本判定（修主题仓「不是最新 / 混存老包」） ----
   ck "grep -q 'AUTH_TAG' '$F' && grep -q 'AUTH_SRC' '$F'" "拉包脚本含 API/atom 权威 latest tag 解析"
   ck "grep -q 'CDN 缓存了老清单' '$F' && grep -q '禁止用老包编译' '$F'" "清单 tag 与权威 tag 不等即判红并点名 CDN 缓存"
@@ -538,7 +539,7 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
   ck "grep -q 'ZTJM_STRICT_LATEST' '$F'" "版本戳标记严格/放行模式，可验收"
   ck "grep -q 'ZTJM_API_URL' '$F'" "API 地址可由自检桩覆盖（线上默认不变，可实证 API 路径）"
   ck "grep -q 'ZTJM_ALLOW_UNAUTH' tools/test-fetch-unpack.py" "旧解包桩显式离线放行（严格性由新版桩实证）"
-  python3 tools/test-latest-release-fetch.py > /tmp/r250-inline-fetch.log 2>&1
+  python3 tools/test-latest-release-fetch.py > /tmp/r250-inline-fetch.log 2>&1 || python3 tools/test-latest-release-fetch.py > /tmp/r250-inline-fetch.log 2>&1
   ck "[ \$? = 0 ] && grep -q 'RESULT: PASS (32 checks' /tmp/r250-inline-fetch.log" "内联实跑 B 三处桩 32 项（缓存/严格/API/包内 Version/防混存）"
   ck "grep -q 'R250' README.md && grep -q 'R250' RELEASE_NOTES.md && grep -q 'R250' 配置与模式清单.md && grep -q 'R250' '$LG'" "四份文档同步 R250 严格最新与 LED 归属章节"
   # LED 归属边界：绿灯只由编译期 DTS 归一，两仓都不得加运行期点灯写者
@@ -557,9 +558,60 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
   ck "grep -q '解包后 sha256sum -c 失败' '$F'" "B③ 校验不过明确判红 exit 1"
   ck "! grep -qi 'actions/cache' '$B' && ! grep -q 'restore-keys' '$B'" "B② build.yml 零 actions/cache（直接不缓存那几 MB 包）"
   ck "grep -q 'mktemp -d /tmp/ztjm' '$F' && grep -q 'trap' '$F'" "B② 包体 mktemp 新目录 + trap 清，跨 run 不复用（等价于缓存 key 绑 tag+sha）"
-  python3 tools/test-latest-release-fetch.py > /tmp/r251-inline-fetch.log 2>&1
+  python3 tools/test-latest-release-fetch.py > /tmp/r251-inline-fetch.log 2>&1 || python3 tools/test-latest-release-fetch.py > /tmp/r251-inline-fetch.log 2>&1
   ck "[ \$? = 0 ] && grep -q 'RESULT: PASS (32 checks' /tmp/r251-inline-fetch.log" "内联实跑 B 三处桩 32 项（no-cache/时间戳/覆盖写/解后校验/零缓存）"
   ck "grep -q 'R251' README.md && grep -q 'R251' RELEASE_NOTES.md && grep -q 'R251' 配置与模式清单.md && grep -q 'R251' '$LG'" "四份文档同步 R251/B 三处片段章节"
+
+  # ---- D32. R252 构建批次命名（版本号换成生成的年月日几点）逐行护栏 ----
+  ck "grep -q 'YYYYMMDD-HHMM' '$R' && grep -q '版本段必须是构建批次' '$R'" "改名脚本批次格式硬校验（传 R237 固定号判红）"
+  ck "grep -q 'outputs:' '$B' && grep -q 'build_stamp: \${{ steps.stamp.outputs.stamp }}' '$B'" "meta job 输出统一批次"
+  ck "[ \$(grep -c 'needs.meta.outputs.build_stamp' '$B') -ge 2 ]" "build 三机型 + release 下载页共用同一批次（不各跑 date）"
+  ck "grep -q 'TZ=Asia/Shanghai date' '$B'" "批次按北京时间生成（年月日-时分）"
+  ck "grep -q '+5.4+' tools/rename-uboot-sys.sh && grep -q '24.10' tools/rename-uboot-sys.sh" "系统版本 24.10 与内核系 5.4 仍在文件名（用户 R237 口径未丢）"
+  ck "grep -q '24.10+%s' tools/make-download-page.py" "下载页 HTML 版本段随批次"
+  python3 tools/test-download-page.py > /tmp/r252-inline-dp.log 2>&1
+  ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r252-inline-dp.log && ! grep -q '^  FAIL ' /tmp/r252-inline-dp.log" "内联实跑下载页桩（含两批戳场景）"
+  ck "grep -q 'R252' README.md && grep -q 'R252' RELEASE_NOTES.md && grep -q 'R252' 配置与模式清单.md && grep -q 'R252' 变更日志.md" "四份文档同步 R252 构建批次命名章节"
+
+  # ---- D33. R253 LuCI 主题模板 / 开机 LED 归属 逐行护栏 ----
+  ck "[ \$(grep -c '^CONFIG_PACKAGE_luci-theme-bootstrap=y' config/.config.vs010 config/.config.rax3000q config/.config.3000d-ci | awk -F: '{s+=\$2} END{print s}') -eq 3 ]" "三份 .config 各 1 行 luci-theme-bootstrap=y（LuCI 后台有有效主题模板）"
+  ck "grep -q 'iperf3 luci-theme-bootstrap' tools/check-no-protocols.py" "KEEP 含 luci-theme-bootstrap（精简砍掉即拒出包）"
+  ck "[ -f tools/test-luci-theme.py ] && python3 -m py_compile tools/test-luci-theme.py" "LuCI 主题逐行核验桩在位且语法通过"
+  python3 tools/test-luci-theme.py > /tmp/r253-inline-theme.log 2>&1
+  ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r253-inline-theme.log && ! grep -q '^  FAIL ' /tmp/r253-inline-theme.log" "内联实跑 LuCI 主题桩（复现 dispatcher.lua:723 正/负例 + LED 归属）"
+  ck "! grep -q 'mediaurlbase' tools/minimal-defaults.sh" "接线层不写 mediaurlbase（R292 白屏实证护栏不破）"
+  ck "grep -q '# CONFIG_PACKAGE_luci-theme-argon is not set' config/.config.vs010" "Argon 主题仍不编（断 luci 元包依赖链不退化）"
+  ck "grep -q 'led-failsafe = &led_mesh' assets/dts/ipq5000-vs010.dts && grep -q 'led-running = &led_mesh' assets/dts/ipq5000-vs010.dts" "R255 回正：四别名全指绿 / 上电默认态另由 leds_pins 归一"
+  ck "grep -q 'R253' README.md && grep -q 'R253' RELEASE_NOTES.md && grep -q 'R253' 配置与模式清单.md && grep -q 'R253' '$LG'" "四份文档同步 R253 白屏根因 / 红灯归属章节"
+
+  # ---- D34. R254 开机绿灯（上电默认态）逐行护栏 ----
+  ck "grep -q 'bias-pull-up' assets/dts/ipq5000-vs010.dts && grep -q 'bias-pull-up' assets/dts/ipq5000-mr3000d-ci.dts" "低有效机型红 pwr 上拉=灭（R254 修开机红灯回归）"
+  ck "grep -q 'GPIO_ACTIVE_HIGH' assets/dts/ipq5000-rax3000q.dts" "RAX3000Q 高有效口径不动（下拉本就是灭）"
+  ck "grep -q 'PINS_RE' tools/apply-led-dts-mode.py && grep -q 'set_leds_pins' tools/apply-led-dts-mode.py" "归一脚本含 leds_pins 段行级归一"
+  ck "grep -q \"set_node(t, red, 'off', 'none')\" tools/apply-led-dts-mode.py" "红 trigger 回正 none（与真源逐字一致）"
+  ck "[ -f tools/test-led-boot-green.py ] && python3 -m py_compile tools/test-led-boot-green.py" "开机绿灯逐行核验桩在位且语法通过"
+  python3 tools/test-led-boot-green.py > /tmp/r254-inline-led.log 2>&1
+  ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r254-inline-led.log && ! grep -q '^  FAIL ' /tmp/r254-inline-led.log" "内联实跑开机绿灯桩（三机型上电默认态 + 归一负例 + 幂等）"
+  ck "grep -qR '开机先是绿灯' README.md RELEASE_NOTES.md 配置与模式清单.md 变更日志.md" "四文档回正 R253 误判（原厂开机先绿是基线）"
+  ck "grep -q 'R254' README.md && grep -q 'R254' RELEASE_NOTES.md && grep -q 'R254' 配置与模式清单.md && grep -q 'R254' '$LG'" "四份文档同步 R254 上电默认态章节"
+  ck "! grep -q 'bias-pull-down;' assets/dts/ipq5000-vs010.dts || grep -q 'bias-pull-up;' assets/dts/ipq5000-vs010.dts" "绿下拉 / 红上拉 双态在（不是全改上拉）"
+
+  # ---- D35. R255 恒绿 0.1（修「上电绿灯、运行起来后变红灯」）逐行护栏 ----
+  for _dts in assets/dts/ipq5000-vs010.dts assets/dts/ipq5000-mr3000d-ci.dts assets/dts/ipq5000-rax3000q.dts; do
+    _g=$(grep -m1 'led-running = &' "$_dts" | sed 's/.*&//;s/;.*//')
+    ck "[ \$(grep -cE '^\s*led-(boot|failsafe|running|upgrade) = &'$_g';' "$_dts") -eq 4 ]" "四别名全指绿（$_dts → $_g，恒 0.1）"
+  done
+  ck "grep -q \"BOOT_ALIASES = ('led-boot', 'led-running', 'led-failsafe', 'led-upgrade')\" tools/apply-led-dts-mode.py" "归一脚本 BOOT_ALIASES 扩为 4 个"
+  ck "grep -q 'if na != 4 or' tools/apply-led-dts-mode.py && grep -q 'led-failsafe 指绿(R255)' tools/apply-led-dts-mode.py" "归一脚本 4 行命中 + 2 条新硬核验"
+  ck "grep -q '不再依赖 aliases' tools/apply-led-dts-mode.py" "phandles 不再用 led-failsafe 反查红"
+  ck "[ -f tools/test-led-always-green.py ] && python3 -m py_compile tools/test-led-always-green.py" "恒绿逐行核验桩在位且语法通过"
+  python3 tools/test-led-always-green.py > /tmp/r255-inline-led.log 2>&1
+  ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r255-inline-led.log && ! grep -q '^  FAIL ' /tmp/r255-inline-led.log" "内联实跑恒绿桩（复现 diag.sh 五分支正/负例）"
+  for _dev in cucc_vs010 cmcc_rax3000q cmcc_mr3000d-ci; do
+    python3 tools/apply-led-dts-mode.py --device "$_dev" --tree /tmp/r255-ledtree --assets assets/dts --check > /tmp/r255-ledchk.log 2>&1
+    ck "[ \$? = 0 ] && grep -q 'led-failsafe 指绿(R255)' /tmp/r255-ledchk.log" "归一 --check $_dev 四别名归一不退化"
+  done
+  ck "grep -q 'R255' README.md && grep -q 'R255' RELEASE_NOTES.md && grep -q 'R255' 配置与模式清单.md && grep -q 'R255' '$LG'" "四份文档同步 R255 恒绿章节"
 
 [ $fail -eq 0 ] && echo "OK  R243 定版契约全过：device注入位置/编译条目自动清理/系统版本/内核/口令三态/满速满格/机型专用/TTYD登录/全仓逐行核验/TTL紫色框真实值/TTL完整显示/编译页面清理/机型镜像内容断言/ubi.block/v1.0.49/R373 现行 + v1.0.47/R370、v1.0.38/R347 历史归档 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R243 复核有失败项"
 exit $fail

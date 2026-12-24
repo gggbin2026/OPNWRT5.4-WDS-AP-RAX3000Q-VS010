@@ -138,8 +138,9 @@ def main():
          '<div class="kv"><span>系统版本 <b>24.10</b>（opkg / ipk / Lua LuCI 用户态口径）</span>'
          '<span>内核 <b>5.4 QSDK11.5（5.4.164）</b> + NSS 12.2-156</span><span>机型 <b>%d</b></span>'
          '<span>固件直链 <b>%d 个</b></span><span>Release <b>%s</b></span>'
-         '<span>版本段 <b>24.10+R237</b></span><span>主题包 <b>%s</b></span></div>'
-         % (len(devs), fw_count, html.escape(a.tag), html.escape(a.ztjm_version or '见版本戳')),
+         '<span>版本段 <b>24.10+%s</b></span><span>主题包 <b>%s</b></span></div>'
+         % (len(devs), fw_count, html.escape(a.tag), html.escape(a.build_stamp or '—'),
+            html.escape(a.ztjm_version or '见版本戳')),
          '<h2>⬇ 按机型下载（每机型 UBOOT + SYS 两份）</h2>', '<div class="grid">']
     if not fw:
         H.append('<div class="card"><div class="miss">⚠ 没有发现任何固件产物（如实提示，不提供假链接）</div></div>')
@@ -231,8 +232,9 @@ def main():
     # ⑤ 机器可读汇总
     (rel / 'download-summary.json').write_text(json.dumps({
         'repo': a.repo, 'run_id': a.run_id, 'tag': a.tag, 'kver': '5.4 QSDK11.5',
-        'kver_full': '5.4.164 / QSDK 11.5.0.5', 'sys_version': '24.10', 'version_tag': '24.10+R237',
-        'version': '24.10+R237', 'generated_at': now, 'devices': devs,
+        'kver_full': '5.4.164 / QSDK 11.5.0.5', 'sys_version': '24.10',
+        'version_tag': '24.10+' + (a.build_stamp or '—'),
+        'version': '24.10+' + (a.build_stamp or '—'), 'generated_at': now, 'devices': devs,
         'device_count': len(devs), 'firmware_count': fw_count,
         'build_stamp': a.build_stamp, 'build_time': a.build_time,
         'ztjm_version': a.ztjm_version,

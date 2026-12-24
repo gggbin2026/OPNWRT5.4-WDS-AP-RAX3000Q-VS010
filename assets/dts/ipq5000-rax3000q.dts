@@ -19,11 +19,12 @@
 		ethernet1 = &mac1;
 
 		// r29.65aw · RAX3000Q 专用：绿=0.1 / 红=1.0 / 黄=1.1（顺序 red,green）
-		//   led-boot / led-running 固定绿灯；红灯只留给 failsafe。
+		//   R255 · led-boot / led-running / led-failsafe / led-upgrade 全固定绿灯；
+		//   diag.sh 任何 set_state 都不会把红/蓝点亮（恒 0.1 编码）。
 		led-boot = &led_status_green;
-		led-failsafe = &led_status_red;
+		led-failsafe = &led_status_green;
 		led-running = &led_status_green;
-		led-upgrade = &led_status_blue;
+		led-upgrade = &led_status_green;
 	};
 
 	chosen {
@@ -103,6 +104,9 @@
 	};
 
 	leds_pins: leds_pins {
+		// R254：RAX3000Q 三颗 LED 均 GPIO_ACTIVE_HIGH（高有效），
+		//   bias-pull-down = 上电即灭，无需像 VS010/3000D-CI 那样把红改上拉；
+		//   绿灯由 led_status_green 的 default-state="on" 在 probe 时点亮。
 		led_status_red {
 			pins = "gpio24";
 			function = "gpio";

@@ -5,12 +5,15 @@
        +luci-theme-bootstrap +luci-app-firewall +luci-app-opkg
        +luci-proto-ppp +libiwinfo-lua +IPV6:luci-proto-ipv6 +rpcd-mod-rrdns
    而我们要把 luci-proto-ppp / luci-proto-ipv6 / rpcd-mod-rrdns /
-   luci-theme-bootstrap / luci-app-firewall 全设 not set →
+   luci-theme-bootstrap / luci-app-firewall 不随元包自动装 →
      ① defconfig 会把它们 select 回 =y（run 46229602551 的 4 条 ::error::）
      ② 即使 repair 关掉，luci ipk 的 Depends 仍指向它们 → package/install
         satisfy_dependencies_for 失败 → Error 255。
    🔴 根治：不编 luci 元包，只编 luci-base / luci-mod-* / luci-lib-* /
-   luci-app-opkg / luci-app-ttyd / luci-app-turboacc / uhttpd-mod-ubus 等模块
+   luci-app-opkg / luci-app-ttyd / luci-app-turboacc / uhttpd-mod-ubus 等模块。
+   R253：luci-theme-bootstrap 单独编 =y（只依赖 luci-base，反向不拉回 luci 元包），
+     给 LuCI 后台一个有效主题模板，修 dispatcher.lua:723 "No valid theme found" 500；
+     不写 mediaurlbase，luci-base 自带默认 /luci-static/bootstrap。
    （两份 .config 已全部 =y，LuCI 后台功能完整）。同时关掉 default-settings*
    （一键全家桶 + 首启覆盖配置，与精简/自定义 IP/密码归用户冲突）。
    中文由 luci-i18n-*-zh-cn + S18 的 lang 兜底保证。
@@ -51,7 +54,10 @@ luci-base luci-mod-admin-full luci-mod-network luci-mod-status luci-mod-system
 uhttpd uhttpd-mod-ubus rpcd rpcd-mod-luci opkg dropbear ttyd luci-app-ttyd
 luci-app-turboacc ethtool swconfig curl jsonfilter libuci ubus wpad-wolfssl dnsmasq-full
 kmod-ppp kmod-pppoe kmod-pppox kmod-pptp
-iperf3""".split()   # r29.21：ECM 内核依赖链，缺一 defconfig 必取消 ECM
+iperf3 luci-theme-bootstrap""".split()   # r29.21：ECM 内核依赖链，缺一 defconfig 必取消 ECM
+# R253：luci-theme-bootstrap = LuCI 后台唯一有效主题模板（dispatcher.lua:723 硬断言）。
+#   三份 .config 由 "# CONFIG_PACKAGE_luci-theme-bootstrap is not set" 改 =y；
+#   放进 KEEP = 缺一拒出包，防下次精简砍掉后 /cgi-bin/luci/ 又 500 白屏。
 # R244：iperf3 = 主题包 R300 桥接链路测速的唯一测速二进制（主题包自带 CGI 能力检测、
 #   但不带二进制）。三份 .config 由 "# CONFIG_PACKAGE_iperf3 is not set" 改 =y；
 #   官方 packages feed 有 iperf3 包定义（原 not set 行即 defconfig 生成），defconfig 会保留，

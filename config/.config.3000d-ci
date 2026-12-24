@@ -5000,11 +5000,18 @@ CONFIG_PACKAGE_TURBOACC_INCLUDE_BBR_CCA=y
 #
 # 4. Themes
 #
-# r29.17：不编任何 Argon 主题包。UBNT 皮由编译期直接把 v2.4.3 的
-# 模板与静态资源落到 /luci-static/vs010-ubnt + themes/vs010-ubnt，独立主题，
-# 不再有 90_luci-theme-argon 抢 mediaurlbase 默认值。
+# R253 · LuCI 后台有效主题兜底（修 dispatcher.lua:723 "No valid theme found"）：
+#   上游 luci-base 的 init_template_engine 要能 pcall(tpl.Template,
+#   "themes/<basename(mediaurlbase)>/header")，找不到任何主题模板就 assert 报 500。
+#   本仓此前把全部 luci-theme-* 设 not set（为断 luci 元包依赖链），主题包只提供
+#   ZTJM 自有界面（www/luci-static/ztjm + /cgi-bin/ztjm-entry），不提供 LuCI 的
+#   usr/lib/lua/luci/view/themes/*/header.htm → 打开 /cgi-bin/luci/ 必 500。
+#   现单独编 luci-theme-bootstrap（只依赖 luci-base，不会拉回 luci 元包），
+#   /etc/config/luci 默认 mediaurlbase=/luci-static/bootstrap 无需写、护栏不破。
+#   不编任何 Argon 主题包；UBNT 皮由编译期落到 /luci-static/vs010-ubnt +
+#   themes/vs010-ubnt 独立主题，不再有 90_luci-theme-argon 抢 mediaurlbase 默认值。
 # CONFIG_PACKAGE_luci-theme-argon is not set
-# CONFIG_PACKAGE_luci-theme-bootstrap is not set
+CONFIG_PACKAGE_luci-theme-bootstrap=y
 # CONFIG_PACKAGE_luci-theme-bootstrap-mod is not set
 # CONFIG_PACKAGE_luci-theme-material is not set
 # CONFIG_PACKAGE_luci-theme-openwrt is not set

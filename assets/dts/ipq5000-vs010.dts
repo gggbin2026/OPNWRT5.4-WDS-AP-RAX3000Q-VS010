@@ -47,14 +47,22 @@
 
 		// r23：实机只有 mesh(GPIO33) / pwr(GPIO31) 两颗 LED，没有 RGB 三色
 		// r29.65aw · 用户授权改 LED DTS（6.18 实机口径，顺序 = (pwr, mesh)）：
-		//   绿 = 0.1（pwr 灭 / mesh 亮）  ← 开机与系统就绪
-		//   红 = 1.0（pwr 亮 / mesh 灭）  ← failsafe / upgrade
-		//   黄 = 1.1（pwr 亮 / mesh 亮）  ← WIFI/LAN 有数据，双色合成
-		//   🔴 旧档 boot/running 指向 pwr → 开机被拉成红灯；本轮全部指向 mesh(绿)。
+		//   绿 = 0.1（pwr 灭 / mesh 亮）  ← 用户点名的"0.1 这样是绿灯"，恒为目标态
+		//   红 = 1.0（pwr 亮 / mesh 灭）
+		//   黄 = 1.1（pwr 亮 / mesh 亮）
+		//   🔴 旧档 boot/running 指向 pwr → 开机被拉成红灯；R216 全指绿 mesh。
+		//   R255 · 修「上电绿灯、系统运行起来后变红灯」：
+		//     diag.sh 的 set_led_state 除 boot/running 外，failsafe/upgrade 分支
+		//     会把 $status_led 切到 led-failsafe / led-upgrade 再 status_led_on
+		//     （/lib/functions/leds.sh 逐行实证）。旧档这两个 alias 还指红 pwr，
+		//     于是只要运行期走到这两个态，红就从 default-state="off" 被点亮、
+		//     绿被 status_led_off 灭掉 → (1,0)。现四个 alias 全指绿 mesh，
+		//     任何 set_state 都只会点/闪绿灯，红 pwr 全程保持灭（bias-pull-up +
+		//     default-state="off" + trigger none），0.1 恒成立。
 		led-boot = &led_mesh;
-		led-failsafe = &led_pwr;
+		led-failsafe = &led_mesh;
 		led-running = &led_mesh;
-		led-upgrade = &led_pwr;
+		led-upgrade = &led_mesh;
 	};
 
 	chosen {
@@ -134,7 +142,15 @@
 	};
 
 	leds_pins: leds_pins {
-		// r23：实机 FDT 的 mesh / pwr 两组，bias-pull-down
+		// R254 · 上电默认态归一（修「刷固件后开机红灯」回归）：
+		//   VS010/3000D-CI 两颗 LED 都是 GPIO_ACTIVE_LOW（低有效）——
+		//   bias-pull-down = 上电即点亮，bias-pull-up = 上电即灭。
+		//   r23 沿用实机 FDT 把 mesh/pwr 两组都写 bias-pull-down，于是
+		//   pinctrl 一应用就把红 pwr 点亮，要等 leds-gpio probe 读
+		//   default-state="off" 才关掉 → 开机先红、随后变绿；而原厂开机先绿。
+		//   现只把红 pwr 改 bias-pull-up：从 pinctrl 应用那一刻起就是
+		//   「绿 mesh 下拉=亮 / 红 pwr 上拉=灭」，与 default-state 一致，
+		//   不再依赖 leds-gpio 加载时机。绿 mesh 保持下拉（=亮）。
 		mesh {
 			pins = "gpio33";
 			function = "gpio";
@@ -146,7 +162,7 @@
 			pins = "gpio31";
 			function = "gpio";
 			drive-strength = <8>;
-			bias-pull-down;
+			bias-pull-up;
 		};
 	};
 
@@ -194,7 +210,8 @@
 		 * 开机整段时间红。这里【只改 default-state】，把绿点上来、红灭掉，
 		 * GPIO / label / linux,default-trigger 一字不动（STANDARDS 第七十一节
 		 * 禁改 LED DTS 的例外：仅初始亮度，属用户明确要求的「开机改绿色」）。
-		 * 运行期 S99 vs010-led 会用双色合成模式接管（绿常亮 / 绿+红=黄交替）。
+		 * R254：开机默认态另由 leds_pins 的 bias 归一（见上），绿灯不依赖
+		 * leds-gpio 加载时机；本仓零运行期点灯写者，S99 vs010-led 属历史口径。
 		 */
 		led_mesh: led_mesh {
 			label = "mesh";

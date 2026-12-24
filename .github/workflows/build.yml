@@ -30,7 +30,14 @@ jobs:
   meta:
     name: 编译条目清理（只留 5 条 · 6.18 仓同款自动执行）
     runs-on: ubuntu-22.04
+    outputs:
+      build_stamp: ${{ steps.stamp.outputs.stamp }}
     steps:
+      # R252 · 构建批次（版本段）：北京时间 年月日-时分，整个 run 只生成一次，
+      #   build 三机型 + release 下载页共用同一个值，避免各自 date 漂移导致三套名字对不上。
+      - name: 生成构建批次时间戳（北京时间 · YYYYMMDD-HHMM）
+        id: stamp
+        run: echo "stamp=$(TZ=Asia/Shanghai date '+%Y%m%d-%H%M')" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
       # ★ 参考 6.18 仓 R169/R205：清理放第一个 job（总在跑、continue-on-error），
       #   release 被 skipped 也照样清；仓库级 /actions/runs 全局统计，按 created_at
@@ -222,7 +229,7 @@ jobs:
         id: art
         run: |
           set -eu
-          sh "$GITHUB_WORKSPACE/tools/rename-uboot-sys.sh" '${{ matrix.device }}' "$(date -u +%Y%m%d-%H%M%S)"
+          sh "$GITHUB_WORKSPACE/tools/rename-uboot-sys.sh" '${{ matrix.device }}' '${{ needs.meta.outputs.build_stamp }}'
           cp "$GITHUB_WORKSPACE/openwrt/files/etc/ztjm-pkgs-release" "$GITHUB_WORKSPACE/ztjm-version.txt"
           ls -lh "$GITHUB_WORKSPACE/out"
           # 下载页说明：写进本次 run 的 Summary（下载 artifact 的页面直接可见）
@@ -231,7 +238,7 @@ jobs:
             echo ""
             echo "## 本次构建"
             echo "- 系统版本: 24.10（opkg/ipk/Lua LuCI 用户态口径） / 内核: 5.4 QSDK11.5（5.4.164 / QSDK 11.5.0.5）+ NSS 12.2-156"
-            echo "- 本仓定版号: R237（产物版本段 24.10+R237）"
+            echo "- 构建批次: ${{ needs.meta.outputs.build_stamp }}（北京时间 YYYYMMDD-HHMM，产物版本段 24.10+<批次>；旧定版号 R237 属历史归档）"
             echo "- 产物 TAG: ${{ steps.art.outputs.tag }}"
             echo "- UBOOT: ${{ steps.art.outputs.uboot }} / SYS: ${{ steps.art.outputs.sys }}"
             echo "- 主题包版本戳:"
@@ -250,7 +257,7 @@ jobs:
 
   release:
     name: 下载页与 Release（一个页面全找齐 · 介绍页可点直链）
-    needs: build
+    needs: [meta, build]
     if: ${{ needs.build.result == 'success' }}
     runs-on: ubuntu-22.04
     permissions:
@@ -272,7 +279,7 @@ jobs:
         run: |
           set -eu
           TAG="fw-5.4-${{ github.run_id }}"
-          STAMP="$(date -u +%Y%m%d-%H%M%S)"
+          STAMP='${{ needs.meta.outputs.build_stamp }}'
           ZTJM="$(grep '^ZTJM_TAG=' out-all/ztjm-version.txt 2>/dev/null | head -1 | cut -d= -f2 || true)"
           python3 tools/make-download-page.py \
             --out-dir out-all/out --release-dir release \

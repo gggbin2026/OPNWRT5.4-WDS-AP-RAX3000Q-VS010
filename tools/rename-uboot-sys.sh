@@ -1,9 +1,11 @@
 #!/bin/sh
-# R222/R231/R237 · 产物命名定版：<机型>+5.4+<系统版本>+<定版号>+<大小标识>-UBOOT.ubi / -SYS.ubi
+# R252 · 产物命名定版：<机型>+5.4+<系统版本>+<构建批次>+<大小标识>-UBOOT.ubi / -SYS.ubi
 #   机型     rax3000q / vs010 / mr3000d-ci （放在内核段之前，用户 R222 口径）
 #   内核     5.4（本仓固定，不写 5.4.164 等细版本）
 #   系统版本 24.10（用户态口径：opkg + ipk + Lua LuCI，主题仓 R346 实证；不是官方 24.10 发行版内核）
-#   定版号   R237（版本段固定 24.10+R237；本仓修订轮次不进文件名）；主题包版本不进文件名，见 ztjm-pkgs-release / 下载页
+#   构建批次 YYYYMMDD-HHMM（北京时间 CST，年月日-时分；每次编译由 meta job 生成一次，三机型 + 下载页共用同一个值）
+#            旧口径 R237 / 版本段固定 24.10+R237 属【历史归档】，R252 起按用户要求换成生成时间，避免"老以为下错了"
+#            系统版本 24.10 与内核系 5.4 仍在文件名里（用户 R237 口径：要含版本号）；主题包版本不进文件名
 #   大小标识 UBOOT 刷机包实际字节换算 MB（一位小数，如 8.3MB）；SYS 共用同一 TAG
 # 一机型恰好两包 + SHA256SUMS；不分 AP/WDS 双固件（模式由主题包界面选）。
 #
@@ -29,9 +31,14 @@
 #   config/.config.<机型> 的 CONFIG_TARGET_PROFILE），直接判红，绝不贴错名出货。
 set -eu
 WS="${GITHUB_WORKSPACE:-$(pwd)}"
-DEV="${1:-}"; STAMP="${2:-$(date -u +%Y%m%d-%H%M%S)}"
+DEV="${1:-}"; STAMP="${2:-$(TZ=Asia/Shanghai date +%Y%m%d-%H%M)}"
 SYSVER="${4:-24.10}"   # 系统/用户态版本口径（5.4 QSDK 内核 + 24.10 opkg/ipk/Lua LuCI）
-VER="${3:-R237}"    # 本仓定版号（固定版本段；R237 起不再停留在 R222，修订轮次不进文件名）
+VER="${3:-$STAMP}"   # 版本段 = 构建批次（北京时间 YYYYMMDD-HHMM）；旧定版号 R237 属历史归档
+# R252 硬校验：版本段必须是构建时间戳，传 R237 之类固定号一律拒编（防回到"分不清哪次编的"）
+case "$VER" in
+  [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9]) ;;
+  *) echo "::error::[art] 版本段必须是构建批次 YYYYMMDD-HHMM（北京时间），实得 '$VER'；由 meta job 统一生成，勿传 R237 固定号"; exit 1 ;;
+esac
 case "$DEV" in cucc_vs010) M=vs010; MODEL='CUCC VS010' ;;
              cmcc_mr3000d-ci) M=mr3000d-ci; MODEL='CMCC MR3000D-CI' ;;
              cmcc_rax3000q) M=rax3000q; MODEL='CMCC RAX3000Q' ;;

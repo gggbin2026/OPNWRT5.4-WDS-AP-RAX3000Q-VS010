@@ -134,10 +134,10 @@ for s in ['第 23 次：VS010 源码编译线 DTS', 'vs010.dtb（运行态 FDT �
           '实机 FDT 只有【一个】wps 键 GPIO34', 'mesh GPIO33 / pwr GPIO31',
           'bootargs-append 也按实机 /proc/cmdline 补回',
           'led-boot = &led_mesh;', 'led-running = &led_mesh;',
-          'led-failsafe = &led_pwr;', 'gpios = <&tlmm 33 GPIO_ACTIVE_LOW>',
+          'led-failsafe = &led_mesh;', 'gpios = <&tlmm 33 GPIO_ACTIVE_LOW>',
           'gpios = <&tlmm 31 GPIO_ACTIVE_LOW>', 'default-state = "on"',
           'default-state = "off"', 'ubi.block=0,1']:
-    ck(s in d, 'VS010 实机 DTS 锚点：' + s[:50])
+    ck(s in d, 'R255 恒绿 DTS 锚点：' + s[:50])
 
 print('--- 6. 13 满速件三份 .config 逐行 =y ---', flush=True)
 for f in ('config/.config.vs010', 'config/.config.rax3000q', 'config/.config.3000d-ci'):

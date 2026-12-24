@@ -52,7 +52,7 @@ BDF = {
  'cmcc_mr3000d-ci':('cmcc_mr3000d-ci/5.4-line',
    {'IPQ5018':'76194d62979742c2','QCN6122':'56ef3da4f28f94a6'}),
 }
-DTS_TRUE={'ipq5000-vs010.dts':'4caa4d29d62b1e9f','ipq5000-rax3000q.dts':'699f08541e9a4c50','ipq5000-mr3000d-ci.dts':'184cbbb16313deaa'}
+DTS_TRUE={'ipq5000-vs010.dts':'1e0ec6fc175b7906','ipq5000-rax3000q.dts':'cd42bb16ddba7baa','ipq5000-mr3000d-ci.dts':'05b0cca48c3b6baf'}
 fail=[]; total=0
 def ck(c,m,extra=''):
     global total; total+=1
@@ -162,7 +162,7 @@ for dev,c in DEV2CFG.items():
         # profile 已钉死本机型，image/Makefile 的 DEVICE_DTS 规则据此生成 ipq5000-<机型>.dtb
         ck('CONFIG_TARGET_PROFILE="DEVICE_%s"'%dev in cfg.read_text('utf8'),'%s 最终 .config profile 仍钉死本机型'%dev)
         for lab,pat in [('led-boot 指绿',r'^\s*led-boot\s*=\s*&'),('bootargs ubi.block',r'ubi\.block=0,1'),
-                        ('绿 default-state=on',r'default-state\s*=\s*"on"'),('红 trigger=netdev',r'linux,default-trigger\s*=\s*"netdev"')]:
+                        ('绿 default-state=on',r'default-state\s*=\s*"on"'),('红 trigger=none',r'linux,default-trigger\s*=\s*"none"')]:
             ck(re.search(pat,txt,re.M) is not None,'%s 归一后 %s 在 %s'%(dev,lab,mine))
         ck(json.loads((T/'report.json').read_text('utf8'))['upstream_dts_replaced'] is False,
            '%s 留痕：DTS 主体未整份替换（R213 实证）'%dev)
@@ -207,7 +207,7 @@ truth={sha(AS/'dts'/n) for n in DTS_TRUE}
 for dev,(base,chips) in BDF.items():
     for chip in chips: truth.add(sha(AS/'boards'/base/chip/'hw1.0/board-2.bin'))
 KNOW=['d5e813cd0e523fff','b6cbcddc3395d0f5','76194d62979742c2','56ef3da4f28f94a6',
-      '4caa4d29d62b1e9f','699f08541e9a4c50','184cbbb16313deaa']
+      '1e0ec6fc175b7906','cd42bb16ddba7baa','05b0cca48c3b6baf']
 bad=[]
 for p in sorted(W.rglob('*')):
     if not p.is_file() or '__pycache__' in str(p): continue

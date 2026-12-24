@@ -19,12 +19,27 @@
 #   绿灯: default-state="on" + linux,default-trigger="none" → 上电 leds-gpio probe 即绿
 #   aliases led-boot/led-running 全指绿 phandle → diag.sh 从 preinit 到 set_state done
 #         点的都是绿灯, 不会像上游那样点成红灯(开机绿灯根因)
-#   红灯(与绿合成黄): default-state="off" + linux,default-trigger="netdev"
-#         → 内核 netdev trigger 就绪; 只盯网卡有收发才亮, 空闲自动灭回绿灯
-#   R222 口径修正: 本仓已推倒 99_vs010-minimal(零运行期配置写入), 且主题仓 R331
-#   也删了 R322 LED 段; netdev 的 device_name 当前无人绑定 → 开机纯绿不闪。
-#   (历史口径: 5.4 QSDK 上 DTS 无 device_name 绑定实证, 曾由 99_vs010-minimal
-#         开机一次性写 sysfs 绑定(不点灯/非常驻/非插件); 见 配置与模式清单.md §一)
+  #   红灯: default-state="off" + linux,default-trigger="none" → 不设活动 trigger
+  #   R255 · 修「上电绿灯、运行起来后变红灯」：
+  #     /etc/diag.sh 的 set_led_state 除 preinit/done 外还有 failsafe/upgrade 两个分支，
+  #     会把 $status_led 切到 get_dt_led failsafe / upgrade 别名再 status_led_on；
+  #     旧档这两个别名指红 pwr → 运行期走到这些态就点亮红、灭掉绿 → (1,0)。
+  #     现四个 alias 全归一到绿 phandle（含编译树 DTS 行级归一），任何 set_state
+  #     都只点/闪绿灯；红 pwr 保持 off，用户点名的 0.1（pwr灭/mesh亮）恒成立。
+  #     phandles() 同步改为从 leds 节点 default-state 识别绿/红，不再靠 aliases 反查。
+#   R254 · 修「刷固件后开机红灯、随后才变绿」回归（用户实证原厂开机先绿）：
+#     VS010/3000D-CI 两颗 LED 都是 GPIO_ACTIVE_LOW（低有效），r23 沿用的
+#     leds_pins 把 mesh/pwr 两组都写 bias-pull-down → pinctrl 一应用就把红 pwr
+#     点亮，要等 leds-gpio probe 读 default-state="off" 才关掉。真源 DTS 已把
+#     红 pwr 改 bias-pull-up（低有效上拉=灭）、绿 mesh 保持下拉=亮；本脚本
+#     新增 leds_pins 段行级归一，把该默认态写进【编译树 DTS】→ 产物 DTB，
+#     使开机绿灯不依赖 leds-gpio 加载时机。RAX3000Q 高有效，下拉本就是灭，不动。
+#   R254 同时把红 trigger 由 netdev 回正为 none（与三份真源 DTS 逐字一致）：
+#     黄闪/netdev 是 R217/R219 早已推倒的历史目标，本仓 R221 推倒 99 脚本、
+#     主题仓 R331 删 LED 段后 device_name 无人绑定；保留 netdev 只会让真源与产物
+#     不一致并留下「开机纯绿不闪」的脆弱假设。官方 Linux 5.4 ledtrig-netdev
+#     在 device_name 为空时不点灯（netdev_trig_notify 对不上名即 NOTIFY_DONE），
+#     但 QSDK 定制分支不可控，none 才是与用户「开机绿灯」基线一致的最小态。
 #
 # 用法: python3 apply-led-dts-mode.py --device <机型> --tree <编译树根> --assets <assets/dts>
 # 命中不足 → ::error:: + exit 1 (开机绿灯是底线, 不放过)
@@ -35,8 +50,11 @@ DEV2DTS = {
     'cmcc_rax3000q': 'ipq5000-rax3000q.dts',
     'cmcc_mr3000d-ci': 'ipq5000-mr3000d-ci.dts',
 }
-BOOT_ALIASES = ('led-boot', 'led-running')
+BOOT_ALIASES = ('led-boot', 'led-running', 'led-failsafe', 'led-upgrade')
+
 BOOTARGS_RE = re.compile(r'^\s*bootargs-append\s*=\s*"[^"]*"\s*;', re.M)
+# R254 · leds_pins 段（含一层子节点），^\1}; 按同缩进锁定段尾，不整份替换 DTS
+PINS_RE = re.compile(r'^([ \t]*)leds_pins:\s*leds_pins\s*\{.*?^\1\};', re.M | re.S)
 
 
 def fail(m):
@@ -45,12 +63,16 @@ def fail(m):
 
 
 def phandles(ref):
-    """绿/红 phandle 从【本仓真源 DTS】的 aliases 读, 不猜 label、不看上游。"""
-    g = re.search(r'^\s*led-running\s*=\s*&([\w-]+)\s*;', ref, re.M)
-    r = re.search(r'^\s*led-failsafe\s*=\s*&([\w-]+)\s*;', ref, re.M)
+    """R255 · 绿/红 phandle 从【本仓真源 DTS】的 leds 节点 default-state 读。
+    不再依赖 aliases：R255 起四个 alias(boot/failsafe/running/upgrade)全指绿，
+    若仍用 led-failsafe 反查"红"会把绿灯节点设成 off，彻底搞反。
+    """
+    pat = re.compile(r'^\s*([\w-]+):\s*[\w-]+\s*\{[^{}]*default-state\s*=\s*"(on|off)"', re.M | re.S)
+    found = {m.group(2): m.group(1) for m in pat.finditer(ref)}
+    g, r = found.get('on'), found.get('off')
     if not g or not r:
-        fail('本仓真源 DTS 缺 led-running / led-failsafe aliases, 无法识别绿/红 phandle')
-    return g.group(1), r.group(1)
+        fail('本仓真源 DTS 缺 default-state="on"/"off" 的 LED 节点, 无法识别绿/红 phandle')
+    return g, r
 
 
 def set_aliases(text, green):
@@ -79,6 +101,18 @@ def set_node(text, ph, state, trigger):
     return text[:m.start()] + m.group(1) + body + m.group(3) + text[m.end():], 1
 
 
+def leds_pins_block(ref):
+    """R254 · 从【本仓真源 DTS】取 leds_pins 整段（上电默认态），不猜 GPIO/bias。"""
+    m = PINS_RE.search(ref)
+    if not m:
+        fail('本仓真源 DTS 缺 leds_pins 段，无法归一上电默认态')
+    return m.group(0)
+
+
+def set_leds_pins(text, pins):
+    return PINS_RE.subn(lambda m: pins, text, count=1)
+
+
 def bootargs_line(ref):
     """从本仓真源 DTS 取 bootargs-append 整行（必须含 ubi.block=0,1）。"""
     m = BOOTARGS_RE.search(ref)
@@ -95,12 +129,13 @@ def set_bootargs(text, line):
     return t, n
 
 
-def normalize(text, green, red, ba):
+def normalize(text, green, red, ba, pins):
     t, na = set_aliases(text, green)
     t, n1 = set_node(t, green, 'on', 'none')
-    t, n2 = set_node(t, red, 'off', 'netdev')
+    t, n2 = set_node(t, red, 'off', 'none')
     t, nb = set_bootargs(t, ba)
-    return t, na, n1 + n2, nb
+    t, np = set_leds_pins(t, pins)
+    return t, na, n1 + n2, nb, np
 
 
 def locate_dst(tree, assets, name, explicit=''):
@@ -147,21 +182,26 @@ def main():
     src = dst.read_text('utf-8')
     green, red = phandles(ref_txt)
     ba = bootargs_line(ref_txt)
-    out, na, nn, nb = normalize(src, green, red, ba)
-    again, _, _, _ = normalize(out, green, red, ba)
+    pins = leds_pins_block(ref_txt)
+    out, na, nn, nb, np = normalize(src, green, red, ba, pins)
+    again, _, _, _, _ = normalize(out, green, red, ba, pins)
     if again != out:
         fail('LED DTS 归一不幂等')
-    if na != 2 or nn != 2 or nb != 1:
-        fail('命中不足(aliases=%d 节点=%d bootargs=%d), 开机绿灯与 root 挂载是底线, 拒编' % (na, nn, nb))
+    if na != 4 or nn != 2 or nb != 1 or np != 1:
+        fail('命中不足(aliases=%d 节点=%d bootargs=%d leds_pins=%d), 开机绿灯与 root 挂载是底线, 拒编'
+             % (na, nn, nb, np))
     # 硬核验: 归一后 LED 模式必须落在 DTS 里
     checks = [
         ('led-boot 指绿', re.search(r'^\s*led-boot\s*=\s*&' + re.escape(green) + r'\s*;', out, re.M)),
-        ('led-running 指绿', re.search(r'^\s*led-running\s*=\s*&' + re.escape(green) + r'\s*;', out, re.M)),
+          ('led-running 指绿', re.search(r'^\s*led-running\s*=\s*&' + re.escape(green) + r'\s*;', out, re.M)),
+          ('led-failsafe 指绿(R255)', re.search(r'^\s*led-failsafe\s*=\s*&' + re.escape(green) + r'\s*;', out, re.M)),
+          ('led-upgrade 指绿(R255)', re.search(r'^\s*led-upgrade\s*=\s*&' + re.escape(green) + r'\s*;', out, re.M)),
         ('绿 default-state=on', re.search(re.escape(green) + r'\s*:\s*[\w-]+\s*\{[^{}]*default-state\s*=\s*"on"', out, re.S)),
         ('绿 trigger=none', re.search(re.escape(green) + r'\s*:\s*[\w-]+\s*\{[^{}]*linux,default-trigger\s*=\s*"none"', out, re.S)),
         ('红 default-state=off', re.search(re.escape(red) + r'\s*:\s*[\w-]+\s*\{[^{}]*default-state\s*=\s*"off"', out, re.S)),
-        ('红 trigger=netdev', re.search(re.escape(red) + r'\s*:\s*[\w-]+\s*\{[^{}]*linux,default-trigger\s*=\s*"netdev"', out, re.S)),
+        ('红 trigger=none', re.search(re.escape(red) + r'\s*:\s*[\w-]+\s*\{[^{}]*linux,default-trigger\s*=\s*"none"', out, re.S)),
         ('bootargs 含 ubi.block=0,1', re.search(r'^\s*bootargs-append\s*=\s*"[^"]*ubi\.block=0,1[^"]*"\s*;', out, re.M)),
+        ('leds_pins 与真源逐字一致', PINS_RE.search(out) and PINS_RE.search(out).group(0) == pins),
     ]
     for label, ok in checks:
         if not ok:
@@ -172,9 +212,10 @@ def main():
     print('[led-dts]   绿 phandle=&%s / 红 phandle=&%s / aliases %d 行 / LED 节点 %d 个 / bootargs 归一 %d 行 / 改 %d 字符'
           % (green, red, na, nn, nb, abs(len(out) - len(src))))
     print('[led-dts]   bootargs-append → %s' % ba)
+    print('[led-dts]   leds_pins 归一：上电默认态与真源逐字一致（开机绿灯不依赖 leds-gpio 时机）')
     for label, _ in checks:
         print('[led-dts]   ✅ ' + label)
-    print('[led-dts] ✅ 编译产物 DTB 自带: 上电→内核 leds-gpio probe→diag.sh 全程绿灯; 网卡有收发才黄闪')
+    print('[led-dts] ✅ 编译产物 DTB 自带: 上电(pinctrl)→leds-gpio probe→diag.sh 全程绿灯; 红灯仅留给 failsafe/upgrade')
     print('[led-dts] ✅ bootargs 自带 ubi.block=0,1 → 内核创建 /dev/ubiblock0_1, 不再卡 Waiting for root device')
     print('[led-dts]   不去上游取 BDF/DTS 口径, 只归一编译树 DTS 的 LED 相关行；上游缺/改址由本仓兜底，不停编')
 

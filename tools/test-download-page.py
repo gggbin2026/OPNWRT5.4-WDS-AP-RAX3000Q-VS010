@@ -8,13 +8,13 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 GEN = ROOT / 'tools/make-download-page.py'
 REPO = 'gggbin2026/OPENWRT5.4-WDS-AP-RAX3000Q-VS010'
 TAG = 'fw-5.4-49438942413'
-STAMP = '20261220-113000'
+STAMP = '20261220-1130'
 ORDER = ['rax3000q', 'vs010', 'mr3000d-ci']
 SIZETAG = '8.3MB'
 
 
-def names(devs=ORDER, kinds=('UBOOT', 'SYS')):
-    return ['%s+5.4+24.10+R237+%s-%s.ubi' % (d, SIZETAG, k) for d in devs for k in kinds]
+def names(devs=ORDER, kinds=('UBOOT', 'SYS'), stamp=STAMP):
+    return ['%s+5.4+24.10+%s+%s-%s.ubi' % (d, stamp, SIZETAG, k) for d in devs for k in kinds]
 
 
 F = names()
@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory(prefix='r222-dp-') as td:
        '%s/%s/%s' % (nh, nm, ns))
     ck(h.count('<div class="card">') == 3, '页面恰好 3 张卡（按机型）')
     ck(h.count('⬇ 下载') == 6, '6 个下载按钮')
-    ck(all('%s+5.4+24.10+R237+' % d in h for d in ORDER), '三机型新命名口径都在页面')
+    ck(all('%s+5.4+24.10+%s+' % (d, STAMP) in h for d in ORDER), '三机型新命名口径（含构建批次）都在页面')
     ck('UBOOT 首次刷机（UBI 卷）' in h and 'SYS 系统内升级' in h, '两种格式都标注')
     ck('UBI 卷，不是 raw .bin' in h and '写进不用的系统槽' in h and '别改扩展名' in h,
        'R242 防回归：HTML 写明 U-Boot 救援页 UBI 卷刷入口径')
@@ -73,8 +73,8 @@ with tempfile.TemporaryDirectory(prefix='r222-dp-') as td:
     ck(len(sums) == len(F) and all(hashlib.sha256((rel.parent / 'out' / n).read_bytes()).hexdigest() in '\n'.join(sums) for n in F),
        '6 份校验和逐字节正确')
     js = json.loads((rel / 'download-summary.json').read_text(encoding='utf-8'))
-    ck(js['firmware_count'] == 6 and js['device_count'] == 3 and js['version'] == '24.10+R237',
-       'JSON 汇总：6 文件 / 3 机型 / 版本段 24.10+R237')
+    ck(js['firmware_count'] == 6 and js['device_count'] == 3 and js['version'] == '24.10+'+STAMP,
+       'JSON 汇总：6 文件 / 3 机型 / 版本段 24.10+<批次>')
     ck(js['sys_version'] == '24.10' and js['kver_full'] == '5.4.164 / QSDK 11.5.0.5',
        'JSON 明确系统版本 24.10 与内核细版本 5.4.164 / QSDK 11.5.0.5')
     ck('系统版本 <b>24.10</b>' in h and '5.4 QSDK11.5（5.4.164）' in h,
@@ -94,7 +94,7 @@ with tempfile.TemporaryDirectory(prefix='r222-dp-') as td:
     ck('本次 Run 未产出该机型' in h2 and '不提供假链接' in h2, '缺机型如实标注')
 
     # ③ 缺 SYS
-    fs3 = [n for n in F if not n.endswith('vs010+5.4+24.10+R237+8.3MB-SYS.ubi')]
+    fs3 = [n for n in F if not n.endswith('vs010+5.4+24.10+%s+8.3MB-SYS.ubi'%STAMP)]
     rel3, _ = run(pathlib.Path(td) / 'c', fs3)
     h3, m3, s3, n3, _, _ = links(rel3)
     print('--- 场景 3：某机型缺 SYS ---', flush=True)
@@ -112,10 +112,11 @@ with tempfile.TemporaryDirectory(prefix='r222-dp-') as td:
     # ⑤ 同日两批次
     print('--- 场景 5：同日两批次 ---', flush=True)
     TAG2 = 'fw-5.4-49438942414'
-    rel5, _ = run(pathlib.Path(td) / 'e', F, tag=TAG2, stamp='20261220-143022')
+    F2 = names(stamp='20261220-1430')
+    rel5, _ = run(pathlib.Path(td) / 'e', F2, tag=TAG2, stamp='20261220-1430')
     h5, m5, s5, _, _, _ = links(rel5, TAG2)
-    ck('20261220-143022' in h5 and '20261220-113000' not in h5, '批次 B 页面只显示自己的戳')
-    ck('20261220-113000' in m and '20261220-143022' in m5, '两批 Release 正文各带自己批次')
+    ck('20261220-1430' in h5 and '20261220-1130' not in h5, '批次 B 页面只显示自己的戳')
+    ck('20261220-1130' in m and '20261220-1430' in m5, '两批 Release 正文各带自己批次')
     ck(json.loads((rel5 / 'download-summary.json').read_text(encoding='utf-8'))['tag'] == TAG2,
        'JSON tag 随批次变')
     ck(len(re.findall(r"/releases/download/" + re.escape(TAG2) + r"/[^\s\"<)]*\.ubi", h5)) == 6, '批次 B 直链指向自己的 tag')

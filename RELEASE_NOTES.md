@@ -15,7 +15,7 @@
 
 只给**真实存在**的固件出直链，缺的如实标「本次未产出，不提供假链接」；`sha256sums-all.txt` 与 HTML 页也随 Release 发布。
 
-每个机型恰好 2 个固件包：`<机型>+5.4+24.10+R237+<大小标识>-UBOOT.ubi`（U-Boot / factory 首次刷）与 `-SYS.ubi`（系统内升级）。命名段：机型 `rax3000q`/`vs010`/`mr3000d-ci`（在内核前）· 内核固定 `5.4`（细版本 **5.4.164 / QSDK 11.5.0.5**）· **系统版本 24.10**（opkg/ipk/Lua LuCI 用户态口径，主题仓 R346 实证；不是 25.xx、不是官方 24.10 发行版）· 本仓定版号 `R237`（**不是主题包版本**）· 大小标识 = UBOOT 实际大小换算 MB（SYS 共用同一 TAG）。例：`rax3000q+5.4+24.10+R237+8.3MB-UBOOT.ubi`。**看文件名即知系统版本、内核系与定版号**；主题包版本 `v1.0.38` 见固件内 `/etc/ztjm-pkgs-release`。
+每个机型恰好 2 个固件包：`<机型>+5.4+24.10+<批次>+<大小标识>-UBOOT.ubi`（U-Boot / factory 首次刷）与 `-SYS.ubi`（系统内升级）。命名段：机型 `rax3000q`/`vs010`/`mr3000d-ci`（在内核前）· 内核固定 `5.4`（细版本 **5.4.164 / QSDK 11.5.0.5**）· **系统版本 24.10**（opkg/ipk/Lua LuCI 用户态口径，主题仓 R346 实证；不是 25.xx、不是官方 24.10 发行版）· **构建批次 `YYYYMMDD-HHMM`**（北京时间生成的年月日几点，每次编译由 meta job 生成一次；旧定版号 R237 属历史归档，**不是主题包版本**）· 大小标识 = UBOOT 实际大小换算 MB（SYS 共用同一 TAG）。例：`rax3000q+5.4+24.10+20261224-2130+8.3MB-UBOOT.ubi`。**看文件名即知系统版本、内核系与哪次编译**；版本段为 `24.10+<批次>`；主题包版本 `v1.0.38` 见固件内 `/etc/ztjm-pkgs-release`。
 
 ## 刷机后实际配置（重要）
 
@@ -175,7 +175,7 @@ TTYD 是 xterm.js（256 色）：紫色 `38;5;141` 与 Unicode 框线逐行对�
 | 项 | 现行真值（唯一验收口径） | 历史归档（不作现行） |
 |---|---|---|
 | 主题仓版本 / 口径 | Release **v1.0.47** / **R370**（HEAD `503089a`）；走 `/releases/latest` 自动拉，不锁死旧版 | `v1.0.38` / `R347` 等历轮条目；`test-fetch-unpack.py` 的 `TAG='v1.0.38'` 仅为复现 24.10 gzip-tar ipk 容器的离线桩形态 |
-| 本仓定版号 | **R237**（产物版本段 `24.10+R237` 固定，修订轮次不进文件名） | R222 等历轮版本段 |
+| 构建批次（版本段） | **`YYYYMMDD-HHMM`**（北京时间 年月日-时分，每次编译不同） | 旧定版号 R237 / R222 等固定版本段（历史归档） |
 | 全仓核验 | **76 核心文件 / 19 自检桩 / 核验项不锁死**（R247 当时 524 项 0 失败、复核 369 OK；项数随每轮护栏增长，以实跑为准） | 71 文件 / 16 桩 / 508 项、62 文件 / 297 项等当时实测 |
 | 关键件断言 | **11 项**（R247 补根入口分流链三件） | 8 项 |
 | NTP 服务端 | **`172.10.10.254`**（`ntp_mode=client`、`enable_server=0`），**用户 2026-12-24 拍板结案不改** | 「NTP 目标 .241」等 R222 期一次性补齐清单；主题仓 R333 曾误改 `.241`，R335 已回正 |
@@ -307,3 +307,161 @@ cat /etc/ztjm-pkgs-release    # ZTJM_STRICT_LATEST=1 不受影响
 **不变量**：`build.yml` 13 步、三份 `.config`（238 个 `=y` 含 iperf3）、6 份专属 BDF、3 份 DTS/绿灯归一、13 满速件、R248 网口映射、两条接线、零运行期配置写入、产物命名与 6 直链、NTP `172.10.10.254` 一字未动。复核 **D31** 内联实跑 32 项桩，四份文档与 `CHECKSUMS.sha256` 同步。
 
 边界：离线同构桩 + 静态核验，未跑真实 1 小时 `make`、未实机刷机；真 CI 与实机红灯复测仍需确认。主题仓现行口径 v1.0.49 / R373 / HEAD `401b95e`；Release 资产 CDN 在本环境 403，ipk 包体未逐字节下载。
+
+
+## 🔵 R252：固件版本号换成"生成的年月日几点"（构建批次命名）
+
+> 用户口径：固定定版号 `R237` 老让人以为下错了，改成按**生成时间**命名。R252 起产物版本段由固定号换成**构建批次**。
+
+**现行命名**：`<机型>+5.4+24.10+<批次>+<大小标识>-UBOOT.ubi / -SYS.ubi`，例 `vs010+5.4+24.10+20261224-2130+16.0MB-UBOOT.ubi`。
+- **批次格式 `YYYYMMDD-HHMM`**（北京时间 CST，年月日-时分，到分钟；无冒号，文件名安全），读作「2026-12-24 21:30 生成」。
+- **时间源唯一**：`build.yml` 的 `meta` job 用 `TZ=Asia/Shanghai date '+%Y%m%d-%H%M'` 生成一次，经 `outputs.build_stamp` 传给三机型 build job **和** release 下载页 job（`needs: [meta, build]`）。同一 run 三套名字批次完全一致，不会各跑各的 `date` 差几分钟。
+- **保留 `5.4` + `24.10`**：用户 R237 口径要求"要含版本号"、首页写明系统版本与内核；这两段不变。**版本段 = `24.10+<批次>`**，旧定版号 `R237`（及更早 `R222`）全部属**历史归档**，文档中保留作证据链但不作现行口径。
+- **防回潮**：`rename-uboot-sys.sh` 硬校验 `VER` 必须匹配 `[0-9]{8}-[0-9]{4}`，传 `R237` 之类固定号直接 `::error::` 拒编；`tools/test-firmware-version.py` 三机型实跑含固定号负例判红。
+- **页面同步**：下载页 HTML kv「版本段 `24.10+<批次>`」、`download-summary.json` 的 `version` / `version_tag` = `24.10+` + 本次 `build_stamp`、Release 正文与 Run Summary 明示构建批次；6 条直链各自含批次，一眼看出是不是刚编的那版。
+
+**验收**：CI step7 之后搜 `构建批次:` / `版本段 <b>24.10+`，或看产物名 `+5.4+24.10+2026…+` 段；`cat /etc/ztjm-pkgs-release` 仍是主题包版本戳（`ZTJM_TAG`），**不进文件名**。
+
+**不变量**：`build.yml` 13 步结构（meta 只多 1 个 stamp 步 + outputs）、三份 `.config`（238 个 `=y` 含 iperf3）、6 份专属 BDF、3 份 DTS/绿灯、13 满速件、R248 网口映射、两条接线、零运行期配置写入、下载页 6 直链、NTP `172.10.10.254`、主题包严格最新链（R249/R250/R251）—— 除命名与时间源外一字未动。
+
+边界：离线实桩 + 静态核验，未跑真实 1 小时 `make`、未实机刷机；批次取自 run 起始时间，不是 `make` 结束时刻（编译约 1 小时，若需"出包时刻"可改 stamp 生成位置，口径你定）。
+
+
+## 🔵 R253：LuCI 后台 `No valid theme found` 500 + 开机红灯归属
+
+### ① 输入 IP 报 `/usr/lib/lua/luci/dispatcher.lua:723: No valid theme found`（本仓修）
+
+逐行实读上游 `openwrt/luci @ openwrt-21.02` 的 `modules/luci-base/luasrc/dispatcher.lua:711-724`：
+```lua
+local function init_template_engine(ctx)
+    local media = luci.config.main.mediaurlbase
+    if not pcall(tpl.Template, "themes/%s/header" % fs.basename(media)) then
+        media = nil
+        for name, theme in pairs(luci.config.themes) do ... end
+        assert(media, "No valid theme found")     -- 723 行
+    end
+```
+即**固件里必须存在 `/usr/lib/lua/luci/view/themes/<basename(mediaurlbase)>/header.htm` 模板**。`luci-base` 自带 `/etc/config/luci` 默认 `mediaurlbase=/luci-static/bootstrap`；本仓此前为断 `luci` 元包依赖链，把全部 `luci-theme-*` 设 `not set`，而主题包提供的是 ZTJM 自有界面（`www/luci-static/ztjm` + `/cgi-bin/ztjm-entry`），**不提供 LuCI 主题模板** → 打开 `/cgi-bin/luci/` 必 500。
+
+**R253 修法**：三份 `.config` 把 `# CONFIG_PACKAGE_luci-theme-bootstrap is not set` 改 `CONFIG_PACKAGE_luci-theme-bootstrap=y`，`check-no-protocols.py` 的 `KEEP` 加它（缺一拒出包，防精简再砍）。`luci-theme-bootstrap` 只依赖 `luci-base`，**不会反向拉回 `luci` 元包**；不写 `mediaurlbase`（用 `luci-base` 自带默认值），主题仓 R292 白屏实证护栏不破。新增 `tools/test-luci-theme.py` 逐字复现 dispatcher 判定：正例不 500、砍掉全部主题模板复现 723 报错、Argon 仍不编、根入口仍纯跳 `ztjm-entry`、主题包界面关键件断言不退化。
+
+### ② 开机红灯：同一份 TTL 日志里**就绪态是绿灯**
+
+上一条完整 TTL 实证（同机同版）：
+```
+/sys/class/leds/mesh 255        ← 绿亮
+/sys/class/leds/pwr 0           ← 红灭
+led-boot=/soc/leds/led_mesh · led-running=/soc/leds/led_mesh · led-failsafe=/soc/leds/led_pwr
+br-lan UP 172.10.10.241/22 · radio0 AP up · ZTJM_TAG=v1.0.49
+```
+🔴 **R254 回正（上一轮 R253 判断有误）**：把「上电红、随后绿」当作 diag.sh 的 failsafe 设计放过了，这是错的。用户实证**原厂开机先绿灯，刷本仓固件后才变红灯**，是回归不是设计。真因在 `leds_pins` 的 `pwr` bias（低有效 LED 下拉 = 上电即亮红），详见本文件 R254 章节；已在编译期 DTS 归一链修复。`led-failsafe = &led_pwr` 保留（failsafe/upgrade 仍可点红），`led-boot`/`led-running` 仍指绿 `mesh`，BDF 不管灯。
+
+**若就绪后仍红**，一条命令定死归属（不用猜、不用重编）：
+```sh
+for l in /sys/class/leds/*; do echo "$l $(cat $l/brightness) $(cat $l/trigger)"; done
+for a in led-boot led-running led-failsafe; do echo -n "$a="; cat /proc/device-tree/aliases/$a; echo; done
+logread | grep -iE 'failsafe|diag|led'
+```
+- `mesh=255 / pwr=0` 且 aliases 指 mesh → 绿灯已生效，红灯是观察时间落在 preinit 窗口；
+- `pwr=255 / mesh=0` 持续到 shell 可输入 → 归主题仓 `diag.sh` / `/etc/config/system` LED 段（配置 100% 归主题仓，本仓零运行期写入）；
+- aliases 指 `pwr` 或 `mesh` 节点缺失 → 归本仓 DTS 归一没进产物，贴 TTL 回来按本仓修。
+
+### ③ 验收
+
+装好新包后：电脑手动设 `172.10.10.x / 255.255.252.0`（本机不发 DHCP）→ `http://172.10.10.241/` 进 ZTJM 界面；`http://172.10.10.241/cgi-bin/luci/` 应出 LuCI 登录页而**不再** `No valid theme found`；TTL 跑 ② 的命令核 LED。
+
+### ④ 给主题仓的建议（不阻塞本仓编译）
+
+1. 若确需"上电瞬间也不闪红"，由主题仓在 `diag.sh` 或 `/etc/config/system` 的 LED 段统一（本仓不写运行期配置）；并明确 `led-failsafe` 是否应改指绿。
+2. 发版说明补「LuCI 后台 `/cgi-bin/luci/` 需固件侧 `luci-theme-bootstrap` 兜底，主题包只提供 ZTJM 界面」，避免两仓互相误判归属。
+
+**不变量**：`build.yml` 13 步结构、DTS/绿灯归一、6 份专属 BDF、13 满速件、R248 网口映射、R249/R250/R251 严格最新链、两条接线、零运行期配置写入、下载页 6 直链、NTP `172.10.10.254`、根入口分流 CGI —— 一字未动；只多编 1 个 `luci-theme-bootstrap` 包（=y 包 238→239）。
+
+**边界**：上游 dispatcher 源码逐行实读 + 离线复现桩 + TTL 真值交叉核验；未跑真实 1 小时 `make`、未实机复刷验证 LuCI 登录页与 LED 观察窗口。
+
+
+## 🔵 R254：修「刷固件后开机红灯」回归（上电默认态归一）
+
+### ① 先认账
+
+上一轮把「开机红、随后绿」解释成 diag.sh 的 failsafe 设计、还说「别再改 DTS」——**判断错了**。用户实证：**原厂开机先是绿灯，刷本仓固件以后变成红灯**；而同一份 TTL 日志的就绪态是 `mesh 255 / pwr 0`（绿）。两者不矛盾：差异发生在**内核 `leds-gpio` probe 之前**，就绪后确实是绿。这是回归，不是设计，本仓修。
+
+### ② 根因（逐行可证）
+
+`assets/dts/ipq5000-vs010.dts`（及 `ipq5000-mr3000d-ci.dts`）：
+```
+led_mesh: gpios = <&tlmm 33 GPIO_ACTIVE_LOW>;  default-state = "on"   ← 绿
+led_pwr:  gpios = <&tlmm 31 GPIO_ACTIVE_LOW>;  default-state = "off"  ← 红
+
+leds_pins: leds_pins {
+    mesh { pins = "gpio33"; ... bias-pull-down; };   ← 低有效，下拉 = 亮绿
+    pwr  { pins = "gpio31"; ... bias-pull-down; };   ← 低有效，下拉 = 亮红 ★
+};
+```
+`default-state` 只在 `gpio-leds` probe 时生效，而 `pinctrl-0 = <&leds_pins>` 先于它应用；**低有效 + `bias-pull-down` 意味着 pinctrl 一应用红 `pwr` 就被点亮**，直到 `leds-gpio` 读 `default-state="off"` 才关掉 → 开机先红、随后变绿。DTS 真源自己的注释也写着「实机实测上电常亮的那颗（GPIO31 / pwr）是【红】灯」，只是当时只改了 `default-state`，没改上电默认态。
+
+另有**真源与产物不一致**：`apply-led-dts-mode.py` 的 `normalize()` 把红 `linux,default-trigger` 归一成 `"netdev"`（R217/R219「黄闪」历史目标残留），而三份真源 DTS 写的是 `"none"`。官方 Linux 5.4 `ledtrig-netdev` 在 `device_name` 为空时不点灯（`netdev_trig_notify` 名字对不上即 `NOTIFY_DONE`），但该假设对 QSDK 定制分支不可控，且让产物 DTB 与真源口径长期分叉。
+
+### ③ 修法（只动编译期 DTS 及其归一链）
+
+- 三份 DTS 真源：VS010 / MR3000D-CI 的 `leds_pins.pwr` 由 `bias-pull-down` 改 **`bias-pull-up`**（低有效 → 上拉 = 灭）；绿 `mesh` 保持下拉 = 亮。RAX3000Q 三颗 LED 是 `GPIO_ACTIVE_HIGH`（下拉本就是灭），结构一字不动，只补口径注释。
+- `apply-led-dts-mode.py`：新增 `leds_pins` 段**行级归一**（从本仓真源取整段写入编译树 DTS，`^\1};` 锁段尾，仍不整份替换 DTS）；红 trigger 由 `netdev` 回正 `none`；硬核验加「`leds_pins` 与真源逐字一致」「红 trigger=none」，命中不足/不幂等照旧拒编。
+- 新增 `tools/test-led-boot-green.py`：三机型解析真源 DTS 的极性 / `default-state` / `leds_pins` bias，断言上电默认态「绿亮红灭」；实跑归一脚本修「编译树旧下拉」负例；把真源红改回下拉应判红。
+- `test-per-device-assets.py` 的「红 trigger=netdev」断言回正为 `none`；复核加 D34 护栏；`配置与模式清单.md` 的「开机绿灯/黄闪」口径同步。
+
+### ④ 验收（刷 R254 包后）
+
+上电起观察：应**全程绿灯、不再先红后绿**。TTL 复核：
+```sh
+for l in /sys/class/leds/*; do echo "$l $(cat $l/brightness) $(cat $l/trigger)"; done
+for a in led-boot led-running led-failsafe led-upgrade; do echo -n "$a="; cat /proc/device-tree/aliases/$a; echo; done
+```
+预期 `mesh 255 / pwr 0`、boot/running 指 `mesh`、failsafe/upgrade 指 `pwr`（保留安全提示）。若仍先红，请贴**带上电瞬间时间的串口日志**——那时才轮到查 U-Boot/TLMM 复位态，本仓 DTS 已不背这个锅。
+
+### ⑤ 给主题仓的话
+
+主题仓不用改：本仓零运行期点灯写者，绿灯只由编译期 DTS 归一；主题包 R373 注释口径正确。若主题仓想恢复「无线有数据黄闪」，需自己在 `30_ztjm-role` 补回 R322 段并明确绑定哪颗灯——本仓不再用 `netdev` trigger 留半成品。
+
+**不变量**：`build.yml` 13 步结构、6 份专属 BDF、13 满速件、R248 网口映射、R249/R250/R251 严格最新链、R253 `luci-theme-bootstrap` 兜底、两条接线、零运行期配置写入、下载页 6 直链、NTP `172.10.10.254`、R252 构建批次命名 —— 一字未动。
+
+**边界**：DTS/归一脚本逐行核验 + 官方 Linux 5.4 `ledtrig-netdev` 源码实读 + 三机型离线归一实跑（含旧下拉负例）；未跑真实 1 小时 `make`、未实机复刷观察上电瞬间。U-Boot/TLMM 复位默认态不在本仓源码控制范围内，若改完仍红按 ④ 收口。
+
+
+## 🔵 R255：修「上电绿灯、运行起来后变红灯」（恒 0.1）
+
+### 用户实证与 0.1 编码
+
+刷入固件后**上电是绿灯，系统运行起来后变成红灯**。用户点名「**0.1 这样是绿灯**」——这个编码就写在本仓真源 DTS 的 aliases 注释里：顺序 `(pwr, mesh)`，**绿 = 0.1**（pwr 灭 / mesh 亮）、红 = 1.0、黄 = 1.1。目标即 `(pwr,mesh)=(0,1)` 恒成立。
+
+### 先核验再修：逐行实读上游，定位唯一运行期写者
+
+| 来源 | 结论 |
+|---|---|
+| `openwrt/openwrt @ openwrt-21.02` `package/base-files/files/etc/diag.sh` | `set_led_state` 有 `preinit` / `failsafe` / `preinit_regular` / `upgrade` / `done` 五分支；`failsafe`/`upgrade` 会把 `$status_led` 切到 `get_dt_led failsafe`/`upgrade` 别名再 `status_led_on`/`blink` |
+| `.../lib/functions/leds.sh` | `led_on` = `trigger none` + `brightness 255`；`led_off` = `brightness 0`；`status_led_on/off` 只作用于当前 `$status_led` |
+| `.../etc/init.d/led`（本仓 rc.d 里的 `S96led`） | **仅当 `/etc/config/system` 有 `config led` 段**才写 brightness；主题包与上游 base-files 均无该段，已排除 |
+| 主题仓 v1.0.49 / R373 | 零 `brightness` 写者、无 `/etc/config/system`、无 `vs010-led-apply`、引擎不读 `option led_boot 'green'`（该项是配置留档）；已排除 |
+| 上游 R1 `board.d/01_leds` / `kmod-leds-rt3000-paired` | `01_leds` 只匹配 `redmi,ax3000` / `xiaomi,cr881x`，VS010 不生成 LED 段；专用驱动未编入三份 `.config`；已排除 |
+| 本仓编译期绿灯链 | DTS 绿 `default-state="on"` / 红 `"off"`、`trigger=none`、`leds_pins` bias 归一（R254）、`led-boot`/`led-running` 指绿、`apply-led-dts-mode.py` 硬核验，**完整无缺陷** |
+
+**根因**：旧档 `led-failsafe = &led_pwr`、`led-upgrade = &led_pwr` 还指**红 pwr**。`set_state done` 只点绿 `running`，所以上电/就绪先绿；但运行期一旦走到 `failsafe` 或 `upgrade` 分支，`diag.sh` 就灭掉绿 `running`、把红 `pwr` 点亮/闪烁 → 从 0.1 翻成 1.0，正是用户看到的「运行起来后变红灯」。此前的解释（上电红、随后变绿）方向反了，已更正。
+
+### 修法（本仓编译期，零运行期写者）
+
+三份真源 DTS 把**四个 aliases 全部指绿**（VS010 / 3000D-CI → `led_mesh`，RAX3000Q → `led_status_green`）：
+```
+led-boot = &<绿>; led-failsafe = &<绿>; led-running = &<绿>; led-upgrade = &<绿>
+```
+于是 `diag.sh` 任何 `set_state` 分支都只点/闪绿灯；红 `pwr` 全程 `bias-pull-up` + `default-state="off"` + `trigger none`，**0.1 恒成立**。
+
+配套：`apply-led-dts-mode.py` 的 `BOOT_ALIASES` 由 2 扩为 **4**（编译树 DTS 行级归一同样覆盖）、`phandles()` 改为从 **leds 节点 `default-state`** 识别绿/红（不再用 `led-failsafe` 反查红，否则会把绿灯节点设成 off 搞反）、硬核验新增 2 条、`na` 期望 2→4。新增 `tools/test-led-always-green.py` 逐字复现五个 `set_state` 分支：**正例**任何分支都不得点亮红灯、`done` 态绿灯亮；**负例**把 failsafe/upgrade 改回红必须复现「灭绿点红」，证明桩不是空断言。
+
+### 代价与边界
+
+- failsafe / 升级过程不再有红灯提示（用户明确要恒绿 0.1，且红灯提示正是本轮混淆源）；升级仍按 `led-upgrade` 所指绿灯闪烁。
+- 若 TTL 显示 `/etc/config/system` 里被写入了 `config led` 段（而非 `diag.sh` 态），那是**运行期配置归属**，归主题仓 / 系统 overlay，本仓 DTS 改动覆盖不到；贴 `uci show system` 回来按归属收口，别再改 DTS。
+- TTL 一次定死：`for l in /sys/class/leds/*; do echo "$l $(cat $l/brightness) $(cat $l/trigger)"; done`、`uci show system`、`for a in led-boot led-failsafe led-running led-upgrade; do echo -n "$a="; cat /proc/device-tree/aliases/$a; echo; done`、`logread | grep -iE 'failsafe|upgrade|diag'`。四别名全指绿且 `pwr=0 / mesh=255` 即恒绿生效。
+
+**不变量**：`build.yml` 13 步、三份 `.config`（239 个 `=y` 含 `iperf3` 与 `luci-theme-bootstrap`）、6 份专属 BDF、13 满速件、R248 网口映射、R249/R250/R251 严格最新链、R252 构建批次命名、R253 LuCI 主题兜底、两条接线、零运行期配置写入、NTP `172.10.10.254`、下载页 6 直链 —— 一字未动；只改 DTS 的 4 行 aliases + 归一脚本。
+
+**边界如实**：上游 `diag.sh` / `leds.sh` / `init.d/led` 源码逐行实读 + 离线复现桩 + 三机型归一 `--check` 实跑；未跑真实 1 小时 `make`、未实机复刷观察运行期灯态。

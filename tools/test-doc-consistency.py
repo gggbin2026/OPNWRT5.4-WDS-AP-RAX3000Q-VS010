@@ -48,18 +48,60 @@ ck(not any(k in banner for k in ('admin','口令','密码','passwd','请及时�
 info=(ROOT/'assets/ttl-banner/10-ztjm-ttl-info.sh').read_text('utf8')
 ck('DEFAULT_HASH' in info and 'PW=' in info, '实物状态行按 shadow hash 三态判定')
 
-print('--- 2. 版本段固定（不随轮次走，产物名不变）---', flush=True)
+print('--- 2. 版本段 = 构建批次（R252 起按生成时间，不再固定 R237）---', flush=True)
 MARK = ('历史','虚假承诺','不再','不进文件名','统一','冲突','回正','曾写','过时','当时','删掉','无','口径','修掉','回潮','固定')
 for d in DOCS:
     bad=[l for l in txt(d).splitlines() if ('起随轮次走' in l or '，随轮次走' in l) and not any(k in l for k in MARK)]
     ck(not bad, '%s 无裸"随轮次走"虚假承诺（历史描述须带标注）'%d, bad[0][:120] if bad else '')
-ck('| **本仓定版号** | **R237**（产物名版本段固定' in txt('README.md'), 'README 版本表为固定版本段口径')
-ck('- **本仓定版号**：**R237**（产物名版本段固定' in txt('配置与模式清单.md'), '配置清单 §十五为固定版本段口径')
+ck('| **构建批次（版本段）** | **`YYYYMMDD-HHMM`**' in txt('README.md'), 'README 版本表为构建批次口径')
+ck('- **构建批次（版本段）**：**`YYYYMMDD-HHMM`**' in txt('配置与模式清单.md'), '配置清单 §十五为构建批次口径')
 rn=txt('tools/rename-uboot-sys.sh')
-ck('VER="${3:-R237}"' in rn and 'SYSVER="${4:-24.10}"' in rn, '改名脚本版本段仍固定 24.10+R237（#21 产物口径）')
+ck('VER="${3:-$STAMP}"' in rn and 'SYSVER="${4:-24.10}"' in rn,
+     '改名脚本版本段取构建批次 STAMP，系统版本仍 24.10')
+ck('YYYYMMDD-HHMM' in rn and '[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9]' in rn,
+   '改名脚本硬校验批次格式（传固定号 R237 判红）')
+wf = txt('.github/workflows/build.yml')
+ck('build_stamp: ${{ steps.stamp.outputs.stamp }}' in wf and 'needs.meta.outputs.build_stamp' in wf,
+   'meta 一次生成批次并传给三机型 + release（同一 run 不漂移）')
+ck("'version': '24.10+'" in txt('tools/make-download-page.py'), '下载页 JSON 版本段随批次生成')
+for d in ('README.md','RELEASE_NOTES.md','配置与模式清单.md','变更日志.md'):
+    ck('## 🔵 R252' in txt(d), '%s 有 R252 构建批次命名章节'%d)
+    ck('YYYYMMDD-HHMM' in txt(d), '%s 写明批次格式'%d)
 ck('随轮次走' not in rn, '改名脚本注释无随轮次走')
 ck('随轮次走' not in txt('tools/test-firmware-version.py'), '版本报告模板无随轮次走')
 ck('随轮次走' not in txt('tools/make-download-page.py'), '下载页生成器无随轮次走')
+
+print('--- 2b. R253 LuCI 主题兜底 / 开机 LED 归属 ---', flush=True)
+for c in ('config/.config.vs010','config/.config.rax3000q','config/.config.3000d-ci'):
+    ck('CONFIG_PACKAGE_luci-theme-bootstrap=y' in txt(c), '%s 编 luci-theme-bootstrap（修 dispatcher.lua:723）'%c)
+ck('iperf3 luci-theme-bootstrap' in txt('tools/check-no-protocols.py'), 'KEEP 硬校验含 luci-theme-bootstrap')
+ck('mediaurlbase' not in txt('tools/minimal-defaults.sh'), '接线层不写 mediaurlbase（白屏护栏）')
+ck('led-failsafe = &led_pwr' not in txt('assets/dts/ipq5000-vs010.dts'), 'R255：failsafe 别名不再指红（diag.sh 曾点亮红灯）')
+for d in ('README.md','RELEASE_NOTES.md','配置与模式清单.md','变更日志.md'):
+    ck('## 🔵 R253' in txt(d), '%s 有 R253 章节'%d)
+    ck('No valid theme found' in txt(d), '%s 留档 LuCI 500 根因'%d)
+
+print('--- 2c. R254 开机绿灯 / 上电默认态 ---', flush=True)
+for d in ('README.md','RELEASE_NOTES.md','配置与模式清单.md','变更日志.md'):
+  ck('## 🔵 R254' in txt(d), '%s 有 R254 章节'%d)
+  ck('开机先是绿灯' in txt(d), '%s 回正 R253 误判（原厂开机先绿是基线）'%d)
+ck('R254 回正（上一轮 R253 判断有误）' in txt('README.md'), 'README 明确认账上一轮误判')
+ck("set_node(t, red, 'off', 'none')" in txt('tools/apply-led-dts-mode.py'), '归一脚本红 trigger=none')
+ck('PINS_RE' in txt('tools/apply-led-dts-mode.py'), '归一脚本含 leds_pins 段归一')
+ck('红 trigger=none' in txt('tools/test-per-device-assets.py'), '机型专用性桩红 trigger 口径回正')
+ck("boot/running 全指绿" in txt('配置与模式清单.md') or '开机绿灯' in txt('配置与模式清单.md'), '配置清单开机绿灯口径同步')
+
+print('--- 2c. R255 恒绿 0.1（四别名全指绿）---', flush=True)
+for c in ('assets/dts/ipq5000-vs010.dts','assets/dts/ipq5000-mr3000d-ci.dts','assets/dts/ipq5000-rax3000q.dts'):
+  ck('led-failsafe = &led_pwr' not in txt(c) and 'led-failsafe = &led_status_red' not in txt(c),
+     '%s failsafe 不再指红'%c)
+  ck(txt(c).count('led-upgrade = &') == 1, '%s upgrade 别名在'%c)
+ck("BOOT_ALIASES = ('led-boot', 'led-running', 'led-failsafe', 'led-upgrade')" in txt('tools/apply-led-dts-mode.py'),
+ '归一脚本四别名归一')
+ck('test-led-always-green.py' in txt('tools/verify-full-repo.py'), '恒绿桩纳入全仓核验')
+for d in ('README.md','RELEASE_NOTES.md','配置与模式清单.md','变更日志.md'):
+  ck('## 🔵 R255' in txt(d), '%s 有 R255 恒绿章节'%d)
+  ck('0.1' in txt(d), '%s 留档 0.1 绿编码'%d)
 
 print('--- 3. 过时表述 / 过期数字不得当现行 ---', flush=True)
 rd=txt('README.md')
@@ -86,7 +128,7 @@ for d in DOCS[:3]:
 vf=txt('tools/verify-full-repo.py')
 m=re.search(r'SELFTESTS\s*=\s*\[(.*?)\]', vf, re.S)
 n_stub=len(re.findall(r"'test-[^']+\.py'", m.group(1))) if m else -1
-ck(n_stub==19, 'verify-full-repo.py 自检桩列表 = 19（含 R249 拉包版本桩，与文档一致）', str(n_stub))
+ck(n_stub==22, 'verify-full-repo.py 自检桩列表 = 22（含 R249/R253/R254/R255 桩，与文档一致）', str(n_stub))
 ck('test-doc-consistency.py' in (m.group(1) if m else ''), '本桩已纳入全仓核验')
 ck('test-history-baseline.py' in (m.group(1) if m else ''), 'R246 修复前基线桩已纳入全仓核验')
 
@@ -130,7 +172,7 @@ for c in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
        '%s iperf3=y 恰 1 行'%c)
     ck('# CONFIG_PACKAGE_iperf3 is not set' not in cs,'%s 无 not set 残留'%c)
     ck(not _re.search(r'^CONFIG_PACKAGE_(iperf|iperf3-ssl)=y$',cs,_re.M),'%s 精简：iperf / iperf3-ssl 仍不装'%c)
-ck('iperf3""".split()' in (ROOT/'tools/check-no-protocols.py').read_text('utf8'),
+ck('iperf3 luci-theme-bootstrap""".split()' in (ROOT/'tools/check-no-protocols.py').read_text('utf8'),
    'KEEP 硬校验含 iperf3（缺一拒出包，防精简误砍）')
 ck('CONFIG_PACKAGE_iperf3' not in (ROOT/'tools/slim-config.sh').read_text('utf8'),
    'slim-config.sh OFF 不误关 iperf3')

@@ -1,0 +1,5 @@
+https://github.com/gggbin2026/OPENWRT6.18NSS-RAX3000Q-VS010    6.18内核仓库地址
+
+https://github.com/gggbin2026/OPNWRT5.4-WDS-AP-RAX3000Q-VS010  5.4内核仓库地址
+
+https://github.com/gggbin2026/AP-WDS-ZTJM   主题仓库地址

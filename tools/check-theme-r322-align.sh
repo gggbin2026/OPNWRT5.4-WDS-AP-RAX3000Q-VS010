@@ -41,14 +41,14 @@ ck "[ \$(ls assets/boards/cucc_vs010/5.4-line/*/IPQ5018/hw1.0/board-2.bin 2>/dev
 ck "[ \$(ls assets/dts/*.dts | wc -l) -eq 3 ]" "开机绿灯 DTS 真源三份在本仓(不取上游)"
 # ---- C. 两条接线（不是配置） ----
 ck "grep -q 'S96ztjm-role' '$M'" "接线① 主题包 init.d 开机收敛链在(配置能生效的前提)"
-ck "grep -q 'luci-static/ztjm/ap.htm' '$M'" "接线② 根跳转进主题界面在"
+ck "grep -q '/cgi-bin/ztjm-entry' '$M'" "接线② 根入口进主题包唯一分流 CGI 在（R247 不写死业务页）"
 ck "grep -q 'USE_PROCD=0' '$M'" "接线① 先校验主题包 init.d 真身"
 ck "grep -q '::error::\[wire\]' '$M'" "缺主题包 init.d 判红(不静默出空壳)"
 # ---- D. 拉包链（只拿包，不改包） ----
 ck "grep -qF 'not in x' '$F'" "清单递归只收纯资产名（过滤 latest_url/url）"
 ck "grep -q '单包化契约被破' '$F'" "CNT=1 硬校验在"
 ck "grep -q 'ztjm-suite\*)' '$F'" "单包名前缀校验在"
-ck "grep -q 'etc/uci-defaults/31_ztjm-plugin-policy' '$F'" "8 项关键件断言未缩水"
+ck "grep -q 'etc/uci-defaults/31_ztjm-plugin-policy' '$F'" "11 项关键件断言未缩水（R247 补分流链三件）"
 ck "! grep -qE 'R206|R209|install-ztjm-pkgs|harden-ztjm-ui|restore-package-baseline' '$F'" "没把旧线补齐/加固带回来"
 ck "grep -q 'ztjm-pkgs-release' '$F'" "版本戳留痕在"
 # ---- D2. R223 解包兼容（v1.0.32 SDK ipk 编译失败根因修复） ----
@@ -249,11 +249,11 @@ python3 -m py_compile tools/test-fetch-unpack.py >/dev/null 2>&1 && ok "test-fet
 python3 -m py_compile tools/stage-local-board-assets.py >/dev/null 2>&1 && ok "stage-local-board-assets.py py_compile" || bad "stage-local-board-assets.py py_compile"
 python3 -m py_compile tools/test-local-board-assets.py >/dev/null 2>&1 && ok "test-local-board-assets.py py_compile" || bad "test-local-board-assets.py py_compile"
 sh -n tools/check-theme-r322-align.sh >/dev/null 2>&1 && ok "本脚本 sh -n" || bad "本脚本 sh -n"
-# ---- D9. R230 核验：主题仓 R347 / v1.0.38 接线补丁与干净版编译链边界 ----
-ck "grep -q 'v1.0.38' tools/test-fetch-unpack.py && grep -q 'ZTJM_TAG=v1.0.38' tools/test-fetch-unpack.py" "自检桩对齐主题仓现行 Release v1.0.38（R347 后）"
+# ---- D9. R230 核验：主题仓 R347 / v1.0.38 接线补丁与干净版编译链边界（历史归档口径） ----
+ck "grep -q 'v1.0.38' tools/test-fetch-unpack.py && grep -q 'ZTJM_TAG=v1.0.38' tools/test-fetch-unpack.py" "自检桩复现 R347 后 v1.0.38 的 24.10 gzip-tar ipk 形态（历史归档，不作现行版本声明）"
 ck "! grep -q 'nwrt/scripts/ci/' '$B'" "干净版编译链零引用 nwrt/ 留档层（R347 接线补丁不进 13 步）"
 ck "[ ! -f nwrt/scripts/ci/ztjm-install-suite.sh ] || ( grep -q 'R346' nwrt/scripts/ci/ztjm-install-suite.sh && grep -q 'R344' nwrt/scripts/ci/ztjm-install-suite.sh )" "R347 接线补丁若落位须对齐 R346/R344 双容器口径（留档，不强制存在）"
-ck "grep -q 'R347' README.md && grep -q 'v1.0.38' 配置与模式清单.md" "四份文档同步 R347 / v1.0.38 现行口径"
+ck "grep -q 'R347' README.md && grep -q 'v1.0.38' 配置与模式清单.md" "四份文档保留 R347 / v1.0.38 历史归档条目"
 ck "grep -q 'R234' '$LG'" "变更日志含本轮核验记录"
 ck "grep -q 'fetch-ztjm-clean.sh' '$B' && ! grep -q 'ztjm-install-suite.sh' '$B'" "拉包唯一解包器仍是 tools/fetch-ztjm-clean.sh（接线补丁不被误接）"
 
@@ -270,7 +270,7 @@ ck "grep -q 'R234' '$LG'" "变更日志含本轮修复记录"
 # 内联实跑启动链自检桩（仿上游 R1 树 + #18 串包回放）
 python3 tools/test-build-boot-sanity.py > /tmp/r231-inline.log 2>&1
 ck "[ $? = 0 ] && grep -q 'RESULT: PASS' /tmp/r231-inline.log" "启动链 18 项自检实跑全过（device 注入/钉死/bootargs/串包判红）"
-ck "grep -q 'R347' README.md && grep -q 'v1.0.38' 配置与模式清单.md" "R230 口径未退化"
+ck "grep -q 'R347' README.md && grep -q 'v1.0.38' 配置与模式清单.md" "R230 历史归档条目未丢失（不作现行口径）"
 
 # ---- D11. R232 TTL 串口完整显示 + 编译页面清理 ----
 ck "! grep -qE 'CONFIG_TARGET_(PREINIT|INIT)_SUPPRESS_STDERR=y' config/.config.vs010 && ! grep -qE 'CONFIG_TARGET_(PREINIT|INIT)_SUPPRESS_STDERR=y' config/.config.rax3000q && ! grep -qE 'CONFIG_TARGET_(PREINIT|INIT)_SUPPRESS_STDERR=y' config/.config.3000d-ci" "三份 .config 关闭 preinit/init stderr 抑制（TTL 完整显示启动日志）"
@@ -407,8 +407,9 @@ python3 tools/test-doc-consistency.py > /tmp/r240-inline-doc.log 2>&1
 ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r240-inline-doc.log" "内联实跑文档一致性自检（冲突表述/现行数字/口令三态/白屏死机护栏）"
 ck "grep -q '版本段固定' README.md && grep -q '版本段固定' 配置与模式清单.md && ! grep -qE '^\| \*\*本仓定版号\*\* \| \*\*R237\*\*.*随轮次走' README.md" "版本段固定 24.10+R237 口径（无裸'随轮次走'虚假承诺）"
 ck "grep -q '## 现行口径（R243' README.md && grep -q 'R243 定版契约全过' README.md" "现行口径标题 R243 / CI 搜索串与复核输出一致"
-ck "grep -q '71 文件' README.md" "首页全仓核验文件数与实物一致（71 文件 / 14 自检桩）"
-ck "grep -q '508 项' README.md && grep -q '508 项' RELEASE_NOTES.md && grep -q '508 项' 配置与模式清单.md" "三文档现行核验项 508 一致"
+ck "grep -q '74 核心文件' README.md" "首页全仓核验文件数与实物一致（74 核心文件 / 17 自检桩）"
+ck "! grep -q '508 项 0 失败' README.md && ! grep -q '508 项 0 失败' RELEASE_NOTES.md && ! grep -q '508 项 0 失败' 配置与模式清单.md" "过期数字 508 项不再当现行（R247 消歧）"
+  ck "grep -q '全仓' README.md && grep -q '全仓' RELEASE_NOTES.md && grep -q '全仓' 配置与模式清单.md" "三文档现行全仓核验口径一致（不锁死项数，R245/R246 教训）"
 ck "grep -q 'R240' README.md && grep -q 'R240' RELEASE_NOTES.md && grep -q 'R240' 配置与模式清单.md && grep -q 'R240' 变更日志.md" "四份文档同步 R240 一致性核验口径"
 ck "! grep -q '框内常驻提示。' README.md && ! grep -q '静态框 = 出厂基准真实值.*账号 .root. / 出厂口令' 配置与模式清单.md" "口令显示口径不与 R236 三态打架（防改错/泄露）"
 ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' .github/workflows/build.yml | grep -c '^      - name:') -eq 13 ]" "R240 build 仍 13 步（编译链不扩改）"
@@ -477,5 +478,29 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
   ck "grep -q 'R246' README.md && grep -q 'R246' RELEASE_NOTES.md && grep -q 'R246' 配置与模式清单.md && grep -q 'R246' 变更日志.md" "四份文档同步 R246 口径"
   ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' .github/workflows/build.yml | grep -c '^      - name:') -eq 13 ]" "R246 build 仍 13 步（编译链零扩改）"
 
-[ $fail -eq 0 ] && echo "OK  R243 定版契约全过：device注入位置/编译条目自动清理/系统版本/内核/口令三态/满速满格/机型专用/TTYD登录/全仓逐行核验/TTL紫色框真实值/TTL完整显示/编译页面清理/机型镜像内容断言/ubi.block/v1.0.38/R347 口径 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R243 复核有失败项"
+  # ---- D26. R247 根入口分流契约 + 现行主题仓口径（两仓核验后最小修复） ----
+  ck "! grep -qE '^[^#]*luci-static/ztjm/ap\.htm' '$M'" "接线② 不再硬跳 ap.htm（旧写法仅留注释说明，不覆盖主题包根入口页）"
+  ck "grep -qE 'grep -q .*ztjm-entry' '$M'" "接线② 入口页只读断言在（指向分流 CGI 才放行）"
+  ck "grep -q 'www/cgi-bin/ztjm-entry' '$F' && grep -q 'etc/uci-defaults/34_ztjm-entry-guard' '$F' && grep -q 'etc/hotplug.d/iface/99-ztjm-lan-fallback' '$F'" "11 项关键件含 R338 CGI / R339 唯一写者 / R370 hotplug 三件"
+  ck "grep -q 'etc/hotplug.d/' '$F'" "解包执行位白名单补 hotplug 目录（与主题包 INSTALL_BIN 对齐）"
+  ck "grep -q '11 项关键件' tools/test-fetch-unpack.py && grep -q '34_ztjm-entry-guard' tools/test-fetch-unpack.py" "离线桩同步 11 项关键件形态（不缩水）"
+  ck "grep -q 'v1.0.47' README.md && grep -q 'v1.0.47' RELEASE_NOTES.md && grep -q 'v1.0.47' 配置与模式清单.md && grep -q 'v1.0.47' 变更日志.md" "四份文档同步主题仓现行 Release v1.0.47"
+  ck "grep -q 'R370' README.md && grep -q 'R370' RELEASE_NOTES.md && grep -q 'R370' 配置与模式清单.md && grep -q 'R370' 变更日志.md" "四份文档同步主题仓现行口径 R370"
+  ck "grep -q 'R247' README.md && grep -q 'R247' RELEASE_NOTES.md && grep -q 'R247' 配置与模式清单.md && grep -q 'R247' 变更日志.md" "四份文档同步本轮 R247 修复口径"
+  ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' .github/workflows/build.yml | grep -c '^      - name:') -eq 13 ]" "R247 build 仍 13 步（编译链零扩改）"
+
+  # ---- D27. R247 口径消歧（现行 vs 历史归档 / NTP .254 结案不改 / 数字不锁死） ----
+  ck "grep -q '口径消歧' README.md && grep -q '口径消歧' RELEASE_NOTES.md && grep -q '口径消歧' 配置与模式清单.md && grep -q '口径消歧' '$LG'" "四份文档均有现行 vs 历史归档消歧小节"
+  ck "! grep -q 'R347 现行' README.md && ! grep -q 'R347 现行' RELEASE_NOTES.md && ! grep -q 'R347 现行' 配置与模式清单.md && ! grep -q 'R347 现行' '$LG'" "旧版 R347 不再被称作现行"
+  ck "! grep -q '现行 v1.0.38' README.md && ! grep -q '现行 v1.0.38' RELEASE_NOTES.md && ! grep -q '现行 v1.0.38' 配置与模式清单.md && ! grep -q '现行 v1.0.38' '$LG'" "旧版 v1.0.38 不再被称作现行"
+  ck "! grep -q '508 项 0 失败' README.md && ! grep -q '508 项 0 失败' RELEASE_NOTES.md && ! grep -q '508 项 0 失败' 配置与模式清单.md" "过期核验项数不再当现行（不锁死项数，以实跑为准）"
+  ck "grep -q '项数随每轮护栏增长' README.md && grep -q '项数随每轮护栏增长' RELEASE_NOTES.md && grep -q '项数随每轮护栏增长' 配置与模式清单.md && grep -q '项数随每轮护栏增长' '$LG'" "四份文档声明核验项数不锁死"
+  ck "grep -q '172.10.10.254' README.md && grep -q '172.10.10.254' RELEASE_NOTES.md && grep -q '172.10.10.254' 配置与模式清单.md && grep -q '172.10.10.254' '$LG'" "NTP 服务端 172.10.10.254 四份文档口径一致"
+  ck "grep -q '结案不改' README.md && grep -q '结案不改' RELEASE_NOTES.md && grep -q '结案不改' 配置与模式清单.md && grep -q '结案不改' '$LG'" "NTP .254 用户拍板结案不改四份文档留痕"
+  ck "grep -q 'R222 当时口径' '$LG'" "历史段 NTP 目标 .241 已标注为当时口径（不作现行）"
+  ck "grep -q 'v1.0.47/R370 现行' tools/check-theme-r322-align.sh" "复核输出串现行口径为 v1.0.47/R370"
+  ck "grep -q '旧版本/旧数字不再当现行' tools/test-doc-consistency.py && grep -q 'NTP 服务端 172.10.10.254 口径在位' tools/test-doc-consistency.py" "文档一致性桩同步消歧护栏"
+  ck "grep -q '历史归档' tools/test-firmware-version.py && grep -q '历史归档' tools/test-history-baseline.py" "版本桩与基线桩不再把旧版当现行"
+
+[ $fail -eq 0 ] && echo "OK  R243 定版契约全过：device注入位置/编译条目自动清理/系统版本/内核/口令三态/满速满格/机型专用/TTYD登录/全仓逐行核验/TTL紫色框真实值/TTL完整显示/编译页面清理/机型镜像内容断言/ubi.block/v1.0.47/R370 现行 + v1.0.38/R347 历史归档 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R243 复核有失败项"
 exit $fail

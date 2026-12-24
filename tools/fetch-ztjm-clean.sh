@@ -243,8 +243,10 @@ for m in tf.getmembers():
     dst = os.path.join(files, rel)
     os.makedirs(os.path.dirname(dst) or files, exist_ok=True)
     with open(dst, 'wb') as o: o.write(tf.extractfile(m).read())
+    # R247: 主题包 Makefile 对 etc/hotplug.d/iface/99-ztjm-lan-fallback 用 INSTALL_BIN(0755),
+    #   旧白名单未含该目录且文件名不以 .sh 结尾 → 落地按 umask 0644, 与包内权限不一致。
     if rel.startswith(('www/cgi-bin/', 'etc/init.d/', 'etc/uci-defaults/',
-                       'usr/sbin/', 'usr/bin/', 'usr/libexec/', 'lib/upgrade/keep.d/')) \
+                       'etc/hotplug.d/', 'usr/sbin/', 'usr/bin/', 'usr/libexec/', 'lib/upgrade/keep.d/')) \
        or rel.endswith(('.sh', 'ztjm-data', 'ztjm-role', 'ztjm-update', 'ztjm')):
         os.chmod(dst, 0o755)
     cnt += 1
@@ -254,12 +256,16 @@ PYUNPACK
   UNPACKED=$((UNPACKED+1)); say "  ✅ 解包 $a (R227 R346 双容器 + 通用 ar + 魔数自适应 + 契约)"
 done
 
-# 最小断言: 主题/界面/配置/取数/切换 五类关键件齐, 缺一项判红
+# R247 最小断言: 主题/界面/配置/取数/切换 五类关键件齐 + 根入口分流链三件
+#   (主题仓 R338 CGI / R339 34 唯一写者 / R370 hotplug 第二触发点), 缺一项判红。
+#   防拉到旧包/半包还显示编译绿: 8 项 → 11 项, 均为主题仓 34 项装机映射的子集。
 MISS=0
 for p in 'www/luci-static/ztjm/css/cascade.css' 'www/luci-static/ztjm/js/ztjm.js' \
          'etc/config/ztjm' 'www/cgi-bin/ztjm-data' 'usr/sbin/ztjm-role' \
          'usr/lib/rpcd/acl.d/ztjm.json' 'etc/uci-defaults/30_ztjm-role' \
-         'etc/uci-defaults/31_ztjm-plugin-policy'; do
+         'etc/uci-defaults/31_ztjm-plugin-policy' 'www/cgi-bin/ztjm-entry' \
+         'etc/uci-defaults/34_ztjm-entry-guard' \
+         'etc/hotplug.d/iface/99-ztjm-lan-fallback'; do
   [ -s "$FILES/$p" ] && say "  ✅ $p" || { say "  ❌ 缺 $p"; MISS=$((MISS+1)); }
 done
 [ "$MISS" = 0 ] || { echo "::error::[ztjm] 主题安装包缺 $MISS 项, 拒绝编出空壳固件"; exit 1; }

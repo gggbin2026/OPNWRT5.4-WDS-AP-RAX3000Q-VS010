@@ -77,6 +77,10 @@ for d in DOCS[:3]:
     # R245 教训：不锁死具体项数（每加一条护栏都会变），只验现行口径表述在位
     ck('全仓' in s and '0 失败' in s, '%s 现行全仓核验口径（不锁死项数）'%d)
     ck('17 个自检桩' in s or '17 桩' in s, '%s 现行自检桩 17 个'%d)
+    # R247 消歧：旧版本/旧数字不得再当现行；NTP 服务端 .254 口径必须在位
+    ck('R347 现行' not in s and '现行 v1.0.38' not in s and '508 项 0 失败' not in s,
+       '%s 旧版本/旧数字不再当现行（R247 消歧）'%d)
+    ck('172.10.10.254' in s and 'NTP' in s, '%s NTP 服务端 172.10.10.254 口径在位'%d)
 # 自检桩列表与文档口径一致
 vf=txt('tools/verify-full-repo.py')
 m=re.search(r'SELFTESTS\s*=\s*\[(.*?)\]', vf, re.S)

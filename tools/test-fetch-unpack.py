@@ -18,7 +18,9 @@ NAME = 'ztjm-suite_1.0.38-r1_all.ipk'
 KEY = ['www/luci-static/ztjm/css/cascade.css', 'www/luci-static/ztjm/js/ztjm.js',
        'etc/config/ztjm', 'www/cgi-bin/ztjm-data', 'usr/sbin/ztjm-role',
        'usr/lib/rpcd/acl.d/ztjm.json', 'etc/uci-defaults/30_ztjm-role',
-       'etc/uci-defaults/31_ztjm-plugin-policy']
+       'etc/uci-defaults/31_ztjm-plugin-policy', 'www/cgi-bin/ztjm-entry',
+       'etc/uci-defaults/34_ztjm-entry-guard',
+       'etc/hotplug.d/iface/99-ztjm-lan-fallback']
 CONF = b"config global 'global'\n\toption ntp '172.10.10.254'\n\toption htmode_5g 'HE160'\n\tfiller %s\n"
 CTL = 'Package: ztjm-suite\nVersion: 1.0.38\nArchitecture: %s\nMaintainer: ztjm\nDescription: ZTJM suite\n'
 AR_MAGIC = 'ar:!<arch>+debian-binary+control.tar.gz+data.tar.gz'
@@ -169,7 +171,7 @@ with tempfile.TemporaryDirectory(prefix='r227-fetch-') as td:
        '按外层 tar 三件套识别 24.10 合法 ipk（不再一律当 apk）', log[:900])
     ck('控制段校验 OK: Architecture: all' in log, '两种 ipk 容器都验 Architecture: all', log[:900])
     ck('data 成员=data.tar.gz / 压缩=gzip' in log, '压缩类型可审计（防下次看不见根因）', log[:900])
-    ck(all((out/'openwrt/files'/p).is_file() for p in KEY), '8 项关键件全部落地（./ 前缀归一化生效）')
+    ck(all((out/'openwrt/files'/p).is_file() for p in KEY), '11 项关键件全部落地（./ 前缀归一化生效）')
     ck('ZTJM_TAG=v1.0.38' in (out/'openwrt/files/etc/ztjm-pkgs-release').read_text('utf8'), '版本戳 ZTJM_TAG=v1.0.38')
     ck((out/'openwrt/files/etc/config/ztjm').read_bytes().startswith(CONF.split(b'filler')[0]), '包内 conffile 未被代改（零配置写入）')
 
@@ -187,11 +189,11 @@ with tempfile.TemporaryDirectory(prefix='r227-fetch-') as td:
             ck(True, label+' 跳过（无 zstd）'); continue
         o,r,l,ok = run_case(T/('v-'+kind), build_pkg(kind), manifest(url_noise=False, magic_actual=AR_MAGIC))
         ck(ok and '压缩=%s' % comp in l, '%s → 解包成功（%s）' % (label,comp), l[-600:])
-        ck(all((o/'openwrt/files'/p).is_file() for p in KEY), '%s → 8 项关键件齐' % label)
+        ck(all((o/'openwrt/files'/p).is_file() for p in KEY), '%s → 11 项关键件齐' % label)
 
     print('--- 场景 9：路径穿越成员不落地（gzip-tar 容器）---', flush=True)
     o9,r9,l9,ok9 = run_case(T/'c9', build_pkg('gz24_trav'), manifest())
-    ck(ok9 and not (o9/'openwrt/evil').exists() and not (o9/'evil').exists(), '路径穿越被拒，8 项关键件仍齐', l9[-400:])
+    ck(ok9 and not (o9/'openwrt/evil').exists() and not (o9/'evil').exists(), '路径穿越被拒，11 项关键件仍齐', l9[-400:])
 
     print('--- 场景 10-12：缺 data / 多包 / URL 噪声 ---', flush=True)
     o10,r10,l10,ok10 = run_case(T/'c10', build_pkg('nodata'), manifest(magic_actual=AR_MAGIC), expect_ok=False, expect_log='包内缺 data.tar.*')

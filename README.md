@@ -7,7 +7,7 @@
 
 | 项目 | 本仓固件实际值 |
 |---|---|
-| **系统版本（用户态口径）** | **24.10**：`opkg` + `ipk` + `Lua LuCI`，主题仓 R346 双容器口径 / R347 现行（主题包 `v1.0.38`）；**不是 25.xx**，也**不是官方 OpenWrt 24.10 发行版**（官方 24.10 用 6.6 内核，本仓是 5.4 QSDK 内核 + 24.10 用户态口径） |
+| **系统版本（用户态口径）** | **24.10**：`opkg` + `ipk` + `Lua LuCI`，主题仓 R346 双容器口径（R347 / `v1.0.38` 属历史归档；现行主题仓口径见文末 R247 消歧节）；**不是 25.xx**，也**不是官方 OpenWrt 24.10 发行版**（官方 24.10 用 6.6 内核，本仓是 5.4 QSDK 内核 + 24.10 用户态口径） |
 | **内核** | **Linux 5.4.164 / QSDK 11.5.0.5**（简写 `5.4 QSDK11.5`）+ **NSS 12.2-156**（LOW，256MB 不死机红线） |
 | **本仓定版号** | **R237**（产物名版本段固定 `24.10+R237`；本仓修订轮次不进文件名，R237 起不再停留在 R222） |
 | **固件包命名** | `<机型>+5.4+24.10+R237+<大小标识>-UBOOT.ubi / -SYS.ubi`，例：`vs010+5.4+24.10+R237+8.3MB-UBOOT.ubi` —— 看文件名就知道系统版本、内核系与定版号 |
@@ -76,7 +76,7 @@
 - **根因**：`check-theme-r322-align.sh` 有一条形态分支 —— 线上含 `nwrt/` 或 `0-先看我-R22*.txt` 就**跳过**内联全仓核验（#21/#22 因此过）；清空重建后落到 else，而 `verify-full-repo.py` 当时 `rglob` 扫全树逐行做 UTF-8 断言，把重新上传的 14 份 `.mbn/.pdf/.doc` 留档层当文本判红 → 复核 `FAIL 2` → step10 `exit 1`。**不是 DTS/BDF/满速件/配置缺失**（71 核心文件与干净版逐字节一致、0 缺 0 不符）。
 - **修法**：核验范围改成 `CHECKSUMS.sha256` 定义的**核心交付层**（+ 内置 sha 清单文件），留档/备份层只如实统计不判红；复核脚本**删掉形态分支**，任何形态都走同一条内联实跑路径；新增 `tools/test-repo-shape.py`（4 种形态 + 核心缺件负例）与复核 **D22** 护栏。
 - **一字未动**：`build.yml`（仍 13 步）、三份 `.config`、DTS/BDF、13 满速件、两条接线、产物命名、下载页、主题包口径。
-- **实测**：干净树与「干净核心 / 清空后带二进制留档 / 原地覆盖带 nwrt 旧口径 / 中文路径+GBK 文本」4 形态全 `RESULT: PASS`；核心文件缺一判红；复核 334/0、全仓 508/0（71 文件 / 16 桩）、`sha256sum -c` 0 失败。
+- **实测**【R243 当时，历史归档；现行数字见文末 R247 消歧节】：干净树与「干净核心 / 清空后带二进制留档 / 原地覆盖带 nwrt 旧口径 / 中文路径+GBK 文本」4 形态全 `RESULT: PASS`；核心文件缺一判红；复核 334/0、全仓 508/0（71 文件 / 16 桩）、`sha256sum -c` 0 失败。
 - **用法**：增量补丁按原路径覆盖 → push → Run；清空重建用 R243 全包。以后仓库里留任何备份、UBOOT、PDF、中文名 GBK 文件都**不会再影响编译**。
 
 ### 🔴 R239：修 #20「出包时报 [art] 未找到任何 factory(UBOOT) 产物」
@@ -98,7 +98,7 @@
 ### 🔵 R237：固件包含系统版本号 + 首页写明版本/内核
 
 - **用户口径**：固件包要含版本号（不然不知道系统版本是多少），仓库首页要写明编出来的系统版本与内核。
-- **真值口径（不编造）**：系统/用户态版本 **24.10**（`opkg` + `ipk` + `Lua LuCI`，主题仓 R346 双容器口径 / R347 现行、主题包 v1.0.38）；**不是 25.xx**，也**不是官方 OpenWrt 24.10 发行版**（官方 24.10 用 6.6 内核）。内核 **Linux 5.4.164 / QSDK 11.5.0.5**（简写 `5.4 QSDK11.5`）+ **NSS 12.2-156**。
+- **真值口径（不编造）**：系统/用户态版本 **24.10**（`opkg` + `ipk` + `Lua LuCI`，主题仓 R346 双容器口径（R347 / v1.0.38 属历史归档；现行主题仓口径见文末 R247 消歧节））；**不是 25.xx**，也**不是官方 OpenWrt 24.10 发行版**（官方 24.10 用 6.6 内核）。内核 **Linux 5.4.164 / QSDK 11.5.0.5**（简写 `5.4 QSDK11.5`）+ **NSS 12.2-156**。
 - **修法**：`rename-uboot-sys.sh` 的 TAG 改为 `<机型>+5.4+24.10+R237+<大小标识>`，定版号默认从 R222 升到 **R237**（原来一直停在 R222 是滞后）；下载页 HTML/JSON/Release 正文、Run Summary、README 首页版本表、RELEASE_NOTES 命名段全部同步，一眼可见系统版本、内核系与定版号。主题包版本仍单独留在 `/etc/ztjm-pkgs-release`，不进文件名。
 - **实测**：新增 `tools/test-firmware-version.py` —— 三机型各实跑改名脚本（含 R231 机型内容断言）+ 下载页生成器，**61 项 0 失败**：产物名逐字含 `+5.4+24.10+R237+`、无 R222 滞后、无 25.xx 猜测、SHA256SUMS 逐字节回算、6 个直链全含版本段、JSON `sys_version`/`kver_full`/`version` 齐、首页与 Summary 口径齐。报告见交付的《系统版本与内核口径核验报告-R237.md》。复核加 D16、全仓核验自检列表 9 桩。
 - **边界**：离线实桩核验命名与显示口径，未跑真实 1 小时 `make`、未实机刷机；版本真值来自主题仓 R346/R347 口径与本仓 `assets/dl/README.md` 的 5.4.164 / QSDK 11.5.0.5 实证。
@@ -136,7 +136,7 @@
 - **R234 修法**：接线步第 ④ 条编译期固化 `files/etc/shadow` 的 root 口令 = `admin` 的真值 MD5-crypt hash（`$1$nwrt2026$yJQ9zGnXogHBr0F0UY/db.`，`openssl passwd -1 -salt nwrt2026 admin` 逐字节实证，与 6.18 仓 `nwrt-passwd` 同口径），权限 600。于是 **TTYD 用 root / admin 正常登录、无 WARNING 报错、紫色框 admin 是真值**；用户 `passwd` 自设后写 overlay 覆盖，绝不回退、不覆盖用户口令。这是一次性编译期落地，**不是运行期归一**，IP/NTP/无线/LED 等运行期配置仍 100% 归主题包。
 - **正常显示**：TTYD 是 xterm.js（`xterm-256color`），紫色 `38;5;141` 与 Unicode 框线逐行对齐；banner 恰 2 个 ESC 序列、无 NUL/CR/BEL/BS 等扰终端控制字符；`/etc/profile.d/10-ztjm-ttl-info.sh` 在 `xterm-256color/xterm/linux/vt100/screen-256color` 五种 TERM 下 **stderr 全为空**（零报错），只读 `br-lan` 实际 IP 与 `/etc/shadow` 真实口令状态。
 - **不卡机 / 不死机**：显示层无写文件、无网络、无服务、无常驻、无循环、体积 < 4KB；接线步只复制文件不启动服务；唯一开机收敛链仍是 `S96ztjm-role`（一次性、零常驻）。全仓代码行逐行扫描 `reboot / mtd -r / dd zero / nohup / sleep infinity / kill -9 / sysrq / init.d restart / uci set / wifi reload / network reload` 命中 0 条。
-- **全仓逐行逐句核验**：`tools/verify-full-repo.py`（`--report` 出报告）——**71 文件、16 个自检桩**，逐行核验编码/控制字符/格式/语义 + sh -n / py_compile / ast / YAML / Kconfig / 二进制 sha256 + 定版契约复核，**508 项 0 失败**（R234 当时是 62 文件 / 297 项，仅作历史记录）；`tools/test-ttyd-login.py` 67 项专验 TTYD 登录链。接线步与复核脚本均内联实跑。
+- **全仓逐行逐句核验**：`tools/verify-full-repo.py`（`--report` 出报告）——**74 核心文件、17 个自检桩**，逐行核验编码/控制字符/格式/语义 + sh -n / py_compile / ast / YAML / Kconfig / 二进制 sha256 + 定版契约复核，**524 项 0 失败**（项数随每轮护栏增长，以 `tools/verify-full-repo.py` 实跑为准）（R234 当时是 62 文件 / 297 项，仅作历史记录）；`tools/test-ttyd-login.py` 67 项专验 TTYD 登录链。接线步与复核脚本均内联实跑。
 
 ### 🟣 R233：TTL 那个框框继续用紫色，里面显示真实 IP / 账号（历史段 · 口令显示现行口径见 R236 三态）
 
@@ -200,7 +200,7 @@ R222 期的产物（#16/#17/#18 Release）**不能刷**：上游 R1 树没有 `c
 | 项 | 口径 |
 |---|---|
 | 启动链（R231） | 编译期向编译树 `image/Makefile` 幂等注入本仓两机型 device 定义 → `make defconfig` 后钉死 `CONFIG_TARGET_PROFILE` → 本仓 DTS 归一 `bootargs-append` 带 `ubi.block=0,1` → 出货前按镜像内容断言机型（串包拒编） |
-| 固件仓职责 | 精简 `.config` + 编译期关 IPv6 + 13 满速件硬链 + 本仓**三机型专属 DTS/BDF**（按 `matrix.device` 注入不同 BDF，上游缺/改址本仓兜底） + 拉主题仓最新安装包（R227/R230 对齐主题仓 R346/R347、现行 v1.0.38：ipk 双容器（ar / 24.10 gzip-tar）+ 通用 ar + 按魔数自适应解包 + R336 格式/sha 契约强校验；**拉包后不改包内任何配置**） |
+| 固件仓职责 | 精简 `.config` + 编译期关 IPv6 + 13 满速件硬链 + 本仓**三机型专属 DTS/BDF**（按 `matrix.device` 注入不同 BDF，上游缺/改址本仓兜底） + 拉主题仓最新安装包（R227/R230 对齐主题仓 R346/R347 历史口径；现行 Release 走 /releases/latest，见文末 R247 消歧节：ipk 双容器（ar / 24.10 gzip-tar）+ 通用 ar + 按魔数自适应解包 + R336 格式/sha 契约强校验；**拉包后不改包内任何配置**） |
 | 主题与配置 | 只拉 1 个 `ztjm-suite` 安装包解包进 `files/`；主题、界面、切换、**IP/掩码、NTP、24h、SSID、DHCP 全部由主题包决定** |
 | 产物命名 | `<机型>+5.4+24.10+R237+<大小标识>-UBOOT.ubi / -SYS.ubi`；机型在内核前；版本段 = **系统版本 24.10 + 本仓定版号 R237**（**不是主题包版本**）；大小标识 = UBOOT 实际大小换算 MB（SYS 共用同一 TAG） |
 | 交付包命名 | `VS010-5.4+R222-*.zip` 是**仓库文件**，不是固件产物，不受上面规则约束 |
@@ -263,7 +263,31 @@ README、`RELEASE_NOTES.md`、`配置与模式清单.md`、`变更日志.md` 为
 - **历史实证基线（你记得的那版）**：`变更日志.md` 的 **R215**（满速/满格底线硬链：满格 BDF 逐字节注入 + 13 个满速编译件，掉档拒编、不回退 stable）、**R216**（开机绿灯 + 黄闪固化进编译期 DTS，真源取本仓 `assets/dts`，只归一 LED 行）、**R217**（删 `br-lan` 回退，改为只等无线 VAP 注册，开机纯绿不闪）；`assets/boards/cucc_vs010/5.4-line/cucc_vs010-VS010实机满格档-5.4.164专用/` 的 README 与两份 `.meta`（实机日志 ①：`size=131156` / `sha=d5e813cd…` / variant 空 / **2.4G 信号满格** / 两个 phy 注册 / 两次 `qmi caldata downloaded`；日志 ⑤：缺 QCN6122 BDF 时 5G 靠 `caldata_1.bin`/ART 也能起）；`assets/dts/ipq5000-vs010.dts` 头部第 23 次（按实机 `vs010.dtb` 反编译 311 节点 + `VS010文件.txt` 实机 SSH 日志修正 GPIO：mesh GPIO33 / pwr GPIO31 / 唯一 wps GPIO34，恩山互刷变砖案例正是复位键 GPIO 不一致）；`assets/dl/README.md` 的完整串口实证（`nss core 0 booted successfully`、`ECM init complete`、**有线 NSS/ECM 加速早已在跑**）。
 - 🔴 **如实边界**：历史实证覆盖的是「开机绿灯 + 有线满速 + 2.4G 满格」；`assets/dl/README.md` 自己写明无线 NSS 模块虽编入加载，但当时 ath11k 因 Q6 解析 BDF 崩溃（`phyrf_bdf.c:6245` → `WMI ready -110`）没起来，换通用 BDF 后仍「待实机刷入验证」——**5G 无线满速 / 无线 NSS 加速生效 / 长稳，历史上没有实机结论**，不冒充。
 - **现行仓库与基线逐字节对齐**：6 份机型专属 BDF（VS010/3000Q = `d5e813cd…`/`b6cbcddc…`，3000D-CI = `76194d62…`/`56ef3da4…` 且禁止共用）、3 份互异 DTS（绿 on / 红 off、`led-boot`/`led-running` 指绿）、13 满速件三份 `.config` 全 `=y` —— **满格/满速/绿灯的料一个字节没丢**。
-- **推倒后 5 项已知差异（别当 bug 修回去）**：① `99_vs010-minimal` 运行期 uci-defaults 已推倒，配置 100% 归主题包 `S96ztjm-role` boot 收敛；② `stage-local-devices.py` 注入 device 定义 + `pin-target-profile.py` 钉死 profile；③ DTS bootargs 加 `root=/dev/ubiblock0_1` / `ubi.block=0,1` / `panic=0`；④ BDF 需大写 `QCN6122/` 与小写 `qcn6122/` 双落位（5.4 ath11k 按小写查找）；⑤ 主题包现行 v1.0.38 / 24.10 gzip-tar ipk 双容器。
+- **推倒后 5 项已知差异（别当 bug 修回去）**：① `99_vs010-minimal` 运行期 uci-defaults 已推倒，配置 100% 归主题包 `S96ztjm-role` boot 收敛；② `stage-local-devices.py` 注入 device 定义 + `pin-target-profile.py` 钉死 profile；③ DTS bootargs 加 `root=/dev/ubiblock0_1` / `ubi.block=0,1` / `panic=0`；④ BDF 需大写 `QCN6122/` 与小写 `qcn6122/` 双落位（5.4 ath11k 按小写查找）；⑤ 主题包 ipk 为 24.10 gzip-tar 双容器（历史基线登记时 v1.0.38；现行 Release 走 /releases/latest，见 R247 口径消歧节）。
 - **修复前必跑**：`python3 tools/test-history-baseline.py`（`RESULT: PASS` 才可动手）→ `sh tools/check-theme-r322-align.sh`（复核 D25 内联实跑）→ `python3 tools/verify-full-repo.py --report`（全仓逐行核验，**17 个自检桩**）。该桩已接进接线步与全仓核验，谁把基线漂移或把推倒口径改回去当场判红。
 
 **本轮不变量**：`build.yml` 13 步、三份 `.config`、6 份专属 BDF、3 份 DTS/绿灯归一、13 满速件、IPv6 关、两条接线、零运行期配置写入、产物命名 `+5.4+24.10+R237+`、下载页 6 直链、主题包口径 —— 一字未动；只加护栏与文档口径。
+
+
+## R247 · 主题仓现行口径与本轮修复（2026-12-24）
+
+- **主题仓现行真值**：`AP-WDS-ZTJM` HEAD `503089a`、最新 Release **v1.0.47**、现行口径 **R370**；R368~R370 修首刷 LAN 基线自检、S96 三触发点、STP 角色自适应。本仓 `tools/fetch-ztjm-clean.sh` 走 `/releases/latest` 自动拉到，**拉包链零改动、重编即生效**。
+- 文中历轮 `v1.0.38` / `R347` 等条目均为**历史归档与离线桩形态**（`test-fetch-unpack.py` 的 `v1.0.38` 用于复现 24.10 gzip-tar ipk 容器，与版本号无关），不再作为现行版本声明。
+- **本轮修复（A1 / A3 / A4）**：接线②根入口页改为纯跳 `/cgi-bin/ztjm-entry`（对齐主题仓 R338 / R363 / R368 分流契约，不覆盖主题包界面、不写 uci）；拉包最小断言 8 → 11 项，补 `www/cgi-bin/ztjm-entry`、`etc/uci-defaults/34_ztjm-entry-guard`、`etc/hotplug.d/iface/99-ztjm-lan-fallback`，解包执行位白名单补 `etc/hotplug.d/`；复核新增 D26 段护栏，离线桩同步 11 项形态。
+- **不变量**：13 步 build、三份 `.config`（238 个 `=y` 含 R244 iperf3）、6 份专属 BDF、3 份 DTS / 绿灯、13 满速件、IPv6 关、两条接线、零运行期配置写入、产物命名 `+5.4+24.10+R237+`、下载页 6 直链。
+- **A2 未纳入本补丁**：`br-lan` 只桥 `eth0` 的编译期网口映射错配，须先核 DTS 位图 / 老 5.4 快照 / 实机 carrier 真源再修，不凭 3000Q 档猜端口；主题仓 R370 的 STP 角色自适应替代不了板级网口映射。
+
+
+### 口径消歧（R247 修订 · 现行 vs 历史归档，验收只认本小节）
+
+| 项 | 现行真值（唯一验收口径） | 历史归档（不作现行） |
+|---|---|---|
+| 主题仓版本 / 口径 | Release **v1.0.47** / **R370**（HEAD `503089a`）；走 `/releases/latest` 自动拉，不锁死旧版 | `v1.0.38` / `R347` 等历轮条目；`test-fetch-unpack.py` 的 `TAG='v1.0.38'` 仅为复现 24.10 gzip-tar ipk 容器的离线桩形态 |
+| 本仓定版号 | **R237**（产物版本段 `24.10+R237` 固定，修订轮次不进文件名） | R222 等历轮版本段 |
+| 全仓核验 | **74 核心文件 / 17 自检桩 / 524 项 0 失败**（定版契约复核 369 OK；项数随每轮护栏增长，以实跑为准） | 71 文件 / 16 桩 / 508 项、62 文件 / 297 项等当时实测 |
+| 关键件断言 | **11 项**（R247 补根入口分流链三件） | 8 项 |
+| NTP 服务端 | **`172.10.10.254`**（`ntp_mode=client`、`enable_server=0`），**用户 2026-12-24 拍板结案不改** | 「NTP 目标 .241」等 R222 期一次性补齐清单；主题仓 R333 曾误改 `.241`，R335 已回正 |
+
+**三个地址不混**：管理地址 `.241`（WDS 主 / AP；WDS 客 `.242`）、附加管理别名 `.254`（`extra_ip`，不抢主 IP）、NTP 服务端 `.254`（`ntp` / `ntp_client`）——后两者数值相同但语义独立。主题仓 6.18 实机意见单 P1-⑩ 曾建议把 NTP 由 `.254` 改 `.241`，主题仓 R370 与用户均已明确**结案不改**；主题仓两接线主件硬断言 `option ntp '172.10.10.254'`，改则门禁判红。本仓**零运行期配置写入**，NTP 只随主题包 `/etc/config/ztjm` 落地，固件仓不代改、不归一、不写 uci。
+
+历轮条目里把旧版本或旧数字称作现时的字样，一律按**当时真值的历史归档**读（正文已就地加标或改写）；发现冲突时以本小节为准。复核 **D27** 与 `tools/test-doc-consistency.py` 第 3 节自动拦回潮，避免再出现「一份文档两套现行口径」。

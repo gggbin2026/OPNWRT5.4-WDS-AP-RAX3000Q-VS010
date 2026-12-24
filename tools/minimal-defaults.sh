@@ -34,17 +34,22 @@ else
   exit 1
 fi
 
-# ---- 接线 ②: 根跳转入口(界面本体由主题包提供) ----
+# ---- 接线 ②: 根入口页(与主题包 www/index.html 同口径, 零写死业务页) ----
+# R247: 旧写法硬跳 /luci-static/ztjm/ap.htm, 接线步在拉包步之后会覆盖主题包入口页,
+#   绕过主题仓 R363 首刷登录闸 / R368 后台优先 / R338 唯一分流 CGI, 且 uci-defaults
+#   缺或被跳过的形态不自愈。现改成纯 meta refresh 指向 /cgi-bin/ztjm-entry,
+#   分流逻辑全在主题包 CGI 一处; 本仓不写任何 uci、不写任何业务界面页。
 mkdir -p "$FILES/www"
 cat > "$FILES/www/index.html" <<'HTML'
 <!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="refresh" content="0; url=/luci-static/ztjm/ap.htm">
+<meta http-equiv="refresh" content="0;url=/cgi-bin/ztjm-entry">
 <title>ZTJM</title></head><body style="background:#0d1117;color:#e6edf3;font:14px sans-serif;padding:24px">
-<p>ZTJM 界面加载中… <a href="/luci-static/ztjm/ap.htm" style="color:#58a6ff">立即进入</a></p>
+<p>ZTJM 界面加载中… <a href="/cgi-bin/ztjm-entry" style="color:#58a6ff">继续</a></p>
 <p><a href="/cgi-bin/luci/" style="color:#8b949e">LuCI 后台</a></p></body></html>
 HTML
-say "✅ 根跳转 → /luci-static/ztjm/ap.htm (R193 实证: uhttpd 无 index_page, 改根页即生效)"
+grep -q 'ztjm-entry' "$FILES/www/index.html" || { echo "::error::[wire] 根入口页未指向主题包分流 CGI ztjm-entry"; exit 1; }
+say "✅ 根入口 → /cgi-bin/ztjm-entry (R247 对齐主题仓 R338/R363/R368 分流契约, 不覆盖主题包界面)"
 
 # ---- 显示层 ③: TTL 紫色框（R233 · 用户点名「框框 / 之前的紫色 / 继续显示」）----
 # 紫色 = 主题仓 cascade.css --uf-purple:#a371f7 → ANSI 256 色 141；

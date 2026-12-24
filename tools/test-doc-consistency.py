@@ -76,7 +76,7 @@ for d in DOCS[:3]:
         ck(old not in s, '%s 无过期数字当现行: %s'%(d,old[:36]))
     # R245 教训：不锁死具体项数（每加一条护栏都会变），只验现行口径表述在位
     ck('全仓' in s and '0 失败' in s, '%s 现行全仓核验口径（不锁死项数）'%d)
-    ck('17 个自检桩' in s or '17 桩' in s, '%s 现行自检桩 17 个'%d)
+    ck('18 个自检桩' in s or '18 自检桩' in s, '%s 现行自检桩 18 个'%d)
     # R247 消歧：旧版本/旧数字不得再当现行；NTP 服务端 .254 口径必须在位
     ck('R347 现行' not in s and '现行 v1.0.38' not in s and '508 项 0 失败' not in s,
        '%s 旧版本/旧数字不再当现行（R247 消歧）'%d)
@@ -85,7 +85,7 @@ for d in DOCS[:3]:
 vf=txt('tools/verify-full-repo.py')
 m=re.search(r'SELFTESTS\s*=\s*\[(.*?)\]', vf, re.S)
 n_stub=len(re.findall(r"'test-[^']+\.py'", m.group(1))) if m else -1
-ck(n_stub==17, 'verify-full-repo.py 自检桩列表 = 17（含 R246 修复前基线桩，与文档一致）', str(n_stub))
+ck(n_stub==18, 'verify-full-repo.py 自检桩列表 = 18（含 R248 网口映射桩，与文档一致）', str(n_stub))
 ck('test-doc-consistency.py' in (m.group(1) if m else ''), '本桩已纳入全仓核验')
 ck('test-history-baseline.py' in (m.group(1) if m else ''), 'R246 修复前基线桩已纳入全仓核验')
 

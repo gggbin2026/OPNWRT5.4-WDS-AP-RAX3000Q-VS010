@@ -407,7 +407,7 @@ python3 tools/test-doc-consistency.py > /tmp/r240-inline-doc.log 2>&1
 ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r240-inline-doc.log" "内联实跑文档一致性自检（冲突表述/现行数字/口令三态/白屏死机护栏）"
 ck "grep -q '版本段固定' README.md && grep -q '版本段固定' 配置与模式清单.md && ! grep -qE '^\| \*\*本仓定版号\*\* \| \*\*R237\*\*.*随轮次走' README.md" "版本段固定 24.10+R237 口径（无裸'随轮次走'虚假承诺）"
 ck "grep -q '## 现行口径（R243' README.md && grep -q 'R243 定版契约全过' README.md" "现行口径标题 R243 / CI 搜索串与复核输出一致"
-ck "grep -q '74 核心文件' README.md" "首页全仓核验文件数与实物一致（74 核心文件 / 17 自检桩）"
+ck "grep -q '74 核心文件' README.md" "首页全仓核验文件数与实物一致（74 核心文件 / 18 自检桩）"
 ck "! grep -q '508 项 0 失败' README.md && ! grep -q '508 项 0 失败' RELEASE_NOTES.md && ! grep -q '508 项 0 失败' 配置与模式清单.md" "过期数字 508 项不再当现行（R247 消歧）"
   ck "grep -q '全仓' README.md && grep -q '全仓' RELEASE_NOTES.md && grep -q '全仓' 配置与模式清单.md" "三文档现行全仓核验口径一致（不锁死项数，R245/R246 教训）"
 ck "grep -q 'R240' README.md && grep -q 'R240' RELEASE_NOTES.md && grep -q 'R240' 配置与模式清单.md && grep -q 'R240' 变更日志.md" "四份文档同步 R240 一致性核验口径"
@@ -501,6 +501,19 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
   ck "grep -q 'v1.0.47/R370 现行' tools/check-theme-r322-align.sh" "复核输出串现行口径为 v1.0.47/R370"
   ck "grep -q '旧版本/旧数字不再当现行' tools/test-doc-consistency.py && grep -q 'NTP 服务端 172.10.10.254 口径在位' tools/test-doc-consistency.py" "文档一致性桩同步消歧护栏"
   ck "grep -q '历史归档' tools/test-firmware-version.py && grep -q '历史归档' tools/test-history-baseline.py" "版本桩与基线桩不再把旧版当现行"
+
+  # ---- D28. R248 编译期网口映射（修实机 br-lan 挂 eth0 / eth1 有载波无 IP） ----
+  ck "grep -q 'NET_CASES' tools/strip-upstream-basefiles.py && grep -q 'inject_network_cases' tools/strip-upstream-basefiles.py" "strip 脚本含 R248 网口映射注入链"
+  ck "grep -qE 'add.append.*ucidef_set_interface_lan' tools/strip-upstream-basefiles.py && ! grep -qE 'add.append.*ucidef_add_switch' tools/strip-upstream-basefiles.py" "只设 lan=eth1，注入块不含 ucidef_add_switch（不与 DTS ess-switch/ssdk 双写）"
+  ck "! grep -q '已补 case' tools/strip-upstream-basefiles.py" "旧注释「已补 case」歧义已消除（此前与实现不符）"
+  ck "[ -f tools/test-network-mapping.py ] && python3 -m py_compile tools/test-network-mapping.py" "R248 网口映射自检桩在位且语法通过"
+  python3 tools/test-network-mapping.py > /tmp/r248-inline-net.log 2>&1
+  ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r248-inline-net.log" "内联实跑 R248 网口映射桩（注入/幂等/3 类负例/零运行期写入）"
+  ck "grep -q 'test-network-mapping.py' tools/verify-full-repo.py" "R248 桩接进全仓核验 18 自检桩"
+  ck "grep -q 'R248' README.md && grep -q 'R248' RELEASE_NOTES.md && grep -q 'R248' 配置与模式清单.md && grep -q 'R248' '$LG'" "四份文档同步 R248 归属与主题仓建议"
+  ck "grep -q 'strip-upstream-basefiles.py' '$B' && grep -q -- '--apply' '$B'" "workflow step4 仍调 strip（13 步零扩改）"
+  ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' .github/workflows/build.yml | grep -c '^      - name:') -eq 13 ]" "R248 build 仍 13 步"
+  ck "! grep -q '/etc/config/network' tools/minimal-defaults.sh" "接线步零运行期配置写入（/etc/config/network 由 config_generate + 主题包收敛链决定）"
 
 [ $fail -eq 0 ] && echo "OK  R243 定版契约全过：device注入位置/编译条目自动清理/系统版本/内核/口令三态/满速满格/机型专用/TTYD登录/全仓逐行核验/TTL紫色框真实值/TTL完整显示/编译页面清理/机型镜像内容断言/ubi.block/v1.0.47/R370 现行 + v1.0.38/R347 历史归档 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R243 复核有失败项"
 exit $fail

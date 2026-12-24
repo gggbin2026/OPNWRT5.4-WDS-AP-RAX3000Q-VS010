@@ -136,7 +136,7 @@
 - **R234 修法**：接线步第 ④ 条编译期固化 `files/etc/shadow` 的 root 口令 = `admin` 的真值 MD5-crypt hash（`$1$nwrt2026$yJQ9zGnXogHBr0F0UY/db.`，`openssl passwd -1 -salt nwrt2026 admin` 逐字节实证，与 6.18 仓 `nwrt-passwd` 同口径），权限 600。于是 **TTYD 用 root / admin 正常登录、无 WARNING 报错、紫色框 admin 是真值**；用户 `passwd` 自设后写 overlay 覆盖，绝不回退、不覆盖用户口令。这是一次性编译期落地，**不是运行期归一**，IP/NTP/无线/LED 等运行期配置仍 100% 归主题包。
 - **正常显示**：TTYD 是 xterm.js（`xterm-256color`），紫色 `38;5;141` 与 Unicode 框线逐行对齐；banner 恰 2 个 ESC 序列、无 NUL/CR/BEL/BS 等扰终端控制字符；`/etc/profile.d/10-ztjm-ttl-info.sh` 在 `xterm-256color/xterm/linux/vt100/screen-256color` 五种 TERM 下 **stderr 全为空**（零报错），只读 `br-lan` 实际 IP 与 `/etc/shadow` 真实口令状态。
 - **不卡机 / 不死机**：显示层无写文件、无网络、无服务、无常驻、无循环、体积 < 4KB；接线步只复制文件不启动服务；唯一开机收敛链仍是 `S96ztjm-role`（一次性、零常驻）。全仓代码行逐行扫描 `reboot / mtd -r / dd zero / nohup / sleep infinity / kill -9 / sysrq / init.d restart / uci set / wifi reload / network reload` 命中 0 条。
-- **全仓逐行逐句核验**：`tools/verify-full-repo.py`（`--report` 出报告）——**74 核心文件、17 个自检桩**，逐行核验编码/控制字符/格式/语义 + sh -n / py_compile / ast / YAML / Kconfig / 二进制 sha256 + 定版契约复核，**524 项 0 失败**（项数随每轮护栏增长，以 `tools/verify-full-repo.py` 实跑为准）（R234 当时是 62 文件 / 297 项，仅作历史记录）；`tools/test-ttyd-login.py` 67 项专验 TTYD 登录链。接线步与复核脚本均内联实跑。
+- **全仓逐行逐句核验**：`tools/verify-full-repo.py`（`--report` 出报告）——**74 核心文件、18 个自检桩**，逐行核验编码/控制字符/格式/语义 + sh -n / py_compile / ast / YAML / Kconfig / 二进制 sha256 + 定版契约复核，**核验项不锁死**（R247 当时 524 项 0 失败；项数随每轮护栏增长，以 `tools/verify-full-repo.py` 实跑为准）（R234 当时是 62 文件 / 297 项，仅作历史记录）；`tools/test-ttyd-login.py` 67 项专验 TTYD 登录链。接线步与复核脚本均内联实跑。
 
 ### 🟣 R233：TTL 那个框框继续用紫色，里面显示真实 IP / 账号（历史段 · 口令显示现行口径见 R236 三态）
 
@@ -264,7 +264,7 @@ README、`RELEASE_NOTES.md`、`配置与模式清单.md`、`变更日志.md` 为
 - 🔴 **如实边界**：历史实证覆盖的是「开机绿灯 + 有线满速 + 2.4G 满格」；`assets/dl/README.md` 自己写明无线 NSS 模块虽编入加载，但当时 ath11k 因 Q6 解析 BDF 崩溃（`phyrf_bdf.c:6245` → `WMI ready -110`）没起来，换通用 BDF 后仍「待实机刷入验证」——**5G 无线满速 / 无线 NSS 加速生效 / 长稳，历史上没有实机结论**，不冒充。
 - **现行仓库与基线逐字节对齐**：6 份机型专属 BDF（VS010/3000Q = `d5e813cd…`/`b6cbcddc…`，3000D-CI = `76194d62…`/`56ef3da4…` 且禁止共用）、3 份互异 DTS（绿 on / 红 off、`led-boot`/`led-running` 指绿）、13 满速件三份 `.config` 全 `=y` —— **满格/满速/绿灯的料一个字节没丢**。
 - **推倒后 5 项已知差异（别当 bug 修回去）**：① `99_vs010-minimal` 运行期 uci-defaults 已推倒，配置 100% 归主题包 `S96ztjm-role` boot 收敛；② `stage-local-devices.py` 注入 device 定义 + `pin-target-profile.py` 钉死 profile；③ DTS bootargs 加 `root=/dev/ubiblock0_1` / `ubi.block=0,1` / `panic=0`；④ BDF 需大写 `QCN6122/` 与小写 `qcn6122/` 双落位（5.4 ath11k 按小写查找）；⑤ 主题包 ipk 为 24.10 gzip-tar 双容器（历史基线登记时 v1.0.38；现行 Release 走 /releases/latest，见 R247 口径消歧节）。
-- **修复前必跑**：`python3 tools/test-history-baseline.py`（`RESULT: PASS` 才可动手）→ `sh tools/check-theme-r322-align.sh`（复核 D25 内联实跑）→ `python3 tools/verify-full-repo.py --report`（全仓逐行核验，**17 个自检桩**）。该桩已接进接线步与全仓核验，谁把基线漂移或把推倒口径改回去当场判红。
+- **修复前必跑**：`python3 tools/test-history-baseline.py`（`RESULT: PASS` 才可动手）→ `sh tools/check-theme-r322-align.sh`（复核 D25 内联实跑）→ `python3 tools/verify-full-repo.py --report`（全仓逐行核验，**18 个自检桩**）。该桩已接进接线步与全仓核验，谁把基线漂移或把推倒口径改回去当场判红。
 
 **本轮不变量**：`build.yml` 13 步、三份 `.config`、6 份专属 BDF、3 份 DTS/绿灯归一、13 满速件、IPv6 关、两条接线、零运行期配置写入、产物命名 `+5.4+24.10+R237+`、下载页 6 直链、主题包口径 —— 一字未动；只加护栏与文档口径。
 
@@ -284,10 +284,37 @@ README、`RELEASE_NOTES.md`、`配置与模式清单.md`、`变更日志.md` 为
 |---|---|---|
 | 主题仓版本 / 口径 | Release **v1.0.47** / **R370**（HEAD `503089a`）；走 `/releases/latest` 自动拉，不锁死旧版 | `v1.0.38` / `R347` 等历轮条目；`test-fetch-unpack.py` 的 `TAG='v1.0.38'` 仅为复现 24.10 gzip-tar ipk 容器的离线桩形态 |
 | 本仓定版号 | **R237**（产物版本段 `24.10+R237` 固定，修订轮次不进文件名） | R222 等历轮版本段 |
-| 全仓核验 | **74 核心文件 / 17 自检桩 / 524 项 0 失败**（定版契约复核 369 OK；项数随每轮护栏增长，以实跑为准） | 71 文件 / 16 桩 / 508 项、62 文件 / 297 项等当时实测 |
+| 全仓核验 | **74 核心文件 / 18 自检桩 / 核验项不锁死**（R247 当时 524 项 0 失败、复核 369 OK；项数随每轮护栏增长，以实跑为准） | 71 文件 / 16 桩 / 508 项、62 文件 / 297 项等当时实测 |
 | 关键件断言 | **11 项**（R247 补根入口分流链三件） | 8 项 |
 | NTP 服务端 | **`172.10.10.254`**（`ntp_mode=client`、`enable_server=0`），**用户 2026-12-24 拍板结案不改** | 「NTP 目标 .241」等 R222 期一次性补齐清单；主题仓 R333 曾误改 `.241`，R335 已回正 |
 
 **三个地址不混**：管理地址 `.241`（WDS 主 / AP；WDS 客 `.242`）、附加管理别名 `.254`（`extra_ip`，不抢主 IP）、NTP 服务端 `.254`（`ntp` / `ntp_client`）——后两者数值相同但语义独立。主题仓 6.18 实机意见单 P1-⑩ 曾建议把 NTP 由 `.254` 改 `.241`，主题仓 R370 与用户均已明确**结案不改**；主题仓两接线主件硬断言 `option ntp '172.10.10.254'`，改则门禁判红。本仓**零运行期配置写入**，NTP 只随主题包 `/etc/config/ztjm` 落地，固件仓不代改、不归一、不写 uci。
 
 历轮条目里把旧版本或旧数字称作现时的字样，一律按**当时真值的历史归档**读（正文已就地加标或改写）；发现冲突时以本小节为准。复核 **D27** 与 `tools/test-doc-consistency.py` 第 3 节自动拦回潮，避免再出现「一份文档两套现行口径」。
+
+
+### R248 · 归属判定与验收口径（无线能连 AP / ping 不通 / 开机红灯）
+
+**先给结论**：能搜到并连上 `AP` SSID，说明主题包 `wireless_ap()` 与 R370 开机收敛链**已经跑到**，2.4G BDF 与 R245 小写 `qcn6122/hw1.0` 双落位生效——这是相较前几轮实机的明确进步，不是编译失败。
+
+| 现象 | 归属 | 处理 |
+|---|---|---|
+| 连上 WiFi 但 ping 不通、进不了 WEB | **验收姿势（不是 bug）** | 本机不发 DHCP（`dhcpd=0`），无线客户端须手动设 `172.10.10.x / 255.255.252.0` 再访问 `http://172.10.10.241`；等主题包落地链生效后 `.241` 才可达 |
+| 有线口插着却 `br-lan DOWN / eth0 NO-CARRIER / eth1 有载波无 IP` | **咱仓修（编译期）** | 上游 R1 `board.d/02_network` 缺 `cucc,vs010` / `cmcc,mr3000d-ci` case → `config_generate` 生成 `lan=eth0` + `wan=eth1`。R248 在既有 step4 的 `strip-upstream-basefiles.py --apply` 内幂等注入两机型 `ucidef_set_interface_lan "eth1"`，**不改 workflow 13 步、不写 `/etc/config/network`、不加 `ucidef_add_switch`**（交换口由 DTS ess-switch / ssdk 管理，避免双写者） |
+| 开机红灯 | **主题仓修口径 + 实机定死** | 主题仓 `option led_boot 'green'` 注释仍写「实际由固件仓开机 LED 脚本执行」，但本仓自 R221 已推倒运行期脚本、绿灯由编译期 DTS `default-state` + aliases 归一；两仓都不要新增运行期点灯写者 |
+
+**咱仓 R248 落地**：`tools/strip-upstream-basefiles.py` 的 `NET_CASES` / `net_inject_text()` / `inject_network_cases()`（锚点 `\t\tcmcc,rax3000q)`、结构漂移判红、幂等）；新增 `tools/test-network-mapping.py`（20 项：上游同构桩注入 / `sh -n` / 二次幂等 / 锚点漂移负例 / R245 守卫不退化 / 改址跳过 / 零运行期写入）；复核 **D28** 内联实跑、全仓核验 17→**18 自检桩**；旧注释「VS010/3000D-CI 已补 case」与实现不符，已消除。
+
+**给主题仓的建议（本仓不改、也不该改）**：
+1. 改 `option led_boot 'green'` 的口径注释：5.4 仓绿灯由编译期 DTS 归一保证，主题包 R331 已删 LED 段，**不存在固件仓开机 LED 脚本**；两仓都别加运行期 sysfs 写者。
+2. 核 `lan_baseline_selfcheck()`：`[ "$_p" = "static" ] || return 0` 会在 `apply('ap', force=1)` 经 `set_ip()` 把 LAN 切成 `dhcp` 后早退；请确认 `refresh` 的 `apply_lan_pending` → `lan_fallback_check` → `sync_lan_runtime` 三触发点在 5.4 上确实把 `.241/22` 落到 `ip -4 addr show br-lan`，并在 `/var/log/ztjm-role.log` 留一行可验收日志。
+3. 发版说明补 5.4 侧验收命令串（`uci get network.lan.proto/ipaddr`、`ip -4 addr show br-lan`、`ip -br link`、`uci get uhttpd.main.index_page`、`grep -q ztjm-entry /www/index.html`、逐 LED `cat /sys/class/leds/*/brightness`），一次刷机定死「IP 没落地」与「红灯」两类分歧。
+
+**TTL 一次收口命令**（无需重编、无需改仓）：
+```sh
+ip -4 addr show br-lan; uci get network.lan.proto; uci get network.lan.ipaddr
+ip -br link show; ip -br addr show
+cat /var/log/ztjm-role.log; uci get uhttpd.main.index_page
+for l in /sys/class/leds/*; do echo "$l $(cat $l/brightness)"; done
+```
+若 `br-lan` 确有 `172.10.10.241/22`、无线客户端手动设 `172.10.10.x/22` 仍不通 → 才轮到查 VAP 入桥 / uhttpd / 入口 CGI；若确无 `.241/22` → 按上面第 2 条交主题仓。红灯读逐 LED brightness 即可区分是 DTS 归一没进产物（咱仓）还是 failsafe/preinit 态（运行期，主题仓口径）。

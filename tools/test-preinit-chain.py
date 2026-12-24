@@ -91,7 +91,7 @@ def make_tree(root, keep_macaddr=False):
         if exe: q.chmod(0o755)
     # KEEP 白名单真源（简化为逐字关键行，足以实证 source 链）
     w('etc/board.d/01_leds', '#!/bin/sh\n\n. /lib/functions/uci-defaults.sh\nucidef_set_led_default mesh green\n', True)
-    w('etc/board.d/02_network', '#!/bin/sh\n\n. /lib/functions/uci-defaults.sh\nucidef_set_interface_lan eth0\n', True)
+    w('etc/board.d/02_network', '#!/bin/sh\n\n. /lib/functions/uci-defaults.sh\nucidef_set_interface_lan eth0\ncase x in\n\t\tcmcc,rax3000q)\n\t\t\tucidef_add_switch switch1\n\t\t\t;;\nesac\n', True)  # R248 注入锚点
     w('etc/hotplug.d/firmware/10-ath11k-board_id', '#!/bin/sh\n[ -e /lib/firmware/$FIRMWARE ] && exit 0\n')
     w('lib/preinit/01_sysinfo', '# /lib/rt3000/mac.sh). Runs before 02_sysinfo\n')
     w('lib/upgrade/platform.sh', PLATFORM)

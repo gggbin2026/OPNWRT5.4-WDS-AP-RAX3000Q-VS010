@@ -26,7 +26,7 @@ import sys,pathlib
 # 白名单：三机型都需要的板级检测 / 升级框架，不写 uci、不常驻、不重复分派 caldata
 KEEP = {
  'etc/board.d/01_leds',            # LED 板级检测（运行期由 vs010-led-apply 接管 trigger）
- 'etc/board.d/02_network',         # 注入锚点 cmcc,rax3000q)；VS010/3000D-CI 已补 case
+ 'etc/board.d/02_network',         # R248 编译期网口映射注入锚点（补 cucc,vs010 / cmcc,mr3000d-ci）
  'etc/hotplug.d/firmware/10-ath11k-board_id',  # 只设 board_id，不生成 caldata 文件
  'lib/preinit/01_sysinfo',         # sysinfo / board_name，LuCI 依赖
  'lib/upgrade/platform.sh',        # sysupgrade 平台框架（刷机路径必需）
@@ -69,8 +69,46 @@ def main():
             except OSError: pass
         rc = guard_orphan_sources(root)
         if rc: return rc
+        rc = inject_network_cases(root)
+        if rc: return rc
         print('::notice::[purge] 直系上游 H3C 板专用 base-files 已净化；'
               '配置唯一来源 = 63 项 files + 99-vs010-zfinalize，常驻唯一 = vs010-tick')
+    return 0
+
+# 🔴 R248 · 编译期网口映射（修实机「br-lan 只桥 eth0(NO-CARRIER) / wan=eth1(有载波无 IP)」）
+#   真值链：上游 R1 的 02_network 只有 cmcc,rax3000q) / h3c,* / xiaomi,* / redmi,* case，
+#   没有 cucc,vs010 与 cmcc,mr3000d-ci → config_generate 生成 lan=eth0 + wan=eth1；
+#   实机 TTL：eth0 NO-CARRIER、eth1 UP LOWER_UP（网线在外挂 QCA8337 侧），
+#   本仓 DTS 注释「MAC1 ---SGMII---> QCA8337 SerDes」，主题仓老快照 D8「WAN+LAN 全进唯一 br-lan」。
+#   只设 lan=eth1，不 ucidef_add_switch（交换口由 DTS ess-switch / ssdk 管理，避免双写者），
+#   不写 /etc/config/network（零运行期配置写入红线不变），幂等、结构漂移判红。
+NET_CASES = ('cucc,vs010', 'cmcc,mr3000d-ci')
+NET_ANCHOR = '\t\tcmcc,rax3000q)'
+def net_inject_text(t):
+    add = []
+    for b in NET_CASES:
+        if b + ')' in t: continue
+        add.append('\t\t%s)\n\t\t\tucidef_set_interface_lan "eth1"\n\t\t\t;;\n' % b)
+    if add: t = t.replace(NET_ANCHOR, ''.join(add) + NET_ANCHOR, 1)
+    return t
+def inject_network_cases(root):
+    q = root / 'etc/board.d/02_network'
+    if not q.is_file():
+        print('::notice::[purge] 02_network 不存在（上游已改址），跳过 R248 网口映射注入'); return 0
+    t = q.read_text('utf8')
+    if NET_ANCHOR not in t:
+        print('::error::[purge] R248 02_network 缺 cmcc,rax3000q) 锚点，结构漂移拒编'); return 1
+    out = net_inject_text(t)
+    if out != t: q.write_text(out, 'utf8')
+    final = q.read_text('utf8')
+    for b in NET_CASES:
+        if b + ')' not in final:
+            print('::error::[purge] R248 注入后缺 %s case' % b); return 1
+    if final.count('ucidef_set_interface_lan "eth1"') != len(NET_CASES):
+        print('::error::[purge] R248 lan=eth1 声明数异常（缺注入或多写）'); return 1
+    if net_inject_text(final) != final:
+        print('::error::[purge] R248 网口映射注入不幂等'); return 1
+    print('[purge] ✅ R248 网口映射：cucc,vs010 / cmcc,mr3000d-ci → ucidef_set_interface_lan "eth1"（幂等）')
     return 0
 
 # 🔴 R245 · 孤儿 source 守卫：净化后保留文件不得再 source 已删的 rt3000 私有库。

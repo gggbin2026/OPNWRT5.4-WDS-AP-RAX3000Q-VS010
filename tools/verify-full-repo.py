@@ -44,7 +44,7 @@ PYDANGER = re.compile(r'^\s*(eval\(|exec\(|os\.system\(|subprocess\.(run|Popen)\
 
 BINARY_KEYS = ('.bin','.tar.xz','.meta')
 SELFTESTS = ['test-fetch-unpack.py','test-local-board-assets.py','test-download-page.py',
-             'test-build-boot-sanity.py','test-ttl-banner.py','test-ttyd-login.py','test-per-device-assets.py','test-fullspeed-wireless.py','test-firmware-version.py','test-keep-five-runs.py','test-device-inject-order.py','test-doc-consistency.py','test-boot-contract.py','test-brush-contract.py','test-repo-shape.py','test-preinit-chain.py','test-history-baseline.py']
+             'test-build-boot-sanity.py','test-ttl-banner.py','test-ttyd-login.py','test-per-device-assets.py','test-fullspeed-wireless.py','test-firmware-version.py','test-keep-five-runs.py','test-device-inject-order.py','test-doc-consistency.py','test-boot-contract.py','test-brush-contract.py','test-repo-shape.py','test-preinit-chain.py','test-history-baseline.py','test-network-mapping.py']
 TEXT_EXT = {'.sh':'sh','.py':'py','.yml':'yml','.yaml':'yml','.dts':'dts','.css':'css',
             '.htm':'htm','.json':'json','.conf':'conf','.md':'md','.txt':'txt'}
 

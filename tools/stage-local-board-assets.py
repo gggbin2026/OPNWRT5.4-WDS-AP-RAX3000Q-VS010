@@ -22,10 +22,11 @@ import argparse, hashlib, pathlib, shutil, sys, json
 
 # 本仓真值（sha256 前 16 / 字节数）；改资产必须同步这里，防静默掉档
 # R231: 三份 DTS 的 bootargs-append 补 ubi.block=0,1（修 #18 卡 root），sha/尺寸同步更新
+# R259: VS010 交换 LED GPIO 绑定、3000D-CI 补待核验标注，sha/尺寸再同步（防静默掉档）
 DTS_TRUE = {
-    'ipq5000-vs010.dts':        ('1e0ec6fc175b7906', 15230),
+    'ipq5000-vs010.dts':        ('7f6b4307630b38cc', 16467),
     'ipq5000-rax3000q.dts':     ('cd42bb16ddba7baa', 11182),
-    'ipq5000-mr3000d-ci.dts':   ('05b0cca48c3b6baf', 15144),
+    'ipq5000-mr3000d-ci.dts':   ('10ff2c4f3935a7fa', 15512),
 }
 # R225: 三机型各自专属 BDF 真源（按机型独立落位，不再共用一套）
 #   cmcc_mr3000d-ci = 5.4 移植专属档(5.4 容器头 + 官方 3000D payload)，真差异；

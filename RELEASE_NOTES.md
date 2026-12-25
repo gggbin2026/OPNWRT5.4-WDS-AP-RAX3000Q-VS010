@@ -76,7 +76,7 @@ TTYD 官方链路是 `option command '/bin/login'`（openwrt/packages `utils/tty
 
 R234 在接线步第 ④ 条**编译期一次性固化** `files/etc/shadow` 的 root 口令为 `admin` 真值 MD5-crypt hash（`$1$nwrt2026$yJQ9zGnXogHBr0F0UY/db.`，openssl 实证，与 6.18 仓 `nwrt-passwd` 同口径，权限 600）：TTYD 用 `root / admin` 正常登录、无空口令 WARNING、紫色框 admin 是真值；用户 `passwd` 自设后写 overlay 覆盖，绝不回退。**不是运行期归一**，IP/NTP/无线/LED 等运行期配置仍 100% 归主题包，13 步编译链与两条接线不动。
 
-TTYD 是 xterm.js（256 色）：紫色 `38;5;141` 与 Unicode 框线逐行对齐，banner 恰 2 个 ESC、无 NUL/CR/BEL 等扰终端控制字符；状态行在 5 种 TERM 下 stderr 全为空（零报错）。全仓 `tools/verify-full-repo.py` 逐行核验 **76 核心文件 / 19 个自检桩 / 核验项不锁死**（R247 当时 524 项 0 失败；项数随每轮护栏增长，以实跑为准）（R234 当时 62 文件 / 297 项，仅作历史记录）；`tools/test-ttyd-login.py` 67 项专验登录链。显示层只读、无网络/服务/常驻/循环，全仓代码行危险执行语句命中 0 条，不卡机不死机。
+TTYD 是 xterm.js（256 色）：紫色 `38;5;141` 与 Unicode 框线逐行对齐，banner 恰 2 个 ESC、无 NUL/CR/BEL 等扰终端控制字符；状态行在 5 种 TERM 下 stderr 全为空（零报错）。全仓 `tools/verify-full-repo.py` 逐行核验 **77 核心文件 / 25 个自检桩 / 核验项不锁死**（R247 当时 524 项 0 失败；项数随每轮护栏增长，以实跑为准）（R234 当时 62 文件 / 297 项，仅作历史记录）；`tools/test-ttyd-login.py` 67 项专验登录链。显示层只读、无网络/服务/常驻/循环，全仓代码行危险执行语句命中 0 条，不卡机不死机。
 
 ## 🟢 R235：机型专用性逐行实证（防越修越坏）
 
@@ -156,7 +156,7 @@ TTYD 是 xterm.js（256 色）：紫色 `38;5;141` 与 Unicode 框线逐行对�
 - 🔴 **如实边界**：历史实证覆盖的是「开机绿灯 + 有线满速 + 2.4G 满格」；`assets/dl/README.md` 自己写明无线 NSS 模块虽编入加载，但当时 ath11k 因 Q6 解析 BDF 崩溃（`phyrf_bdf.c:6245` → `WMI ready -110`）没起来，换通用 BDF 后仍「待实机刷入验证」——**5G 无线满速 / 无线 NSS 加速生效 / 长稳，历史上没有实机结论**，不冒充。
 - **现行仓库与基线逐字节对齐**：6 份机型专属 BDF（VS010/3000Q = `d5e813cd…`/`b6cbcddc…`，3000D-CI = `76194d62…`/`56ef3da4…` 且禁止共用）、3 份互异 DTS（绿 on / 红 off、`led-boot`/`led-running` 指绿）、13 满速件三份 `.config` 全 `=y` —— **满格/满速/绿灯的料一个字节没丢**。
 - **推倒后 5 项已知差异（别当 bug 修回去）**：① `99_vs010-minimal` 运行期 uci-defaults 已推倒，配置 100% 归主题包 `S96ztjm-role` boot 收敛；② `stage-local-devices.py` 注入 device 定义 + `pin-target-profile.py` 钉死 profile；③ DTS bootargs 加 `root=/dev/ubiblock0_1` / `ubi.block=0,1` / `panic=0`；④ BDF 需大写 `QCN6122/` 与小写 `qcn6122/` 双落位（5.4 ath11k 按小写查找）；⑤ 主题包 ipk 为 24.10 gzip-tar 双容器（历史基线登记时 v1.0.38；现行 Release 走 /releases/latest，见 R247 口径消歧节）。
-- **修复前必跑**：`python3 tools/test-history-baseline.py`（`RESULT: PASS` 才可动手）→ `sh tools/check-theme-r322-align.sh`（复核 D25 内联实跑）→ `python3 tools/verify-full-repo.py --report`（全仓逐行核验，**19 个自检桩**）。该桩已接进接线步与全仓核验，谁把基线漂移或把推倒口径改回去当场判红。
+- **修复前必跑**：`python3 tools/test-history-baseline.py`（`RESULT: PASS` 才可动手）→ `sh tools/check-theme-r322-align.sh`（复核 D25 内联实跑）→ `python3 tools/verify-full-repo.py --report`（全仓逐行核验，**25 个自检桩**）。该桩已接进接线步与全仓核验，谁把基线漂移或把推倒口径改回去当场判红。
 
 **下载页与产物**：不变（仍是 6 直链 + `sha256sums-all.txt`，版本段固定 `24.10+R237`）。**全仓逐行核验现有 18 个自检桩**（R246 当时 17 桩），R246 只增护栏与文档，不改编译期行为。
 
@@ -176,7 +176,7 @@ TTYD 是 xterm.js（256 色）：紫色 `38;5;141` 与 Unicode 框线逐行对�
 |---|---|---|
 | 主题仓版本 / 口径 | Release **v1.0.47** / **R370**（HEAD `503089a`）；走 `/releases/latest` 自动拉，不锁死旧版 | `v1.0.38` / `R347` 等历轮条目；`test-fetch-unpack.py` 的 `TAG='v1.0.38'` 仅为复现 24.10 gzip-tar ipk 容器的离线桩形态 |
 | 构建批次（版本段） | **`YYYYMMDD-HHMM`**（北京时间 年月日-时分，每次编译不同） | 旧定版号 R237 / R222 等固定版本段（历史归档） |
-| 全仓核验 | **76 核心文件 / 19 自检桩 / 核验项不锁死**（R247 当时 524 项 0 失败、复核 369 OK；项数随每轮护栏增长，以实跑为准） | 71 文件 / 16 桩 / 508 项、62 文件 / 297 项等当时实测 |
+| 全仓核验 | **77 核心文件 / 25 自检桩 / 核验项不锁死**（R247 当时 524 项 0 失败、复核 369 OK；项数随每轮护栏增长，以实跑为准） | 71 文件 / 16 桩 / 508 项、62 文件 / 297 项等当时实测 |
 | 关键件断言 | **11 项**（R247 补根入口分流链三件） | 8 项 |
 | NTP 服务端 | **`172.10.10.254`**（`ntp_mode=client`、`enable_server=0`），**用户 2026-12-24 拍板结案不改** | 「NTP 目标 .241」等 R222 期一次性补齐清单；主题仓 R333 曾误改 `.241`，R335 已回正 |
 
@@ -227,7 +227,7 @@ for l in /sys/class/leds/*; do echo "$l $(cat $l/brightness)"; done
 
 **给主题仓的建议**（本仓不改、也不该改）：`scripts/ztjm-latest-fetch.sh` 同样是「固定资产清单优先 → API 兜底」，且下载走 `/releases/latest/download/<asset>`；建议加 API latest tag 交叉校验，并在发版说明里注明"发版后短窗口内 latest/download 可能缓存旧资产，固件仓请以 API tag 为准"。详见《主题仓建议清单-R249.md》。
 
-**本仓 R249 落地**：`tools/fetch-ztjm-clean.sh`（权威 tag / 双交叉校验 / 具体 tag 直链 / files 清空 / notice 版本戳五处）；新增 `tools/test-latest-release-fetch.py`（13 项：缓存老清单负例 / 一致正例 / 资产串档负例 / 防混存 / sha 不符）；复核 **D29** 内联实跑、全仓核验 18→**19 自检桩**；四份文档与 `CHECKSUMS.sha256` 同步。主题仓现行口径由 R247 登记的 v1.0.47 / R370 回正为 **v1.0.49 / R373**，旧值降级为历史归档。
+**本仓 R249 落地**：`tools/fetch-ztjm-clean.sh`（权威 tag / 双交叉校验 / 具体 tag 直链 / files 清空 / notice 版本戳五处）；新增 `tools/test-latest-release-fetch.py`（13 项：缓存老清单负例 / 一致正例 / 资产串档负例 / 防混存 / sha 不符）；复核 **D29** 内联实跑、全仓核验 18→**25 自检桩**；四份文档与 `CHECKSUMS.sha256` 同步。主题仓现行口径由 R247 登记的 v1.0.47 / R370 回正为 **v1.0.49 / R373**，旧值降级为历史归档。
 
 
 ### R250 · 「一定拉最新」硬保证 + 开机红灯归属判定
@@ -489,3 +489,68 @@ uci 有地址但 netifd 没生效 / 无线不回灌 / 界面不通」无法在�
 
 **不变量**：build 仍 13 步、release 仍 4 步、三份 `.config`、6 份 BDF、3 份 DTS、
 13 满速件、两条接线、零运行期配置写入、产物命名与下载页一字未动；本仓不代改主题仓。
+
+## 🔵 R258：LED 恒绿契约唯一归属（主题仓不再管 LED，LED 全部由本仓解决）
+
+**用户拍板原则**：LED 问题全部由固件仓自己解决，主题仓不再管这个了。照此原则把 LED 从
+「依赖主题仓不写 sysfs」升级为「本仓编译期唯一写者 + 装配树零 LED 写者硬回读」。
+
+### 实机 TTL 实证（本轮贴回，就绪态）
+```
+/sys/class/leds/mesh 255 [none]      /sys/class/leds/pwr 0 [none]
+led-boot / led-running / led-failsafe / led-upgrade = /soc/leds/led_mesh
+br-lan 172.10.10.241/22 UP · eth1 UP,LOWER_UP master br-lan · wlan0 UP master br-lan
+```
+即 `(pwr,mesh)=(0,1)` 恒绿 0.1 已生效，绿灯亮、红灯灭、无活动 trigger；网络侧桥与地址也正常。
+R254（上电默认态 bias）/ R255（四别名全指绿）的 DTS 行级归一确实进了产物 DTB。
+
+### 归属收口（防再来回推）
+- **主题仓不再管 LED**：不再向主题仓提「改 diag.sh / /etc/config/system LED 段 / 加 LED 写者」的建议；
+  主题包零 `brightness` 写者这一状态由本仓在编译期强制核验，不靠对方自觉。
+- R248 / R250 / R253 / R255 章节里出现的「归主题仓 `diag.sh` / `/etc/config/system` LED 段」
+  「主题仓修口径 + 实机定死」等表述，均属**历史归档口径**，R258 起作废，不作为归属依据。
+- 本仓零运行期配置写入的口径不变；LED 是**编译期 DTS 归一**，与运行期 uci 配置不是一回事，
+  所以「LED 全归本仓」不违反「配置全归主题包」。
+
+### 本轮加固
+- 新增 `tools/test-led-ownership.py`：只读核验装配树 `openwrt/files/` 零 LED 运行期写者
+  （无 `config led` 段、无 `/sys/class/leds/*/brightness` 写入、无自带 `etc/init.d/led`/`S96led`、
+  无自定义点灯函数），并逐份核验三份真源 DTS 四别名指绿、绿 on / 红 off、trigger none、上电 bias，
+  以及 `apply-led-dts-mode.py` 编译树行级归一不退化；正例 + 4 负例。
+- 接线步实跑 `--tree openwrt/files`（**build 仍 13 步**），缺一拒编；复核新增 **D38** 段硬护栏；
+  全仓核验自检桩 23 → 24；`CHECKSUMS.sha256` 同步。
+- 面板/文档统一：LED 唯一写者 = 本仓编译期 DTS，主题仓零责任。
+
+### 边界如实
+设备自带 U-Boot（`U-Boot 2016.01-v0.2.0-...`）阶段的板级灯不在本仓编译范围，内核接手前
+若观察到红灯，只能是 U-Boot / pinctrl→`leds-gpio` probe 的极早窗口；本仓编译期手段
+（`bias-pull-up` + `default-state` + `trigger none` + 四别名）已全部落地。
+若 TTL 就绪态仍 `pwr=255 / mesh=0` 或四别名指回 `pwr`，按本仓 DTS / 归一链收口，不再转主题仓。
+
+## 🔵 R259 · LED 物理灯色映射回正（实机 brightness 实验；LED 全部由本仓解决）
+
+**照用户拍板原则执行**：LED 全部由本仓编译期解决，**主题仓不再管这个**，本仓零运行期点灯写者。
+
+**实验真值（TTL 逐 LED 单独写 brightness，重启即复原；实验在【旧固件】上做，不锁 (mesh,pwr) 与 (pwr,mesh) 的口头顺序）**：`[pwr] 单独 255、其余 0`（即 sysfs `mesh=0 / pwr=255`）→ 绿灯；`恢复出厂态 mesh=255 / pwr=0` → 又变红。结合产物 DTB、sysfs 恒 `mesh 255 / pwr 0`、四别名全指 mesh、零运行期写者，唯一自洽解释是 **GPIO31 = 绿灯、GPIO33 = 红灯** —— r23/r29.63 注释把物理灯色写反了。🔴 **实验观察是旧绑定的物理效果；R259 交换绑定后同一 sysfs 组合灯色翻转**，出厂态由红变绿正是修复目标，别把实验观察当成修复后预期。
+
+**根因**：R216/R254/R255 把 `default-state="on"` 归一到 GPIO33（实际红灯）那颗，sysfs 显示「0.1」看似绿、物理上红灯常亮；U-Boot 阶段按自己的 GPIO 点绿，`leds-gpio` probe 一应用归一就翻红 —— 正是「上电绿、运行起来变红」。
+
+**修法（只动 VS010 编译期 DTS）**：交换两节点 `gpios` 绑定（`led_mesh`→GPIO31 绿、`led_pwr`→GPIO33 红）与 `leds_pins` 两组 pin 号（mesh=gpio31 下拉=亮、pwr=gpio33 上拉=灭）；`label(mesh/pwr)`、`default-state on/off`、`trigger=none`、四别名、0.1 语义全部不动，`apply-led-dts-mode.py` 仍按 default-state 识别绿/红。**0.1 模式绿灯，1.0 模式红灯**，与用户记忆一致。
+
+新增 `tools/test-led-color-map.py`：按实机物理映射复算四组 brightness 组合（正例出厂态=绿；负例换回旧 GPIO 绑定复现出厂态=红），并核归一脚本/护栏/四文档不退化；接进全仓核验 25 自检桩，复核加 **D39** 物理映射硬护栏，接线步自动跑。
+
+**范围（用户拍板）**：修复**只以 VS010 实机测试为准**。**3000Q 还没试**，其 DTS 是另一套（`led_status_green` / GPIO19 / `GPIO_ACTIVE_HIGH`），R259 一字未动；**3000D-CI 未做过亮度实验**，虽与 VS010 同构但**不推定灯色**，仅补「待实机核验」标注、历史绑定不动。两者要改，先各自按下面《VS010 一条一条试》的命令串做一遍实机实验再同步，不跟猜。**5G 未开、`/www/index.html` 装包冲突属主题仓，与本次 LED 收口无关。**
+
+### VS010 一条一条试（每条独立敲、每条报灯色）
+
+不要跑 for 循环，一条一条来，每条 echo 标记 + 观察 3 秒，把「哪条绿 / 哪条红」直接告诉我：
+
+```sh
+echo "#1 mesh=255 pwr=0（出厂态）"; echo 255 > /sys/class/leds/mesh/brightness; echo 0 > /sys/class/leds/pwr/brightness; sleep 3
+echo "#2 mesh=0 pwr=255"; echo 0 > /sys/class/leds/mesh/brightness; echo 255 > /sys/class/leds/pwr/brightness; sleep 3
+echo "#3 mesh=255 pwr=255"; echo 255 > /sys/class/leds/mesh/brightness; echo 255 > /sys/class/leds/pwr/brightness; sleep 3
+echo "#4 mesh=0 pwr=0"; echo 0 > /sys/class/leds/mesh/brightness; echo 0 > /sys/class/leds/pwr/brightness; sleep 3
+echo "#5 恢复出厂态 mesh=255 pwr=0"; echo 255 > /sys/class/leds/mesh/brightness; echo 0 > /sys/class/leds/pwr/brightness
+```
+
+R259 修复后预期：**#1 绿、#2 红、#3 黄(两颗全亮)、#4 灭、#5 绿**。若 #1 仍红而 #2 绿，说明刷的还是旧绑定（或 DTB 归一没进产物），贴 run 链接与 `for a in led-boot led-running led-failsafe led-upgrade; do echo -n "$a="; cat /proc/device-tree/aliases/$a; echo; done` 回来按本仓收口，不再转主题仓。

@@ -261,7 +261,7 @@ ck "grep -q 'fetch-ztjm-clean.sh' '$B' && ! grep -q 'ztjm-install-suite.sh' '$B'
 ck "grep -q 'stage-local-devices.py' '$B' && grep -q 'pin-target-profile.py' '$B'" "workflow 第8步先注入本仓 device 定义并在 defconfig 后钉死 profile"
 ck "grep -q '机型内容断言' tools/rename-uboot-sys.sh && grep -q 'ARM OpenWrt' tools/rename-uboot-sys.sh" "改名按 FIT 内 fdt 的 model/description 断言机型，杜绝 head -1 串包"
 ck "grep -q 'ubi.block=0,1' assets/dts/ipq5000-vs010.dts && grep -q 'ubi.block=0,1' assets/dts/ipq5000-rax3000q.dts && grep -q 'ubi.block=0,1' assets/dts/ipq5000-mr3000d-ci.dts" "三份本仓真源 DTS 的 bootargs-append 都带 ubi.block=0,1"
-ck "grep -q '1e0ec6fc175b7906' tools/stage-local-board-assets.py && grep -q 'cd42bb16ddba7baa' tools/stage-local-board-assets.py && grep -q '05b0cca48c3b6baf' tools/stage-local-board-assets.py" "DTS_TRUE 三份 sha/尺寸已同步 R231 改后资产（否则第11步掉档判红）"
+ck "grep -q '7f6b4307630b38cc' tools/stage-local-board-assets.py && grep -q 'cd42bb16ddba7baa' tools/stage-local-board-assets.py && grep -q '10ff2c4f3935a7fa' tools/stage-local-board-assets.py" "DTS_TRUE 三份 sha/尺寸已同步 R259 改后资产（否则第11步掉档判红）"
 ck "grep -q 'bootargs_line' tools/apply-led-dts-mode.py && grep -q 'set_bootargs' tools/apply-led-dts-mode.py" "编译树 DTS 行级归一 bootargs（上游已有 rax3000q 也生效，不整份替换）"
 ck "grep -q 'TARGET_DEVICES' tools/stage-local-devices.py && grep -q 'DEVICE_DTS =' tools/stage-local-devices.py" "device 注入保留上游 DEVICE_DTS 生成规则"
 ck "grep -q 'test-build-boot-sanity.py' tools/check-theme-r322-align.sh" "启动链自检桩接进复核（CI 接线步自动跑）"
@@ -407,7 +407,7 @@ python3 tools/test-doc-consistency.py > /tmp/r240-inline-doc.log 2>&1
 ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r240-inline-doc.log" "内联实跑文档一致性自检（冲突表述/现行数字/口令三态/白屏死机护栏）"
 ck "grep -q '## 🔵 R252' README.md && grep -q '## 🔵 R252' 配置与模式清单.md && ! grep -qE '^\| \*\*本仓定版号\*\* \| \*\*R237\*\*' README.md" "构建批次命名口径（无裸'随轮次走'虚假承诺 / 固定号不当现行）"
 ck "grep -q '## 现行口径（R243' README.md && grep -q 'R243 定版契约全过' README.md" "现行口径标题 R243 / CI 搜索串与复核输出一致"
-ck "grep -q '76 核心文件' README.md" "首页全仓核验文件数与实物一致（76 核心文件 / 19 自检桩）"
+ck "grep -q '77 核心文件' README.md && grep -q '25 个自检桩' README.md" "首页全仓核验文件数与实物一致（77 核心文件 / 25 自检桩）"
 ck "! grep -q '508 项 0 失败' README.md && ! grep -q '508 项 0 失败' RELEASE_NOTES.md && ! grep -q '508 项 0 失败' 配置与模式清单.md" "过期数字 508 项不再当现行（R247 消歧）"
   ck "grep -q '全仓' README.md && grep -q '全仓' RELEASE_NOTES.md && grep -q '全仓' 配置与模式清单.md" "三文档现行全仓核验口径一致（不锁死项数，R245/R246 教训）"
 ck "grep -q 'R240' README.md && grep -q 'R240' RELEASE_NOTES.md && grep -q 'R240' 配置与模式清单.md && grep -q 'R240' 变更日志.md" "四份文档同步 R240 一致性核验口径"
@@ -623,6 +623,37 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
     ck "grep -q 'S96 + uci-defaults(30 R368/R370) + hotplug(99)' tools/minimal-defaults.sh" "开机链三触发点登记（不再只赌 S96）"
     ck "! grep -q '/etc/config/network' tools/minimal-defaults.sh" "接线层仍零配置写入（R256 不越界）"
     ck "grep -q 'R256' README.md && grep -q 'R256' RELEASE_NOTES.md && grep -q 'R256' 配置与模式清单.md && grep -q 'R256' '$LG'" "四份文档同步 R256 借鉴 6.18 章节"
+
+
+      # ---- D38. R258 LED 恒绿契约唯一归属（主题仓不再管 LED，全部由本仓编译期解决） ----
+      ck "[ -f tools/test-led-ownership.py ] && python3 -m py_compile tools/test-led-ownership.py" "LED 归属唯一写者桩在位且语法通过"
+      python3 tools/test-led-ownership.py > /tmp/r258-inline-ledown.log 2>&1
+      ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r258-inline-ledown.log && ! grep -q '^  FAIL ' /tmp/r258-inline-ledown.log" "内联实跑 LED 归属桩（正例 + config led段/brightness写者/别名指红/绿改off 四负例）"
+      ck "grep -q 'test-led-ownership.py.*--tree' '$B'" "接线步实跑装配树 LED 写者回读（主题仓零责任由本仓硬保证）"
+      ck "grep -q 'test-led-ownership.py' tools/verify-full-repo.py" "R258 桩接进全仓核验 24 自检桩"
+      ck "grep -q 'LED 恒绿契约唯一归属' '$LG' && grep -q 'LED 恒绿契约唯一归属' README.md" "变更日志与 README 记录 LED 归属唯一口径"
+      for _dts in assets/dts/ipq5000-vs010.dts assets/dts/ipq5000-mr3000d-ci.dts assets/dts/ipq5000-rax3000q.dts; do
+        _g=$(grep -m1 'led-running = &' "$_dts" | sed 's/.*&//;s/;.*//')
+        ck "[ \$(grep -cE '^\s*led-(boot|failsafe|running|upgrade) = &'$_g';' "$_dts") -eq 4 ]" "四别名全指绿不退化（$_dts → $_g）"
+      done
+      ck "grep -q 'R258' README.md && grep -q 'R258' RELEASE_NOTES.md && grep -q 'R258' 配置与模式清单.md && grep -q 'R258' '$LG'" "四份文档同步 R258 LED 归属章节"
+
+
+      # ---- D39. R259 LED 物理灯色映射（实机 brightness 实验；LED 恒绿契约唯一归属） ----
+      #    用户 TTL 实验：pwr=255/mesh=0 → 绿；恢复 mesh=255/pwr=0 → 又红。
+      #    故 GPIO31=绿、GPIO33=红；r23/r29.63 注释把物理灯色写反了，本轮只交换
+      #    VS010 两节点 gpios 绑定与 leds_pins pin 号，label/别名/0.1 语义全不动。
+      _V=assets/dts/ipq5000-vs010.dts
+      ck "grep -q 'LED 物理灯色映射' /dev/null || grep -q 'R259 · 实机 LED 亮度实验' '$_V'" "R259 实机 LED 物理灯色映射结论留档 DTS（VS010）"
+      ck "[ -f tools/test-led-color-map.py ] && python3 -m py_compile tools/test-led-color-map.py" "LED 物理灯色映射桩在位且语法通过"
+      python3 tools/test-led-color-map.py > /tmp/r259-inline-colormap.log 2>&1
+      ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r259-inline-colormap.log && ! grep -q '^  FAIL ' /tmp/r259-inline-colormap.log" "内联实跑物理映射桩（出厂态绿 / pwr=255 红 / 旧绑定复现出厂态红）"
+      ck "grep -A4 'led_mesh: led_mesh {' '$_V' | grep -q 'gpios = <&tlmm 31 GPIO_ACTIVE_LOW>'" "VS010 led_mesh → GPIO31 绿灯（0.1 语义不动）"
+      ck "grep -A4 'led_pwr: led_pwr {' '$_V' | grep -q 'gpios = <&tlmm 33 GPIO_ACTIVE_LOW>'" "VS010 led_pwr → GPIO33 红灯（0.1 语义不动）"
+      ck "grep -q 'LED 全部由本仓解决' README.md && grep -q '主题仓不再管' README.md" "LED 仍全部由本仓解决（主题仓零责任，R258 原则不退化）"
+      ck "grep -q '待实机核验' assets/dts/ipq5000-mr3000d-ci.dts" "3000D-CI 物理映射待实机核验（不推定灯色）"
+      ck "grep -q 'test-led-color-map.py' tools/verify-full-repo.py" "R259 桩接进全仓核验 25 自检桩"
+      ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' '$B' | grep -c '^      - name:') -eq 13 ]" "R259 build 仍 13 步（只改编译期 DTS 绑定，不扩编译链）"
 
 [ $fail -eq 0 ] && echo "OK  R243 定版契约全过：device注入位置/编译条目自动清理/系统版本/内核/口令三态/满速满格/机型专用/TTYD登录/全仓逐行核验/TTL紫色框真实值/TTL完整显示/编译页面清理/机型镜像内容断言/ubi.block/v1.0.49/R373 现行 + v1.0.47/R370、v1.0.38/R347 历史归档 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R243 复核有失败项"
 exit $fail

@@ -24,6 +24,11 @@ def ck(c, m, extra=''):
 def txt(n): return (ROOT/n).read_text('utf8')
 def files(): return sorted(str(p.relative_to(ROOT)) for p in ROOT.rglob('*') if p.is_file() and '__pycache__' not in str(p))
 
+# R259：自检桩数量按 SELFTESTS 真值动态取，不再锁死（每加一条护栏都会变）
+vf_all=txt('tools/verify-full-repo.py')
+_m=re.search(r'SELFTESTS\s*=\s*\[(.*?)\]', vf_all, re.S)
+N_STUB=len(re.findall(r"'test-[^']+\.py'", _m.group(1))) if _m else -1
+
 print('--- 1. 口令显示口径唯一（R236 三态，静态框不含任何口令字面值）---', flush=True)
 for d in DOCS[:3]:
     s=txt(d)
@@ -118,7 +123,8 @@ for d in DOCS[:3]:
         ck(old not in s, '%s 无过期数字当现行: %s'%(d,old[:36]))
     # R245 教训：不锁死具体项数（每加一条护栏都会变），只验现行口径表述在位
     ck('全仓' in s and '0 失败' in s, '%s 现行全仓核验口径（不锁死项数）'%d)
-    ck('19 个自检桩' in s or '19 自检桩' in s, '%s 现行自检桩 19 个'%d)
+    ck(('%d 个自检桩'%N_STUB) in s or ('%d 自检桩'%N_STUB) in s,
+       '%s 现行自检桩 %d 个（按 SELFTESTS 真值，不锁死）'%(d,N_STUB))
     ck('v1.0.49' in s and 'R373' in s, '%s 现行主题仓口径 v1.0.49/R373 在位' % d)
     # R247 消歧：旧版本/旧数字不得再当现行；NTP 服务端 .254 口径必须在位
     ck('R347 现行' not in s and '现行 v1.0.38' not in s and '508 项 0 失败' not in s,
@@ -128,7 +134,8 @@ for d in DOCS[:3]:
 vf=txt('tools/verify-full-repo.py')
 m=re.search(r'SELFTESTS\s*=\s*\[(.*?)\]', vf, re.S)
 n_stub=len(re.findall(r"'test-[^']+\.py'", m.group(1))) if m else -1
-ck(n_stub==23, 'verify-full-repo.py 自检桩列表 = 23（含 R249/R253/R254/R255/R256 桩，与文档一致）', str(n_stub))
+ck(n_stub==25, 'verify-full-repo.py 自检桩列表 = 25（含 R256/R258/R259 桩，与文档一致）', str(n_stub))
+ck(n_stub==N_STUB, 'SELFTESTS 真值与文档桩数一致', str((n_stub,N_STUB)))
 ck('test-runtime-contract.py' in (m.group(1) if m else ''), 'R256 运行期收敛链桩已纳入全仓核验')
 for d in ('README.md','RELEASE_NOTES.md','配置与模式清单.md','变更日志.md'):
     ck('## 🔵 R256' in txt(d), '%s 有 R256 借鉴 6.18 运行逻辑章节'%d)
@@ -137,7 +144,25 @@ ck('S96 + uci-defaults(30 R368/R370) + hotplug(99)' in txt('tools/minimal-defaul
 ck('test-runtime-contract.py' in txt('.github/workflows/build.yml'),
    '接线步实跑运行期契约回读（6.18 R215/R217 同款）')
 ck('test-doc-consistency.py' in (m.group(1) if m else ''), '本桩已纳入全仓核验')
+for d in ('README.md','RELEASE_NOTES.md','配置与模式清单.md','变更日志.md'):
+    dd=txt(d)
+    ck('## 🔵 R258' in dd, '%s 有 R258 LED 归属唯一口径章节'%d)
+    ck('主题仓不再管' in dd and 'LED 全部由本仓' in dd, '%s LED 归属收归本仓（主题仓零责任）'%d)
+    ck('历史归档口径' in dd, '%s 标注旧「归主题仓」表述作废（防归属歧义）'%d)
+ck('test-led-ownership.py' in vf, 'R258 LED 归属桩接进全仓核验')
+ck('test-led-ownership.py' in txt('.github/workflows/build.yml'), '接线步实跑装配树 LED 写者回读')
+ck('LED 恒绿契约唯一归属' in txt('tools/check-theme-r322-align.sh'), '复核 D38 LED 归属硬护栏在位')
 ck('test-history-baseline.py' in (m.group(1) if m else ''), 'R246 修复前基线桩已纳入全仓核验')
+
+print('--- 3b. R259 LED 物理灯色映射回正（实机亮度实验；主题仓不再管 LED）---', flush=True)
+for d in DOCS:
+    dd=txt(d)
+    ck('## 🔵 R259' in dd, '%s 有 R259 物理映射回正章节'%d)
+    ck('GPIO31' in dd and 'GPIO33' in dd, '%s 写明绿灯 GPIO31 / 红灯 GPIO33'%d)
+    ck('主题仓不再管' in dd, '%s LED 归属仍收归本仓（R258 原则不退化）'%d)
+ck('test-led-color-map.py' in (m.group(1) if m else ''), 'R259 实机亮度映射桩纳入全仓核验')
+ck('LED 物理灯色映射' in txt('tools/check-theme-r322-align.sh'), '复核 D39 物理映射硬护栏在位')
+ck('待实机核验' in txt('assets/dts/ipq5000-mr3000d-ci.dts'), '3000D-CI 不推定灯色（无实机证据不跟猜）')
 
 print('--- 4. 白屏 / 死机护栏在位 ---', flush=True)
 al=txt('tools/check-theme-r322-align.sh')

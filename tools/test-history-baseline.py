@@ -173,8 +173,10 @@ ck('ath11k/qcn6122/hw1.0' in fs and '小写别名' in fs,
    'R245 小写 BDF 别名双落位未退化（ath11k 5.4 实际按小写查找）')
 
 print('--- 修复前核验结论 ---', flush=True)
-print('  基线：开机绿灯（mesh GPIO33 on / pwr GPIO31 off）+ 2.4G 信号满格'
+print('  基线：开机绿灯（0.1 = mesh on / pwr off）+ 2.4G 信号满格'
       '（IPQ5018 d5e813cd…）+ 有线 NSS/ECM 满速（13 件硬链）。', flush=True)
+print('  R259 回正：r23/r29.63 曾把「GPIO33=绿 / GPIO31=红」当物理灯色，实机亮度实验'
+      '证明相反（GPIO31=绿 / GPIO33=红）；VS010 已交换 gpios 绑定，0.1 语义不变。', flush=True)
 print('  推倒后 5 项已知差异：① 99_vs010-minimal 运行期 uci-defaults 已删、'
       '配置全归主题包 S96ztjm-role；② device 注入 + profile 钉死；'
       '③ DTS bootargs 加 root=/dev/ubiblock0_1 / panic=0；'

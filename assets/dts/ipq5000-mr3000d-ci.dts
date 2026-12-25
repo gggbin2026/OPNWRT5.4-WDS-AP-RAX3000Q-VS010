@@ -141,6 +141,10 @@
 	};
 
 	leds_pins: leds_pins {
+		// R259 · ⚠ 物理灯色映射【待实机核验】：本档 LED GPIO 与 VS010 同构，
+		//   但 R259 的 brightness 实验只在 VS010 上做过，不能据此推定本机灯色。
+		//   本机沿用 r23/r29.63 历史绑定（mesh GPIO33 / pwr GPIO31）不动；
+		//   若实机也是红灯，按本仓 README 的 R259 实验法核一遍再同步交换。
 		// R254 · 上电默认态归一（修「刷固件后开机红灯」回归）：
 		//   VS010/3000D-CI 两颗 LED 都是 GPIO_ACTIVE_LOW（低有效）——
 		//   bias-pull-down = 上电即点亮，bias-pull-up = 上电即灭。

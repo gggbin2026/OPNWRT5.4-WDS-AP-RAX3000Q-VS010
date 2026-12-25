@@ -10,6 +10,9 @@
 // 【r23 改了什么 / 为什么】
 //   r22 沿用 3000Q 的 GPIO：reset=23 / wps=38 / LED 24,19,17 —— 全是别的板子。
 //   实机 FDT 只有【一个】wps 键 GPIO34，两颗 LED：mesh GPIO33 / pwr GPIO31。
+//   R259 · 实机 LED 亮度实验证明：FDT 节点名与【物理灯色】相反 ——
+//     GPIO31 才是绿灯、GPIO33 才是红灯；下方 LED 段已据此交换 gpios 绑定，
+//     节点名/label(mesh,pwr) 与 0.1 语义不变。r23 这行只记 FDT 原始绑定，属历史锚点。
 //   恩山互刷变砖案例正是「复位键 GPIO 不一致」。这里按实机值改回。
 //   bootargs-append 也按实机 /proc/cmdline 补回 "ubi.mtd=rootfs swiotlb=1"。
 //
@@ -142,6 +145,11 @@
 	};
 
 	leds_pins: leds_pins {
+		// R259 · 物理灯色映射回正（用户 TTL 实机亮度实验）：
+		//   [pwr] 单独 255 / 其余 0 → 绿灯；恢复出厂态 mesh=255/pwr=0 → 又变红。
+		//   即 GPIO31 = 绿灯、GPIO33 = 红灯，与 r29.63 注释写的正好相反。
+		//   故把 mesh 组 pin 改挂 GPIO31(绿)、pwr 组 pin 改挂 GPIO33(红)；
+		//   bias 语义不变：绿下拉=亮、红上拉=灭；四别名/label/default-state 全不动。
 		// R254 · 上电默认态归一（修「刷固件后开机红灯」回归）：
 		//   VS010/3000D-CI 两颗 LED 都是 GPIO_ACTIVE_LOW（低有效）——
 		//   bias-pull-down = 上电即点亮，bias-pull-up = 上电即灭。
@@ -152,14 +160,14 @@
 		//   「绿 mesh 下拉=亮 / 红 pwr 上拉=灭」，与 default-state 一致，
 		//   不再依赖 leds-gpio 加载时机。绿 mesh 保持下拉（=亮）。
 		mesh {
-			pins = "gpio33";
+			pins = "gpio31";
 			function = "gpio";
 			drive-strength = <8>;
 			bias-pull-down;
 		};
 
 		pwr {
-			pins = "gpio31";
+			pins = "gpio33";
 			function = "gpio";
 			drive-strength = <8>;
 			bias-pull-up;
@@ -205,17 +213,23 @@
 		pinctrl-names = "default";
 
 		// r23：取自 vs010.dtb 的 led@35 / led@30，gpios flags=1（低有效）
-		/* r29.63：实机实测上电常亮的那颗（GPIO31 / pwr）是【红】灯，
-		 * GPIO33 / mesh 是【绿】灯。原厂把红 pwr 设 on、绿 mesh 设 off →
-		 * 开机整段时间红。这里【只改 default-state】，把绿点上来、红灭掉，
-		 * GPIO / label / linux,default-trigger 一字不动（STANDARDS 第七十一节
-		 * 禁改 LED DTS 的例外：仅初始亮度，属用户明确要求的「开机改绿色」）。
-		 * R254：开机默认态另由 leds_pins 的 bias 归一（见上），绿灯不依赖
-		 * leds-gpio 加载时机；本仓零运行期点灯写者，S99 vs010-led 属历史口径。
+		/* 🔴 R259 · 回正 r29.63 的物理灯色误判（LED 全部由本仓自己解决）：
+		 * r29.63 写「GPIO31 / pwr 是红灯、GPIO33 / mesh 是绿灯」，与实机亮度实验相反。
+		 * 实验（TTL 逐 LED 单独写 brightness，重启即复原）：
+		 *   mesh=255 / pwr=0（出厂态）→ 红灯；pwr=255 / mesh=0 → 绿灯；
+		 *   恢复出厂态 → 又变红。故 GPIO31=绿、GPIO33=红。
+		 * 之前把 default-state="on" 归一到 GPIO33 那颗，于是 sysfs 恒显示
+		 * 「mesh=255 / pwr=0」看似 0.1，物理上却是红灯常亮 —— 这就是
+		 * 「上电绿(U-Boot) → 运行起来变红(leds-gpio probe 应用归一)」的根因。
+		 * R259 只交换两节点的 gpios 绑定与 leds_pins 的 pin 号：label(mesh/pwr)、
+		 * default-state(on/off)、trigger=none、四别名、0.1 语义全部不动，
+		 * 归一脚本/护栏/自检桩仍按 default-state 识别绿/红，零运行期点灯写者。
+		 * R254：上电默认态由 leds_pins 的 bias 归一（绿下拉=亮 / 红上拉=灭），
+		 * 绿灯不依赖 leds-gpio 加载时机；S99 vs010-led 属历史口径。
 		 */
 		led_mesh: led_mesh {
 			label = "mesh";
-			gpios = <&tlmm 33 GPIO_ACTIVE_LOW>;
+			gpios = <&tlmm 31 GPIO_ACTIVE_LOW>;
 			/* r29.65aw：不设活动 trigger，亮度只由 default-state 决定 */
 			linux,default-trigger = "none";
 			default-state = "on";
@@ -223,7 +237,7 @@
 
 		led_pwr: led_pwr {
 			label = "pwr";
-			gpios = <&tlmm 31 GPIO_ACTIVE_LOW>;
+			gpios = <&tlmm 33 GPIO_ACTIVE_LOW>;
 			/* r29.65aw：不设活动 trigger，亮度只由 default-state 决定 */
 			linux,default-trigger = "none";
 			default-state = "off";

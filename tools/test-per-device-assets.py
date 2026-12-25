@@ -52,7 +52,7 @@ BDF = {
  'cmcc_mr3000d-ci':('cmcc_mr3000d-ci/5.4-line',
    {'IPQ5018':'76194d62979742c2','QCN6122':'56ef3da4f28f94a6'}),
 }
-DTS_TRUE={'ipq5000-vs010.dts':'1e0ec6fc175b7906','ipq5000-rax3000q.dts':'cd42bb16ddba7baa','ipq5000-mr3000d-ci.dts':'05b0cca48c3b6baf'}
+DTS_TRUE={'ipq5000-vs010.dts':'7f6b4307630b38cc','ipq5000-rax3000q.dts':'cd42bb16ddba7baa','ipq5000-mr3000d-ci.dts':'10ff2c4f3935a7fa'}
 fail=[]; total=0
 def ck(c,m,extra=''):
     global total; total+=1
@@ -207,7 +207,7 @@ truth={sha(AS/'dts'/n) for n in DTS_TRUE}
 for dev,(base,chips) in BDF.items():
     for chip in chips: truth.add(sha(AS/'boards'/base/chip/'hw1.0/board-2.bin'))
 KNOW=['d5e813cd0e523fff','b6cbcddc3395d0f5','76194d62979742c2','56ef3da4f28f94a6',
-      '1e0ec6fc175b7906','cd42bb16ddba7baa','05b0cca48c3b6baf']
+      '7f6b4307630b38cc','cd42bb16ddba7baa','10ff2c4f3935a7fa']
 bad=[]
 for p in sorted(W.rglob('*')):
     if not p.is_file() or '__pycache__' in str(p): continue

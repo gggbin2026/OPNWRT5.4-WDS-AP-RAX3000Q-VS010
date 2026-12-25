@@ -138,17 +138,14 @@ for dev,name in DEVS.items():
 print('--- 4. 负例识别：真源红改回下拉必须被判红 ---', flush=True)
 s=src['cucc_vs010']
 r=redph(s); rgpio=led(s,r)['gpio']
-bad=s.replace('''		pwr {
-			pins = "gpio31";
-			function = "gpio";
-			drive-strength = <8>;
-			bias-pull-up;
-		};''','''		pwr {
-			pins = "gpio31";
-			function = "gpio";
-			drive-strength = <8>;
-			bias-pull-down;
-		};''')
+# R259：VS010 已按实机亮度实验交换 GPIO 绑定，红 pin 号由真源动态取，
+# 不再写死 gpio31（写死会在 R259 后构造不出负例，桩变成空断言）。
+_pins=PINS_RE.search(s).group(0)
+_redpin=next(v[0] for v in pins_of(s).values() if v[0]==rgpio)
+_old=re.sub(r'(pins = "gpio%d";[^{}]*?)bias-pull-up;'%_redpin,
+            r'\1bias-pull-down;', _pins, flags=re.S)
+ck(_old!=_pins, '红 pwr 对应 pin(gpio%d) 上拉在真源'%_redpin)
+bad=s.replace(_pins,_old,1)
 ck(bad!=s, '负例构造成功（真源红 pwr 回退下拉）')
 rb=led(bad,r); rp=next((v for v in pins_of(bad).values() if v[0]==rb['gpio']),None)
 ck(poweron(rb,rp)=='on', '负例复现「上电红亮」（即用户看到的回归）', str((rb,rp)))

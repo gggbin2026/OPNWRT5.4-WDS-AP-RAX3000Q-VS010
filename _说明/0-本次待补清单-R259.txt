@@ -1,0 +1,16 @@
+CHECKSUMS.sha256
+README.md
+RELEASE_NOTES.md
+assets/dts/ipq5000-mr3000d-ci.dts
+assets/dts/ipq5000-vs010.dts
+tools/check-theme-r322-align.sh
+tools/stage-local-board-assets.py
+tools/test-doc-consistency.py
+tools/test-fullspeed-wireless.py
+tools/test-history-baseline.py
+tools/test-led-boot-green.py
+tools/test-led-color-map.py
+tools/test-per-device-assets.py
+tools/verify-full-repo.py
+变更日志.md
+配置与模式清单.md

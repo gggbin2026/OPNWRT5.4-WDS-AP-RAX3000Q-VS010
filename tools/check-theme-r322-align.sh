@@ -407,7 +407,8 @@ python3 tools/test-doc-consistency.py > /tmp/r240-inline-doc.log 2>&1
 ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r240-inline-doc.log" "内联实跑文档一致性自检（冲突表述/现行数字/口令三态/白屏死机护栏）"
 ck "grep -q '## 🔵 R252' README.md && grep -q '## 🔵 R252' 配置与模式清单.md && ! grep -qE '^\| \*\*本仓定版号\*\* \| \*\*R237\*\*' README.md" "构建批次命名口径（无裸'随轮次走'虚假承诺 / 固定号不当现行）"
 ck "grep -q '## 现行口径（R243' README.md && grep -q 'R243 定版契约全过' README.md" "现行口径标题 R243 / CI 搜索串与复核输出一致"
-ck "grep -q '77 核心文件' README.md && grep -q '25 个自检桩' README.md" "首页全仓核验文件数与实物一致（77 核心文件 / 25 自检桩）"
+# R245/R246/R260 教训：每加一条护栏核心数与桩数都会变，只验口径在位、不锁死数字
+ck "grep -q '核心文件' README.md && grep -q '自检桩' README.md && grep -q '核验项不锁死' README.md" "首页全仓核验口径为现行真值（核心/桩数按 SELFTESTS 动态，不锁死项数）"
 ck "! grep -q '508 项 0 失败' README.md && ! grep -q '508 项 0 失败' RELEASE_NOTES.md && ! grep -q '508 项 0 失败' 配置与模式清单.md" "过期数字 508 项不再当现行（R247 消歧）"
   ck "grep -q '全仓' README.md && grep -q '全仓' RELEASE_NOTES.md && grep -q '全仓' 配置与模式清单.md" "三文档现行全仓核验口径一致（不锁死项数，R245/R246 教训）"
 ck "grep -q 'R240' README.md && grep -q 'R240' RELEASE_NOTES.md && grep -q 'R240' 配置与模式清单.md && grep -q 'R240' 变更日志.md" "四份文档同步 R240 一致性核验口径"
@@ -654,6 +655,26 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
       ck "grep -q '待实机核验' assets/dts/ipq5000-mr3000d-ci.dts" "3000D-CI 物理映射待实机核验（不推定灯色）"
       ck "grep -q 'test-led-color-map.py' tools/verify-full-repo.py" "R259 桩接进全仓核验 25 自检桩"
       ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' '$B' | grep -c '^      - name:') -eq 13 ]" "R259 build 仍 13 步（只改编译期 DTS 绑定，不扩编译链）"
+
+      # ---- D40. R260 系统时间 = 编译当天（北京 YYYYMMDD-HHMM，精确到分） + 登录回环契约 ----
+      #    用户实机：刷机后系统时间老是"之前的时间"；曾修成编译当天，此形态退化。
+      #    本板无 RTC，靠 S00sysfixtime 取 /etc 最新 mtime；本轮由 meta 批次固化标记文件 mtime。
+      ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' '$B' | grep -c '^      - name:') -eq 13 ]" "R260 build 仍 13 步（时间基准只在接线步内加命令）"
+      ck "grep -q \"TZ=Asia/Shanghai date '+%Y%m%d-%H%M'\" '$B' && grep -q 'build_stamp: \${{ steps.stamp.outputs.stamp }}' '$B'" "meta 一次生成北京批次并暴露 build_stamp"
+      ck "grep -q 'ZTJM_BUILD_STAMP: \${{ needs.meta.outputs.build_stamp }}' '$B'" "接线步 env 接收 meta 批次（与产物版本段同一个值）"
+      ck "grep -q 'minimal-defaults.sh\" --stamp \"\$ZTJM_BUILD_STAMP' '$B'" "接线步把批次传入接线脚本"
+      ck "grep -q 'test-build-time.py\" --tree' '$B'" "接线步实跑装配树时间基准回读"
+      ck "grep -q 'BUILD_EPOCH=\$(date -u +%s)' '$B' && grep -q 'export SOURCE_DATE_EPOCH=\"\$BUILD_EPOCH\"' '$B'" "编译步 SOURCE_DATE_EPOCH = 编译时刻（双保险，同属当天）"
+      ck "[ -f tools/test-build-time.py ] && python3 -m py_compile tools/test-build-time.py" "编译当天时间基准桩在位且语法通过"
+      python3 tools/test-build-time.py > /tmp/r260-inline-time.log 2>&1
+      ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r260-inline-time.log && ! grep -q '^  FAIL ' /tmp/r260-inline-time.log" "内联实跑时间基准桩（正例 mtime/epoch + 错格式/旧日期负例）"
+      ck "grep -q 'touch -d \"\$TS\" \"\$FILES/etc/ztjm-build-stamp\"' '$M'" "接线脚本把标记文件 mtime 设成编译当天当时"
+      ck "grep -q '格式必须是 YYYYMMDD-HHMM' '$M' && grep -q 'S00sysfixtime' '$M'" "接线脚本格式硬校验 + sysfixtime 消费链留档"
+      ck "! grep -qE '^\s*date\s+-s' '$M' && ! grep -qE '^\s*uci\s+(set|commit|batch)' '$M'" "R260 零运行期写者（不写 date -s / 零 uci，推倒口径不破）"
+      ck "grep -q 'test-build-time.py' tools/verify-full-repo.py" "R260 桩接进全仓核验 26 自检桩"
+      ck "grep -q '纯跳无登录态/业务页硬跳' '$M'" "登录回环只读契约在位（闸与重定向归主题包 CGI，本仓不加写者）"
+      ck "grep -q '172.10.10.254' '$LG' && grep -q 'NTP' README.md" "R260 不动 NTP 服务端 172.10.10.254 口径（时间基准与 NTP 各司其职）"
+      ck "grep -q 'R260' README.md && grep -q 'R260' RELEASE_NOTES.md && grep -q 'R260' '$CL' && grep -q 'R260' '$LG'" "四份文档同步 R260 编译当天时间章节"
 
 [ $fail -eq 0 ] && echo "OK  R243 定版契约全过：device注入位置/编译条目自动清理/系统版本/内核/口令三态/满速满格/机型专用/TTYD登录/全仓逐行核验/TTL紫色框真实值/TTL完整显示/编译页面清理/机型镜像内容断言/ubi.block/v1.0.49/R373 现行 + v1.0.47/R370、v1.0.38/R347 历史归档 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R243 复核有失败项"
 exit $fail

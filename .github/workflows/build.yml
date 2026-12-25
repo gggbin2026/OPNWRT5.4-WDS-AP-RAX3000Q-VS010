@@ -162,13 +162,18 @@ jobs:
 
       - name: 接线（S96 开机收敛链 + 根跳转入口；零配置写入）
         if: steps.gate.outputs.go == 'true'
+        env:
+          # R260 · 系统时间 = 编译当天（北京 YYYYMMDD-HHMM），与产物版本段同一个批次
+          ZTJM_BUILD_STAMP: ${{ needs.meta.outputs.build_stamp }}
         run: |
           set -eu
-          sh "$GITHUB_WORKSPACE/tools/minimal-defaults.sh"
+          sh "$GITHUB_WORKSPACE/tools/minimal-defaults.sh" --stamp "$ZTJM_BUILD_STAMP"
+          python3 "$GITHUB_WORKSPACE/tools/test-build-time.py" --tree "$GITHUB_WORKSPACE/openwrt/files"
           python3 "$GITHUB_WORKSPACE/tools/test-fetch-unpack.py"
           python3 "$GITHUB_WORKSPACE/tools/test-local-board-assets.py"
           sh "$GITHUB_WORKSPACE/tools/check-theme-r322-align.sh"
           python3 "$GITHUB_WORKSPACE/tools/test-runtime-contract.py" --tree "$GITHUB_WORKSPACE/openwrt/files"
+          python3 "$GITHUB_WORKSPACE/tools/test-led-ownership.py" --tree "$GITHUB_WORKSPACE/openwrt/files"
           echo "[defaults] 固件 files/ 内容清单:"
           find openwrt/files -type f | sed "s#openwrt/files/##" | sort | awk 'NR<=60'
           echo "[wire] 本仓定制层文件数(应为 0，主题包自带文件不计): $(find openwrt/files/usr/sbin openwrt/files/etc/init.d openwrt/files/etc/rc.d -type f 2>/dev/null | grep -v ztjm | wc -l)"

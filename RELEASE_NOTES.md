@@ -76,7 +76,7 @@ TTYD 官方链路是 `option command '/bin/login'`（openwrt/packages `utils/tty
 
 R234 在接线步第 ④ 条**编译期一次性固化** `files/etc/shadow` 的 root 口令为 `admin` 真值 MD5-crypt hash（`$1$nwrt2026$yJQ9zGnXogHBr0F0UY/db.`，openssl 实证，与 6.18 仓 `nwrt-passwd` 同口径，权限 600）：TTYD 用 `root / admin` 正常登录、无空口令 WARNING、紫色框 admin 是真值；用户 `passwd` 自设后写 overlay 覆盖，绝不回退。**不是运行期归一**，IP/NTP/无线/LED 等运行期配置仍 100% 归主题包，13 步编译链与两条接线不动。
 
-TTYD 是 xterm.js（256 色）：紫色 `38;5;141` 与 Unicode 框线逐行对齐，banner 恰 2 个 ESC、无 NUL/CR/BEL 等扰终端控制字符；状态行在 5 种 TERM 下 stderr 全为空（零报错）。全仓 `tools/verify-full-repo.py` 逐行核验 **77 核心文件 / 25 个自检桩 / 核验项不锁死**（R247 当时 524 项 0 失败；项数随每轮护栏增长，以实跑为准）（R234 当时 62 文件 / 297 项，仅作历史记录）；`tools/test-ttyd-login.py` 67 项专验登录链。显示层只读、无网络/服务/常驻/循环，全仓代码行危险执行语句命中 0 条，不卡机不死机。
+TTYD 是 xterm.js（256 色）：紫色 `38;5;141` 与 Unicode 框线逐行对齐，banner 恰 2 个 ESC、无 NUL/CR/BEL 等扰终端控制字符；状态行在 5 种 TERM 下 stderr 全为空（零报错）。全仓 `tools/verify-full-repo.py` 逐行核验 **78 核心文件 / 26 个自检桩 / 核验项不锁死**（R247 当时 524 项 0 失败；项数随每轮护栏增长，以实跑为准）（R234 当时 62 文件 / 297 项，仅作历史记录）；`tools/test-ttyd-login.py` 67 项专验登录链。显示层只读、无网络/服务/常驻/循环，全仓代码行危险执行语句命中 0 条，不卡机不死机。
 
 ## 🟢 R235：机型专用性逐行实证（防越修越坏）
 
@@ -156,7 +156,7 @@ TTYD 是 xterm.js（256 色）：紫色 `38;5;141` 与 Unicode 框线逐行对�
 - 🔴 **如实边界**：历史实证覆盖的是「开机绿灯 + 有线满速 + 2.4G 满格」；`assets/dl/README.md` 自己写明无线 NSS 模块虽编入加载，但当时 ath11k 因 Q6 解析 BDF 崩溃（`phyrf_bdf.c:6245` → `WMI ready -110`）没起来，换通用 BDF 后仍「待实机刷入验证」——**5G 无线满速 / 无线 NSS 加速生效 / 长稳，历史上没有实机结论**，不冒充。
 - **现行仓库与基线逐字节对齐**：6 份机型专属 BDF（VS010/3000Q = `d5e813cd…`/`b6cbcddc…`，3000D-CI = `76194d62…`/`56ef3da4…` 且禁止共用）、3 份互异 DTS（绿 on / 红 off、`led-boot`/`led-running` 指绿）、13 满速件三份 `.config` 全 `=y` —— **满格/满速/绿灯的料一个字节没丢**。
 - **推倒后 5 项已知差异（别当 bug 修回去）**：① `99_vs010-minimal` 运行期 uci-defaults 已推倒，配置 100% 归主题包 `S96ztjm-role` boot 收敛；② `stage-local-devices.py` 注入 device 定义 + `pin-target-profile.py` 钉死 profile；③ DTS bootargs 加 `root=/dev/ubiblock0_1` / `ubi.block=0,1` / `panic=0`；④ BDF 需大写 `QCN6122/` 与小写 `qcn6122/` 双落位（5.4 ath11k 按小写查找）；⑤ 主题包 ipk 为 24.10 gzip-tar 双容器（历史基线登记时 v1.0.38；现行 Release 走 /releases/latest，见 R247 口径消歧节）。
-- **修复前必跑**：`python3 tools/test-history-baseline.py`（`RESULT: PASS` 才可动手）→ `sh tools/check-theme-r322-align.sh`（复核 D25 内联实跑）→ `python3 tools/verify-full-repo.py --report`（全仓逐行核验，**25 个自检桩**）。该桩已接进接线步与全仓核验，谁把基线漂移或把推倒口径改回去当场判红。
+- **修复前必跑**：`python3 tools/test-history-baseline.py`（`RESULT: PASS` 才可动手）→ `sh tools/check-theme-r322-align.sh`（复核 D25 内联实跑）→ `python3 tools/verify-full-repo.py --report`（全仓逐行核验，**26 个自检桩**）。该桩已接进接线步与全仓核验，谁把基线漂移或把推倒口径改回去当场判红。
 
 **下载页与产物**：不变（仍是 6 直链 + `sha256sums-all.txt`，版本段固定 `24.10+R237`）。**全仓逐行核验现有 18 个自检桩**（R246 当时 17 桩），R246 只增护栏与文档，不改编译期行为。
 
@@ -176,7 +176,7 @@ TTYD 是 xterm.js（256 色）：紫色 `38;5;141` 与 Unicode 框线逐行对�
 |---|---|---|
 | 主题仓版本 / 口径 | Release **v1.0.47** / **R370**（HEAD `503089a`）；走 `/releases/latest` 自动拉，不锁死旧版 | `v1.0.38` / `R347` 等历轮条目；`test-fetch-unpack.py` 的 `TAG='v1.0.38'` 仅为复现 24.10 gzip-tar ipk 容器的离线桩形态 |
 | 构建批次（版本段） | **`YYYYMMDD-HHMM`**（北京时间 年月日-时分，每次编译不同） | 旧定版号 R237 / R222 等固定版本段（历史归档） |
-| 全仓核验 | **77 核心文件 / 25 自检桩 / 核验项不锁死**（R247 当时 524 项 0 失败、复核 369 OK；项数随每轮护栏增长，以实跑为准） | 71 文件 / 16 桩 / 508 项、62 文件 / 297 项等当时实测 |
+| 全仓核验 | **78 核心文件 / 26 自检桩 / 核验项不锁死**（R247 当时 524 项 0 失败、复核 369 OK；项数随每轮护栏增长，以实跑为准） | 71 文件 / 16 桩 / 508 项、62 文件 / 297 项等当时实测 |
 | 关键件断言 | **11 项**（R247 补根入口分流链三件） | 8 项 |
 | NTP 服务端 | **`172.10.10.254`**（`ntp_mode=client`、`enable_server=0`），**用户 2026-12-24 拍板结案不改** | 「NTP 目标 .241」等 R222 期一次性补齐清单；主题仓 R333 曾误改 `.241`，R335 已回正 |
 
@@ -554,3 +554,38 @@ echo "#5 恢复出厂态 mesh=255 pwr=0"; echo 255 > /sys/class/leds/mesh/bright
 ```
 
 R259 修复后预期：**#1 绿、#2 红、#3 黄(两颗全亮)、#4 灭、#5 绿**。若 #1 仍红而 #2 绿，说明刷的还是旧绑定（或 DTB 归一没进产物），贴 run 链接与 `for a in led-boot led-running led-failsafe led-upgrade; do echo -n "$a="; cat /proc/device-tree/aliases/$a; echo; done` 回来按本仓收口，不再转主题仓。
+
+
+## 🔵 R260 · 系统时间 = 编译当天（北京 YYYYMMDD-HHMM，精确到分）+ 登录回环归属
+
+**用户实机反馈**：刷机后系统时间老是「之前的时间」，以前曾弄成编译当天的时间，现在这形态又不对了；要求编译出来的固件刷机后系统时间就是**编译当天**，精确到年月日时分。另：登 `172.10.10.241` 跳到 AP 界面 → 想进后台 → 输完登录密码又回到 AP 界面，**登录回环**。上一版（R259）补丁还没编译，本轮把时间问题一并修完、一次传完。
+
+### 一、时间基准（本仓编译期修，零运行期写者）
+
+**根因**：VS010 无 RTC（TTL 实证 `hctosys: unable to open rtc device (rtc0)`），开机时间由上游 `/etc/init.d/sysfixtime`（`S00sysfixtime`）取 `/etc` 下**最新文件 mtime** 落地。以前靠 `SOURCE_DATE_EPOCH` 把全树 mtime 归一到构建时刻，某形态一漏（清空重建、装配树 mtime 不齐、固化资产 mtime 偏老），就落回「之前的时间」。
+
+**R260 修法**（`build.yml` 仍 13 步、release 仍 4 步）：
+- `meta` job 一次生成 `build_stamp = TZ=Asia/Shanghai date '+%Y%m%d-%H%M'`（**与产物名版本段同一个值**），接线步 `env: ZTJM_BUILD_STAMP` 接收；
+- `tools/minimal-defaults.sh --stamp "$ZTJM_BUILD_STAMP"` 在 `openwrt/files/etc/ztjm-build-stamp` 写入
+  `ZTJM_BUILD_STAMP` / `ZTJM_BUILD_TIME=YYYY-MM-DD HH:MM CST` / `ZTJM_BUILD_EPOCH` / `ZTJM_BUILD_TZ=Asia/Shanghai`，
+  并 `touch -d` 把该文件 **mtime 设成该时刻** → `S00sysfixtime` 开机必取到编译当天当时；
+- 编译步 `SOURCE_DATE_EPOCH=$(date -u +%s)` 仍是编译时刻，全树 mtime 归一作双保险，两者同属当天；
+- **不写 `date -s`、不写 uci、不新增任何 init.d/rc.d 写者**（R258 / 推倒后零运行期配置写入口径不破）；NTP 服务端 `172.10.10.254` 口径不动，时间基准与 NTP 同步各司其职。
+
+**验收（刷机后 TTL，只读）**：
+```sh
+cat /etc/ztjm-build-stamp
+stat -c '%y  epoch=%Y' /etc/ztjm-build-stamp
+date '+%Y-%m-%d %H:%M %Z'; date -u +%s
+```
+`date` 出来的年月日应与 `ZTJM_BUILD_TIME` 同一天（`sysfixtime` 落地后时钟正常推进，分钟差 = 开机后经过的时间，属正常）；若回到 1970 或旧日期，贴这三条 + run 链接按本仓收口。
+
+**护栏**：新增 `tools/test-build-time.py`（批次格式/北京时区/meta 同源/`touch -d`/mtime=epoch/正例临时装配树/错格式与旧日期负例/`--tree` 真实装配树回读），接进接线步、全仓核验（**26 自检桩**）、复核 **D40**；四份文档与 `CHECKSUMS.sha256` 同步。现行口径：**78 核心文件 / 26 自检桩 / 核验项不锁死**。
+
+### 二、登录回环归属（主题仓，本仓不背锅也不越界）
+
+输完密码又回 AP 界面，是**主题仓 `ztjm-entry` 登录闸**（R363 首刷闸、`?admin=1` 后台优先）登录成功后的重定向/session 未落到后台，叠加 v1.0.51 的 ipk 仍声明 `/www/index.html`、与 `luci-base` 抢同一文件（R257 冲突，用户用 `--force-overwrite` 装过）导致根页反复回闸。本仓侧 R247 起入口页只做**纯跳 `/cgi-bin/ztjm-entry`**，R260 新增只读契约（不含 `ap.htm` / `admin=1` / cookie / session 硬跳），**不加任何运行期写者**；闸与重定向逻辑 100% 归主题仓，需主题仓改登录成功后的重定向目标与 `/www/index.html` 归属声明，本仓不出补丁。
+
+### 三、边界
+
+离线逐行核验 + 临时装配树实跑桩 + 护栏实证；未跑真实 1 小时 `make`、未实机复刷 R260 产物。LED（R259 VS010 实机物理灯色映射）、拉包严格最新（R249/R250/R251）、LuCI 主题兜底（R253）等既有口径一字未动。

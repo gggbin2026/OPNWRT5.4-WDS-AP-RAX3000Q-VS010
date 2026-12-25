@@ -24,6 +24,46 @@ set -eu
 WS="${GITHUB_WORKSPACE:-$(pwd)}"; FILES="$WS/openwrt/files"
 say(){ echo "[wire] $*"; }
 
+# ---- R260 · 系统时间 = 编译当天（北京时间，精确到年月日时分）----
+#   本板无 RTC(hctosys: unable to open rtc device rtc0)，开机时间由上游
+#   /etc/init.d/sysfixtime(S00sysfixtime) 取 /etc 下最新文件 mtime 落地；
+#   以前靠 SOURCE_DATE_EPOCH 归一全树 mtime，一旦某形态漏了就落回"之前的时间"。
+#   现由 meta 一次生成批次(与产物版本段同一个值) → 本步把它写进 files/etc，
+#   并把该文件 mtime 设成该时刻，作为 sysfixtime 的确定性基准；
+#   编译步 SOURCE_DATE_EPOCH=$(date -u +%s) 仍是编译时刻，双保险、同属当天。
+#   只落一个编译期标记文件，不写 date -s、不写 uci、不新增任何 init.d/rc.d 写者。
+STAMP=""
+case "${1:-}" in
+  --stamp) STAMP="${2:-}" ;;
+  "") ;;
+  *) echo "::error::[wire] 未知参数: ${1:-}"; exit 1 ;;
+esac
+if [ -n "$STAMP" ]; then
+  case "$STAMP" in
+    [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9]) ;;
+    *) echo "::error::[time] 构建批次格式必须是 YYYYMMDD-HHMM（北京时间），收到: $STAMP"; exit 1 ;;
+  esac
+  Y=${STAMP%%-*}; HM=${STAMP##*-}
+  YYYY=${Y%????}; MMDD=${Y#????}; MM=${MMDD%??}; DD=${MMDD#??}
+  HH=${HM%??}; MI=${HM#??}
+  TS="$YYYY-$MM-$DD $HH:$MI:00 +0800"
+  EPOCH=$(date -u -d "$TS" +%s) || { echo "::error::[time] 批次时刻不可解析: $TS"; exit 1; }
+  mkdir -p "$FILES/etc"
+  cat > "$FILES/etc/ztjm-build-stamp" <<EOF
+# R260 · 编译当天系统时间基准（只读标记，非运行期配置；sysfixtime 取本文件 mtime）
+ZTJM_BUILD_STAMP=$STAMP
+ZTJM_BUILD_TIME=$YYYY-$MM-$DD $HH:$MI CST
+ZTJM_BUILD_EPOCH=$EPOCH
+ZTJM_BUILD_TZ=Asia/Shanghai
+EOF
+  chmod 644 "$FILES/etc/ztjm-build-stamp"
+  touch -d "$TS" "$FILES/etc/ztjm-build-stamp"
+  say "✅ [time] 系统时间基准 = $YYYY-$MM-$DD $HH:$MI CST (批次 $STAMP / epoch $EPOCH)"
+  say "   S00sysfixtime 取 /etc 最新 mtime 落地；SOURCE_DATE_EPOCH 编译时刻双保险，刷机后即为编译当天"
+else
+  say "ℹ️ [time] 未传 --stamp（离线形态），跳过时间基准落地；CI 接线步必传"
+fi
+
 # ---- 接线 ①: 主题包 init.d 开机收敛链 ----
 if [ -f "$FILES/etc/init.d/ztjm-role" ] && grep -q 'USE_PROCD=0' "$FILES/etc/init.d/ztjm-role"; then
   mkdir -p "$FILES/etc/rc.d"
@@ -44,6 +84,8 @@ fi
   #   接线层仍零配置写入、不起服务（推倒口径不变）；开机链三触发点：
   #   S96 + uci-defaults(30 R368/R370) + hotplug(99)，不再只赌单一触发点。
   say "✅ 开机链三触发点已登记: S96 / 30 / 99（装配树回读由接线步统一执行）"
+  # R258 · LED 全部由本仓编译期解决，主题仓零责任；装配树写者由接线步桩判红
+  say "✅ [led] 恒绿 0.1 唯一写者 = 本仓编译期 DTS（四别名全指绿）；装配树 LED 写者由接线步桩判红"
 
 # ---- 接线 ②: 根入口页(与主题包 www/index.html 同口径, 零写死业务页) ----
 # R247: 旧写法硬跳 /luci-static/ztjm/ap.htm, 接线步在拉包步之后会覆盖主题包入口页,
@@ -60,7 +102,11 @@ cat > "$FILES/www/index.html" <<'HTML'
 <p><a href="/cgi-bin/luci/" style="color:#8b949e">LuCI 后台</a></p></body></html>
 HTML
 grep -q 'ztjm-entry' "$FILES/www/index.html" || { echo "::error::[wire] 根入口页未指向主题包分流 CGI ztjm-entry"; exit 1; }
+# R260 · 登录回环只读契约：本仓入口页只做纯跳，不含登录态/业务页/cookie 逻辑，
+#  「输密码后又回到 AP 界面」的闸与重定向全在主题包 ztjm-entry CGI，本仓不背锅、也不加运行期写者。
+! grep -qE 'ap\.htm|admin=1|cookie|session' "$FILES/www/index.html" || { echo "::error::[wire] 根入口页混入登录态/业务页硬跳，会造成登录回环"; exit 1; }
 say "✅ 根入口 → /cgi-bin/ztjm-entry (R247 对齐主题仓 R338/R363/R368 分流契约, 不覆盖主题包界面)"
+say "✅ [entry] 纯跳无登录态/业务页硬跳（R260 登录回环契约；闸与重定向归主题包 ztjm-entry CGI）"
 
 # ---- 显示层 ③: TTL 紫色框（R233 · 用户点名「框框 / 之前的紫色 / 继续显示」）----
 # 紫色 = 主题仓 cascade.css --uf-purple:#a371f7 → ANSI 256 色 141；

@@ -134,7 +134,7 @@ for d in DOCS[:3]:
 vf=txt('tools/verify-full-repo.py')
 m=re.search(r'SELFTESTS\s*=\s*\[(.*?)\]', vf, re.S)
 n_stub=len(re.findall(r"'test-[^']+\.py'", m.group(1))) if m else -1
-ck(n_stub==25, 'verify-full-repo.py 自检桩列表 = 25（含 R256/R258/R259 桩，与文档一致）', str(n_stub))
+ck(n_stub>=26, 'verify-full-repo.py 自检桩列表 >= 26（含 R256/R258/R259/R260 桩，按 SELFTESTS 真值不锁死）', str(n_stub))
 ck(n_stub==N_STUB, 'SELFTESTS 真值与文档桩数一致', str((n_stub,N_STUB)))
 ck('test-runtime-contract.py' in (m.group(1) if m else ''), 'R256 运行期收敛链桩已纳入全仓核验')
 for d in ('README.md','RELEASE_NOTES.md','配置与模式清单.md','变更日志.md'):
@@ -163,6 +163,20 @@ for d in DOCS:
 ck('test-led-color-map.py' in (m.group(1) if m else ''), 'R259 实机亮度映射桩纳入全仓核验')
 ck('LED 物理灯色映射' in txt('tools/check-theme-r322-align.sh'), '复核 D39 物理映射硬护栏在位')
 ck('待实机核验' in txt('assets/dts/ipq5000-mr3000d-ci.dts'), '3000D-CI 不推定灯色（无实机证据不跟猜）')
+
+print('--- 3c. R260 系统时间 = 编译当天（北京时间，精确到分）---', flush=True)
+for d in DOCS:
+    dd=txt(d)
+    ck('## 🔵 R260' in dd, '%s 有 R260 编译当天时间章节'%d)
+    ck('编译当天' in dd and 'sysfixtime' in dd, '%s 写明编译当天基准与 sysfixtime 消费链'%d)
+    ck('登录回环' in dd or '登录循环' in dd, '%s 写明登录回环归属（闸与重定向归主题包，本仓零写者）'%d)
+ck('test-build-time.py' in (m.group(1) if m else ''), 'R260 时间基准桩纳入全仓核验')
+ck('D40. R260' in txt('tools/check-theme-r322-align.sh'), '复核 D40 编译当天时间硬护栏在位')
+ck('ZTJM_BUILD_STAMP: ${{ needs.meta.outputs.build_stamp }}' in txt('.github/workflows/build.yml'),
+   '接线步接收 meta 批次（与产物版本段同一个值）')
+ck('test-build-time.py' in txt('.github/workflows/build.yml'), '接线步实跑装配树时间基准回读')
+ck('172.10.10.254' in txt('配置与模式清单.md'), 'NTP 服务端 172.10.10.254 口径不退化')
+
 
 print('--- 4. 白屏 / 死机护栏在位 ---', flush=True)
 al=txt('tools/check-theme-r322-align.sh')

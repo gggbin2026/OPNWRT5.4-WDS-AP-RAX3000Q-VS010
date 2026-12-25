@@ -1,6 +1,6 @@
-a190c22ba849efa5385b96e69f733f2d010133fa19ef8eaf0d098502154dbee4  ./.github/workflows/build.yml
-f23ecae0741f44cf90db9307afbc8aa09a2ac75f6972e06f00a3e798f3f532da  ./README.md
-27623ac6470465652fc2f2ff6b93716aed7af4093618dd8a51d1d73ef8bdeeba  ./RELEASE_NOTES.md
+3c29cdb77f7af97af904027a260e699f6036dc640a44137a45baae30938773f7  ./.github/workflows/build.yml
+0caa1cb65a19b9a509fd11df2a740f515455cff586cf2a45c23aca932945ccd0  ./README.md
+2fbee9be6cd4400693aa91755f15b4c8ba60855b130f057c0a8fa7e795c498c6  ./RELEASE_NOTES.md
 76194d62979742c20e4addcbcd0e90b51092e6a2ae0986f59ccb1e316e2cd240  ./assets/boards/cmcc_mr3000d-ci/5.4-line/IPQ5018/hw1.0/board-2.bin
 56ef3da4f28f94a6d77b5a037e09827c876a152f27ef14edbfd97abb9367ed6b  ./assets/boards/cmcc_mr3000d-ci/5.4-line/QCN6122/hw1.0/board-2.bin
 2022bd1fe583224b3872a3b6907ea36159e85df3cd909952c74e6d4590893a61  ./assets/boards/cmcc_mr3000d-ci/5.4-line/README.md
@@ -29,14 +29,14 @@ ca134e200b6440d830e596798d32cad3ebb7c71cb1b7d028765414a4bb004b15  ./config/.conf
 935d631007d899befbc63b3d750f5e0e80d1d7498ae44266312bfaca38d6647e  ./config/.config.vs010
 f9c8fb3d0e6fe45bdfc598f1e7b29c4bfd53fea0ce3d9fcfdbb98b844ed97a52  ./tools/apply-led-dts-mode.py
 48cde35d9892c08ec0ce6becee5f6d51a7abe31a527ea06ea1d9b44b8f86a8a0  ./tools/check-no-protocols.py
-a53710ee6d89b1f6a819a2cd28e17003f203862a06d51a8bf377431f3eddf6d4  ./tools/check-theme-r322-align.sh
+8374e33446f1927101dc1f2630aab9c5b61465c5b2c5dd28be092ff5e32112e3  ./tools/check-theme-r322-align.sh
 860ea2df6474fe8d3a808b4d379f4a36b9c8b7e87aaecba5116a6a9e2c7aa407  ./tools/cleanup-actions-runs.sh
 dac3011688c02a2aaaa00935fadb7a2c7e17649bc04532944851e138f92e6c97  ./tools/ensure-deps.sh
 fc9a20247bb4466b5d48edf852126af82f4b3f25565da59162ed5affa41eee5e  ./tools/ensure-fullspeed.sh
 65e5ad5e84e68b8d6500b70a1e4f3701defa6143f5990badbb3573183e3633fb  ./tools/fetch-ztjm-clean.sh
 f17df6a93b96653914d401e7661f89cc670d31b154201fa0fd7f91b1d16c080b  ./tools/keep-five-runs.py
 9f912d0509364dee2ab13c5f06697dbcabffaf2316630728e60a3b1a42e9f292  ./tools/make-download-page.py
-b760c63fe2753ac94aefd91fc90302b5969fde8fb5a62aa4e4e71943b82b9856  ./tools/minimal-defaults.sh
+1087e44b1be4863189cebf7849b4ecd8e25c98582c782141f4233af5228de8a2  ./tools/minimal-defaults.sh
 982cc1ec11961ce78f4bb8a65d6dc3b21858ae9f3773effcbb16d49270c9f860  ./tools/pin-backports-offline.py
 92bb30b1964f9b80123dc57d2cefe4f709f2831af394aa17e13a69d3d7639ebe  ./tools/pin-target-profile.py
 01328e50dfd1ddd031954ff90539bbc01b02271cafddbf25a2ae3fa633d9579c  ./tools/rename-uboot-sys.sh
@@ -48,8 +48,9 @@ e2ede8c592a30ef7fa1ecd88b873610d499a66be297ad6bd607ebae870c16940  ./tools/stage-
 5457f15cb45cb7918698c392f3fa2dbd399beb73e8c1994f21268cc452fd8e12  ./tools/test-boot-contract.py
 7be9cc7d30d6cb8ef733e382d1ea363e8589f282e99f6d20b820d438141d58bd  ./tools/test-brush-contract.py
 81eb5e4a9fec1ffd1e2e3921e11482c81d431a14074e87d898b8452e37d14e7e  ./tools/test-build-boot-sanity.py
+89b56ecc207961a4acc64d610f713c9dc40273982b02b170de8b78b39706d19e  ./tools/test-build-time.py
 b639529a7aa0841ae62435c7b3c20b668c79c38ee58cd1f601efd93696138bf8  ./tools/test-device-inject-order.py
-8e7960f63875085ca9859edbb8b280eb02fb51527830b7bd9dc8243c36530d10  ./tools/test-doc-consistency.py
+320ac90f21576c1dc741c0b7a78870f9f0121300138282c93003cdded7bd3b4d  ./tools/test-doc-consistency.py
 a86a1f96c5d876bd6bb27a6a6141a809b8adf586f2d8129310bad83e048549bc  ./tools/test-download-page.py
 c4037778d7a6636e8a81a4de7d69a2a455c2823505f803db1e3bc22232088eb4  ./tools/test-fetch-unpack.py
 106090eef3897136850bda15b7724be2607534c701648648dc9fd6c96032ec5d  ./tools/test-firmware-version.py
@@ -71,6 +72,6 @@ c19dd7cb9ab0f56640000f75f4aae409ce97698681bd7f9562d32f9a777ec627  ./tools/test-r
 5f38a7d12f79d5d7591582d384e6ddc8e3e5b76767b41928836b180061958dc1  ./tools/test-ttl-banner.py
 84781787aaabe6f526e30158731d87c255c7a30b9df65a93ee62c8d08342479a  ./tools/test-ttyd-login.py
 b3db444660ec018932ff8adc171286661cdb4688d7d95fea2e3a17a746416ab8  ./tools/upstream-first.py
-bcaad16f5da7746321ded7e618e087910a37e1dcd90adceca6accf72e8a9b94a  ./tools/verify-full-repo.py
-90093641f864a81a1ad21d94a156294ca0831b2005b155c3703fec35c907e1d7  ./变更日志.md
-b3d9c172ee6398a5c2367345905005d3b87d4bd8de19e4bd1f9e79d2dfd08e8a  ./配置与模式清单.md
+5d1b5fdbb66781890451867a550449b38633495cce5d1dee0cf56110ce0ea138  ./tools/verify-full-repo.py
+599601262576f222f3406016c233aaf0c858ae436a65d2d0ebf036a92b7a351a  ./变更日志.md
+db534bf6e379527caaaa99b9044b2320f6b44ddfd1240133cdea4ce3ee75ce8b  ./配置与模式清单.md

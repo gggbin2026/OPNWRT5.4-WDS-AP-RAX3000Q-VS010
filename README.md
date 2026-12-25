@@ -573,3 +573,27 @@ led-boot = &<绿>; led-failsafe = &<绿>; led-running = &<绿>; led-upgrade = &<
 **不变量**：`build.yml` 13 步、三份 `.config`（239 个 `=y` 含 `iperf3` 与 `luci-theme-bootstrap`）、6 份专属 BDF、13 满速件、R248 网口映射、R249/R250/R251 严格最新链、R252 构建批次命名、R253 LuCI 主题兜底、两条接线、零运行期配置写入、NTP `172.10.10.254`、下载页 6 直链 —— 一字未动；只改 DTS 的 4 行 aliases + 归一脚本。
 
 **边界如实**：上游 `diag.sh` / `leds.sh` / `init.d/led` 源码逐行实读 + 离线复现桩 + 三机型归一 `--check` 实跑；未跑真实 1 小时 `make`、未实机复刷观察运行期灯态。
+
+## 🔵 R256 借鉴 6.18 仓运行逻辑：开机收敛链三触发点 + 编译期逐项回读
+
+**比对结论**：6.18 仓能正常通，不是因为多写了 `/etc/config/network`（它 R215 起同样不写），
+而是把开机链逐项钉死——`build.yml` R215/R217 回读「S96 → init.d(boot) → uci-defaults(30
+enable / R368 首刷 LAN 基线 / R370 直调 boot) → 引擎(force 回灌 / wireless_ap / wifi reload)
+→ CGI 取数 → ztjm 真值」的可执行位、软链目标、boot 语义、出厂真值；主件 `ztjm-install-suite.sh`
+另有 34 项装机映射与 R332~R348 后段硬断言（缺一拒编）。主题仓 `30_ztjm-role` 的 R368 在
+netifd 启动前就把 `172.10.10.241/22` 写进 uci，R370 明写「已证实的可靠触发点，不再只赌
+procd 是否调 S96」，加 S96、hotplug(99) 共三触发点。
+
+5.4 仓此前只有 `minimal-defaults.sh` 补的一条 S96 软链 + 拉包脚本 11 项关键件，接线步
+4 条离线桩全是仓库侧自检，**没有对装配树开机收敛链做任何回读**，于是「编译全绿、刷机后
+uci 有地址但 netifd 没生效 / 无线不回灌 / 界面不通」无法在编译期拦住，只能刷完敲命令救。
+
+**本轮修复（借鉴而非照抄）**：新增 `tools/test-runtime-contract.py`（6.18 R215/R217 + R348
+后段硬断言的 5.4 等价版，只读、零联网、零改文件、非常驻），接进接线步与全仓核验；
+`minimal-defaults.sh` 在补完 S96 后实跑 `--tree openwrt/files`，逐项核验三触发点、
+引擎 force 回灌、5G 使能、`wifi reload`、`sync_lan_runtime`、CGI、`uhttpd` 唯一写者，
+并守住「固件仓未写 `/etc/config/network` / `system` / `wireless`」。桩自带正例与 5 个负例
+（删 30 脚本 / 去可执行位 / 去 force / 软链指错 / 偷写 network）。
+
+**不变量**：build 仍 13 步、release 仍 4 步、三份 `.config`、6 份 BDF、3 份 DTS、
+13 满速件、两条接线、零运行期配置写入、产物命名与下载页一字未动；本仓不代改主题仓。

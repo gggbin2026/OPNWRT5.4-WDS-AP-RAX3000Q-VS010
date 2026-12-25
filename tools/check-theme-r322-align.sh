@@ -613,5 +613,16 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
   done
   ck "grep -q 'R255' README.md && grep -q 'R255' RELEASE_NOTES.md && grep -q 'R255' 配置与模式清单.md && grep -q 'R255' '$LG'" "四份文档同步 R255 恒绿章节"
 
+    # ---- D36. R256 借鉴 6.18 运行逻辑：开机收敛链三触发点 + 编译期逐项回读 ----
+    ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' .github/workflows/build.yml | grep -c '^      - name:') -eq 13 ]" "R256 build 仍 13 步（契约回读只在接线步内加命令，不扩编译链）"
+    ck "[ -f tools/test-runtime-contract.py ] && python3 -m py_compile tools/test-runtime-contract.py" "运行期收敛链契约桩在位且语法通过"
+    python3 tools/test-runtime-contract.py > /tmp/r256-inline-contract.log 2>&1
+    ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r256-inline-contract.log && ! grep -q '^  FAIL ' /tmp/r256-inline-contract.log" "内联实跑契约桩（正例 + 删30/去x位/去force/软链错/偷写network 五负例）"
+    ck "grep -q 'test-runtime-contract.py.*--tree' '$B'" "接线步实跑装配树回读（6.18 R215 同款，接线层只登记不越界）"
+    ck "grep -q 'test-runtime-contract.py' tools/verify-full-repo.py" "R256 桩接进全仓核验 23 自检桩"
+    ck "grep -q 'S96 + uci-defaults(30 R368/R370) + hotplug(99)' tools/minimal-defaults.sh" "开机链三触发点登记（不再只赌 S96）"
+    ck "! grep -q '/etc/config/network' tools/minimal-defaults.sh" "接线层仍零配置写入（R256 不越界）"
+    ck "grep -q 'R256' README.md && grep -q 'R256' RELEASE_NOTES.md && grep -q 'R256' 配置与模式清单.md && grep -q 'R256' '$LG'" "四份文档同步 R256 借鉴 6.18 章节"
+
 [ $fail -eq 0 ] && echo "OK  R243 定版契约全过：device注入位置/编译条目自动清理/系统版本/内核/口令三态/满速满格/机型专用/TTYD登录/全仓逐行核验/TTL紫色框真实值/TTL完整显示/编译页面清理/机型镜像内容断言/ubi.block/v1.0.49/R373 现行 + v1.0.47/R370、v1.0.38/R347 历史归档 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R243 复核有失败项"
 exit $fail

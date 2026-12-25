@@ -168,6 +168,7 @@ jobs:
           python3 "$GITHUB_WORKSPACE/tools/test-fetch-unpack.py"
           python3 "$GITHUB_WORKSPACE/tools/test-local-board-assets.py"
           sh "$GITHUB_WORKSPACE/tools/check-theme-r322-align.sh"
+          python3 "$GITHUB_WORKSPACE/tools/test-runtime-contract.py" --tree "$GITHUB_WORKSPACE/openwrt/files"
           echo "[defaults] 固件 files/ 内容清单:"
           find openwrt/files -type f | sed "s#openwrt/files/##" | sort | awk 'NR<=60'
           echo "[wire] 本仓定制层文件数(应为 0，主题包自带文件不计): $(find openwrt/files/usr/sbin openwrt/files/etc/init.d openwrt/files/etc/rc.d -type f 2>/dev/null | grep -v ztjm | wc -l)"

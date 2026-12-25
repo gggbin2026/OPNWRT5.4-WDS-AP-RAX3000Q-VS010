@@ -128,7 +128,14 @@ for d in DOCS[:3]:
 vf=txt('tools/verify-full-repo.py')
 m=re.search(r'SELFTESTS\s*=\s*\[(.*?)\]', vf, re.S)
 n_stub=len(re.findall(r"'test-[^']+\.py'", m.group(1))) if m else -1
-ck(n_stub==22, 'verify-full-repo.py 自检桩列表 = 22（含 R249/R253/R254/R255 桩，与文档一致）', str(n_stub))
+ck(n_stub==23, 'verify-full-repo.py 自检桩列表 = 23（含 R249/R253/R254/R255/R256 桩，与文档一致）', str(n_stub))
+ck('test-runtime-contract.py' in (m.group(1) if m else ''), 'R256 运行期收敛链桩已纳入全仓核验')
+for d in ('README.md','RELEASE_NOTES.md','配置与模式清单.md','变更日志.md'):
+    ck('## 🔵 R256' in txt(d), '%s 有 R256 借鉴 6.18 运行逻辑章节'%d)
+ck('S96 + uci-defaults(30 R368/R370) + hotplug(99)' in txt('tools/minimal-defaults.sh'),
+   '接线层登记三触发点（不再只赌 S96）')
+ck('test-runtime-contract.py' in txt('.github/workflows/build.yml'),
+   '接线步实跑运行期契约回读（6.18 R215/R217 同款）')
 ck('test-doc-consistency.py' in (m.group(1) if m else ''), '本桩已纳入全仓核验')
 ck('test-history-baseline.py' in (m.group(1) if m else ''), 'R246 修复前基线桩已纳入全仓核验')
 

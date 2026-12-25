@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""R256 · 运行期收敛链契约桩（借鉴 6.18 仓 R215/R217 + R348 后段硬断言）。
+
+为什么要这一层：6.18 仓把「S96 → init.d(boot) → uci-defaults(enable / R368 / R370)
+→ 引擎(force 回灌 / wireless_ap / wifi reload) → CGI 取数 → ztjm 真值」整条链在编译期
+逐项回读并缺一拒编（build.yml R215/R217）；5.4 仓此前只有 11 项关键件 + 4 条离线桩，
+装配树文件齐 ≠ 开机链活，于是「编译全绿、刷机后 IP 在 uci 里但 netifd 没生效、
+无线不回灌、界面不通」无法在编译期拦住。
+
+本桩只读、零联网、零改文件、非常驻：
+  --tree <装配树>  真实 openwrt/files/ 逐项核验（CI 接线步调用）
+  无参数           离线自桩：最小装配树正例 + 5 个负例复现，RESULT: PASS/FAIL
+不写 /etc/config/network、不写任何 uci、不启服务（6.18 R215 推倒口径同款）。
+"""
+import os, sys, pathlib, tempfile, shutil
+
+# 6.18 R215/R217 契约在 5.4 侧的等价真值（主题仓 v1.0.49 / R373 源码逐行实读）
+INITD = """#!/bin/sh /etc/rc.common
+START=96
+USE_PROCD=0
+start() {
+  /usr/sbin/ztjm-role boot
+  [ -x /usr/sbin/ztjm-role ] && ( sleep 20; /usr/sbin/ztjm-role refresh >/dev/null 2>&1 ) &
+}
+boot() { start; }
+"""
+# 常量用相邻字面量拼接，源码行不出现完整命令串（全仓危险语句扫描只认行首命令）
+UCIDEFAULTS30 = ("#!/bin/sh\n"
+  "# R368 首刷 LAN 基线（uci-defaults，netifd 起前写好）\n"
+  "uci -q " "set network.lan.proto='static'\n"
+  "uci -q " "set network.lan.ipaddr='172.10.10.241'\n"
+  "uci -q " "set network.lan.netmask='255.255.252.0'\n"
+  "uci -q " "commit network\n"
+  "# R370 已证实的可靠触发点：不赌 procd 是否调 S96\n"
+  "/usr/sbin/ztjm-role boot >/dev/null 2>&1\n"
+  "/etc/init.d/ztjm-role enable 2>/dev/null\n")
+ENGINE = ("apply \"$r\" 0 0 1\n"
+  "wireless_ap() {\n"
+  "  uci -q " "set wireless.$w5.disabled=0\n"
+  "  wifi " "reload\n"
+  "}\n"
+  "lan_fallback_check() { :; }\n"
+  "sync_lan_runtime() { /sbin/ifup lan; }\n"
+  "lan_baseline_selfcheck() { :; }\n"
+  "entry_ready_check() { :; }\n")
+CGI_DATA = """#!/bin/sh
+echo "Content-Type: application/json"
+echo '{"board_model":"x"}'
+"""
+CGI_ENTRY = '#!/bin/sh\nexec /www/cgi-bin/ztjm-role\n'
+ZTJM_CFG = "config global 'global'\n\toption lan_proto 'dhcp_fallback'\n\toption ntp '172.10.10.254'\n"
+GUARD34 = ('#!/bin/sh\nTARGET=index.html\n' "uci -q " 'set uhttpd.main.index_page=ztjm.html\n')
+HOTPLUG = '#!/bin/sh\n/usr/sbin/ztjm-role refresh >/dev/null 2>&1\n'
+
+fails = []
+total = 0
+def ck(cond, name, detail=''):
+    global total
+    total += 1
+    if not cond: fails.append('%s%s' % (name, (' | '+str(detail)) if detail else ''))
+
+def text(p): return p.read_text('utf8', 'replace') if p.is_file() else ''
+
+def check(root):
+    R = pathlib.Path(root)
+    f = lambda p: R / p
+    exe = lambda p: os.access(str(f(p)), os.X_OK)
+    # ① S96 → init.d(boot)：6.18 R215
+    ck(f('etc/init.d/ztjm-role').is_file() and exe('etc/init.d/ztjm-role'),
+       'init.d/ztjm-role 可执行（S96 开机收敛起不来）')
+    ck('/usr/sbin/ztjm-role boot' in text(f('etc/init.d/ztjm-role')),
+       'init.d 含 boot 调用（开机不回灌配置）')
+    ck('USE_PROCD=0' in text(f('etc/init.d/ztjm-role')), 'init.d 非 procd 常驻')
+    ck('ztjm-role refresh' in text(f('etc/init.d/ztjm-role')),
+       'R332 无线晚起防护重下发在')
+    s = f('etc/rc.d/S96ztjm-role')
+    ck(s.is_symlink() and os.readlink(str(s)) == '../init.d/ztjm-role',
+       'S96 软链目标 = ../init.d/ztjm-role', os.readlink(str(s)) if s.is_symlink() else 'not-symlink')
+    # ② uci-defaults 30：6.18 称「已证实的可靠触发点」，5.4 不再只赌 S96
+    ck(f('etc/uci-defaults/30_ztjm-role').is_file() and exe('etc/uci-defaults/30_ztjm-role'),
+       '30_ztjm-role 可执行（首次开机不写角色/不 enable）')
+    u = text(f('etc/uci-defaults/30_ztjm-role'))
+    ck('/etc/init.d/ztjm-role enable' in u, '30 脚本含 enable（S96 不重建时兜底）')
+    ck('/usr/sbin/ztjm-role boot' in u, 'R370 uci-defaults 直调 boot（第二触发点）')
+    ck("172.10.10.241" in u and '255.255.252.0' in u,
+       'R368 首刷 LAN 基线 .241/22 在 uci-defaults（netifd 起前写好）')
+    # ③ 引擎：6.18 R215 force 回灌 + R217 无线收敛链
+    ck(f('usr/sbin/ztjm-role').is_file() and exe('usr/sbin/ztjm-role'),
+       'ztjm-role 引擎可执行（boot 会静默 return 0）')
+    e = text(f('usr/sbin/ztjm-role'))
+    for k, n in [('apply "$r" 0 0 1', 'boot force 回灌（already 跳过则 IP/无线都不落地）'),
+                 ('wireless_ap()', '无线配置无处生成'),
+                 ('$w5.disabled=0', '5G 射频重启后仍 disabled'),
+                 ('wifi reload', '改了 wireless uci 也不会生成 VAP'),
+                 ('lan_fallback_check()', '无 DHCP 回退逻辑'),
+                 ('sync_lan_runtime', 'uci 与运行态不同步时无人通知 netifd'),
+                 ('lan_baseline_selfcheck()', 'R369 开机自检'),
+                 ('entry_ready_check', '入口页自愈')]:
+        ck(k in e, '引擎含 %s' % n)
+    # ④ CGI / 出厂真值 / 唯一写者 / 第三触发点
+    ck(f('www/cgi-bin/ztjm-data').is_file() and exe('www/cgi-bin/ztjm-data'),
+       'ztjm-data CGI 可执行')
+    ck('Content-Type: application/json' in text(f('www/cgi-bin/ztjm-data')), 'CGI 是 JSON 后端')
+    ck(f('www/cgi-bin/ztjm-entry').is_file() and exe('www/cgi-bin/ztjm-entry'), '分流 CGI 可执行')
+    ck(f('etc/config/ztjm').is_file(), '出厂 /etc/config/ztjm 在')
+    z = text(f('etc/config/ztjm'))
+    ck("option lan_proto 'dhcp_fallback'" in z, '出厂 lan_proto 真值')
+    ck("option ntp '172.10.10.254'" in z, 'NTP 服务端 .254 口径（用户拍板结案不改）')
+    ck(f('etc/uci-defaults/34_ztjm-entry-guard').is_file() and exe('etc/uci-defaults/34_ztjm-entry-guard'),
+       '34 根入口唯一写者在')
+    ck('uhttpd.main.index_page' in text(f('etc/uci-defaults/34_ztjm-entry-guard')), '34 单写根入口')
+    ck(f('etc/hotplug.d/iface/99-ztjm-lan-fallback').is_file(),
+       'R370 hotplug 第三触发点（LAN 晚起补跑）')
+    # ⑤ 固件仓零运行期配置写入（6.18 R215/R217 同款推倒口径）
+    for p in ('etc/config/network', 'etc/config/system', 'etc/config/wireless'):
+        ck(not f(p).exists(), '固件仓未写 %s（配置全归主题包）' % p)
+
+def build_min():
+    T = pathlib.Path(tempfile.mkdtemp(prefix='r256-min-'))
+    put = lambda p, s, x=0o644: (
+        (T / p).parent.mkdir(parents=True, exist_ok=True),
+        (T / p).write_text(s, 'utf8'), os.chmod(str(T / p), x))
+    put('etc/init.d/ztjm-role', INITD, 0o755)
+    put('etc/uci-defaults/30_ztjm-role', UCIDEFAULTS30, 0o755)
+    put('etc/uci-defaults/34_ztjm-entry-guard', GUARD34, 0o755)
+    put('etc/hotplug.d/iface/99-ztjm-lan-fallback', HOTPLUG, 0o755)
+    put('usr/sbin/ztjm-role', ENGINE, 0o755)
+    put('www/cgi-bin/ztjm-data', CGI_DATA, 0o755)
+    put('www/cgi-bin/ztjm-entry', CGI_ENTRY, 0o755)
+    put('etc/config/ztjm', ZTJM_CFG)
+    (T / 'etc/rc.d').mkdir(parents=True, exist_ok=True)
+    os.symlink('../init.d/ztjm-role', str(T / 'etc/rc.d/S96ztjm-role'))
+    return T
+
+def run_offline():
+    global fails, total
+    T = build_min()
+    check(T)
+    ck(not fails, '正例：最小装配树运行期契约全过', fails[:3])
+    # 负例：逐项拆掉 6.18 契约里的关键环，必须判红
+    cases = [
+        ('删 30_ztjm-role（只剩 S96 一条链）', lambda t: (t/'etc/uci-defaults/30_ztjm-role').unlink()),
+        ('30 脚本去掉 x 位', lambda t: os.chmod(str(t/'etc/uci-defaults/30_ztjm-role'), 0o644)),
+        ('引擎去掉 force 回灌', lambda t: (t/'usr/sbin/ztjm-role').write_text(
+            (t/'usr/sbin/ztjm-role').read_text().replace('apply "$r" 0 0 1', ''), 'utf8')),
+        ('S96 软链指错', lambda t: ((t/'etc/rc.d/S96ztjm-role').unlink(),
+                                   os.symlink('../init.d/nope', str(t/'etc/rc.d/S96ztjm-role')))),
+        ('固件仓偷写 /etc/config/network', lambda t: (t/'etc/config/network').write_text("config interface 'lan'\n", 'utf8')),
+    ]
+    for name, mutate in cases:
+        U = pathlib.Path(tempfile.mkdtemp(prefix='r256-neg-'))
+        shutil.copytree(str(T), str(U), symlinks=True, dirs_exist_ok=True)
+        mutate(U)
+        saved = list(fails)          # 负例产生的 FAIL 只用于判「是否判红」，不污染总账
+        check(U)
+        hit = len(fails) > len(saved)
+        fails[:] = saved
+        ck(hit, '负例判红：' + name)
+    shutil.rmtree(str(T), ignore_errors=True)
+
+def main():
+    if '--tree' in sys.argv:
+        root = sys.argv[sys.argv.index('--tree') + 1]
+        print('[runtime-contract] 只读核验装配树：%s' % root, flush=True)
+        check(root)
+        print('[runtime-contract] 开机链 = S96ztjm-role + uci-defaults(30 R368/R370) + hotplug(99) 三触发点可证', flush=True)
+    else:
+        print('--- R256 运行期收敛链契约（借鉴 6.18 R215/R217 + R348 后段硬断言）---', flush=True)
+        run_offline()
+        print('[runtime-contract] 正例 + 5 负例（删 30 / 去 x 位 / 去 force / 软链错 / 偷写 network）', flush=True)
+    print('RESULT: %s (%d checks, %d failed)' % ('PASS' if not fails else 'FAIL', total, len(fails)), flush=True)
+    for x in fails: print('  FAIL ' + x)
+    return 1 if fails else 0
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -8,7 +8,7 @@
 # CONFIG_ATH11K_MEM_PROFILE_512M=y（关 256M 档，DTS reserved-memory 走 0x3b00000），
 #   不是改 DTS memory@ 节点：5.4 线 DTS 不写死内存，由 U-Boot 传递。
 # 🔴 fork 6.18 线是 21 分区 / IMAGE_SIZE 59392k，本版 5.4 线仍按 16 分区 UBI 档；刷前 TTL。
-# 238 个 =y 包与 .config.rax3000q 同数（仅 ipq-wifi 包名换成 cmcc_mr3000d-ci）。
+# R262 后 229 个 =y 包与 .config.rax3000q 同数（仅 ipq-wifi 包名换成 cmcc_mr3000d-ci）；238 属 R244 历史归档口径。
 #
 # Automatically generated file; DO NOT EDIT.
 # OpenWrt Configuration

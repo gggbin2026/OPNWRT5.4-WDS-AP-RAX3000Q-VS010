@@ -24,11 +24,11 @@ KINDS = [('UBOOT', 'UBOOT 首次刷机（UBI 卷）', 'U-Boot 救援页写进不
          ('SYS',   'SYS 系统内升级',     '已进系统后 sysupgrade 升级用，可保留配置；按来源扩展名原样输出')]
 REPO_URL_TPL = 'https://github.com/{repo}/releases/download/{tag}/'
 
-CRITICAL = '''<div class="critical"><span class="big">🔴 刷机前必读：实际管理地址落地链（不是无条件 172.10.10.241）</span>
+CRITICAL = '''<div class="critical"><span class="big">🔴 刷机前必读：实际管理地址落地链（R384 现行出厂即静态，不是无条件 172.10.10.241）</span>
 本仓只出<b>精简固件</b>：关 IPv6、有线无线满速、无线满格、开机绿灯（本仓 DTS/BDF）；<b>不写任何运行期配置</b>。<br>
 管理 IP / 掩码 / NTP / SSID / 密码 / DHCP / 模式配置，<b>全部来自主题包 <code>ztjm-suite</code> 的 <code>/etc/config/ztjm</code></b>，由 <code>S96ztjm-role</code> 开机收敛写入。<br>
-🔴 出厂 <code>option lan_proto 'dhcp_fallback'</code>、默认角色 <code>ap</code>：<b>AP 下 <code>network.lan.proto=dhcp</code>、不写 ipaddr</b>，上级有 DHCP 就从上级拿地址（此时按 <code>172.10.10.241</code> 找不到设备、<code>/etc/config/network</code> 没有 IP 是设计行为）；<b>上级无有效 IPv4 时 <code>lan_fallback_check()</code> 才回落 <code>172.10.10.241/22</code></b>；WDS 主/客强制 static（<code>.241</code> / <code>.242</code>）。<br>
-上电瞬间仍是上游默认（常见 <code>192.168.1.1</code>），收敛后才变；<b>停在 192.168.1.1 登录页 = 主题包注入/收敛链没跑</b>。本机不发 DHCP 服务端：回落到 <code>.241/22</code> 后电脑需手动设同段 <code>172.10.10.x / 255.255.252.0</code> 才 ping 得通。<br>
+🔴 <b>R384 现行</b>：出厂 <code>option lan_proto 'static'</code>（引擎 <code>D_LAN_PROTO=static</code>）、默认角色 <code>ap</code> → <code>network.lan.proto=static</code> 直接写 <code>ipaddr=172.10.10.241/22</code>；WDS 主 <code>.241</code>、WDS 客 <code>.242</code>（切角色 IP 随切、掩码 <code>/22</code> 恒定）。<br>🔴 <b>R383 前历史归档（已退役，不作验收口径）</b>：<code>dhcp_fallback</code> 下 AP 走 DHCP 客户端、不写 ipaddr，<code>lan_fallback_check()</code> 在上级无有效 IPv4 才<b>回落</b> <code>.241/22</code>；<b>上级无有效 IPv4 时 <code>lan_fallback_check()</code> 才回落 <code>172.10.10.241/22</code></b>；WDS 主/客强制 static（<code>.241</code> / <code>.242</code>）。<br>
+上电瞬间仍是上游默认（常见 <code>192.168.1.1</code>），收敛后才变；<b>停在 192.168.1.1 登录页 = 主题包注入/收敛链没跑</b>。本机不发 DHCP 服务端：电脑需手动设同段 <code>172.10.10.x / 255.255.252.0</code> 才 ping 得通。现行 SSID <code>AP_WIFI</code> / <code>WDS-Z</code>，主机名 <code>AP</code> / <code>WDS-Z</code> / <code>WDS-K</code>，加密 <code>psk2+ccmp</code>，NTP 服务端 <code>172.10.10.254</code>。<br>
 🔴 <b>UBOOT 包是 UBI 卷镜像</b>（上游 <code>nand-factory.ubi</code>，<code>KERNEL_IN_UBI=1</code>）：U-Boot 救援页<b>写进不用的系统槽（UBI 卷，不是 raw .bin）</b>，别改扩展名、别按 .bin 整片写 mtd；首次刷别勾「保留配置」。</div>'''
 
 CSS = '''
@@ -58,17 +58,17 @@ th{background:var(--card2);color:var(--dim);font-weight:600}
 
 MODE_TABLE = '''| 模式 | 管理 IP | 5G SSID / 密码 | 2.4G | 本机 DHCP 服务端 | 其它 |
 |---|---|---|---|---|---|
-| WDS 主 `master` | `172.10.10.241` | `WDS_AP` / `WDS123456` | 关 | 关 | 5G `wds=1` 4addr 桥；STP 开 |
-| WDS 客 `client` | `172.10.10.242` | `WDS_AP` / `WDS123456`（连主端） | 关 | 关 | 可锁 BSSID / 信道；下挂终端从上级 DHCP 拿 IP |
-| AP `ap` | `172.10.10.241` | `AP` / `12345678` | 开（同名同密码） | 关 | 下发无线侧 DHCP Offer 拦截 |
+| WDS 主 `master` | `172.10.10.241` | `WDS-Z` / `WDS123456` | 关（仅 5G） | 关 | 主机名 `WDS-Z`；5G `wds=1` 4addr 桥；STP 开；`psk2+ccmp` |
+| WDS 客 `client` | `172.10.10.242` | `WDS-Z` / `WDS123456`（连主端） | 关（仅 5G） | 关 | 主机名 `WDS-K`；可锁 BSSID / 信道；下挂终端从上级 DHCP 拿 IP |
+| AP `ap` | `172.10.10.241` | `AP_WIFI` / `12345678` | 开（双频同名同密码） | 关 | 主机名 `AP`；下发无线侧 DHCP Offer 拦截；STP 关 |
 '''
 
 MODE_TABLE_HTML = '''<h2>🔴 选模式后哪些配置会变</h2>
-<p class="sub">模式由主题包界面三按钮切换，不是两套固件；三模式 DHCP 服务端恒定关闭、NTP 客户端 / 24h / IPv6 关 / 开机绿灯恒定。<b>「管理 IP」列是回落/固化后的目标值，不是无条件出厂静态 IP</b>：出厂 <code>lan_proto=dhcp_fallback</code>、默认 ap 走 DHCP 客户端，上级无 DHCP 才回落。逐项见仓库 <code>配置与模式清单.md</code> §二十「实际管理地址落地链」。</p>
+<p class="sub">模式由主题包界面三按钮切换，不是两套固件；三模式 DHCP 服务端恒定关闭、NTP 客户端 / 24h / IPv6 关 / 开机绿灯恒定。<b>R384 现行：出厂 <code>lan_proto=static</code>，三态静态落地，「管理 IP」列即真实出厂 IP（切角色随切）</b>；R383 前的 <code>dhcp_fallback</code> 回落链已退役。<b>不是无条件 172.10.10.241</b>：上电瞬间仍是上游默认。逐项见仓库 <code>配置与模式清单.md</code> §二十「实际管理地址落地链」。</p>
 <table><tr><th>模式</th><th>管理 IP</th><th>5G SSID / 密码</th><th>2.4G</th><th>本机 DHCP 服务端</th></tr>
-<tr><td>WDS 主</td><td><code>172.10.10.241</code></td><td><code>WDS_AP</code> / <code>WDS123456</code></td><td>关</td><td>关</td></tr>
-<tr><td>WDS 客</td><td><code>172.10.10.242</code></td><td><code>WDS_AP</code> / <code>WDS123456</code></td><td>关</td><td>关</td></tr>
-<tr><td>AP</td><td><code>172.10.10.241</code></td><td><code>AP</code> / <code>12345678</code></td><td>开</td><td>关</td></tr></table>'''
+<tr><td>WDS 主</td><td><code>172.10.10.241</code></td><td><code>WDS-Z</code> / <code>WDS123456</code></td><td>关</td><td>关</td></tr>
+<tr><td>WDS 客</td><td><code>172.10.10.242</code></td><td><code>WDS-Z</code> / <code>WDS123456</code></td><td>关</td><td>关</td></tr>
+<tr><td>AP</td><td><code>172.10.10.241</code></td><td><code>AP_WIFI</code> / <code>12345678</code></td><td>开（双频）</td><td>关</td></tr></table>'''
 
 
 def human(n):
@@ -175,11 +175,11 @@ def main():
 
     # ③ Release 介绍页正文（表格里 [下载](直链) 可点）
     M = ['## 5.4 干净版 · 3 机型各 UBOOT + SYS 两包 · 本次产出 %d 份固件' % fw_count, '',
-         '> 🔴 **实际管理地址落地链**（与主题仓 `lan_proto=dhcp_fallback` 一致，不是无条件 `.241/22`）：'
-         '出厂默认角色 `ap` → `network.lan.proto=dhcp`、**不写 ipaddr**，上级有 DHCP 就从上级拿地址；'
-         '上级无有效 IPv4 时 `lan_fallback_check()` 才回落 `172.10.10.241/22`；WDS 主/客强制 static（`.241` / `.242`）。'
+         '> 🔴 **实际管理地址落地链**（R384 现行 `lan_proto=static`，不是无条件 `.241/22`）：'
+         '出厂默认角色 `ap` → `network.lan.proto=static` 直接写 `ipaddr=172.10.10.241/22`；WDS 主 `.241`、WDS 客 `.242`（切角色 IP 随切）。'
+         'R383 前历史归档（已退役）：`dhcp_fallback` 下 AP 走 DHCP 客户端、不写 ipaddr，`lan_fallback_check()` 在上级无有效 IPv4 才**回落** `.241/22`。'
          '掩码 `255.255.252.0`，全部来自主题包 `/etc/config/ztjm`，本仓不写任何运行期配置。',
-         '> 本机不发 DHCP 服务端：回落后电脑手动设同段 `172.10.10.x/22` 才 ping 得通；上电瞬间仍是上游默认'
+         '> 本机不发 DHCP 服务端：电脑手动设同段 `172.10.10.x/22` 才 ping 得通；上电瞬间仍是上游默认'
          '（常见 `192.168.1.1`），`S96ztjm-role` 收敛后才变；停在 `192.168.1.1` 登录页 = 主题包注入/收敛链没跑。',
          '> 🔴 **UBOOT 是 UBI 卷镜像**（`nand-factory.ubi` / `KERNEL_IN_UBI=1`）：U-Boot 救援页写进不用的系统槽'
          '（UBI 卷，不是 raw .bin），别改扩展名、别整片写 mtd；首次刷别勾「保留配置」。', '',
@@ -199,13 +199,13 @@ def main():
     M += ['', '每份文件名、大小、完整 SHA256 见 [`固件下载页.html`](%s) 与 [`sha256sums-all.txt`](%s)。'
           % (base + quote('固件下载页.html'), base + quote('sha256sums-all.txt')), '',
           '### 🔴 选模式后哪些配置会变', '',
-          '**SSID、密码、2.4G 开关、WDS、IP（仅 WDS 客 / 回落态）、主机名、DHCP Snooping 会变更；'
-          '本机 DHCP 服务端三模式全部关闭且不随模式变。**', '', MODE_TABLE,
-          '三模式共同：NTP 客户端 / 24 小时制 / IPv6 关 / 开机绿灯 / 防火墙关 / STP 开 / 只 AX / 28dBm / 自动信道。'
+          '**SSID（R384：`AP_WIFI` / `WDS-Z`）、密码（`12345678` / `WDS123456`）、加密（三角色 `psk2+ccmp`）、'
+          '2.4G 开关（AP 双频全开 / WDS 仅 5G）、WDS、IP（仅 WDS 客 `.242`）、主机名（`AP` / `WDS-Z` / `WDS-K`）、DHCP Snooping 会变更；本机 DHCP 服务端三模式全部关闭且不随模式变，出厂 `lan_proto=static` 三态静态落地。**', '', MODE_TABLE,
+          '三模式共同：NTP 客户端 `.254` / 24 小时制 / IPv6 关 / 开机绿灯 / 防火墙关 / STP（AP 关、WDS 开） / 只 AX / 28dBm / 自动信道。'
           '逐项真值与"哪个键管哪一项"见仓库 [`配置与模式清单.md`](https://github.com/%s/blob/main/配置与模式清单.md)。'
           % a.repo, '',
           '> 主题包版本戳 `ZTJM_TAG` 见本次 Run 的 Summary 与固件内 `/etc/ztjm-pkgs-release`；'
-          '主题仓 R335 现行口径：NTP 服务端 `.254`（勘误回正）；出厂 `HE160/HE40` 由主题包按内核矩阵在 5.4 QSDK 归一 `HT160/HT40`（R334），固件仓不归一。', '',
+          '主题仓现行口径 **v1.0.54 / R384**：NTP 服务端 `.254`（R335 回正、R384 沿用）；出厂 `HE160/HE40` 由主题包按内核矩阵在 5.4 QSDK 归一 `HT160/HT40`（R334），固件仓不归一；本次装机版本戳见固件内 `/etc/ztjm-pkgs-release`。', '',
           '> 构建批次 `%s` · %s · 内核 5.4 QSDK11.5 · NSS 12.2-156 · Run `%s`。'
           % (a.build_stamp or '—', a.build_time, a.run_id)]
     (rel / 'release-body.md').write_text('\n'.join(M) + '\n', encoding='utf-8')
@@ -221,12 +221,12 @@ def main():
             fs = [f for f in fw if f['dev'] == d and f['kind'] == k]
             return '[⬇ 下载](%s)' % fs[0]['url'] if fs else '⚠ 未产出'
         S.append('| %s | %s | %s |' % (DEVICES[d][0], cell('UBOOT'), cell('SYS')))
-    S += ['', '🔴 **实际管理地址落地链**：出厂 `lan_proto=dhcp_fallback`、默认 ap 走 DHCP 客户端（无 ipaddr）；'
-          '上级无 DHCP 才回落 `.241/22`，WDS 主/客强制 static（`.241`/`.242`，掩码 `/22`）。'
-          '本机不发 DHCP 服务端，回落后电脑手动设同段 `172.10.10.x/22`；首次刷别勾保留配置。',
+    S += ['', '🔴 **实际管理地址落地链（R384 现行）**：出厂 `lan_proto=static`、默认 ap 直接落 `.241/22`；WDS 主 `.241`、WDS 客 `.242`（掩码 `/22`，切角色 IP 随切）。'
+          'R383 前 `dhcp_fallback` 回落链已退役，不作验收口径；固件内 `/etc/ztjm-pkgs-release` 记录本次 `ZTJM_TAG`。'
+          '本机不发 DHCP 服务端，电脑手动设同段 `172.10.10.x/22`；首次刷别勾保留配置。',
           '🔴 **UBOOT 是 UBI 卷镜像**：U-Boot 救援页写进不用的系统槽（UBI 卷，不是 raw .bin），别改扩展名、别整片写 mtd。', '',
-          '选模式后 SSID / 密码 / 2.4G / WDS / IP（仅 WDS 客）会变，**本机 DHCP 服务端三模式恒关**。'
-          '逐项见仓库 `配置与模式清单.md`。']
+          '选模式后 SSID（`AP_WIFI` / `WDS-Z`）/ 密码 / 2.4G / WDS / IP（仅 WDS 客 `.242`）会变，**本机 DHCP 服务端三模式恒关**。'
+          '逐项与历史口径对照见仓库 `配置与模式清单.md` 的 R263 现行口径节。']
     (rel / 'step-summary.md').write_text('\n'.join(S) + '\n', encoding='utf-8')
 
     # ⑤ 机器可读汇总

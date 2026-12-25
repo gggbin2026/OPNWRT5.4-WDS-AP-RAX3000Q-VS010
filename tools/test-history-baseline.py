@@ -181,7 +181,7 @@ print('  推倒后 5 项已知差异：① 99_vs010-minimal 运行期 uci-defaul
       '配置全归主题包 S96ztjm-role；② device 注入 + profile 钉死；'
       '③ DTS bootargs 加 root=/dev/ubiblock0_1 / panic=0；'
       '④ BDF 需大写 QCN6122 与小写 qcn6122 双落位；'
-      '⑤ 主题包 ipk 为 24.10 gzip-tar 双容器（v1.0.38 属历史归档；现行 Release 走 /releases/latest，见 R247 消歧节）。', flush=True)
+      '⑤ 主题包 ipk 为 24.10 gzip-tar 双容器（v1.0.38 属历史归档；现行 Release 走 /releases/latest，现行 v1.0.54 / R384 见 R263 节）。', flush=True)
 print('  🔴 历史无实机结论：5G 无线满速 / 无线 NSS 加速生效 / 长稳。', flush=True)
 print('RESULT: %s (%d checks, %d failed)' % ('PASS' if not fail else 'FAIL', total, len(fail)), flush=True)
 sys.exit(1 if fail else 0)

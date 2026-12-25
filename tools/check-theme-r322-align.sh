@@ -230,7 +230,7 @@ for d in "$RD" "$RN" "$CL"; do
 done
 ck "grep -q 'WDS 主' '$CL'" "清单有三模式矩阵: WDS 主"
 ck "grep -q 'WDS 客' '$CL'" "清单有三模式矩阵: WDS 客"
-ck "grep -q 'WDS_AP' '$CL'" "清单有模式 SSID"
+ck "grep -q 'WDS-Z' '$CL'" "清单有 R384 模式 SSID（WDS-Z；WDS_AP 属历史归档）"
 ck "grep -q '12345678' '$CL'" "清单有模式密码"
 ck "grep -q 'HE80' '$CL'" "清单锁定 5.4 内核 HE80 目标"
 ck "grep -q '防歧义' '$CL'" "清单有防歧义口径表"
@@ -499,7 +499,7 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
   ck "grep -q '172.10.10.254' README.md && grep -q '172.10.10.254' RELEASE_NOTES.md && grep -q '172.10.10.254' 配置与模式清单.md && grep -q '172.10.10.254' '$LG'" "NTP 服务端 172.10.10.254 四份文档口径一致"
   ck "grep -q '结案不改' README.md && grep -q '结案不改' RELEASE_NOTES.md && grep -q '结案不改' 配置与模式清单.md && grep -q '结案不改' '$LG'" "NTP .254 用户拍板结案不改四份文档留痕"
   ck "grep -q 'R222 当时口径' '$LG'" "历史段 NTP 目标 .241 已标注为当时口径（不作现行）"
-  ck "grep -q 'v1.0.49/R373 现行' tools/check-theme-r322-align.sh" "复核输出串现行口径为 v1.0.49/R373"
+  ck "grep -q 'v1.0.54/R384 现行' tools/check-theme-r322-align.sh" "复核输出串现行口径为 v1.0.54/R384 现行（R263 同步，v1.0.49/R373 属历史归档）"
   ck "grep -q '旧版本/旧数字不再当现行' tools/test-doc-consistency.py && grep -q 'NTP 服务端 172.10.10.254 口径在位' tools/test-doc-consistency.py" "文档一致性桩同步消歧护栏"
   ck "grep -q '历史归档' tools/test-firmware-version.py && grep -q '历史归档' tools/test-history-baseline.py" "版本桩与基线桩不再把旧版当现行"
 
@@ -528,8 +528,8 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
   python3 tools/test-latest-release-fetch.py > /tmp/r249-inline-fetch.log 2>&1
   ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r249-inline-fetch.log" "内联实跑 R249 桩（缓存老清单/串档/防混存/sha 负例）"
   ck "grep -q 'test-latest-release-fetch.py' tools/verify-full-repo.py" "R249 桩接进全仓核验 19 自检桩"
-  ck "grep -q 'v1.0.49' README.md && grep -q 'v1.0.49' RELEASE_NOTES.md && grep -q 'v1.0.49' 配置与模式清单.md && grep -q 'v1.0.49' '$LG'" "四份文档同步主题仓现行 v1.0.49"
-  ck "grep -q 'R373' README.md && grep -q 'R373' RELEASE_NOTES.md && grep -q 'R373' 配置与模式清单.md && grep -q 'R373' '$LG'" "四份文档同步主题仓现行口径 R373"
+  ck "grep -q 'v1.0.54' README.md && grep -q 'v1.0.54' RELEASE_NOTES.md && grep -q 'v1.0.54' 配置与模式清单.md && grep -q 'v1.0.54' '$LG'" "R263 四份文档同步主题仓现行 v1.0.54（v1.0.49 属历史归档）"
+  ck "grep -q 'R384' README.md && grep -q 'R384' RELEASE_NOTES.md && grep -q 'R384' 配置与模式清单.md && grep -q 'R384' '$LG'" "R263 四份文档同步主题仓现行口径 R384"
   ck "grep -q 'R249' README.md && grep -q 'R249' RELEASE_NOTES.md && grep -q 'R249' 配置与模式清单.md && grep -q 'R249' '$LG'" "四份文档同步 R249 拉包版本章节"
   ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' .github/workflows/build.yml | grep -c '^      - name:') -eq 13 ]" "R249 build 仍 13 步（编译链零扩改）"
 
@@ -702,5 +702,21 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
   ck "grep -q 'PIN_OFF=.*kmod-gre' tools/ensure-deps.sh" "defconfig 前钉死 PPP/VPN 内核模块 not set"
   ck "grep -q 'R262' README.md && grep -q 'R262' RELEASE_NOTES.md && grep -q 'R262' 配置与模式清单.md && grep -q 'R262' 变更日志.md" "四份文档同步 R262 口径"
 
-[ $fail -eq 0 ] && echo "OK  R243 定版契约全过：device注入位置/编译条目自动清理/系统版本/内核/口令三态/满速满格/机型专用/TTYD登录/全仓逐行核验/TTL紫色框真实值/TTL完整显示/编译页面清理/机型镜像内容断言/ubi.block/v1.0.49/R373 现行 + v1.0.47/R370、v1.0.38/R347 历史归档 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R243 复核有失败项"
+  # ---- D41. R263 主题仓 v1.0.54 / R384 现行基线对齐（首页/下载页/清单/日志/编译门禁）----
+  ck "[ -f tools/test-theme-baseline-align.py ] && python3 -m py_compile tools/test-theme-baseline-align.py" "R263 主题仓基线对齐桩在位且语法通过"
+  python3 tools/test-theme-baseline-align.py > /tmp/r263-inline-baseline.log 2>&1
+  ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r263-inline-baseline.log" "内联实跑 R263 基线桩（R384 真值/下载页/门禁/旧值负例/28 自检桩）"
+  ck "grep -q 'test-theme-baseline-align.py' tools/verify-full-repo.py" "R263 桩接进全仓核验 28 自检桩"
+  for D in README.md RELEASE_NOTES.md 配置与模式清单.md 变更日志.md; do
+      ck "grep -q '## 🔵 R263' $D && grep -q 'v1.0.54' $D && grep -q 'R384' $D" "[$D] R263 现行口径节 + v1.0.54/R384 在位"
+      ck "grep -q 'AP_WIFI' $D && grep -q 'WDS-Z' $D && grep -q 'psk2+ccmp' $D" "[$D] R384 SSID/加密真值在位"
+      ck "grep -q 'R263-3 历史归档对照' $D && grep -q 'R263-5 刷机后一次定死' $D" "[$D] 历史归档对照 + 验收命令串在位"
+      ck "! grep -q '主题仓现行真值' $D && ! grep -q '现行 v1.0.49' $D" "[$D] 旧版不再被称作现行"
+  done
+  ck "grep -q 'v1.0.54 / R384' tools/make-download-page.py && grep -q 'AP_WIFI' tools/make-download-page.py && grep -q 'lan_proto=static' tools/make-download-page.py" "下载页生成器 R384 真值同步（标红必读/模式表/Release 正文/Summary）"
+  ck "grep -q \"option lan_proto 'static'\" tools/test-runtime-contract.py && ! grep -q \"option lan_proto 'dhcp_fallback'\" tools/test-runtime-contract.py" "运行期契约桩 lan_proto=static 同步（v1.0.54 真包不判红）"
+  ck "grep -q 'WDS-Z' tools/test-download-page.py && grep -q 'lan_proto=static' tools/test-download-page.py" "下载页自检桩按 R384 真值断言"
+  ck "[ \$(grep -c '^CONFIG_PACKAGE_.*=y' config/.config.vs010) -eq 229 ]" "现行 =y 包数 229（R262 后真实值，数字不锁死口径）"
+
+[ $fail -eq 0 ] && echo "OK  R243 定版契约全过：device注入位置/编译条目自动清理/系统版本/内核/口令三态/满速满格/机型专用/TTYD登录/全仓逐行核验/TTL紫色框真实值/TTL完整显示/编译页面清理/机型镜像内容断言/ubi.block/v1.0.54/R384 现行 + v1.0.49/R373 历史归档 + v1.0.47/R370、v1.0.38/R347 历史归档 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R243 复核有失败项"
 exit $fail

@@ -14,7 +14,7 @@
 """
 import os, sys, pathlib, tempfile, shutil
 
-# 6.18 R215/R217 契约在 5.4 侧的等价真值（主题仓 v1.0.49 / R373 源码逐行实读）
+# 6.18 R215/R217 契约在 5.4 侧的等价真值（主题仓 v1.0.54 / R384 源码逐行实读；v1.0.49/R373 属历史归档）
 INITD = """#!/bin/sh /etc/rc.common
 START=96
 USE_PROCD=0
@@ -48,7 +48,7 @@ echo "Content-Type: application/json"
 echo '{"board_model":"x"}'
 """
 CGI_ENTRY = '#!/bin/sh\nexec /www/cgi-bin/ztjm-role\n'
-ZTJM_CFG = "config global 'global'\n\toption lan_proto 'dhcp_fallback'\n\toption ntp '172.10.10.254'\n"
+ZTJM_CFG = "config global 'global'\n\toption lan_proto 'static'\n\toption ntp '172.10.10.254'\n"  # R384 出厂真值
 GUARD34 = ('#!/bin/sh\nTARGET=index.html\n' "uci -q " 'set uhttpd.main.index_page=ztjm.html\n')
 HOTPLUG = '#!/bin/sh\n/usr/sbin/ztjm-role refresh >/dev/null 2>&1\n'
 
@@ -104,7 +104,7 @@ def check(root):
     ck(f('www/cgi-bin/ztjm-entry').is_file() and exe('www/cgi-bin/ztjm-entry'), '分流 CGI 可执行')
     ck(f('etc/config/ztjm').is_file(), '出厂 /etc/config/ztjm 在')
     z = text(f('etc/config/ztjm'))
-    ck("option lan_proto 'dhcp_fallback'" in z, '出厂 lan_proto 真值')
+    ck("option lan_proto 'static'" in z, 'R384 出厂 lan_proto=static 真值（v1.0.54 起；旧 dhcp_fallback 已退役）')
     ck("option ntp '172.10.10.254'" in z, 'NTP 服务端 .254 口径（用户拍板结案不改）')
     ck(f('etc/uci-defaults/34_ztjm-entry-guard').is_file() and exe('etc/uci-defaults/34_ztjm-entry-guard'),
        '34 根入口唯一写者在')

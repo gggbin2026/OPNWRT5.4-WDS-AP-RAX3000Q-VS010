@@ -7,11 +7,11 @@
 
 | 项目 | 本仓固件实际值 |
 |---|---|
-| **系统版本（用户态口径）** | **24.10**：`opkg` + `ipk` + `Lua LuCI`，主题仓 R346 双容器口径（R347 / `v1.0.38` 属历史归档；现行主题仓口径见文末 R249 消歧节）；**不是 25.xx**，也**不是官方 OpenWrt 24.10 发行版**（官方 24.10 用 6.6 内核，本仓是 5.4 QSDK 内核 + 24.10 用户态口径） |
+| **系统版本（用户态口径）** | **24.10**：`opkg` + `ipk` + `Lua LuCI`，主题仓 R346 双容器口径（R347 / `v1.0.38` 属历史归档；**现行主题仓 v1.0.54 / R384 见文末 R263 现行口径节**）；**不是 25.xx**，也**不是官方 OpenWrt 24.10 发行版**（官方 24.10 用 6.6 内核，本仓是 5.4 QSDK 内核 + 24.10 用户态口径） |
 | **内核** | **Linux 5.4.164 / QSDK 11.5.0.5**（简写 `5.4 QSDK11.5`）+ **NSS 12.2-156**（LOW，256MB 不死机红线） |
 | **构建批次（版本段）** | **`YYYYMMDD-HHMM`**（北京时间 年月日-时分，每次编译由 meta job 生成一次、三机型共用；旧定版号 R237 属历史归档） |
 | **固件包命名** | `<机型>+5.4+24.10+<批次>+<大小标识>-UBOOT.ubi / -SYS.ubi`，例：`vs010+5.4+24.10+20261224-2130+8.3MB-UBOOT.ubi` —— 看文件名就知道系统版本、内核系与**哪次编译生成的** |
-| **主题包版本** | `v1.0.38`（`ZTJM_TAG`，见固件内 `/etc/ztjm-pkgs-release` 与本次 Run 的 Summary；不进文件名） |
+| **主题包版本** | **现行 `v1.0.54`**（`ZTJM_TAG`，每次编译由 `/releases/latest` 权威 tag 拉最新；见固件内 `/etc/ztjm-pkgs-release` 与本次 Run 的 Summary；不进文件名）。`v1.0.38` 仅作离线桩形态与历史归档 |
 
 ## 这个仓库是什么
 
@@ -22,7 +22,7 @@
 | 机型 | 移动 **RAX3000Q**、联通 **VS010**、移动 **MR3000D-CI** |
 | 用途 | 每台只出 **UBOOT 首次刷机包 + SYS 系统内升级包** 两份；**不分 WDS/AP 双固件**（模式由主题包界面切换） |
 | 一次编译 | `device=all` → **3 机型 × 2 包 = 6 份固件**，发布到**一个 Release**，下载页 6 个可点直链 |
-| 内核 | **5.4 QSDK11.5（5.4.164 / QSDK 11.5.0.5）** + NSS 12.2-156；`=y` 包 237 基线，少插件 |
+| 内核 | **5.4 QSDK11.5（5.4.164 / QSDK 11.5.0.5）** + NSS 12.2-156；现行 `=y` 包 **229** 基线（R262 后，三份 `.config` 同数，以实跑 `grep -c` 为准），少插件 |
 | 性能底线 | 有线/无线**满速**（13 个编译件硬校验）、无线**满格**（本仓**机型专属** BDF：3000D-CI 用 5.4 移植专属档、3000Q/VS010 用实机满格档各自落位）、编译期**关 IPv6**、**开机绿灯**（本仓 `assets/dts` 三机型**各自独立**实机 DTS）；**板级资产编译期只认本仓 assets**，上游树缺 DTS / 改目录由本仓整份兜底，不停编 |
 | 实际 IP | **主题仓安装包 `/etc/config/ztjm` 的值**：WDS 主 / AP `172.10.10.241`、WDS 客 `172.10.10.242`，掩码 `255.255.252.0` |
 | 界面 | 输入设备 IP 进 **ZTJM 界面**（根跳转 `/luci-static/ztjm/ap.htm`）；主题、配置页、三按钮、取数全由主题包提供 |
@@ -31,7 +31,7 @@
 ## 🔴 刷机前必读
 
 - **实际 IP 不是固件仓写死的**：上电瞬间仍是上游默认（常见 `192.168.1.1`），`S96ztjm-role` 开机收敛后才变成主题包 IP；**落在 `192.168.1.1` 登录页 = 主题包注入/收敛链没跑**。
-- 🔴 **实际管理地址落地链（不是无条件 `172.10.10.241`）**：主题仓 `option lan_proto 'dhcp_fallback'`、默认角色 `ap` → `network.lan.proto=dhcp`、**不写 ipaddr**，上级有 DHCP 就从上级拿地址；`lan_fallback_check()` 在上级无有效 IPv4 时才**回落** `172.10.10.241/22`；WDS 主/客强制 `static`（`.241` / `.242`）。此时「按 `.241` 找不到设备、`/etc/config/network` 没有 IP」是设计行为，不是编译错。本机不发 DHCP 服务端，回落后电脑手动设 `172.10.10.x / 255.255.252.0` 才 ping 得通。
+- 🔴 **实际管理地址落地链（不是无条件 `172.10.10.241`）｜R384 现行 = 出厂即静态**：主题仓 `option lan_proto 'static'`（引擎 `D_LAN_PROTO=static`）、默认角色 `ap` → `network.lan.proto=static` 直接写 `ipaddr=172.10.10.241/22`，WDS 主 `.241`、WDS 客 `.242`（掩码 `/22` 恒定，切角色 IP 随切）。**R383 前历史归档**：`option lan_proto 'dhcp_fallback'` → `proto=dhcp`、不写 ipaddr，`lan_fallback_check()` 在上级无有效 IPv4 时才**回落** `.241/22`，已退役不作验收口径。本机不发 DHCP 服务端，电脑手动设 `172.10.10.x / 255.255.252.0` 才 ping 得通；上电瞬间仍是上游默认（常见 `192.168.1.1`），`S96ztjm-role` 收敛后才变。
 - 首次刷 UBOOT 包**别勾「保留配置」**；UBOOT 是 UBI 卷镜像，U-Boot 救援页**写进不用的系统槽（UBI 卷，不是 raw .bin）**，别改扩展名、别按 `.bin` 整片写 mtd；留另一个系统槽作退路；VS010 TTL 是 **1.8V**，3.3V 模块必须加电平转换、禁止直连。
 - **没有 7×24 长稳实机数据**，不编造结论；真实 `make`、实机刷机、界面丝滑、NSS 对 WDS 4addr 降速未验证。
 
@@ -212,15 +212,15 @@ R222 期的产物（#16/#17/#18 Release）**不能刷**：上游 R1 树没有 `c
 **编译出来的固件，刷机后的实际管理 IP 不是固件仓写死的，而是主题仓库安装包 `/etc/config/ztjm` 里的值。**
 首次开机由主题包 `30_ztjm-role` 写出厂基线、`S96ztjm-role` 跑 `ztjm-role boot` 回灌 uci；之后在界面「配置」页改、点保存（`cfgsave`）就写入用户值，开机不再 force 回滚。
 
-出厂管理地址按**实际管理地址落地链**生效（见 §二十 / R242 段）：回落/固化态为 `172.10.10.241`（WDS 客 `.242`）、掩码 `255.255.252.0`、附加管理别名 `.254`，**不是无条件出厂静态 IP**；NTP **客户端模式**、服务端 `172.10.10.254`（主题仓 R335 勘误回正的**现行口径**）、24 小时制；**本机不发 DHCP**。
+出厂管理地址按**实际管理地址落地链**生效（R384 现行）：**三态出厂即静态**，`172.10.10.241`（WDS 客 `.242`）、掩码 `255.255.252.0`、附加管理别名 `.254`；R383 前为回落/固化态、**不是无条件出厂静态 IP**（历史归档，见文末 R263-3）。NTP **客户端模式**、服务端 `172.10.10.254`（R335 回正、R384 沿用的现行口径）、24 小时制；**本机不发 DHCP**。
 
-**在界面选择模式后，SSID、密码、2.4G 开关、WDS、IP（仅 WDS 客）、主机名、DHCP Snooping 会变更；本机 DHCP 服务端三模式全部关闭、不随模式变**：
+**在界面选择模式后，SSID（R384：`AP_WIFI` / `WDS-Z`）、密码、加密（`psk2+ccmp`）、2.4G 开关、WDS、IP（仅 WDS 客）、主机名（`AP`/`WDS-Z`/`WDS-K`）、DHCP Snooping 会变更；本机 DHCP 服务端三模式全部关闭、不随模式变**：
 
 | 模式 | 管理 IP | 5G SSID / 密码 | 2.4G | 本机 DHCP 服务端 |
 |---|---|---|---|---|
-| WDS 主 `master` | `172.10.10.241` | `WDS_AP` / `WDS123456` | 关 | 关 |
-| WDS 客 `client` | `172.10.10.242` | `WDS_AP` / `WDS123456`（连主端） | 关 | 关 |
-| AP `ap` | `172.10.10.241` | `AP` / `12345678` | 开（同名同密码） | 关 |
+| WDS 主 `master` | `172.10.10.241` | `WDS-Z` / `WDS123456` | 关（仅 5G） | 关 |
+| WDS 客 `client` | `172.10.10.242` | `WDS-Z` / `WDS123456`（连主端） | 关（仅 5G） | 关 |
+| AP `ap` | `172.10.10.241` | `AP_WIFI` / `12345678` | 开（双频同名同密码） | 关 |
 
 逐项真值、"哪个键管哪一项"、变更/不变更清单见 **[`配置与模式清单.md`](配置与模式清单.md)** §三/§四；下载页与 Release 正文同样列出该表，刷前请对照。
 
@@ -271,7 +271,7 @@ README、`RELEASE_NOTES.md`、`配置与模式清单.md`、`变更日志.md` 为
 
 ## R247 · 主题仓现行口径与本轮修复（2026-12-24）
 
-- **主题仓现行真值**：`AP-WDS-ZTJM` HEAD `401b95e`、最新 Release **v1.0.49**、现行口径 **R373**（v1.0.47 / R370 属历史归档）；R368~R370 修首刷 LAN 基线自检、S96 三触发点、STP 角色自适应；R371~R373 补入口页自愈、双仓核验与鉴权/射频/LAN 检查。本仓 `tools/fetch-ztjm-clean.sh` 走 API/atom 权威 tag + 清单交叉校验拉最新（R249），**重编即生效**。
+- **R247 当时真值（历史归档）**：`AP-WDS-ZTJM` HEAD `401b95e`、当时 Release **v1.0.49**、当时口径 **R373**（v1.0.47 / R370 亦属历史归档）；**现行 v1.0.54 / R384 见文末 R263 节**；R368~R370 修首刷 LAN 基线自检、S96 三触发点、STP 角色自适应；R371~R373 补入口页自愈、双仓核验与鉴权/射频/LAN 检查。本仓 `tools/fetch-ztjm-clean.sh` 走 API/atom 权威 tag + 清单交叉校验拉最新（R249），**重编即生效**。
 - 文中历轮 `v1.0.38` / `R347` 等条目均为**历史归档与离线桩形态**（`test-fetch-unpack.py` 的 `v1.0.38` 用于复现 24.10 gzip-tar ipk 容器，与版本号无关），不再作为现行版本声明。
 - **本轮修复（A1 / A3 / A4）**：接线②根入口页改为纯跳 `/cgi-bin/ztjm-entry`（对齐主题仓 R338 / R363 / R368 分流契约，不覆盖主题包界面、不写 uci）；拉包最小断言 8 → 11 项，补 `www/cgi-bin/ztjm-entry`、`etc/uci-defaults/34_ztjm-entry-guard`、`etc/hotplug.d/iface/99-ztjm-lan-fallback`，解包执行位白名单补 `etc/hotplug.d/`；复核新增 D26 段护栏，离线桩同步 11 项形态。
 - **不变量**：13 步 build、三份 `.config`（238 个 `=y` 含 R244 iperf3）、6 份专属 BDF、3 份 DTS / 绿灯、13 满速件、IPv6 关、两条接线、零运行期配置写入、产物命名 `+5.4+24.10+R237+`、下载页 6 直链。
@@ -715,3 +715,72 @@ date '+%Y-%m-%d %H:%M %Z'; date -u +%s
 - **资源与速度口径**：除用户指明插件外一律不装，系统必要插件由 KEEP 37→39 项硬链保住；13 满速件、6 份机型专属 BDF、NSS/ECM、iperf3、zram-swap、IPv6 编译期关、R260 编译当天时间、NTP `172.10.10.254`、两条接线、零运行期配置写入、产物命名与 6 直链一字未动。**有线无线满速 / 信号满格 / UI 丝滑 / 长时间不卡不死机 / 桥接长稳属于实机运行期质量目标，编译期只能保证链路与包基线到位，不替实机签字**；刷机后用 iperf3 测桥接段、TTL 看灯与 uptime、长测再定。
 - **护栏**：新增 `tools/test-package-policy.py`（35 项，含 --repair 拉回 PPP/VPN 负例与删文件传输 KEEP 判红），接进全仓核验 **27 自检桩** 与复核 D40；R248 桩同步三机型全 LAN 断言，四份文档与 CHECKSUMS 同步。
 - **实机范围**：三份 `.config` 与 `02_network` 归一覆盖三机型编译；口径变更以 VS010 实机验收为准，3000Q / 3000D-CI 未实机验。
+
+## 🔵 R263 · 现行口径（主题仓 v1.0.54 / R384 对齐 · 唯一现行，验收只认本节）
+
+> 核验时间：2026-12-25（北京）。**真值来源 = 主题仓线上源码树 + Release 资产 + 唯一日志/清单**，逐行实读：
+> `AP-WDS-ZTJM` HEAD `389f0bfe8c66bad5d4fc133863d1561f47a61972`（`Align R384 defaults and streamline installation`，2026-12-25T14:54:49Z）；
+> 最新 Release **v1.0.54**（2026-12-25T14:59:01Z，**20 个资产**，其中安装包只有 2 个：`ztjm-suite_1.0.54-r1_all.ipk` = 166314 B、`ztjm-suite-1.0.54-r1.apk` = 160456 B）；
+> 现行口径 **R384**，唯一日志 `修改日志.md` 顶部 R384 节、`firmware-integration/最新配置与设置清单-R384.md`、`备份配置差异对照-R384.md`、第 92 项护栏 `verify-r384-baseline-align.sh`（25 项全过）。
+> 本仓每次编译由 `tools/fetch-ztjm-clean.sh` 走 API/atom 权威 tag + `/releases/latest`，装机版本戳 `ZTJM_TAG` 见固件内 `/etc/ztjm-pkgs-release` 与 Run Summary；**版本不进固件文件名**（文件名版本段是 `24.10+<构建批次>`）。
+
+### R263-1 三角色出厂基线（R384 现行，主题包运行期下发，全部可 uci 改）
+
+| 项 | AP（默认） | WDS 主 WDS-Z | WDS 客 WDS-K |
+|---|---|---|---|
+| 管理 IP / 掩码 | `172.10.10.241/22` | `172.10.10.241/22` | **`172.10.10.242/22`** |
+| `network.lan.proto` | `static` | `static` | `static` |
+| `option lan_proto` / `D_LAN_PROTO` | `static` | 同 | 同 |
+| 主机名 | `AP` | `WDS-Z` | `WDS-K` |
+| 5G SSID / 密码 | `AP_WIFI` / `12345678` | `WDS-Z` / `WDS123456` | 连 `WDS-Z` / `WDS123456` |
+| 2.4G SSID / 密码 | `AP_WIFI` / `12345678`（双频全开） | 整段关 | 整段关 |
+| 加密 | `psk2+ccmp`（三角色统一） | 同 | 同 |
+| 5G 形态 / wds | `ap`，无 wds | `ap` + `wds 1` | `sta` + `wds 1` |
+| 频宽 / hwmode | 出厂 `HE160`/`HE40`，5.4 QSDK 由主题包矩阵归一 `HT160`/`HT40`（6.18 沿用 `HE160`/`HE40`）；`11axa`/`11axg` | 同 | 同 |
+| 发射功率 / 信道 | `28` / `auto` | 同 | 同 |
+| NTP / 时间制 | `172.10.10.254` / `client` / `24h` | 同 | 同 |
+| DHCP 服务端 / IPv6 / 防火墙 | 关 | 关 | 关 |
+| 网桥 STP | `network.lan.stp=0` | `=1`（含 DSA @device） | `=1` |
+| 无线 DHCP Snooping | 开（缺 ebtables/nft 如实降级并记日志） | 不下发 | 不下发 |
+| 网关 / 附加别名 | `172.10.10.241` / `172.10.10.254` | 同 | 同 |
+
+### R263-2 界面、登录与入口（R384 现行）
+
+- 裸根 IP → `/www/index.html`（meta → `/cgi-bin/ztjm-entry`）→ 按 `/etc/ztjm/role` 真值分流：`ap`/未知 → `ap.htm`，`master|client` → `wds.htm`，**不登录、不选模式、不重启前置**。
+- 点「系统后台」→ LuCI sysauth 登录 → `admin.htm` → 选 AP / WDS 主 / WDS 客；写/存/切换仍由 `ztjm-role` CGI 的 `admin_gate()` 拦截。登录只在「显式后台意图」（`?admin=1` / 登录回流 / `login-pending`）路径发生，**裸根 IP 永不 302 到 `/cgi-bin/luci`**（断登录循环）。
+- 切到 WDS 客 IP 即 `.242/22`，切回 AP/主即 `.241/22`（`apply()` 已按角色把 `ip_ap/ip_master/ip_client` 传入 `set_ip()`，R384 核验确认已具备、未改代码）。
+- 退役：R363 的 `role-unconfirmed` / `ui-entry-chosen` / `ui-entry-pending` 首刷闸不再作门禁；`boot` 与切换分支清掉旧包残留标记。
+
+### R263-3 历史归档对照（旧值不再作验收口径，防止下次修错）
+
+| 项 | R383 及之前（历史归档） | R384 现行 |
+|---|---|---|
+| 主题仓版本 / 口径 | v1.0.49 / R373（再往前 v1.0.47 / R370、v1.0.38 / R347） | **v1.0.54 / R384** |
+| AP SSID | `AP`（历史归档） | **`AP_WIFI`** |
+| WDS SSID | `WDS_AP`（历史归档） | **`WDS-Z`** |
+| 主机名 | `AP-<MAC>` / `WDS_Z-<MAC>` / `WDS_C-<MAC>` | **`AP` / `WDS-Z` / `WDS-K`** |
+| `lan_proto` / `D_LAN_PROTO` | `dhcp_fallback`（AP 走 DHCP 客户端，`lan_fallback_check()` 无上级 DHCP 才**回落** `.241/22`） | **`static`**（三态静态落地，输 IP 就能进界面） |
+| AP 加密 | `psk2` | **`psk2+ccmp`** |
+| AP 双频 | 仅 2.4G 起（5G radio1 `disabled=true`） | **双频全开** |
+| 本仓 `=y` 包数 | 238（R244）/ 233（R261） | **229（R262 后，三份 `.config` 同数）** |
+
+### R263-4 本仓这轮改了什么、没改什么（编译不报错的关键）
+
+- **唯一必要动作不适用**：主题仓 R384 清单「两仓各同步 1 个文件 `nwrt/scripts/ci/ztjm-install-suite.sh` 的 4 条 `grep -qF` 断言」针对的是**带 `nwrt/` 接入层的两仓**。本仓干净版自 R221 已推倒该留档层，`build.yml` 13 步对 `nwrt/scripts/ci/` **零引用**（复核 D9 硬断言）、真解包器是 `tools/fetch-ztjm-clean.sh`，因此**本仓没有这个文件、不需要补**；补进去只会制造留档层污染。
+- **本仓真正的编译门禁同步**：`tools/test-runtime-contract.py` 对装配树 `etc/config/ztjm` 的硬断言由 `option lan_proto 'dhcp_fallback'` 同步成 **`'static'`**（旧断言会把 v1.0.54 真包判红，接线步 `exit=1`）；桩内 `ZTJM_CFG` 形态一并同步。拉包 11 项关键件、严格最新链、包内 Version 交叉校验、B 三处防混存一律不动。
+- **文档/清单/日志/首页/下载页**：`README.md`（首页）、`RELEASE_NOTES.md`（下载页正文口径）、`配置与模式清单.md`（唯一权威清单）、`变更日志.md`（唯一日志）四处按本节真值就地更新并追加本节；`tools/make-download-page.py` 的标红必读 / 模式表 / Release 正文 / Summary 同步 R384；`tools/test-download-page.py`、`test-doc-consistency.py`、`test-brush-contract.py`、`test-firmware-version.py`、`check-theme-r322-align.sh` 的口径断言同步，新增 `tools/test-theme-baseline-align.py` 硬护栏并接进全仓核验（现行 **28 自检桩**，按 SELFTESTS 真值动态取）与接线步复核。
+- **不变量（一字未动）**：`build.yml` 13 步 / release 4 步、三份 `.config` 的 229 个 `=y`、6 份机型专属 BDF、3 份 DTS/绿灯归一、13 满速件、R262 包策略（不拉 PPP/VPN、文件传输插件、三机型全 LAN）、R260 编译当天系统时间、NTP `172.10.10.254`、两条接线、零运行期配置写入、产物命名与 6 直链。
+
+### R263-5 刷机后一次定死（验收命令串，来自主题仓 R384 清单）
+
+```sh
+uci get network.lan.proto; uci get network.lan.ipaddr; ip -4 addr show br-lan
+cat /etc/ztjm/role; uci get system.@system[0].hostname
+uci show wireless | grep -E 'ssid|key|encryption|mode|wds|disabled|htmode|hwmode|txpower'
+wifi status; ip -br link; uci get uhttpd.main.index_page
+grep -q ztjm-entry /www/index.html && echo 入口页OK
+cat /etc/ztjm-pkgs-release; cat /var/log/ztjm-role.log | tail -30
+```
+判定：裸输 `http://172.10.10.241` 直接出 AP 界面；点「系统后台」输默认口令进 `admin.htm`；切 WDS 客后 `br-lan` 为 `.242/22`、根入口进 WDS 界面；`wifi status` 双频/仅 5G 与 `AP_WIFI`/`WDS-Z` 对应；`ZTJM_TAG` = 编译时主题仓最新 Release。
+
+**边界如实**：本节为两仓源码/Release/清单逐行实读 + 离线实桩核验；未跑真实 1 小时 `make`、未实机复刷 v1.0.54 包；有线无线满速数值、信号格数、UI 丝滑、7×24 长稳、桥接长稳仍以实机为准，不替实机签字。

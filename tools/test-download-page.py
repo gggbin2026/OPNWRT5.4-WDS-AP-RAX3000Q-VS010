@@ -62,13 +62,14 @@ with tempfile.TemporaryDirectory(prefix='r222-dp-') as td:
     ck('UBOOT 首次刷机（UBI 卷）' in h and 'SYS 系统内升级' in h, '两种格式都标注')
     ck('UBI 卷，不是 raw .bin' in h and '写进不用的系统槽' in h and '别改扩展名' in h,
        'R242 防回归：HTML 写明 U-Boot 救援页 UBI 卷刷入口径')
-    ck('实际管理地址落地链' in h and 'dhcp_fallback' in h and '回落' in h,
-       'R242 防回归：HTML 写明 IP 落地链三态（不是无条件 .241）')
-    ck('实际管理地址落地链' in m and 'lan_fallback_check()' in m,
-       'R242 防回归：Release 正文写明回落由 lan_fallback_check 承担')
+    ck('实际管理地址落地链' in h and 'lan_proto=static' in h and 'dhcp_fallback' in h and '回落' in h,
+       'R263 防回归：HTML 写明 R384 静态落地链 + dhcp_fallback 历史归档（不是无条件 .241）')
+    ck('实际管理地址落地链' in m and 'lan_fallback_check()' in m and 'lan_proto=static' in m,
+       'R263 防回归：Release 正文写明 R384 静态落地链 + 历史回落链已退役')
     ck('实际管理地址落地链' in h, 'HTML 写清实际管理地址落地链（IP 归主题包）')
     ck('本机不发 DHCP' in h and '172.10.10.241' in m, '标红必读与 IP 口径在')
-    ck('WDS_AP' in m and '12345678' in m and '三模式' in m, '模式表含 SSID/密码与 DHCP 口径')
+    ck('WDS-Z' in m and 'AP_WIFI' in m and '12345678' in m and 'v1.0.54 / R384' in m,
+       'R263 模式表含 R384 SSID/密码与现行主题仓口径')
     sums = (rel / 'sha256sums-all.txt').read_text(encoding='utf-8').splitlines()
     ck(len(sums) == len(F) and all(hashlib.sha256((rel.parent / 'out' / n).read_bytes()).hexdigest() in '\n'.join(sums) for n in F),
        '6 份校验和逐字节正确')

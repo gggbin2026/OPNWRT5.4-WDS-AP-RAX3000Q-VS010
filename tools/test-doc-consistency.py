@@ -125,10 +125,13 @@ for d in DOCS[:3]:
     ck('全仓' in s and '0 失败' in s, '%s 现行全仓核验口径（不锁死项数）'%d)
     ck(('%d 个自检桩'%N_STUB) in s or ('%d 自检桩'%N_STUB) in s,
        '%s 现行自检桩 %d 个（按 SELFTESTS 真值，不锁死）'%(d,N_STUB))
-    ck('v1.0.49' in s and 'R373' in s, '%s 现行主题仓口径 v1.0.49/R373 在位' % d)
+    ck('v1.0.54' in s and 'R384' in s, '%s 现行主题仓口径 v1.0.54/R384 在位（R263）' % d)
     # R247 消歧：旧版本/旧数字不得再当现行；NTP 服务端 .254 口径必须在位
-    ck('R347 现行' not in s and '现行 v1.0.38' not in s and '508 项 0 失败' not in s,
-       '%s 旧版本/旧数字不再当现行（R247 消歧）'%d)
+    ck('R347 现行' not in s and '现行 v1.0.38' not in s and '508 项 0 失败' not in s
+       and '主题仓现行真值' not in s and '现行 v1.0.49' not in s,
+       '%s 旧版本/旧数字不再当现行（R247 + R263 消歧）'%d)
+    ck('## 🔵 R263' in s and 'R263-3 历史归档对照' in s and 'R263-5 刷机后一次定死' in s,
+       '%s R263 现行口径节 + 历史归档对照 + 验收命令串在位'%d)
     ck('172.10.10.254' in s and 'NTP' in s, '%s NTP 服务端 172.10.10.254 口径在位'%d)
 # 自检桩列表与文档口径一致
 vf=txt('tools/verify-full-repo.py')

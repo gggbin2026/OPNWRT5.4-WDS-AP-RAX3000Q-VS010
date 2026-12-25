@@ -676,5 +676,31 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
       ck "grep -q '172.10.10.254' '$LG' && grep -q 'NTP' README.md" "R260 不动 NTP 服务端 172.10.10.254 口径（时间基准与 NTP 各司其职）"
       ck "grep -q 'R260' README.md && grep -q 'R260' RELEASE_NOTES.md && grep -q 'R260' '$CL' && grep -q 'R260' '$LG'" "四份文档同步 R260 编译当天时间章节"
 
+  # ---- D39. R261 全口 LAN + 卸载防火墙/DNS + 关闭 DHCP（用户拍板口径，编译期归本仓）----
+  for C in config/.config.vs010 config/.config.rax3000q config/.config.3000d-ci; do
+      ck "! grep -qE '^CONFIG_PACKAGE_(dnsmasq-full|dnsmasq_full_dhcp|dnsmasq_full_noid|iptables|iptables-mod-extra|iptables-mod-fullconenat|firewall)=y' $C" "[$C] 防火墙/DNS/DHCP 七项全 = not set（R261）"
+  done
+  ck "grep -qF 'dnsmasq-full dnsmasq_full_dhcp' tools/check-no-protocols.py" "MUST_OFF 含 dnsmasq-full 及两变体（defconfig 拉回由 --repair 兜住）"
+  ck "grep -qF 'iptables-mod-fullconenat firewall' tools/check-no-protocols.py" "MUST_OFF 含用户态 iptables 三件 + firewall"
+  ck "! grep -qF 'wpad-wolfssl dnsmasq-full' tools/check-no-protocols.py" "KEEP 已移除 dnsmasq-full（不再缺一拒编）"
+  ck "grep -qF 'eth0 eth1' tools/strip-upstream-basefiles.py && grep -qF 'eth0 eth1' tools/test-network-mapping.py" "全口 LAN 注入与 R248 桩同口径（两口都进 br-lan、wan_if 空）"
+  python3 tools/test-network-mapping.py > /tmp/r261-inline-net.log 2>&1
+  ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r261-inline-net.log" "内联实跑 R261 全口 LAN 桩（双口分词/无 wan_if/幂等/负例）"
+  ck "grep -q 'R261' README.md && grep -q 'R261' RELEASE_NOTES.md && grep -q 'R261' 配置与模式清单.md && grep -q 'R261' 变更日志.md" "四份文档同步 R261 口径"
+
+  # ---- D40. R262 根本不拉取 PPP/VPN + 文件传输插件 + 三机型全 LAN（用户拍板口径）----
+  ck "[ -f tools/test-package-policy.py ] && python3 -m py_compile tools/test-package-policy.py" "R262 包策略自检桩在位且语法通过"
+  python3 tools/test-package-policy.py > /tmp/r262-inline-pkg.log 2>&1
+  ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r262-inline-pkg.log" "内联实跑 R262 包策略桩（三 config / 护栏 / --repair 正负例 / KEEP 判红）"
+  ck "grep -q 'test-package-policy.py' tools/verify-full-repo.py" "R262 桩接进全仓核验 27 自检桩"
+  for C in config/.config.vs010 config/.config.rax3000q config/.config.3000d-ci; do
+      ck "grep -q '^CONFIG_PACKAGE_luci-app-filetransfer=y' $C && grep -q '^CONFIG_PACKAGE_luci-i18n-filetransfer-zh-cn=y' $C" "[$C] 文件传输插件（含中文）编入"
+      ck "! grep -qE '^CONFIG_PACKAGE_(kmod-gre|kmod-tun|kmod-pptp|kmod-mppe|ppp|openvpn-openssl|wireguard-tools)=y' $C" "[$C] PPP/VPN/隧道内核零 =y（根本不拉取）"
+      ck "grep -qE '^CONFIG_PACKAGE_(kmod-ppp|kmod-pppoe|kmod-pppox|kmod-qca-nss-drv-pppoe)=y' $C" "[$C] 4 项 ECM/NSS 满速硬依赖保留"
+  done
+  ck "grep -q 'normalize_lan_only' tools/strip-upstream-basefiles.py && grep -q '所有机型都是 LAN 口' tools/strip-upstream-basefiles.py" "三机型 02_network 全 LAN 归一链在位（无 WAN）"
+  ck "grep -q 'PIN_OFF=.*kmod-gre' tools/ensure-deps.sh" "defconfig 前钉死 PPP/VPN 内核模块 not set"
+  ck "grep -q 'R262' README.md && grep -q 'R262' RELEASE_NOTES.md && grep -q 'R262' 配置与模式清单.md && grep -q 'R262' 变更日志.md" "四份文档同步 R262 口径"
+
 [ $fail -eq 0 ] && echo "OK  R243 定版契约全过：device注入位置/编译条目自动清理/系统版本/内核/口令三态/满速满格/机型专用/TTYD登录/全仓逐行核验/TTL紫色框真实值/TTL完整显示/编译页面清理/机型镜像内容断言/ubi.block/v1.0.49/R373 现行 + v1.0.47/R370、v1.0.38/R347 历史归档 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R243 复核有失败项"
 exit $fail

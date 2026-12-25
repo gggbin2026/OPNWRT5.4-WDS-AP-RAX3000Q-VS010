@@ -218,8 +218,10 @@ for c in ['.config.vs010','.config.rax3000q','.config.3000d-ci']:
        '%s iperf3=y 恰 1 行'%c)
     ck('# CONFIG_PACKAGE_iperf3 is not set' not in cs,'%s 无 not set 残留'%c)
     ck(not _re.search(r'^CONFIG_PACKAGE_(iperf|iperf3-ssl)=y$',cs,_re.M),'%s 精简：iperf / iperf3-ssl 仍不装'%c)
-ck('iperf3 luci-theme-bootstrap""".split()' in (ROOT/'tools/check-no-protocols.py').read_text('utf8'),
-   'KEEP 硬校验含 iperf3（缺一拒出包，防精简误砍）')
+_kp=(ROOT/'tools/check-no-protocols.py').read_text('utf8')
+_kp=_kp[_kp.find('KEEP="""'):_kp.find('""".split()',_kp.find('KEEP="""'))]
+ck('iperf3' in _kp.split() and 'luci-theme-bootstrap' in _kp.split(),
+   'KEEP 硬校验含 iperf3（缺一拒出包，防精简误砍；按块真值不锁死末尾形态）')
 ck('CONFIG_PACKAGE_iperf3' not in (ROOT/'tools/slim-config.sh').read_text('utf8'),
    'slim-config.sh OFF 不误关 iperf3')
 for d in ['配置与模式清单.md','README.md','RELEASE_NOTES.md','变更日志.md']:

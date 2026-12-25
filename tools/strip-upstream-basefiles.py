@@ -75,20 +75,32 @@ def main():
               '配置唯一来源 = 63 项 files + 99-vs010-zfinalize，常驻唯一 = vs010-tick')
     return 0
 
-# 🔴 R248 · 编译期网口映射（修实机「br-lan 只桥 eth0(NO-CARRIER) / wan=eth1(有载波无 IP)」）
+# 🔴 R248 / R261 · 编译期网口映射（R248 修 br-lan 挂错口；R261 按用户口径「所有网口都是 LAN 口」
+#   把 lan_if 由 "eth1" 扩成 "eth0 eth1"，config_generate 两口都进 br-lan、wan_if 为空）
 #   真值链：上游 R1 的 02_network 只有 cmcc,rax3000q) / h3c,* / xiaomi,* / redmi,* case，
 #   没有 cucc,vs010 与 cmcc,mr3000d-ci → config_generate 生成 lan=eth0 + wan=eth1；
 #   实机 TTL：eth0 NO-CARRIER、eth1 UP LOWER_UP（网线在外挂 QCA8337 侧），
 #   本仓 DTS 注释「MAC1 ---SGMII---> QCA8337 SerDes」，主题仓老快照 D8「WAN+LAN 全进唯一 br-lan」。
-#   只设 lan=eth1，不 ucidef_add_switch（交换口由 DTS ess-switch / ssdk 管理，避免双写者），
+#   R261 设 lan_if="eth0 eth1"，不 ucidef_add_switch（交换口由 DTS ess-switch / ssdk 管理，避免双写者），
 #   不写 /etc/config/network（零运行期配置写入红线不变），幂等、结构漂移判红。
 NET_CASES = ('cucc,vs010', 'cmcc,mr3000d-ci')
 NET_ANCHOR = '\t\tcmcc,rax3000q)'
+# R262 · 「所有机型都是 LAN 口，不要 WAN」：把上游 02_network 里所有 wan 声明归一成 lan。
+#   ucidef_add_switch 的 "<port>:wan" → "<port>:lan"；ucidef_set_interfaces_lan_wan "A" "B"
+#   → ucidef_set_interface_lan "A B"（config_generate 空格分词两口都进 br-lan、wan_if 为空）。
+#   不动 ucidef_add_switch 调用本身（交换口仍由 DTS ess-switch / ssdk 管，避免双写者）。
+def normalize_lan_only(t):
+    import re
+    t = re.sub(r'("[^"\n]*:)wan(")', r'\1lan\2', t)
+    t = re.sub(r'ucidef_set_interfaces_lan_wan\s+"([^"]+)"\s+"([^"]+)"',
+               lambda m: 'ucidef_set_interface_lan "%s %s"' % (m.group(1), m.group(2)), t)
+    return t
 def net_inject_text(t):
+    t = normalize_lan_only(t)
     add = []
     for b in NET_CASES:
         if b + ')' in t: continue
-        add.append('\t\t%s)\n\t\t\tucidef_set_interface_lan "eth1"\n\t\t\t;;\n' % b)
+        add.append('\t\t%s)\n\t\t\tucidef_set_interface_lan "eth0 eth1"\n\t\t\t;;\n' % b)
     if add: t = t.replace(NET_ANCHOR, ''.join(add) + NET_ANCHOR, 1)
     return t
 def inject_network_cases(root):
@@ -104,11 +116,13 @@ def inject_network_cases(root):
     for b in NET_CASES:
         if b + ')' not in final:
             print('::error::[purge] R248 注入后缺 %s case' % b); return 1
-    if final.count('ucidef_set_interface_lan "eth1"') != len(NET_CASES):
-        print('::error::[purge] R248 lan=eth1 声明数异常（缺注入或多写）'); return 1
+    if final.count('ucidef_set_interface_lan "eth0 eth1"') != len(NET_CASES):
+        print('::error::[purge] R261 lan=eth0 eth1 声明数异常（缺注入或多写）'); return 1
     if net_inject_text(final) != final:
-        print('::error::[purge] R248 网口映射注入不幂等'); return 1
-    print('[purge] ✅ R248 网口映射：cucc,vs010 / cmcc,mr3000d-ci → ucidef_set_interface_lan "eth1"（幂等）')
+        print('::error::[purge] R248 / R262 网口映射注入不幂等'); return 1
+    if ':wan"' in final or 'ucidef_set_interfaces_lan_wan' in final:
+        print('::error::[purge] R262 02_network 仍有 wan 声明（所有机型必须是 LAN 口）'); return 1
+    print('[purge] ✅ R262 全口 LAN：三机型无 wan_if / 无 :wan 端口；cucc,vs010 + cmcc,mr3000d-ci → ucidef_set_interface_lan "eth0 eth1"（幂等）')
     return 0
 
 # 🔴 R245 · 孤儿 source 守卫：净化后保留文件不得再 source 已删的 rt3000 私有库。

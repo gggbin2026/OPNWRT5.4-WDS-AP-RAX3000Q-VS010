@@ -29,13 +29,15 @@ DEPS="firewall ip6tables ip6tables-mod-nat libip6tc kmod-ip6tables kmod-ipt-nat6
 #   🔴 都是【内核模块 / 元包开关】，defconfig 之前写才能让 .config 与
 #      tmp/.packagedeps 自洽；绝不在 defconfig 之后硬写（r29.24 教训）。
 #   即使用户只覆盖本脚本这一个 2KB 文件、两份 .config 完全没传，CI 也能自愈编过。
-PIN_ON="kmod-ppp kmod-pppoe kmod-pppox kmod-pptp"
-PIN_OFF="luci luci-lib-fs"
+PIN_ON="kmod-ppp kmod-pppoe kmod-pppox kmod-qca-nss-drv-pppoe"
+# R262：PPP/VPN 根本不拉取 —— defconfig 之前就钉死 not set（不是刷机后卸载）；
+#   feeds install -a 只装包定义不进固件，defconfig 若拉回再由 --repair + 无参数复核判红。
+PIN_OFF="luci luci-lib-fs kmod-gre kmod-iptunnel kmod-iptunnel4 kmod-mppe kmod-pptp kmod-tun"
 python3 - "$CFG" $DEPS <<'PYDEPS'
 import sys,pathlib,re
 cfg=pathlib.Path(sys.argv[1]); deps=sys.argv[2:]
-pin_on=set('kmod-ppp kmod-pppoe kmod-pppox kmod-pptp'.split())
-pin_off=set('luci luci-lib-fs'.split())
+pin_on=set('kmod-ppp kmod-pppoe kmod-pppox kmod-qca-nss-drv-pppoe'.split())
+pin_off=set('luci luci-lib-fs kmod-gre kmod-iptunnel kmod-iptunnel4 kmod-mppe kmod-pptp kmod-tun'.split())
 s=cfg.read_text(); out=[]; seen=set(); notes=[]
 for l in s.splitlines():
     if re.match(r'^CONFIG_TARGET_ARCH_PACKAGES=',l):

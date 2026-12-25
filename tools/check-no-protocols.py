@@ -21,11 +21,14 @@ r29.24：--repair 不再硬写 KEEP！run 46221559140 证明「defconfig 之后�
    10 个 KEEP 包且不再跑 defconfig」会让 .config 与包依赖/架构元数据不一致，
    opkg 装包报 incompatible with the architectures configured / Error 255。
    现在 repair 只关被拉回的 MUST_OFF 协议；KEEP 缺失只诊断，交给 defconfig 收敛。
-r29.23：dnsmasq（基础版）进 MUST_OFF —— DEFAULT_PACKAGES.router 会把它拉回，
-   与 dnsmasq-full 文件冲突导致 package/install Error 255；--repair 现在会关掉它。
+r29.23：dnsmasq（基础版）进 MUST_OFF —— DEFAULT_PACKAGES.router 会把它拉回；
+   R261 起 dnsmasq-full 也不编，两者一并 not set，--repair 现在会关掉它们。
 r29.21：放行 kmod-ppp/pppoe/pppox（ECM 内核依赖），用户态 PPP 仍全关。
+    R262：保留 4 项 ECM/NSS 硬依赖（kmod-ppp/pppoe/pppox + kmod-qca-nss-drv-pppoe），删 kmod-pptp；
+       用户态 PPP/VPN 全清单 + 6 个隧道内核模块进 MUST_OFF，根本不拉取。
 r29.15：make defconfig 之后先 --repair 自动修正，再无参数硬校验复核。
-r29.7：make defconfig 之后硬校验（dnsmasq-full 必须保留供 AP 可选 DHCP）。
+R261：用户拍板「卸载防火墙/DNS、关闭 DHCP」→ dnsmasq-full 及两变体、用户态 iptables 三件、
+    firewall 全进 MUST_OFF（defconfig 后 --repair 兜住 CONFIG_DEFAULT_* 派生拉回），KEEP 移除 dnsmasq-full。
 MUST_OFF 被拉回 / MUST_KEEP 缺失  → ::error:: 拒绝出包（保证没多余协议、且加速与后台不坏）。
 BEST_EFFORT / KERNEL_SLIM 被 Kconfig 拉回 → 只给 notice，不阻断编译。
 --no-keep 仅用于 verify.sh 的单元测试（最小 .config 正例）。
@@ -42,19 +45,27 @@ s=cfg.read_text()
 MUST="""ppp ppp-mod-pppoe luci-proto-ppp
 ipv6helper luci-proto-ipv6 odhcp6c 6in4
 rpcd-mod-rrdns luci-theme-argon luci-lib-fs dnsmasq
-luci default-settings default-settings-chn""".split()   # r29.26：断元包依赖链   # r29.23：基础版必须与 dnsmasq-full 互斥
-BEST="""firewall ip6tables ip6tables-mod-nat libip6tc kmod-ip6tables kmod-ipt-nat6
+luci default-settings default-settings-chn
+dnsmasq-full dnsmasq_full_dhcp dnsmasq_full_noid iptables iptables-mod-extra iptables-mod-fullconenat firewall
+kmod-gre kmod-iptunnel kmod-iptunnel4 kmod-mppe kmod-pptp kmod-tun
+ppp ppp-mod-pppoe ppp-mod-pptp ppp-mod-pppol2tp ppp-multilink pppoe-discovery pppdump pppstats pppossh pptpd xl2tpd
+openvpn-openssl openvpn-mbedtls openvpn-easy-rsa openfortivpn vpnc vpnc-scripts strongswan wireguard-tools
+zerotier tailscale tailscaled tinyfecvpn chaosvpn ShadowVPN softethervpn-base softethervpn5-client
+luci-app-openvpn luci-app-wireguard luci-app-zerotier luci-app-softethervpn luci-app-ipsec-vpnd
+luci-proto-gre luci-proto-wireguard luci-proto-vpnc luci-proto-openfortivpn luci-proto-pppossh
+luci-app-pppoe-relay luci-app-pppoe-server luci-app-vpn-policy-routing luci-app-vpnbypass""".split()   # R262：PPP/VPN 根本不拉取
+BEST="""ip6tables ip6tables-mod-nat libip6tc kmod-ip6tables kmod-ipt-nat6
 kmod-nf-conntrack6 kmod-nf-ipt6 kmod-nf-nat6 kmod-nf-reject6
-block-mount luci-app-filetransfer luci-i18n-filetransfer-zh-cn""".split()
+block-mount""".split()  # R262：filetransfer 由用户指定编入，移出 BEST
 # ★ 加速全链路 + LuCI 后台核心 + 管理通道：缺一个都不许出包
 KEEP="""kmod-ath11k kmod-mac80211 kmod-cfg80211 MAC80211_NSS_SUPPORT
 kmod-qca-nss-dp kmod-qca-nss-drv kmod-qca-nss-ecm-standard
 kmod-qca-nss-drv-wifi-meshmgr kmod-qca-ssdk-nohnat qca-nss-fw-ipq50xx-retail
 luci-base luci-mod-admin-full luci-mod-network luci-mod-status luci-mod-system
 uhttpd uhttpd-mod-ubus rpcd rpcd-mod-luci opkg dropbear ttyd luci-app-ttyd
-luci-app-turboacc ethtool swconfig curl jsonfilter libuci ubus wpad-wolfssl dnsmasq-full
-kmod-ppp kmod-pppoe kmod-pppox kmod-pptp
-iperf3 luci-theme-bootstrap""".split()   # r29.21：ECM 内核依赖链，缺一 defconfig 必取消 ECM
+luci-app-turboacc ethtool swconfig curl jsonfilter libuci ubus wpad-wolfssl
+kmod-ppp kmod-pppoe kmod-pppox kmod-qca-nss-drv-pppoe
+iperf3 luci-theme-bootstrap luci-app-filetransfer luci-i18n-filetransfer-zh-cn""".split()   # r29.21：ECM 内核依赖链，缺一 defconfig 必取消 ECM
 # R253：luci-theme-bootstrap = LuCI 后台唯一有效主题模板（dispatcher.lua:723 硬断言）。
 #   三份 .config 由 "# CONFIG_PACKAGE_luci-theme-bootstrap is not set" 改 =y；
 #   放进 KEEP = 缺一拒出包，防下次精简砍掉后 /cgi-bin/luci/ 又 500 白屏。

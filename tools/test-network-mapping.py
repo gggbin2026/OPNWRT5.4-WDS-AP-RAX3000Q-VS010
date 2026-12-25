@@ -10,8 +10,10 @@
 本仓 VS010 DTS 注释「MAC1 ---SGMII---> QCA8337 SerDes」，主题仓老快照 D8 明确
 「WAN+LAN 全进唯一 br-lan（四个 RJ45 全通）」。
 
-R248 在既有 step4 调用的 `strip-upstream-basefiles.py --apply` 内幂等注入两机型 case
-（`ucidef_set_interface_lan "eth1"`），不改 workflow 13 步、不写 `/etc/config/network`、
+R248 在既有 step4 调用的 `strip-upstream-basefiles.py --apply` 内幂等注入两机型 case；
+R261 按用户口径「所有网口都是 LAN 口」把 lan_if 扩成 `ucidef_set_interface_lan "eth0 eth1"`；
+R262 把上游 02_network 里 `":wan"` 端口与 `ucidef_set_interfaces_lan_wan` 全归一成 lan，
+三机型（含 cmcc,rax3000q）都不产生 WAN 接口。不改 workflow 13 步、不写 `/etc/config/network`、
 不加 `ucidef_add_switch`（交换口由 DTS ess-switch / ssdk 管理，避免双写者）。
 
 本桩用与上游同构的内嵌 02_network 桩实跑注入、幂等与三类负例，接线步经复核 D28 自动跑。
@@ -81,8 +83,12 @@ ck('NET_CASES' in s and 'inject_network_cases' in s and 'net_inject_text' in s,
    'strip 脚本含 R248 网口映射注入链')
 ck('已补 case' not in s, '旧注释「VS010/3000D-CI 已补 case」已消除（此前与实现不符）')
 body = s[s.find('def net_inject_text'):s.find('def inject_network_cases')]
-ck('ucidef_set_interface_lan "eth1"' in body and 'ucidef_add_switch' not in body,
-   '只设 lan=eth1，不加 ucidef_add_switch（不与 DTS ess-switch/ssdk 双写）')
+ck('ucidef_set_interface_lan "eth0 eth1"' in body and 'ucidef_add_switch' not in body,
+   'R261 设 lan_if="eth0 eth1"（全口 LAN），不加 ucidef_add_switch（不与 DTS ess-switch/ssdk 双写）')
+ck('ucidef_set_interfaces_lan_wan' not in body, '注入块不声明 wan_if（所有网口都是 LAN 口）')
+ck('normalize_lan_only' in s and 're.sub' in s, 'R262 normalize_lan_only 归一链在位（三机型全 LAN）')
+ck('"eth0 eth1"' in body and 'eth0 eth1'.split() == ['eth0','eth1'],
+   'config_generate 同构分词：lan_if 空格分词得到 eth0 + eth1 两个 ports')
 ck('inject_network_cases(root)' in s and 'guard_orphan_sources(root)' in s,
    '注入与 R245 孤儿 source 守卫同在 --apply 路径')
 ck('strip-upstream-basefiles.py' in wf and '--apply' in wf, 'workflow step4 既有调用未改（13 步结构不变）')
@@ -97,13 +103,16 @@ with tempfile.TemporaryDirectory() as td:
     ck(r.returncode == 0, 'strip --apply 在上游 02_network 桩上 exit=0', r.stdout[-300:] + r.stderr[-200:])
     for c in CASES:
         ck(c + ')' in out, '注入 case 在位: ' + c)
-    ck(out.count('ucidef_set_interface_lan "eth1"') == 2,
-       '两机型各一条 lan=eth1（不多写、不漏写）', out.count('ucidef_set_interface_lan "eth1"'))
+    ck(out.count('ucidef_set_interface_lan "eth0 eth1"') == 2,
+       '两机型各一条 lan_if="eth0 eth1"（不多写、不漏写）', out.count('ucidef_set_interface_lan "eth0 eth1"'))
     ck(out.find('cucc,vs010)') < out.find('cmcc,mr3000d-ci)') < out.find('cmcc,rax3000q)'),
        '注入块位于 cmcc,rax3000q) 锚点之前且顺序确定')
     ck(subprocess.run(['sh', '-n', str(q)], capture_output=True).returncode == 0,
        '注入后 02_network 通过 sh -n')
-    ck('R248 网口映射' in r.stdout, '注入成功日志留痕')
+    ck('R262 全口 LAN' in r.stdout and '无 wan_if' in r.stdout, '注入成功日志留痕（R262 三机型全 LAN 口径）')
+    ck(':wan"' not in out and 'ucidef_set_interfaces_lan_wan' not in out,
+       '上游同构桩归一后无任何 :wan 端口 / wan_if 声明（含 cmcc,rax3000q 与 h3c case）')
+    ck('"1:lan"' in out, 'cmcc,rax3000q 的 1:wan 已归一成 1:lan（3000Q 也全 LAN）')
     h1 = hashlib.sha256(q.read_bytes()).hexdigest()
     r2 = run_apply(d)
     ck(r2.returncode == 0 and hashlib.sha256(q.read_bytes()).hexdigest() == h1,

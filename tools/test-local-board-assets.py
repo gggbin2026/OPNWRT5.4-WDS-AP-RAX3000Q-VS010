@@ -19,7 +19,14 @@ DEV2DTS = {'cucc_vs010': 'ipq5000-vs010.dts', 'cmcc_rax3000q': 'ipq5000-rax3000q
 NEED = ['CONFIG_PACKAGE_kmod-qca-nss-drv','CONFIG_PACKAGE_kmod-qca-nss-dp','CONFIG_PACKAGE_kmod-qca-nss-ecm-standard',
         'CONFIG_PACKAGE_kmod-qca-nss-drv-wifi-meshmgr','CONFIG_PACKAGE_kmod-qca-ssdk-nohnat','CONFIG_PACKAGE_kmod-ath11k',
         'CONFIG_PACKAGE_ath11k-firmware-ipq5018','CONFIG_PACKAGE_ath11k-firmware-qcn6122','CONFIG_PACKAGE_qca-nss-fw-ipq50xx-retail',
-        'CONFIG_ATH11K_NSS_SUPPORT','CONFIG_ATH11K_MEM_PROFILE_256M','CONFIG_PACKAGE_kmod-zram','CONFIG_PACKAGE_zram-swap']
+        'CONFIG_ATH11K_NSS_SUPPORT','CONFIG_ATH11K_MEM_PROFILE_256M','CONFIG_PACKAGE_kmod-zram','CONFIG_PACKAGE_zram-swap',
+         # R265：defconfig 后真实形态含 ECM 编译期依赖链 5 项（上游 qca-nss-ecm/Makefile:38），缺一 ②c 段判红
+         'CONFIG_PACKAGE_kmod-ipt-conntrack','CONFIG_PACKAGE_iptables-mod-extra','CONFIG_PACKAGE_iptables',
+         'CONFIG_PACKAGE_kmod-ipt-extra','CONFIG_PACKAGE_kmod-br-netfilter',
+         # R266：defconfig 后 .config 必有 target 符号 + 被 + 依赖自动选中的四项，
+         # 供 ②d 校验 ECM 的 @(TARGET_...) 目标条件与 iptables 链完整闭包
+         'CONFIG_TARGET_ipq50xx','CONFIG_PACKAGE_kmod-pppoe','CONFIG_PACKAGE_kmod-ipt-core',
+         'CONFIG_PACKAGE_libip4tc','CONFIG_PACKAGE_libxtables']
 fail=[]; total=0
 def ck(c,m,extra=''):
     global total; total+=1
@@ -49,6 +56,24 @@ def framework(tree, dev=None):
     (tree/'target/linux/ipq50xx/image/Makefile').write_text('define Device/cmcc_rax3000q\nendef\n','utf8')
     (tree/'package/kernel/qca/qca-nss-drv').mkdir(parents=True,exist_ok=True)
     (tree/'package/kernel/qca/qca-nss-drv/Makefile').write_text('PKG_NAME:=qca-nss-drv\n','utf8')
+    # R266：写编译现场的上游 ECM Makefile 原文片段（续行 / 条件依赖 / standard 变体同构），
+    # 让 ensure-fullspeed.sh ②d 真的从 Makefile 动态解析 DEPENDS 反查 .config，不走内置兜底。
+    (tree/'openwrt/package/kernel/qca/qca-nss-ecm').mkdir(parents=True,exist_ok=True)
+    (tree/'openwrt/package/kernel/qca/qca-nss-ecm/Makefile').write_text('''define KernelPackage/qca-nss-ecm/Default
+  SECTION:=kernel
+  DEPENDS:=@(TARGET_ipq50xx||TARGET_ipq60xx||TARGET_ipq806x||TARGET_ipq807x) \\
+\t+kmod-ipt-conntrack +iptables-mod-extra \\
+\t+kmod-qca-nss-drv +kmod-br-netfilter \\
+\t+kmod-pppoe \\
+\t+PACKAGE_kmod-qca-ovsmgr:kmod-qca-ovsmgr
+endef
+
+define KernelPackage/qca-nss-ecm-standard
+  $(call KernelPackage/qca-nss-ecm/Default)
+  VARIANT:=standard
+  DEPENDS+=+PACKAGE_kmod-qca-mcs:kmod-qca-mcs
+endef
+''','utf8')
     (tree/'openwrt/files').mkdir(parents=True,exist_ok=True)
     # R229：3000D-CI 桩 = defconfig 后形态（无 MEM_PROFILE 符号、无上游 ipq-wifi 包）
     need = NEED if dev != 'cmcc_mr3000d-ci' else \
@@ -161,6 +186,8 @@ with tempfile.TemporaryDirectory(prefix='r224-assets-') as td:
         r=run(['sh',str(FULL),dev],env={'GITHUB_WORKSPACE':str(tree)})
         ck(r.returncode==0 and '满速编译件 13/13' in r.stdout,
            dev+' 满速底线 13/13 全过', r.stdout[-500:])
+        ck(r.returncode==0 and '满速依赖闭包闭合' in r.stdout and '上游 Makefile 动态解析' in r.stdout,
+           dev+' R266 满速闭包从上游 Makefile 动态反查闭合', r.stdout[-500:])
         for chip,want in wants.items():
             p=tree/'openwrt/files/lib/firmware/ath11k'/chip/'hw1.0/board-2.bin'
             ck(p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest()[:16]==want and p.stat().st_size==131156,
@@ -169,6 +196,21 @@ with tempfile.TemporaryDirectory(prefix='r224-assets-') as td:
     ck(EXPECT['cmcc_mr3000d-ci'] != EXPECT['cmcc_rax3000q'], '3000D-CI 专属档与 3000Q 真值不同')
     r=run(['sh',str(FULL),'未知道具'],env={'GITHUB_WORKSPACE':str(T/'c7-cucc_vs010')})
     ck(r.returncode==1 and '未知机型' in r.stdout+r.stderr, '未知机型拒编（不回退共用档）', (r.stdout+r.stderr)[-300:])
+
+    print('--- 场景 7b：R266 ECM 依赖被关 → 闭包当场判红（不放水、不静默丢 ECM）---',flush=True)
+    tree7b=T/'c7b'; framework(tree7b, 'cucc_vs010')
+    cfg=tree7b/'openwrt/.config'
+    cfg.write_text(cfg.read_text('utf8').replace('CONFIG_PACKAGE_iptables=y\n',
+                                                 '# CONFIG_PACKAGE_iptables is not set\n'),'utf8')
+    rb=run(['sh',str(FULL),'cucc_vs010'],env={'GITHUB_WORKSPACE':str(tree7b)})
+    ck(rb.returncode==1 and 'iptables' in rb.stdout+rb.stderr,
+       'R266 负例：关掉 iptables → ②c 依赖链当场判红并点名（防再出降速固件）', (rb.stdout+rb.stderr)[-400:])
+    # 只关 ②d 内置闭包里的 kmod-ipt-core（不在 ②c 5 项、不在 13 满速件）→ 验证动态闭包独立生效
+    cfg.write_text(cfg.read_text('utf8').replace('# CONFIG_PACKAGE_iptables is not set\n','CONFIG_PACKAGE_iptables=y\n')
+                   .replace('CONFIG_PACKAGE_kmod-ipt-core=y\n','# CONFIG_PACKAGE_kmod-ipt-core is not set\n'),'utf8')
+    rc=run(['sh',str(FULL),'cucc_vs010'],env={'GITHUB_WORKSPACE':str(tree7b)})
+    ck(rc.returncode==1 and '满速依赖闭包缺口' in rc.stdout+rc.stderr and 'kmod-ipt-core' in rc.stdout+rc.stderr,
+       'R266 负例：只缺 iptables 链上的 kmod-ipt-core → ②d 闭包独占判红并点名', (rc.stdout+rc.stderr)[-400:])
 
     print('--- 场景 8：本仓真源掉档 / 共用回归 → 真判红（不放水）---',flush=True)
     bad=T/'bad-assets'; shutil.copytree(A,bad)

@@ -27,6 +27,12 @@ r29.21：放行 kmod-ppp/pppoe/pppox（ECM 内核依赖），用户态 PPP 仍�
     R262：保留 4 项 ECM/NSS 硬依赖（kmod-ppp/pppoe/pppox + kmod-qca-nss-drv-pppoe），删 kmod-pptp；
        用户态 PPP/VPN 全清单 + 6 个隧道内核模块进 MUST_OFF，根本不拉取。
 r29.15：make defconfig 之后先 --repair 自动修正，再无参数硬校验复核。
+R265：上游 package/kernel/qca/qca-nss-ecm/Makefile:38 的 DEPENDS 含 +iptables-mod-extra，
+iptables-mod-extra 又依赖 iptables +kmod-ipt-extra，Default 还含 +kmod-br-netfilter；
+R261 把 iptables / iptables-mod-extra 写进 MUST_OFF 后，defconfig 无法满足 ECM 强依赖，
+直接丢弃 CONFIG_PACKAGE_kmod-qca-nss-ecm-standard=y → step11「缺 1 个满速件」判红（run34 三机型同挂）。
+R265 把这 3 项从 MUST_OFF 移出、进 KEEP，仅作编译期依赖；firewall 服务、dnsmasq、
+iptables-mod-fullconenat 仍全关，不启用防火墙，与 R262「4 项 ECM/NSS 硬依赖只编入不拨号」同构。
 R261：用户拍板「卸载防火墙/DNS、关闭 DHCP」→ dnsmasq-full 及两变体、用户态 iptables 三件、
     firewall 全进 MUST_OFF（defconfig 后 --repair 兜住 CONFIG_DEFAULT_* 派生拉回），KEEP 移除 dnsmasq-full。
 MUST_OFF 被拉回 / MUST_KEEP 缺失  → ::error:: 拒绝出包（保证没多余协议、且加速与后台不坏）。
@@ -46,7 +52,7 @@ MUST="""ppp ppp-mod-pppoe luci-proto-ppp
 ipv6helper luci-proto-ipv6 odhcp6c 6in4
 rpcd-mod-rrdns luci-theme-argon luci-lib-fs dnsmasq
 luci default-settings default-settings-chn
-dnsmasq-full dnsmasq_full_dhcp dnsmasq_full_noid iptables iptables-mod-extra iptables-mod-fullconenat firewall
+dnsmasq-full dnsmasq_full_dhcp dnsmasq_full_noid iptables-mod-fullconenat firewall
 kmod-gre kmod-iptunnel kmod-iptunnel4 kmod-mppe kmod-pptp kmod-tun
 ppp ppp-mod-pppoe ppp-mod-pptp ppp-mod-pppol2tp ppp-multilink pppoe-discovery pppdump pppstats pppossh pptpd xl2tpd
 openvpn-openssl openvpn-mbedtls openvpn-easy-rsa openfortivpn vpnc vpnc-scripts strongswan wireguard-tools
@@ -65,7 +71,8 @@ luci-base luci-mod-admin-full luci-mod-network luci-mod-status luci-mod-system
 uhttpd uhttpd-mod-ubus rpcd rpcd-mod-luci opkg dropbear ttyd luci-app-ttyd
 luci-app-turboacc ethtool swconfig curl jsonfilter libuci ubus wpad-wolfssl
 kmod-ppp kmod-pppoe kmod-pppox kmod-qca-nss-drv-pppoe
-iperf3 luci-theme-bootstrap luci-app-filetransfer luci-i18n-filetransfer-zh-cn""".split()   # r29.21：ECM 内核依赖链，缺一 defconfig 必取消 ECM
+iperf3 luci-theme-bootstrap luci-app-filetransfer luci-i18n-filetransfer-zh-cn
+iptables iptables-mod-extra kmod-br-netfilter kmod-ipt-extra kmod-ipt-conntrack""".split()   # r29.21：ECM 内核依赖链；R265：5 项 ECM 编译期依赖进 KEEP，缺一 defconfig 必取消 ECM
 # R253：luci-theme-bootstrap = LuCI 后台唯一有效主题模板（dispatcher.lua:723 硬断言）。
 #   三份 .config 由 "# CONFIG_PACKAGE_luci-theme-bootstrap is not set" 改 =y；
 #   放进 KEEP = 缺一拒出包，防下次精简砍掉后 /cgi-bin/luci/ 又 500 白屏。

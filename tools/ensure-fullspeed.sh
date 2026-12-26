@@ -146,6 +146,82 @@ else
   else say "❌ 缺满速件 CONFIG_ATH11K_MEM_PROFILE_256M=y"; BAD=$((BAD+1)); fi
   say "✅ $DEV 256M 档：CONFIG_ATH11K_MEM_PROFILE_256M=y 硬链在"
 fi
+# ---------- ②c R265 ECM 编译期依赖链（防"关了依赖还硬查 ECM"的隐形拒编） ----------
+# 上游 qca-nss-ecm/Makefile:38-40: +kmod-ipt-conntrack +iptables-mod-extra +kmod-qca-nss-drv
+#   +kmod-br-netfilter +kmod-pppoe；iptables-mod-extra 又依赖 iptables +kmod-ipt-extra。
+# R261 类精简把 iptables / iptables-mod-extra 关掉后，defconfig 会静默丢弃 ECM，
+# 上面 13 件只剩 12 件 → "缺 1 个满速件"但看不出根因。这里把依赖链钉死并给出可修提示。
+ECM_DEPS='kmod-ipt-conntrack iptables-mod-extra iptables kmod-ipt-extra kmod-br-netfilter'
+for k in $ECM_DEPS; do
+  grep -qxF "CONFIG_PACKAGE_$k=y" "$CFG" || \
+    die "ECM 编译期依赖 $k 缺失 → defconfig 会丢弃 kmod-qca-nss-ecm-standard；上游 qca-nss-ecm/Makefile 的 +iptables-mod-extra 链不可关（R265，仅编译期依赖，不启用防火墙服务）"
+done
+say "✅ ECM 编译期依赖链 5/5 在位（iptables / iptables-mod-extra / kmod-br-netfilter 仅编译期，firewall 服务仍全关）"
+
+# ---------- ②d R266 满速依赖闭包：从【编译现场上游 Makefile】动态反查 .config（不放水） ----------
+# ②c 是固定 5 项清单；②d 直接读上游 qca-nss-ecm/Makefile 的 DEPENDS:= / DEPENDS+= ，
+# 把每个 +dep 与条件依赖 +PACKAGE_x:y 反查成 CONFIG_PACKAGE_*=y 要求。上游哪天多一条
+# 依赖、或改名/挪目录，CI 当场指出具体包名，绝不再出现「静默丢 ECM、只报缺 1 个满速件」。
+# 找不到 Makefile 也不跳过：退回内置最小闭包硬校验，照样逐项 =y 判定。
+ECMMK="$WS/openwrt/package/kernel/qca/qca-nss-ecm/Makefile"
+python3 - "$CFG" "$ECMMK" <<'PY' || exit 1
+import sys,re,pathlib
+cfg=pathlib.Path(sys.argv[1]); mk=pathlib.Path(sys.argv[2])
+on=set()
+for l in cfg.read_text('utf8').splitlines():
+    m=re.match(r'^CONFIG_(?:PACKAGE_)?(.+)=y$',l)
+    if m: on.add(m.group(1))
+# 内置最小闭包（上游 qca-nss-ecm/Makefile:37-41 + 官方 iptables-mod-extra 的 iptables +kmod-ipt-extra 链）
+BUILTIN={'kmod-ipt-conntrack','iptables-mod-extra','kmod-qca-nss-drv','kmod-br-netfilter','kmod-pppoe',
+         'iptables','kmod-ipt-extra','kmod-ipt-core','libip4tc','libxtables'}
+strong=set(BUILTIN); cond=[]; found=False
+if mk.is_file():
+    txt=mk.read_text('utf8','replace'); lines=[]; buf=''
+    for l in txt.splitlines():
+        s=l.rstrip()
+        if s.endswith('\\'): buf+=s[:-1]+' '
+        else: lines.append(buf+s); buf=''
+    if buf: lines.append(buf)
+    inside=False
+    for l in lines:
+        st=l.strip()
+        if re.match(r'define KernelPackage/qca-nss-ecm/(?:Default|standard)\b',st): inside=True; continue
+        if st=='endef': inside=False; continue
+        if inside and re.search(r'\bDEPENDS(?::=|\+=)',l):
+            found=True
+            raw=re.sub(r'^[:+]=','',l.split('DEPENDS',1)[1]).strip()
+            for tok in raw.split():
+                if tok.startswith('@'):
+                    # @(TARGET_ipq50xx||...) 目标条件：括号内任一 CONFIG_<token>=y 即满足
+                    alts=re.findall(r'[A-Za-z0-9_]+',tok)
+                    if alts and not any(a in on for a in alts):
+                        print('::error::[fullspeed] ECM 目标条件 '+tok+' 未满足（.config 无对应 CONFIG_*=y）→ defconfig 会丢弃 ECM，拒绝编出降速固件（R266）')
+                        sys.exit(1)
+                if not tok.startswith('+'): continue
+                b=tok[1:]
+                if b.startswith('PACKAGE_') and ':' in b:
+                    pre,post=b.split(':',1); cond.append((pre[len('PACKAGE_'):],post))
+                elif ':' not in b: strong.add(b)
+    if not found: print('::warning::[fullspeed] ECM Makefile 在位但未解析到 DEPENDS，退回内置闭包硬校验（不放水）')
+else:
+    print('::warning::[fullspeed] 编译现场未找到 qca-nss-ecm/Makefile，退回内置闭包硬校验（不放水）')
+need=set(strong); need.add('kmod-qca-nss-ecm-standard')
+for pre,post in cond:
+    if pre in on: need.add(post)
+missing=sorted(k for k in need if k not in on)
+if missing:
+    print('::error::[fullspeed] 满速依赖闭包缺口：'+', '.join(missing)+' 未 =y → make defconfig 会丢弃 kmod-qca-nss-ecm-standard，拒绝编出降速固件（R266）')
+    sys.exit(1)
+print('[fullspeed] ✅ 满速依赖闭包闭合：ECM standard 强依赖 %d/%d + 条件依赖 %d/%d + iptables 链 =y（%s）'%
+      (len(strong),len(strong),len([1 for p,q in cond if p in on]),len(cond),
+       '上游 Makefile 动态解析' if found else '内置闭包兜底'))
+PY
+# 恢复的 3 项只作编译期依赖：firewall 服务一旦被选中立即判红（防止「顺手开了防火墙」跑偏）
+if grep -qxF 'CONFIG_PACKAGE_firewall=y' "$CFG"; then
+  die "firewall 服务被选中：R265 恢复 iptables 只作 ECM 编译期依赖，不得启用防火墙服务（R266 满速闭包）"
+fi
+say "✅ 满速闭包零放水：13 满速件 + ECM 依赖链 + 上游 DEPENDS 动态反查 + firewall 服务仍全关"
+
 N=$((N+1))
 [ "$BAD" = 0 ] || die "缺 $BAD 个满速件，拒绝编出降速固件"
 say "✅ 满速编译件 $N/$N 全在(NSS数据面/ECM/SSDK/wifi-meshmgr/ath11k双固件/NSS固件/内存档/zram)"

@@ -37,6 +37,8 @@ USERLAND_OFF = ('ppp', 'ppp-mod-pppoe', 'ppp-mod-pptp', 'ppp-mod-pppol2tp',
 TUNNEL_OFF = ('kmod-gre', 'kmod-iptunnel', 'kmod-iptunnel4', 'kmod-mppe',
               'kmod-pptp', 'kmod-tun')
 ECM_ON = ('kmod-ppp', 'kmod-pppoe', 'kmod-pppox', 'kmod-qca-nss-drv-pppoe')
+# R265：上游 qca-nss-ecm/Makefile:38 的编译期依赖链，缺一 defconfig 必丢弃 ECM（run34 根因）
+ECM_DEPS = ('iptables', 'iptables-mod-extra', 'kmod-br-netfilter', 'kmod-ipt-extra', 'kmod-ipt-conntrack')
 FILE_ON = ('luci-app-filetransfer', 'luci-i18n-filetransfer-zh-cn')
 
 total = 0
@@ -69,6 +71,8 @@ for c in CFGS:
        '[%s] 系统必要插件（LuCI 后台/HTTP/SSH/TTYD）仍在' % c)
     ck(on(s, 'iperf3') and on(s, 'kmod-qca-nss-ecm-standard') and on(s, 'zram-swap'),
        '[%s] 满速/测速/低资源链（ECM + iperf3 + zram）仍在' % c)
+    bad3 = [n for n in ECM_DEPS if not on(s, n)]
+    ck(not bad3, '[%s] R265 ECM 编译期依赖链 5/5 在位（缺一 defconfig 丢弃 ECM）' % c, bad3)
 ck(len(set(counts)) == 1, '三机型 =y 包数一致（现行 %d，不锁死数字）' % counts[0], counts)
 
 print('--- 2. 护栏真值（根本不拉取 / 唯一文件传输白名单 / 满速硬链） ---', flush=True)
@@ -88,6 +92,9 @@ if keep:
     ck(set(FILE_ON) <= k, '文件传输两件进 KEEP（缺一拒出包）')
     ck(set(ECM_ON) <= k and 'kmod-pptp' not in k, 'KEEP 只留 4 项 ECM/NSS 硬依赖，已移除 kmod-pptp')
     ck('kmod-qca-nss-ecm-standard' in k and 'iperf3' in k, '满速/测速 KEEP 基线未动')
+    ck(set(ECM_DEPS) <= k, 'R265 五项 ECM 编译期依赖进 KEEP（缺一拒出包）')
+    ck('iptables' not in m and 'iptables-mod-extra' not in m,
+       'R265 两项 ECM 编译期依赖已移出 MUST_OFF（firewall / dnsmasq 仍全关）')
 if best:
     ck('luci-app-filetransfer' not in best.group(1) and 'luci-i18n-filetransfer-zh-cn' not in best.group(1),
        'filetransfer 已移出 BEST（不再是「被依赖拉回只给 notice」）')

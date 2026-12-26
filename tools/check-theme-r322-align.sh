@@ -140,6 +140,17 @@ import pathlib, shutil, subprocess, tempfile, os, sys
 ROOT = pathlib.Path.cwd()
 T = pathlib.Path(tempfile.mkdtemp(prefix='r229-fs-align-'))
 WS = T/'ws'; (WS/'openwrt/files').mkdir(parents=True)
+(WS/'openwrt/package/kernel/qca/qca-nss-ecm').mkdir(parents=True)
+# R266：给实桩补编译现场 ECM Makefile，②d 走真实动态解析（同 CI step11 形态）
+(WS/'openwrt/package/kernel/qca/qca-nss-ecm/Makefile').write_text('''define KernelPackage/qca-nss-ecm/Default
+  DEPENDS:=@(TARGET_ipq50xx||TARGET_ipq60xx) \\
+\t+kmod-ipt-conntrack +iptables-mod-extra +kmod-qca-nss-drv +kmod-br-netfilter +kmod-pppoe \\
+\t+PACKAGE_kmod-qca-ovsmgr:kmod-qca-ovsmgr
+endef
+define KernelPackage/qca-nss-ecm-standard
+  DEPENDS+=+PACKAGE_kmod-qca-mcs:kmod-qca-mcs
+endef
+''','utf8')
 shutil.copytree(ROOT/'assets/boards', WS/'assets/boards')
 shutil.copytree(ROOT/'assets/dts', WS/'assets/dts')
 env = {**os.environ, 'GITHUB_WORKSPACE': str(WS)}
@@ -175,7 +186,7 @@ c = cfg_text('.config.3000d-ci').replace('CONFIG_PACKAGE_kmod-qca-nss-ecm-standa
                                        '# CONFIG_PACKAGE_kmod-qca-nss-ecm-standard is not set')
 (WS/'openwrt/.config').write_text(c, 'utf8')
 r = subprocess.run(['sh', str(ROOT/'tools/ensure-fullspeed.sh'), 'cmcc_mr3000d-ci'], env=env, capture_output=True, text=True, timeout=60)
-if r.returncode == 0 or '缺 1 个满速件' not in (r.stdout+r.stderr):
+if r.returncode == 0 or not ('缺 1 个满速件' in (r.stdout+r.stderr) or '满速依赖闭包缺口' in (r.stdout+r.stderr)):
     bad.append('公共满速件删掉未判红: '+(r.stdout+r.stderr)[-200:])
 shutil.rmtree(T, ignore_errors=True)
 if bad:
@@ -678,10 +689,11 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
 
   # ---- D39. R261 全口 LAN + 卸载防火墙/DNS + 关闭 DHCP（用户拍板口径，编译期归本仓）----
   for C in config/.config.vs010 config/.config.rax3000q config/.config.3000d-ci; do
-      ck "! grep -qE '^CONFIG_PACKAGE_(dnsmasq-full|dnsmasq_full_dhcp|dnsmasq_full_noid|iptables|iptables-mod-extra|iptables-mod-fullconenat|firewall)=y' $C" "[$C] 防火墙/DNS/DHCP 七项全 = not set（R261）"
+      ck "! grep -qE '^CONFIG_PACKAGE_(dnsmasq-full|dnsmasq_full_dhcp|dnsmasq_full_noid|iptables-mod-fullconenat|firewall)=y' $C" "[$C] R265 口径：DNS/DHCP/防火墙服务五项仍全 not set（iptables / iptables-mod-extra 已移出作 ECM 编译期依赖）"
+      ck "[ \$(grep -c '^CONFIG_PACKAGE_iptables=y' $C) -eq 1 ] && [ \$(grep -c '^CONFIG_PACKAGE_iptables-mod-extra=y' $C) -eq 1 ]" "[$C] R265：ECM 编译期依赖 iptables / iptables-mod-extra 显式 =y（仅编译期，不启用防火墙）"
   done
   ck "grep -qF 'dnsmasq-full dnsmasq_full_dhcp' tools/check-no-protocols.py" "MUST_OFF 含 dnsmasq-full 及两变体（defconfig 拉回由 --repair 兜住）"
-  ck "grep -qF 'iptables-mod-fullconenat firewall' tools/check-no-protocols.py" "MUST_OFF 含用户态 iptables 三件 + firewall"
+  ck "grep -qF 'iptables-mod-fullconenat firewall' tools/check-no-protocols.py" "MUST_OFF 仍含 iptables-mod-fullconenat + firewall（R265 移出另两件作 ECM 依赖）"
   ck "! grep -qF 'wpad-wolfssl dnsmasq-full' tools/check-no-protocols.py" "KEEP 已移除 dnsmasq-full（不再缺一拒编）"
   ck "grep -qF 'eth0 eth1' tools/strip-upstream-basefiles.py && grep -qF 'eth0 eth1' tools/test-network-mapping.py" "全口 LAN 注入与 R248 桩同口径（两口都进 br-lan、wan_if 空）"
   python3 tools/test-network-mapping.py > /tmp/r261-inline-net.log 2>&1
@@ -716,7 +728,31 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
   ck "grep -q 'v1.0.54 / R384' tools/make-download-page.py && grep -q 'AP_WIFI' tools/make-download-page.py && grep -q 'lan_proto=static' tools/make-download-page.py" "下载页生成器 R384 真值同步（标红必读/模式表/Release 正文/Summary）"
   ck "grep -q \"option lan_proto 'static'\" tools/test-runtime-contract.py && ! grep -q \"option lan_proto 'dhcp_fallback'\" tools/test-runtime-contract.py" "运行期契约桩 lan_proto=static 同步（v1.0.54 真包不判红）"
   ck "grep -q 'WDS-Z' tools/test-download-page.py && grep -q 'lan_proto=static' tools/test-download-page.py" "下载页自检桩按 R384 真值断言"
-  ck "[ \$(grep -c '^CONFIG_PACKAGE_.*=y' config/.config.vs010) -eq 229 ]" "现行 =y 包数 229（R262 后真实值，数字不锁死口径）"
+  ck "[ \$(grep -c '^CONFIG_PACKAGE_.*=y' config/.config.vs010) -eq 232 ]" "现行 =y 包数 232（R265 后真实值，数字不锁死口径）"
+
+  # ---- D42. R265 ECM 编译期依赖链（修 run34 step11「缺 1 个满速件」三机型同挂）----
+  for C in config/.config.vs010 config/.config.rax3000q config/.config.3000d-ci; do
+      ck "[ \$(grep -c '^CONFIG_PACKAGE_iptables=y' $C) -eq 1 ] && [ \$(grep -c '^CONFIG_PACKAGE_iptables-mod-extra=y' $C) -eq 1 ] && [ \$(grep -c '^CONFIG_PACKAGE_kmod-br-netfilter=y' $C) -eq 1 ]" "[$C] R265 三项 ECM 编译期依赖显式 =y（defconfig 不会丢弃 ECM）"
+      ck "[ \$(grep -c '^CONFIG_PACKAGE_kmod-qca-nss-ecm-standard=y' $C) -eq 1 ] && [ \$(grep -c '^# CONFIG_PACKAGE_firewall is not set' $C) -eq 1 ]" "[$C] ECM 满速件在位 + firewall 服务仍全关"
+  done
+  ck "! grep -qE '^dnsmasq-full dnsmasq_full_dhcp dnsmasq_full_noid iptables iptables-mod-extra' tools/check-no-protocols.py" "R265：MUST_OFF 已移出 iptables / iptables-mod-extra（--repair 不再关 ECM 依赖）"
+  ck "grep -q 'ECM_DEPS=' tools/ensure-fullspeed.sh && grep -q 'ECM 编译期依赖链 5/5' tools/ensure-fullspeed.sh" "R265：满速硬链增设 ECM 依赖链 5 项校验（缺一给出可修提示）"
+  python3 tools/test-package-policy.py > /tmp/r265-inline-pkg.log 2>&1
+  ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r265-inline-pkg.log" "内联实跑 R265 扩展后的包策略桩（含 ECM 依赖链/移出 MUST_OFF 断言）"
+  for D in README.md RELEASE_NOTES.md 配置与模式清单.md 变更日志.md; do
+      ck "grep -q '## 🔴 R265' $D && grep -q 'qca-nss-ecm' $D && grep -q 'iptables-mod-extra' $D" "[$D] R265 编译失败诊断与修复留档在位"
+  done
+
+  # ---- D43. R266 满速依赖闭包动态反查（保证满速不放水：不删 13 件断言，从上游 Makefile 反查 .config）----
+  ck "grep -q 'ECMMK=' tools/ensure-fullspeed.sh && grep -q '满速依赖闭包闭合' tools/ensure-fullspeed.sh && grep -q '拒绝编出降速固件（R266）' tools/ensure-fullspeed.sh" "R266 ②d 段在位：从编译现场上游 Makefile 动态解析 DEPENDS 并反查 .config"
+  ck "grep -q 'qca-nss-ecm-standard' tools/ensure-fullspeed.sh && grep -q 'CONFIG_PACKAGE_firewall=y' tools/ensure-fullspeed.sh" "R266：ECM 本体硬查 + firewall 服务被选中即判红（恢复的 3 项只作编译期依赖）"
+  ck "grep -q 'R266 满速闭包从上游 Makefile' tools/test-local-board-assets.py && grep -q '满速依赖闭包缺口' tools/test-local-board-assets.py" "R266：板级自检桩含闭包正例（三机型动态解析）与两类负例（关 iptables / 只缺 kmod-ipt-core）"
+  ck "grep -q '^NEED=' tools/ensure-fullspeed.sh && grep -q 'CONFIG_PACKAGE_kmod-qca-nss-ecm-standard' tools/ensure-fullspeed.sh && grep -q '缺 \$BAD 个满速件，拒绝编出降速固件' tools/ensure-fullspeed.sh" "R266：13 满速件硬链与 BAD 判红原文未删未放宽（不放水）"
+  python3 tools/test-local-board-assets.py > /tmp/r266-inline-lb.log 2>&1
+  ck "[ \$? = 0 ] && grep -q 'RESULT: PASS (52 checks)' /tmp/r266-inline-lb.log" "内联实跑 R266 板级桩 52 项（含闭合正例 + 两负例）"
+  for D in README.md RELEASE_NOTES.md 配置与模式清单.md 变更日志.md; do
+      ck "grep -q '## 🔴 R266' $D && grep -q '满速依赖闭包闭合' $D && grep -q 'iperf3 -c' $D" "[$D] R266 满速保证 / 动态闭包 / 实机验收串留档在位"
+  done
 
 [ $fail -eq 0 ] && echo "OK  R243 定版契约全过：device注入位置/编译条目自动清理/系统版本/内核/口令三态/满速满格/机型专用/TTYD登录/全仓逐行核验/TTL紫色框真实值/TTL完整显示/编译页面清理/机型镜像内容断言/ubi.block/v1.0.54/R384 现行 + v1.0.49/R373 历史归档 + v1.0.47/R370、v1.0.38/R347 历史归档 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R243 复核有失败项"
 exit $fail

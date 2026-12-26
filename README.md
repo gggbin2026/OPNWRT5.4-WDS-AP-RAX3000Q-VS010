@@ -22,7 +22,7 @@
 | 机型 | 移动 **RAX3000Q**、联通 **VS010**、移动 **MR3000D-CI** |
 | 用途 | 每台只出 **UBOOT 首次刷机包 + SYS 系统内升级包** 两份；**不分 WDS/AP 双固件**（模式由主题包界面切换） |
 | 一次编译 | `device=all` → **3 机型 × 2 包 = 6 份固件**，发布到**一个 Release**，下载页 6 个可点直链 |
-| 内核 | **5.4 QSDK11.5（5.4.164 / QSDK 11.5.0.5）** + NSS 12.2-156；现行 `=y` 包 **229** 基线（R262 后，三份 `.config` 同数，以实跑 `grep -c` 为准），少插件 |
+| 内核 | **5.4 QSDK11.5（5.4.164 / QSDK 11.5.0.5）** + NSS 12.2-156；现行 `=y` 包 **232** 基线（R265 后恢复 3 项 ECM 编译期依赖，三份 `.config` 同数，以实跑 `grep -c` 为准；229 属 R262~R264 历史值），少插件 |
 | 性能底线 | 有线/无线**满速**（13 个编译件硬校验）、无线**满格**（本仓**机型专属** BDF：3000D-CI 用 5.4 移植专属档、3000Q/VS010 用实机满格档各自落位）、编译期**关 IPv6**、**开机绿灯**（本仓 `assets/dts` 三机型**各自独立**实机 DTS）；**板级资产编译期只认本仓 assets**，上游树缺 DTS / 改目录由本仓整份兜底，不停编 |
 | 实际 IP | **主题仓安装包 `/etc/config/ztjm` 的值**：WDS 主 / AP `172.10.10.241`、WDS 客 `172.10.10.242`，掩码 `255.255.252.0` |
 | 界面 | 输入设备 IP 进 **ZTJM 界面**（根跳转 `/luci-static/ztjm/ap.htm`）；主题、配置页、三按钮、取数全由主题包提供 |
@@ -762,14 +762,14 @@ date '+%Y-%m-%d %H:%M %Z'; date -u +%s
 | `lan_proto` / `D_LAN_PROTO` | `dhcp_fallback`（AP 走 DHCP 客户端，`lan_fallback_check()` 无上级 DHCP 才**回落** `.241/22`） | **`static`**（三态静态落地，输 IP 就能进界面） |
 | AP 加密 | `psk2` | **`psk2+ccmp`** |
 | AP 双频 | 仅 2.4G 起（5G radio1 `disabled=true`） | **双频全开** |
-| 本仓 `=y` 包数 | 238（R244）/ 233（R261） | **229（R262 后，三份 `.config` 同数）** |
+| 本仓 `=y` 包数 | 238（R244）/ 233（R261）/ 229（R262~R264） | **232（R265 后，三份 `.config` 同数）** |
 
 ### R263-4 本仓这轮改了什么、没改什么（编译不报错的关键）
 
 - **唯一必要动作不适用**：主题仓 R384 清单「两仓各同步 1 个文件 `nwrt/scripts/ci/ztjm-install-suite.sh` 的 4 条 `grep -qF` 断言」针对的是**带 `nwrt/` 接入层的两仓**。本仓干净版自 R221 已推倒该留档层，`build.yml` 13 步对 `nwrt/scripts/ci/` **零引用**（复核 D9 硬断言）、真解包器是 `tools/fetch-ztjm-clean.sh`，因此**本仓没有这个文件、不需要补**；补进去只会制造留档层污染。
 - **本仓真正的编译门禁同步**：`tools/test-runtime-contract.py` 对装配树 `etc/config/ztjm` 的硬断言由 `option lan_proto 'dhcp_fallback'` 同步成 **`'static'`**（旧断言会把 v1.0.54 真包判红，接线步 `exit=1`）；桩内 `ZTJM_CFG` 形态一并同步。拉包 11 项关键件、严格最新链、包内 Version 交叉校验、B 三处防混存一律不动。
 - **文档/清单/日志/首页/下载页**：`README.md`（首页）、`RELEASE_NOTES.md`（下载页正文口径）、`配置与模式清单.md`（唯一权威清单）、`变更日志.md`（唯一日志）四处按本节真值就地更新并追加本节；`tools/make-download-page.py` 的标红必读 / 模式表 / Release 正文 / Summary 同步 R384；`tools/test-download-page.py`、`test-doc-consistency.py`、`test-brush-contract.py`、`test-firmware-version.py`、`check-theme-r322-align.sh` 的口径断言同步，新增 `tools/test-theme-baseline-align.py` 硬护栏并接进全仓核验（现行 **28 自检桩**，按 SELFTESTS 真值动态取）与接线步复核。
-- **不变量（一字未动）**：`build.yml` 13 步 / release 4 步、三份 `.config` 的 229 个 `=y`、6 份机型专属 BDF、3 份 DTS/绿灯归一、13 满速件、R262 包策略（不拉 PPP/VPN、文件传输插件、三机型全 LAN）、R260 编译当天系统时间、NTP `172.10.10.254`、两条接线、零运行期配置写入、产物命名与 6 直链。
+- **不变量（一字未动）**：`build.yml` 13 步 / release 4 步、三份 `.config` 的 232 个 `=y`、6 份机型专属 BDF、3 份 DTS/绿灯归一、13 满速件、R262 包策略（不拉 PPP/VPN、文件传输插件、三机型全 LAN）、R260 编译当天系统时间、NTP `172.10.10.254`、两条接线、零运行期配置写入、产物命名与 6 直链。
 
 ### R263-5 刷机后一次定死（验收命令串，来自主题仓 R384 清单）
 
@@ -785,17 +785,144 @@ cat /etc/ztjm-pkgs-release; cat /var/log/ztjm-role.log | tail -30
 
 **边界如实**：本节为两仓源码/Release/清单逐行实读 + 离线实桩核验；未跑真实 1 小时 `make`、未实机复刷 v1.0.54 包；有线无线满速数值、信号格数、UI 丝滑、7×24 长稳、桥接长稳仍以实机为准，不替实机签字。
 
-### R263-6 主题仓「两仓唯一必要动作」在本仓的落地判定（2026-12-26 复核）
+## 🔴 R265 · 编译失败修复：ECM 编译期依赖被 R261 精简掉（run34 三机型同挂 step11）
 
-> 核验源：主题仓 `firmware-integration/最新配置与设置清单-R384.md`「唯一必要动作」原文、`firmware-integration/5.4` 与 `6.18` 两件接线主件逐行实读、两固件仓线上树（本仓 `main` / 6.18NSS 仓 `h3c-magic`）、本仓 13 步 workflow 与全部护栏。**结论：该动作对本仓是空操作，本仓编译链接线零改动；6.18 仓已落地。**
+> 核验时间：2026-12-26。真值来源：Actions run `51872628641`（head `c000a0a` = R264）的 5 个 job 步骤结论、job 页 annotations；上游 `FlyFish-go/H3C-RT3000-Product-R1@ec46e0e` 的 `package/kernel/qca/qca-nss-ecm/Makefile` 逐行实读；本仓 step8 / step11 脚本与三份 `.config` 逐行实读。
 
-| 项 | 真值（不歧义） |
+### R265-1 失败现场（不猜）
+
+| 项 | 实证 |
 |---|---|
-| 主题仓要求 | 两仓各把**自己仓里** `nwrt/scripts/ci/ztjm-install-suite.sh` 同步成 `firmware-integration/<内核>/nwrt/scripts/ci/ztjm-install-suite.sh`，只涉及 4 类断言行（原 `WDS_AP` → `option ssid_5g 'WDS-Z'`；原 `dhcp_fallback` → `option lan_proto 'static'`；原 `WDS_Z-$mid` → `hn="WDS-Z" ;;`；原 `WDS_C-$mid` / `AP-$mid` → `hn="WDS-K" ;;` / `hn="AP" ;;`），再拉 `/releases/latest` 新包重编一次；**除这 1 个文件外固件仓零改动** |
-| 4 类断言行实际落点 | 主题仓 5.4 主件（20104 B / sha `b69e7968…`）第 **179 / 204 / 209 / 210** 行，另 205 行 `hn="AP" ;;`；6.18 主件（24086 B / sha `28e2f720…`）对应 **225 / 250 / 255 / 256** 行 + 251 行。两件不同，「各同步自己仓里那份」即指此 |
-| 6.18 仓（`OPENWRT6.18NSS-RAX3000Q-VS010` / `h3c-magic`） | 有 `nwrt/` 接入层，其 `nwrt/scripts/ci/ztjm-install-suite.sh` = **24086 B / sha `28e2f7206a6b349081cafe96c0089278c80aedaf35108aaad7c00bae476ede9f`**，与主题仓 `firmware-integration/6.18/nwrt/scripts/ci/ztjm-install-suite.sh` **逐字节一致** → 该动作在 6.18 仓已落地（R384 断言全在位） |
-| 本仓（5.4 干净版 / `main`） | 线上 **100 文件、无 `nwrt/` 目录、无 `ztjm-install-suite.sh`**；`build.yml` 13 步对该路径**零引用**，复核 D9 `ck "! grep -q 'nwrt/scripts/ci/' '$B'"` 与 R263 护栏均为硬断言 → **没有可同步的文件，也不需要补**；补进去只会制造留档层污染，且与「除此之外零改动」相悖 |
-| 本仓为何不会「把新包误判红」 | 本仓真解包器 `tools/fetch-ztjm-clean.sh` 的 R247 最小断言只做 **11 项关键件存在性**（`[ -s "$FILES/$p" ]`）+ API/atom 权威 tag 与版本交叉校验，**不做 SSID / `lan_proto` / 主机名内容断言**；4 类旧值在本仓编译链里一处都没有。唯一会因 R384 真值判红的是 `tools/test-runtime-contract.py` 对装配树 `etc/config/ztjm` 的 `lan_proto` 断言，R263 已同步成 `'static'`（第 51 / 107 行） |
-| 「再拉 `/releases/latest` 新包重编一次」 | 本仓 step7 就是 `sh tools/fetch-ztjm-clean.sh`，已走 API/atom 权威 latest tag + `/releases/latest/download/latest-release.json` + 版本交叉校验；重编自动拉 **v1.0.54**，版本戳写进 `openwrt/files/etc/ztjm-pkgs-release`，**无需改任何代码** |
+| 失败 run | **#34 / `51872628641`**，head `c000a0a`（R264 补丁已上传），2026-12-26T00:43:53Z |
+| 失败步骤 | 三机型 build job（cucc_vs010 / cmcc_rax3000q / cmcc_mr3000d-ci）全部 **step11「编译依赖预置 + 满速/满格底线硬链（拒编掉档）」exit 1**；step12 `编译固件` / 13 / 14 全 skipped，release job skipped |
+| 前 10 步 | **全绿**：含 step9 `[ztjm] 装机主题包 = v1.0.55 / 资产 = ztjm-suite_1.0.55-r1_all.ipk / 发现源=manifest / 权威=api / 版本交叉校验通过`、step10 接线全过 |
+| 关键 annotation | `[fullspeed] 缺 1 个满速件，拒绝编出降速固件`；`[r29.24 repair] KEEP 缺失 kmod-qca-nss-ecm-standard（交 defconfig 收敛，不硬写）`；`[r29.24 repair] 关闭被拉回的协议 iptables / firewall / dnsmasq / odhcp6c` |
+| 排除项 | **不是**主题仓 R384 / v1.0.55 拉包问题（step9 绿）、**不是** S96 接线（step10 绿）、**不是** R263/R264 文档与护栏补丁（那两轮只改 4 文档 + 桩，编译链零改动）、**不是** BDF/DTS/机型串用（`[local-assets]` 三条 notice 正常） |
 
-**下次修复照此判**：看到「两仓各同步 1 文件」先核自己仓有没有 `nwrt/` 接入层 —— 本仓干净版没有；等价动作是核 `tools/test-runtime-contract.py` 的出厂真值断言与本仓四文档 R263 节，**不要往本仓塞 `nwrt/scripts/ci/`**。本轮只把这条判定写进清单/日志/首页/下载页与护栏留档，**编译链接线一字未动**。
+> 版本消歧：文档 R263 节写的「现行 v1.0.54 / R384」是 2026-12-25 核验时点值；主题仓按流水线运行序号递增，**本次 CI 实拉 v1.0.55**。本仓装机版本永远由 `/releases/latest` 权威 tag 决定、写进 `openwrt/files/etc/ztjm-pkgs-release`，**不进固件文件名**，R263 节的时点值不作版本号硬承诺。
+
+### R265-2 根因链（上游 Makefile 与本仓口径撞车）
+
+上游 `package/kernel/qca/qca-nss-ecm/Makefile` 第 33-41 行：
+```sh
+define KernelPackage/qca-nss-ecm/Default
+  DEPENDS:=@(TARGET_ipq50xx||...) \
+    +kmod-ipt-conntrack +iptables-mod-extra \
+    +kmod-qca-nss-drv +kmod-br-netfilter \
+    +kmod-pppoe +PACKAGE_kmod-qca-ovsmgr:kmod-qca-ovsmgr
+```
+`iptables-mod-extra` 本身依赖 `iptables +kmod-ipt-extra`（官方 packages feed / OpenWrt-21.02 包数据）。**R261** 把 `iptables` / `iptables-mod-extra` 等六项 `=y → is not set`、两项进 `MUST_OFF`，**R262** 固化「根本不拉取」；于是 step8 的 `make defconfig` 无法满足 ECM 的 `+iptables-mod-extra` 强依赖，**静默丢弃** `CONFIG_PACKAGE_kmod-qca-nss-ecm-standard=y` → `--repair` 只报 `KEEP 缺失 ...（交 defconfig 收敛）` 的 notice（此时已无第二次 defconfig，永远收敛不回来）→ step11 `ensure-fullspeed.sh` 的 13 件 NEED 仍硬查 ECM，只剩 12 件 → `die "缺 1 个满速件，拒绝编出降速固件"`。三机型同一上游树、同一 .config 策略，所以同时挂在同一步。
+
+这是**真实编译门禁**（不是文档问题）：ECM 是 NSS 加速链核心，删断言放水会编出降速固件，不能那样「修」。
+
+### R265-3 修法（编译期口径最小恢复，不放水、不启用防火墙）
+
+| 文件 | 改动 |
+|---|---|
+| 三份 `.config` | `iptables`、`iptables-mod-extra`、`kmod-br-netfilter` 由 `is not set` → **显式 `=y`**，注明「ECM 编译期硬依赖，仅编译期；firewall 服务 / dnsmasq / iptables-mod-fullconenat 仍全关」；`=y` 包数 **229 → 232**（三份同数，实跑 `grep -c` 为准） |
+| `tools/check-no-protocols.py` | `MUST_OFF` 移出 `iptables` / `iptables-mod-extra`（`--repair` 不再关 ECM 依赖）；`KEEP` 补 5 项 ECM 编译期依赖 `iptables / iptables-mod-extra / kmod-br-netfilter / kmod-ipt-extra / kmod-ipt-conntrack`，缺一拒出包 |
+| `tools/ensure-fullspeed.sh` | **13 项满速件不增不减**；新增 ②c 段 ECM 依赖链 5 项硬校验，缺失时直接给出「defconfig 会丢弃 kmod-qca-nss-ecm-standard，上游 +iptables-mod-extra 链不可关」的可修提示，不再只报「缺 1 个满速件」 |
+| `tools/test-package-policy.py` | 35 → **40 项**：三份 config 的 5 项依赖链、移出 MUST_OFF、进 KEEP 全部硬断言；R262 的 PPP/VPN 与文件传输负例一字未动 |
+| `tools/check-theme-r322-align.sh` | 新增 **D42**（三份 config 三项 =y + ECM 在位 + firewall 仍关 + MUST_OFF 移出 + 满速链护栏 + 内联实跑包策略桩 + 四文档 R265 留档）；D41 现行包数断言 229 → 232 |
+| `tools/test-theme-baseline-align.py` | 现行包数断言 229 → 232，兼记 232/229/238 历史值 |
+
+**口径不歧义**：恢复的 3 项只作 ECM 编译期依赖，与 R262「4 项 ECM/NSS 硬依赖只编入内核模块、绝不拨号」同构；`CONFIG_PACKAGE_firewall`、`CONFIG_DEFAULT_firewall`、`dnsmasq*`、`iptables-mod-fullconenat` 仍全 `is not set`，**不启用防火墙服务、不开 DHCP/DNS**。用户 R261 拍板的「卸载防火墙/DNS、关闭 DHCP」口径不变。
+
+### R265-4 不变量（一字未动）
+
+`build.yml` 13 步 / release 4 步、6 份机型专属 BDF、3 份 DTS/绿灯归一、**13 满速件**、R262 其余包策略（PPP/VPN 全清单 + 6 隧道内核模块 + 文件传输插件 + 三机型全 LAN）、R249~R251 严格最新链、R260 编译当天系统时间、NTP `172.10.10.254`、两条接线、零运行期配置写入、产物命名与 6 直链、**28 自检桩**（本轮只扩展既有桩的检查项，不新增桩/文件）。
+
+### R265-5 重编验收（看这几行就够）
+
+- step8：`[cfg] 编译包基线: 232 个 =y`；`[r29.24 repair]` **不再**出现 `KEEP 缺失 kmod-qca-nss-ecm-standard`（`luci-app-turboacc` 等上游无包定义的 KEEP 缺失仍属软诊断 notice，不是失败）。
+- step11：`✅ ECM 编译期依赖链 5/5 在位` → `✅ 满速编译件 13/13 全在` → `✅ IPv6 =y 残留 0；=y 包数 232`；该步 exit 0，step12 `make -j$(nproc)` 真正起跑。
+- 接线步：复核 `552+` 项 0 FAIL（含 D42），全仓核验 `611/0`、包策略桩 `40/0`、R263 护栏 `101/0`。
+
+**边界如实**：上游 tarball `ec46e0e` 的 ECM Makefile 与官方 `iptables-mod-extra` 包数据逐行 + 本仓脚本/桩离线实证；**未跑真实 1 小时 `make`、未实机复刷**。`defconfig` 对 `+` 依赖的 select 行为以 CI 实跑为准；若上游哪天再改 ECM DEPENDS，D42 / 包策略桩 / ②c 段会先判红并给出具体包名，不会静默出降速固件。
+
+## 🔴 R266 · 「要保证满速」落地：依赖闭包动态反查 + 零放水验收
+
+> 核验时间：2026-12-26。真值来源：上游 `FlyFish-go/H3C-RT3000-Product-R1@ec46e0e` 的 `package/kernel/qca/qca-nss-ecm/Makefile` 逐行实读、R265 后三份 `.config` 逐行实读、本仓 `ensure-fullspeed.sh` 与板级自检桩临时树实跑。
+
+### R266-1 「保证满速」在本仓的准确定义（不冒充实机签字）
+
+| 层 | 保证什么 | 硬证据 |
+|---|---|---|
+| ① 满速件不删 | **13 个满速编译件一个不减**（NSS 数据面 / ECM / SSDK / wifi-meshmgr / ath11k 双固件 / NSS 固件 / ATH11K_NSS_SUPPORT / 内存档 / zram），`ensure-fullspeed.sh` ② 段逐项 `grep -qxF ...=y`，任一缺失即 `die` | R265 只动 `.config` 的 3 项依赖与 `MUST_OFF`，**没有删、改、放宽任何 13 件断言**；② 段原文一字未动 |
+| ② 满格校准 | 6 份机型专属 BDF 逐字节注入 `files/lib/firmware/ath11k/`，① 段含 sha / 131156 B / 魔数 / 注入后回读 / 禁止 3000D-CI 与共用档串档 | ① 段逐字节硬校验，`|| true` 零放过 |
+| ③ 内存档分口径 | 3000D-CI 走 DTS `#ifndef 256M` + `0x3b00000` + 专属 BDF 实物；另两机型硬要 `CONFIG_ATH11K_MEM_PROFILE_256M=y` | ②b 段，禁止误带 256M 档符号 |
+| ④ **ECM 依赖闭包（本轮新增）** | 上游 ECM 的 `DEPENDS` 在**编译现场**被逐项反查成 `CONFIG_PACKAGE_*=y`，缺一即拒编并点名 | 见 R266-2 |
+| ⑤ 不跑偏 | `firewall` 服务、`dnsmasq*`、`iptables-mod-fullconenat` 仍全 `is not set`；恢复的 3 项只作编译期依赖 | ②c 段 + ②d 段 `CONFIG_PACKAGE_firewall=y` 立即判红 |
+| ⑥ 精简没误伤 | IPv6 编译项 `=y` 残留 0 | ③ 段 |
+
+### R266-2 动态闭包：从上游 Makefile 读 DEPENDS，不再靠人脑记清单
+
+上游 `package/kernel/qca/qca-nss-ecm/Makefile`（编译现场路径 `$GITHUB_WORKSPACE/openwrt/package/kernel/qca/qca-nss-ecm/Makefile`）：
+
+```sh
+define KernelPackage/qca-nss-ecm/Default
+  DEPENDS:=@(TARGET_ipq50xx||TARGET_ipq60xx||TARGET_ipq806x||TARGET_ipq807x) \
+	+kmod-ipt-conntrack +iptables-mod-extra \
+	+kmod-qca-nss-drv +kmod-br-netfilter \
+	+kmod-pppoe \
+	+PACKAGE_kmod-qca-ovsmgr:kmod-qca-ovsmgr
+endef
+define KernelPackage/qca-nss-ecm-standard
+  DEPENDS+=+PACKAGE_kmod-qca-mcs:kmod-qca-mcs
+endef
+```
+
+`ensure-fullspeed.sh` 新增 **②d 段**：把 `DEPENDS:=` / `DEPENDS+=`（含续行）解析成
+`+dep` 强依赖、`+PACKAGE_x:y` 条件依赖、`@(TARGET_...)` 目标条件，逐项反查 `.config`：
+
+| 类别 | 实读结果（R265 后三份 `.config` 一致） |
+|---|---|
+| `@` 目标条件 | `CONFIG_TARGET_ipq50xx=y` 满足 |
+| Default 5 个 `+` 强依赖 | `kmod-ipt-conntrack` / `iptables-mod-extra` / `kmod-qca-nss-drv` / `kmod-br-netfilter` / `kmod-pppoe` 全 `=y` |
+| `standard` 条件依赖 | `+PACKAGE_kmod-qca-mcs:kmod-qca-mcs` 与 `+PACKAGE_kmod-qca-ovsmgr:kmod-qca-ovsmgr` 均为**自反条件**（前件未选中即不触发；上游树也无这两个包定义），不构成缺口 |
+| `iptables-mod-extra` 链 | `iptables` / `kmod-ipt-extra` / `kmod-ipt-core` / `libip4tc` / `libxtables` 全 `=y`（官方 packages feed / OpenWrt-21.02 包数据） |
+| ECM 本体 | `CONFIG_PACKAGE_kmod-qca-nss-ecm-standard=y` 在位 |
+
+实跑输出：`[fullspeed] ✅ 满速依赖闭包闭合：ECM standard 强依赖 10/10 + 条件依赖 0/1 + iptables 链 =y（上游 Makefile 动态解析）`。
+
+**为什么这是「保证」而不是「改绿」**：②c 是固定 5 项清单，②d 直接读编译现场的真实 Makefile —— 上游哪天新增一条 `+xxx` 依赖、改包名、挪目录，CI 当场指出 `xxx 未 =y`；Makefile 找不到也不跳过，退回内置最小闭包（10 项 + iptables 链）照查并给 warning，**绝不静默放过**。缺口一律 `::error::[fullspeed] 满速依赖闭包缺口：... → make defconfig 会丢弃 kmod-qca-nss-ecm-standard，拒绝编出降速固件（R266）`。
+
+护栏实证（`tools/test-local-board-assets.py` 临时树真跑，零联网零编译）：
+```
+三机型 各：13/13 全过 + R266 满速闭包从上游 Makefile 动态反查闭合
+负例A：关 iptables          → ②c 当场判红并点名
+负例B：只缺 kmod-ipt-core   → ②d 闭包独占判红并点名（不在 ②c 5 项、不在 13 件）
+RESULT: PASS (52 checks)
+```
+`tools/check-theme-r322-align.sh` 加 **D43** 静态护栏（②d 在位 / 桩含闭包正负例 / 四文档 R266 留档 / 13 满速件断言未放宽）。**`build.yml` 13 步、28 自检桩、79 核心文件、零新增文件** —— ②d 内嵌在既有 `ensure-fullspeed.sh`，step11 自动实跑。
+
+### R266-3 重编与实机验收命令串（编译期能签字的 / 实机才能签字的，分开）
+
+CI 绿（编译期硬保证，看这几行）：
+```
+[cfg] 编译包基线: 232 个 =y
+[fullspeed] ✅ ECM 编译期依赖链 5/5 在位
+[fullspeed] ✅ 满速依赖闭包闭合：...（上游 Makefile 动态解析）
+[fullspeed] ✅ 满速编译件 13/13 全在
+[fullspeed] ✅ IPv6 =y 残留 0；=y 包数 232
+[fullspeed] ✅ 满速/满格底线已锁
+```
+step12 `make -j$(nproc)` 真正起跑、三套 UBOOT+SYS 出包，才算编译链交付完成。
+
+刷机后核加速链（实机侧，本仓不替你签字）：
+```sh
+lsmod | grep -E 'qca_nss|ecm|ath11k|qca_ssdk'
+dmesg | grep -E 'nss core 0 booted successfully|ECM init complete|NSS'
+cat /proc/net/nss/stats | head -20
+uci get ecm.global.acceleration_engine 2>/dev/null || echo 'ecm 配置按上游默认'
+iperf3 -c <同网段对端> -t 3 -P 1 -J      # 对端先 iperf3 -s，测桥接段不是外网宽带
+```
+> 上游 `qca-nss-ecm.init` 的 shebang **故意多一个空格**避免 build 自动 enable、`START=19`；别拿「`/etc/init.d/qca-nss-ecm` 没 enable」当加速没生效的判据，看 `dmesg` 的 `ECM init complete` 与 `/proc/net/nss/stats` 转发计数。
+
+再叠主题仓清单「刷完一次定死」验收串（`uci get network.lan.proto` / `br-lan` / `/etc/ztjm/role` / `wifi status` / `uhttpd.main.index_page` / 根入口页 / `/var/log/ztjm-role.log`），确认配置、界面、切换也在位。
+
+### R266-4 如实边界（不冒充）
+
+- 编译期能签字的是**链路与包基线到位**：13 满速件、ECM 依赖闭包、6 份满格 BDF、3 份 DTS 内存档 / 绿灯归一、IPv6 关门、232 个 `=y`、防火墙服务仍关。
+- 历史实机实证（`assets/dl/README.md`）覆盖 **开机绿灯 + 有线 NSS/ECM 满速 + 2.4G 满格**（`nss core 0 booted successfully` / `ECM init complete`）；**5G 无线满速 / 无线 NSS 加速生效 / 7×24 长稳，历史上没有实机结论**（当时 ath11k 因 Q6 解析 BDF 崩溃、`WMI ready -110`，换通用 BDF 后仍待实机验证），不冒充。
+- 本轮未跑真实 1 小时 `make`、未实机复刷；`defconfig` 对 `+` 依赖的 select 行为以 CI 实跑为准。上游若改 ECM DEPENDS，②d / D43 / 板级桩会先判红并点名具体包，不会静默出降速固件。

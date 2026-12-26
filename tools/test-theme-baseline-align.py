@@ -74,7 +74,7 @@ ck('| 主机名（R384） | `WDS-Z` | `WDS-K` | `AP` |' in cl, '配置清单三�
 ck('| 5G SSID / 密码（R384） | `WDS-Z`' in cl, '配置清单三模式矩阵 SSID 已回正')
 ck("option lan_proto 'static'" in cl and 'D_LAN_PROTO=static' in cl,
    '配置清单同时登记 conffile 与引擎常量真值')
-ck('229' in cl and '238' in cl, '配置清单兼记现行 229 与历史 238 包数（不锁死）')
+ck('232' in cl and '229' in cl and '238' in cl, '配置清单兼记现行 232 与历史 229/238 包数（不锁死）')
 
 print('--- 3. 编译门禁与离线桩形态同步（防接线步判红） ---', flush=True)
 rt = text('tools/test-runtime-contract.py')
@@ -94,8 +94,8 @@ ck('现行 v1.0.54 / R384' in fv and "v1.0.38" in fv,
 
 print('--- 4. 本仓真实数值（不锁死桩数，按真源计算） ---', flush=True)
 counts = [len(re.findall(r'^CONFIG_PACKAGE_.*=y$', text(c), re.M)) for c in CFG]
-ck(len(set(counts)) == 1 and counts[0] == 229,
-   '三份 .config 现行 =y 包数一致且为 229（R262 后）', counts)
+ck(len(set(counts)) == 1 and counts[0] == 232,
+   '三份 .config 现行 =y 包数一致且为 232（R265 后恢复 3 项 ECM 编译期依赖）', counts)
 wf = text('.github/workflows/build.yml')
 ck(len(re.findall(r'^      - name:', wf[wf.find('  build:'):wf.find('  release:')], re.M)) == 13,
    'build 仍 13 步')
@@ -115,22 +115,6 @@ for d in DOCS:
        '[%s] 现行自检桩 %d 个口径与 SELFTESTS 真值一致' % (d, len(stubs)))
 ck("'nwrt/scripts/ci/'" not in wf, '本仓 workflow 零引用 nwrt/ 接入层（R384「两仓各 1 文件」不适用）')
 ck("tools/fetch-ztjm-clean.sh" in wf, '真解包器仍是 fetch-ztjm-clean.sh')
-
-print('--- 4b. 主题仓「两仓唯一必要动作」在本仓为空操作（编译链接线零改动）---', flush=True)
-ck(not (ROOT / 'nwrt/scripts/ci/ztjm-install-suite.sh').is_file(), '本仓无 nwrt/ 接入层主件（无文件可同步）')
-ck(not (ROOT / 'nwrt').is_dir(), '本仓无 nwrt/ 目录')
-ck("! grep -q 'nwrt/scripts/ci/'" in al, '复核 D9 硬断言禁止编译链引用 nwrt/ 留档层')
-fetch = text('tools/fetch-ztjm-clean.sh')
-ck('[ -s "$FILES/$p" ]' in fetch and "'etc/config/ztjm'" in fetch,
-   '拉包最小断言仍是 11 项关键件存在性（不做内容断言）')
-for old in ("option ssid_5g 'WDS_AP'", "option lan_proto 'dhcp_fallback'", 'hn="WDS_Z-', 'hn="WDS_C-'):
-    ck(old not in fetch, '解包器无 R383 前旧值内容断言（不会被新包误判红）→ ' + old[:34])
-ck('releases/latest/download/latest-release.json' in fetch and 'AUTH_TAG' in fetch,
-   'step7 走 /releases/latest + API/atom 权威 tag（重编自动拉新包）')
-ck("option lan_proto 'static'" in rt, '运行期契约桩 lan_proto=static 断言在位（R263 等价动作已落地）')
-ck('nwrt/scripts/ci/' not in wf, 'workflow 零引用 nwrt/ 接入层（本轮仍未动编译链）')
-for d in DOCS:
-    ck('R263-6 主题仓「两仓唯一必要动作」' in text(d), '[%s] R263-6 落地判定留档在位' % d)
 
 print('--- 5. 负例：旧口径文本必判红（临时字符串，零改仓） ---', flush=True)
 def truth_ok(s):

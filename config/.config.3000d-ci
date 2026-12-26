@@ -8,7 +8,8 @@
 # CONFIG_ATH11K_MEM_PROFILE_512M=y（关 256M 档，DTS reserved-memory 走 0x3b00000），
 #   不是改 DTS memory@ 节点：5.4 线 DTS 不写死内存，由 U-Boot 传递。
 # 🔴 fork 6.18 线是 21 分区 / IMAGE_SIZE 59392k，本版 5.4 线仍按 16 分区 UBI 档；刷前 TTL。
-# R262 后 229 个 =y 包与 .config.rax3000q 同数（仅 ipq-wifi 包名换成 cmcc_mr3000d-ci）；238 属 R244 历史归档口径。
+# R265 后 232 个 =y 包与 .config.rax3000q 同数（仅 ipq-wifi 包名换成 cmcc_mr3000d-ci）；
+# 229 属 R262~R264、238 属 R244 历史归档口径；R265 恢复 3 项 ECM 编译期依赖见文末注释。
 #
 # Automatically generated file; DO NOT EDIT.
 # OpenWrt Configuration
@@ -2248,7 +2249,8 @@ CONFIG_PACKAGE_kmod-nls-utf8=y
 # Netfilter Extensions
 #
 # CONFIG_PACKAGE_kmod-arptables is not set
-# CONFIG_PACKAGE_kmod-br-netfilter is not set
+# R265 · ECM Default DEPENDS +kmod-br-netfilter（编译期强依赖，显式钉 =y 免 defconfig 漂移）
+CONFIG_PACKAGE_kmod-br-netfilter=y
 # CONFIG_PACKAGE_kmod-ebtables is not set
 # CONFIG_PACKAGE_kmod-ebtables-ipv4 is not set
 # CONFIG_PACKAGE_kmod-ebtables-ipv6 is not set
@@ -5606,7 +5608,10 @@ CONFIG_PACKAGE_wget-ssl=y
 # CONFIG_PACKAGE_ip6tables is not set
 # CONFIG_PACKAGE_ip6tables-extra is not set
 # CONFIG_PACKAGE_ip6tables-mod-nat is not set
-# CONFIG_PACKAGE_iptables is not set
+# R265 · ECM 编译期硬依赖（上游 qca-nss-ecm/Makefile:38 +kmod-ipt-conntrack +iptables-mod-extra；
+#   iptables-mod-extra 依赖 iptables +kmod-ipt-extra → 关掉任一项 defconfig 会丢弃 kmod-qca-nss-ecm-standard）。
+#   仅编译期依赖：firewall 服务 / dnsmasq / iptables-mod-fullconenat 仍全关，绝不启用防火墙。
+CONFIG_PACKAGE_iptables=y
 # CONFIG_IPTABLES_CONNLABEL is not set
 # CONFIG_IPTABLES_NFTABLES is not set
 # CONFIG_PACKAGE_iptables-mod-account is not set
@@ -5619,7 +5624,7 @@ CONFIG_PACKAGE_wget-ssl=y
 # CONFIG_PACKAGE_iptables-mod-delude is not set
 # CONFIG_PACKAGE_iptables-mod-dhcpmac is not set
 # CONFIG_PACKAGE_iptables-mod-dnetmap is not set
-# CONFIG_PACKAGE_iptables-mod-extra is not set
+CONFIG_PACKAGE_iptables-mod-extra=y
 # CONFIG_PACKAGE_iptables-mod-filter is not set
 # CONFIG_PACKAGE_iptables-mod-fullconenat is not set
 # CONFIG_PACKAGE_iptables-mod-fuzzy is not set

@@ -932,3 +932,65 @@ cat /etc/ztjm-pkgs-release | grep ZTJM_TAG
 - **不变量**：237 个 `=y`、R270 step8 无参数硬校验、R271 入口页只补缺、R269 镜像内 47 项回读（断言不放宽）、R265/R266/R267 满速与依赖闭包、R260 编译当天时间、R259 VS010 恒绿、批次命名、零运行期配置写入，一字未动。
 - **边界如实**：三仓源码树、主题仓 `ztjm.js` R300 段 / 引擎 `speed_once()` / rpcd / ACL / CGI / `admin.htm` 逐行核验 + 离线桩 827/0；未跑真实 1 小时 `make`、未实机复刷 R272 产物；「点啥都丝滑、长稳不卡」仍是实机运行期质量目标，编译期只保证包集合与链路到位。
 
+## 🔴 R273 · WDS 主/客点测速用法 + 三仓互相核验（只修本仓，另两仓给意见）
+
+### 一、测速怎么用：界面侧**不需要任何设置**
+
+主题仓现行三套界面（`admin.htm` / `wds.htm` / `ap.htm`）第 77 行**各自都有** `data-tool="speed"` 的「测速」按钮、`data-tool-out` 结果区，三页共引同一份 `ztjm.js`；`wireTools()` 按 `[data-tool]` 绑定，点 `speed` 直接调 `speedOnce()`。R395 把 `boot()` 拆成 10 段 `safeStep`，任一段抛错后续 `wireTools` / `pull` 照常挂上。
+
+链路（R300 口径，主题仓源码逐行实证）：
+```
+WDS 主/客界面「测速」→ ubus ztjm.speed（1.2s 无回走 /cgi-bin/ztjm-role?speed=1 兜底）
+→ 引擎 speed_once() → iperf3 -c <对端> -t 3 -P 1 -J → jsonfilter 取 bits_per_second → Mbps
+```
+- **IP 不用填**：引擎 `speed_peer_ip()` 按角色自动取对端 —— `client` → `ip_master`，其余 → `ip_client`，即 **WDS 主或客点都是测同一条桥接链路**，IP 框留空即可。
+- **ACL**：`ztjm.json` 的 `luci-session` / `ztjm-role` 两组都放行 `ztjm.speed`；组名不符由 CGI 兜底。
+- **固件侧**：`iperf3 - 3.10.1-1` 已装、`/usr/bin/iperf3` 可执行、`jsonfilter`/`curl`/`rpcd`/`uhttpd-mod-ubus` 全 `=y`，三份 `.config` 与 KEEP 锁死；`iperf3` 只在点测速时单次 3 秒单流调起，**无常驻、零新增定时器**。
+
+**唯一条件（不在本仓职责内）**：**对端运行 `iperf3 -s`**。iperf3 是 C/S 协议，本机是客户端、对端必须监听；主题包 R300 明确「工具缺失或对端没开服务端 → 明确报原因，绝不编造 Mbps」。想「主或客都可以点」，就**两台各开一次服务端**（TTL/SSH 各一条，重启后需重跑）：
+```sh
+iperf3 -s -D        # 两台 VS010 各跑一次；空闲时阻塞在 accept，CPU 0%、内存约 1MB、不占带宽
+```
+只开一台时，另一台点测速能出速度、开服务端那台点会报「对端未运行 iperf3 -s」。TTL 直接验整链（不依赖浏览器）：
+```sh
+ubus call ztjm speed '{"ip":"172.10.10.242"}'
+/usr/sbin/ztjm-role speed 172.10.10.242
+```
+返回 `{"ok":true,...,"mbps":...,"tool":"iperf3","secs":3}` 即打通。
+
+### 二、本仓 R273 修了什么（编译期验收口径，包集合零改动）
+
+`test-runtime-contract.py` 的 `check_image()` 从 R272 的「只核 admin.htm 按钮」扩到 **admin/wds/ap 三页按钮 + `ztjm.js` 的 `speedOnce`/`wireTools`/`ubus ztjm.speed` 绑定 + 引擎 `speed_peer_ip()` 主/客双向**，新增「删 WDS 页按钮 → 判红」负例；`iperf3 -s` 服务端条件**只作只读诊断打印、不判红**（运行期服务/脚本归主题包，本仓不越界写 init.d）。step12 `--image` 输出改为「R269 镜像内 34 项装机映射 + 开机链 + R272/R273 测速链（三页按钮/主客双向）全过」。
+
+**不变量**：237 个 `=y`、R270 step8 无参数硬校验、R271 入口页只补缺、R269 镜像内 47 项回读（断言不放宽）、R265/R266/R267 满速与依赖闭包、R260 编译当天时间、R259 VS010 恒绿、build 13 步 / release 4 步、批次命名、零运行期配置写入，一字未动。
+
+### 三、三仓互相核验结论（2026-12-26 线上逐字节）
+
+| 仓 | HEAD | 核验 |
+|---|---|---|
+| 本仓 5.4 | `6314a3b` | 与 R272 目标 **79 核心文件逐字节一致、0 差异**，CHECKSUMS sha 对上；根目录 `.md`=4、sha 清单=6、顶层无说明/清单副本 → 上传成功无污染。本轮 R273 是唯一待补（验收口径） |
+| 主题仓 | `ea471f7` | 唯一日志已到 **R396**：5.4 主件补写前置（147 行 < `MISS=0` 148 行，R393 遗留真缺口已修）、`verify-firmware-integration.sh` MAP 删 `www/index.html`、R395 三页文件传输入口/`boot()` 十段容错/双重零归一、R393 装包零 clash + CN + 上海时区 + AP+MAC。R396 明确「**5.4 仓仍零脚本覆盖**」，与本仓无 `nwrt/` 接入层一致 |
+| 6.18 仓 | `8075cc8`（`h3c-magic`） | 主件仍是 `28e2f720…`、**无 R393 补写块**、`ci-gate.sh` 至少 3 处锚旧 sha、`CHECKSUMS` 旧值；R394/R395/R396 的 6.18 侧修复尚未随主件落地 |
+
+**编译能否成功**：本仓 `6314a3b` + R273 可以（R271 的入口页只补缺让老包 v1.0.56 与新包 R393+ 两种形态都过 `step10 --tree` / `step12 --image`）；主题仓 `/releases/latest` **仍是 v1.0.56**，step9 走权威 latest tag，拉不到 R393~R396 的新口径，但**老包形态不会判红**。
+
+### 四、给另两仓的修复意见（本仓不越界）
+
+**主题仓**：
+1. **推 `v*` 发版**：R393~R396 已落地源码但 latest 仍 v1.0.56，两固件仓拉新包重编才能拿到「零 clash 装包 / CN / 上海时区 / AP+MAC / 文件传输入口显示 / boot 容错 / 装后自愈」。
+2. **「刷机后点测速就出速度」需拍板一处**：若不想每台手工 `iperf3 -s -D`，可在既有触发点（`S96ztjm-role` / hotplug 99 / `ztjm-entry`）幂等拉起 `iperf3 -s -D`（空闲零 CPU、约 1MB 内存），或由 `ztjm-role speed` 分支按需探测自启。**但这与 R395「零新增定时器、零常驻」不变量冲突**，须同步修第 103 项护栏 `verify-r395-ui-smooth.sh` 与 `plugin-policy-*.conf` 的 `svc_off` 口径；不改则保持 R300 现状，在测速按钮旁提示「对端需 iperf3 -s」即可。**本仓不写任何 init.d / 服务脚本**。
+3. 5.4 主件副本只是仓内归档实桩，不用为本仓再改。
+
+**6.18 仓**：按 R396 交付说明覆盖 `nwrt/scripts/ci/ztjm-install-suite.sh` 为 **`95d4673f1a404e3c053fdbfef3486a0cae34fcfe8fb6a86566a471c07a8691a1`**（含补写块前移到 `MISS=0` 之前），照 R349 同步 `ci-gate.sh` **6 处** sha 锚点（现至少 227/296/338 行仍锚 `28e2f720…`）、重算 `CHECKSUMS.sha256`、跑门禁。否则主题仓一发新版（包不含 `www/index.html`），6.18 接线步清单先判「缺 www/index.html」直接 `die` 拒编 —— 与本仓 R271 提前兼容的是同一个坑。
+
+### 五、验收
+
+```
+复核 642 OK / 0 FAIL（D50）· 全仓 612/0（76 文本 / 37810 行 / 28 自检桩）
+运行期契约桩 908/0（正例 + 7 装配树负例 + R269/R272/R273 镜像内正/负例）
+sha256sum -c 79 OK · 线上 6314a3b + 本包 = 目标 79 核心文件逐字节一致
+```
+刷机后：WDS 主/客界面点「测速」，对端 `iperf3 -s` 在跑即出真实桥接 Mbps；`uci get uhttpd.main.index_page`=`index.html`、`cat /etc/ztjm-pkgs-release | grep ZTJM_TAG` 与编译时 latest 一致；`opkg list-installed | grep -E 'iperf3|filebrowser'` 两件齐。
+
+**边界如实**：三仓线上树、主题仓唯一日志 R392~R396 / 12 份页面副本 / `ztjm.js` / 引擎 / rpcd / ACL / CGI / Makefile install 段 / 两主件 / `verify-firmware-integration.sh` 逐行核验，离线桩 908/0；主题仓 v1.0.57+ 包体尚未发布，`www/index.html` 与三页按钮在实发包的形态以 `/releases/latest` 为准（三页按钮自 R300 起全副本在位、远早于 v1.0.56，源码级强证）；未跑真实 1 小时 `make`、未实机复刷 R273 产物。「点啥都丝滑、长稳不卡」仍是实机运行期质量目标，编译期只保证包集合与链路到位。
+

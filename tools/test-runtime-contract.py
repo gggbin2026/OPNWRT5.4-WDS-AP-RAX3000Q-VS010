@@ -44,7 +44,8 @@ ENGINE = ("apply \"$r\" 0 0 1\n"
   "lan_baseline_selfcheck() { :; }\n"
   "entry_ready_check() { :; }\n"
   "speed_once() { iperf3 -c \"$ip\" -t 3 -P 1 -J; }\n"
-  "# R272：镜像内测速链桩，与主题仓 ztjm-role speed_once 同关键词\n")
+  "speed_peer_ip() { case \"$(cat $ROLE)\" in client) gv ip_master $D_IP_MASTER ;; *) gv ip_client $D_IP_CLIENT ;; esac; }\n"
+  "# R272/R273：镜像内测速链桩，与主题仓 ztjm-role speed_once / speed_peer_ip 同关键词\n")
 CGI_DATA = """#!/bin/sh
 echo "Content-Type: application/json"
 echo '{"board_model":"x"}'
@@ -207,6 +208,10 @@ def build_min():
     put('usr/lib/rpcd/acl.d/ztjm.json', '{"luci-session":{"write":{"ubus":{"ztjm":["speed"]}}}}\n')
     put('www/cgi-bin/ztjm-role', '#!/bin/sh\nif [ -n "$(qs speed)" ]; then /usr/sbin/ztjm-role speed; fi\n', 0o755)
     put('www/luci-static/ztjm/admin.htm', '<html><button data-tool="speed">测速</button></html>\n')
+    put('www/luci-static/ztjm/wds.htm', '<html><button data-tool="speed">测速</button></html>\n')
+    put('www/luci-static/ztjm/ap.htm', '<html><button data-tool="speed">测速</button></html>\n')
+    put('www/luci-static/ztjm/js/ztjm.js',
+        'function speedOnce(){}\nfunction wireTools(){}\nJSON.stringify({method:\'call\',params:[\'ztjm\', \'speed\', {}]})\n')
     (T / 'etc/rc.d').mkdir(parents=True, exist_ok=True)
     os.symlink('../init.d/ztjm-role', str(T / 'etc/rc.d/S96ztjm-role'))
     return T
@@ -260,6 +265,16 @@ def run_offline():
     fails[:] = saved
     ck(hit, '负例判红：镜像内缺 /usr/bin/iperf3（测速链断，拒出包）')
     shutil.rmtree(str(U3), ignore_errors=True)
+    # R273 负例：WDS 页测速按钮缺失 → 出包前判红（保证 WDS 主/客界面有落点）
+    U4 = pathlib.Path(tempfile.mkdtemp(prefix='r273-neg-'))
+    shutil.copytree(str(T), str(U4), symlinks=True, dirs_exist_ok=True)
+    (U4 / 'www/luci-static/ztjm/wds.htm').write_text('<html>no speed button</html>\n', 'utf8')
+    saved = list(fails)
+    check_image(U4)
+    hit = len(fails) > len(saved)
+    fails[:] = saved
+    ck(hit, '负例判红：镜像内 WDS 页缺「测速」按钮（WDS 界面用不上测速）')
+    shutil.rmtree(str(U4), ignore_errors=True)
 
 def check_image(root):
     """R269 镜像内真值回读：编译产物 rootfs 里逐项核 34 项装机映射。
@@ -304,8 +319,17 @@ def check_image(root):
     ck('"speed"' in text(f('usr/lib/rpcd/acl.d/ztjm.json')), 'R272 镜像内 ACL 放行 ztjm.speed')
     _cg = text(f('www/cgi-bin/ztjm-role'))
     ck('qs speed' in _cg and 'ztjm-role speed' in _cg, 'R272 镜像内 CGI 测速兜底分支在（ACL 组名不符仍能测）')
-    ck('data-tool="speed"' in text(f('www/luci-static/ztjm/admin.htm')),
-       'R272 镜像内 ZTJM 系统后台「测速」按钮在（不是 LuCI 菜单）')
+    for _pg in ('admin', 'wds', 'ap'):
+        ck('data-tool="speed"' in text(f('www/luci-static/ztjm/%s.htm' % _pg)),
+           'R273 镜像内 %s.htm 「测速」按钮在（WDS 主/客与 AP 界面同一套工具菜单）' % _pg)
+    _js = text(f('www/luci-static/ztjm/js/ztjm.js'))
+    ck('speedOnce()' in _js and 'wireTools()' in _js and "'ztjm', 'speed'" in _js,
+       'R273 镜像内 ztjm.js：speedOnce + wireTools + ubus ztjm.speed 绑定（三页共引同一份 JS）')
+    ck('speed_peer_ip()' in _eng and 'ip_master' in _eng and 'ip_client' in _eng,
+       'R273 镜像内引擎 speed_peer_ip 主/客双向自动取对端（WDS 主或客点测速都不用手填 IP）')
+    # 只读诊断：服务端条件归主题包/对端，不是本仓编译期可写项；不判红、不给假承诺
+    print('[runtime-contract] R273 测速服务端条件（只读诊断）：对端运行 iperf3 -s；'
+          '本仓已闭环 = iperf3 二进制 + jsonfilter + 三页按钮 + ubus/CGI 双通道 + 主客 peer + ACL', flush=True)
 
 
 def main():
@@ -313,7 +337,7 @@ def main():
         root = sys.argv[sys.argv.index('--image') + 1]
         print('[runtime-contract] R269 镜像内真值回读：%s' % root, flush=True)
         check_image(root)
-        print('[runtime-contract] R269 镜像内 34 项装机映射 + 开机链 + R272 测速链七环全过', flush=True)
+        print('[runtime-contract] R269 镜像内 34 项装机映射 + 开机链 + R272/R273 测速链（三页按钮/主客双向）全过', flush=True)
     elif '--tree' in sys.argv:
         root = sys.argv[sys.argv.index('--tree') + 1]
         print('[runtime-contract] 只读核验装配树：%s' % root, flush=True)
@@ -322,7 +346,7 @@ def main():
     else:
         print('--- R256 运行期收敛链契约（借鉴 6.18 R215/R217 + R348 后段硬断言）---', flush=True)
         run_offline()
-        print('[runtime-contract] 正例 + 7 负例 + R269/R272 镜像内正/负例 · R268 34 项映射逐项回读', flush=True)
+        print('[runtime-contract] 正例 + 7 负例 + R269/R272/R273 镜像内正/负例 · R268 34 项映射逐项回读', flush=True)
     print('RESULT: %s (%d checks, %d failed)' % ('PASS' if not fails else 'FAIL', total, len(fails)), flush=True)
     for x in fails: print('  FAIL ' + x)
     return 1 if fails else 0

@@ -353,6 +353,34 @@ PYUNPACK
   UNPACKED=$((UNPACKED+1)); say "  ✅ 解包 $a (R227 R346 双容器 + 通用 ar + 魔数自适应 + 契约)"
 done
 
+# ---- R271 入口页只补缺（对齐主题仓 R393 主件 228 行）----
+#   R393 起合包不再装机 /www/index.html（运行期 opkg 装与 luci-base 冲突），
+#   模板随包落 /usr/lib/ztjm/ztjm-entry-index.html，由「接线主件解包后从模板补写」。
+#   本仓没有 nwrt/ 接入主件，编译期解包进 files/ 后必须在此自补，否则：
+#     ① step10 接线 --tree（R268_MAP 硬断言 www/index.html）判红；
+#     ② step12 --image 镜像内回读判红；
+#     ③ 刷机后根入口先落 luci-base 原生页，要等 34 脚本开机补。
+#   只补缺 / 非本仓入口页才覆盖，与 33/34/postinst/引擎四层同口径；
+#   零 uci、零服务、零运行期写者，纯编译期静态资源落地（配置仍 100% 归主题包）。
+IDX="$FILES/usr/lib/ztjm/ztjm-entry-index.html"
+if [ -s "$IDX" ]; then
+  mkdir -p "$FILES/www"
+  for EP in "$FILES/www/index.html" "$FILES/www/ztjm.html"; do
+    if [ ! -e "$EP" ] || ! grep -q 'ztjm-entry' "$EP" 2>/dev/null; then
+      cp -f "$IDX" "$EP" 2>/dev/null || { echo "::error::[ztjm] R271 入口页补写失败: ${EP#$FILES/}"; exit 1; }
+      say "  ✅ R271 从随包模板补入口页: ${EP#$FILES/}"
+    fi
+  done
+  # 硬判红只落在「新包形态（模板在）」：老包自带合规 index.html、桩包/半包由 R247 关键件
+  # 与 step10 --tree 断言覆盖，不叠加门禁、零桩回归（R249/test-brush-contract 形态不变）。
+  if ! grep -q 'ztjm-entry' "$FILES/www/index.html" 2>/dev/null; then
+    echo "::error::[ztjm] R271 根入口页补写后仍未指向分流 CGI（随包模板不含 ztjm-entry）"; exit 1
+  fi
+  say "  ✅ R271 根入口页由随包模板补写并指向分流 CGI（R393+ 新包形态）"
+else
+  say "  ℹ R271 无随包入口模板（老包/桩形态），根入口由包内自带页与 step10 --tree 断言覆盖"
+fi
+
 # R247 最小断言: 主题/界面/配置/取数/切换 五类关键件齐 + 根入口分流链三件
 #   (主题仓 R338 CGI / R339 34 唯一写者 / R370 hotplug 第二触发点), 缺一项判红。
 #   防拉到旧包/半包还显示编译绿: 8 项 → 11 项, 均为主题仓 34 项装机映射的子集。

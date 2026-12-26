@@ -800,5 +800,25 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
       ck "grep -q '## 🔴 R270' $D" "[$D] R270 空声明根治与时间归属留档在位"
   done
 
+  # ---- D48. R271 入口页只补缺（提前兼容主题仓 R393 不装机 index.html）----
+  ck "grep -q 'R271' tools/fetch-ztjm-clean.sh && grep -q 'ztjm-entry-index.html' tools/fetch-ztjm-clean.sh" "解包器含 R271 入口页只补缺（本仓无 nwrt 主件也能自补）"
+  ck "grep -q 'R271 根入口页补写后仍未指向分流 CGI' tools/fetch-ztjm-clean.sh && grep -q 'if \[ -s \"\$IDX\" \]' tools/fetch-ztjm-clean.sh" "新包形态硬核根入口指向分流 CGI，老包/桩形态零叠加门禁"
+  ck "grep -q 'R268_MAP' tools/test-runtime-contract.py && grep -q 'www/index.html' tools/test-runtime-contract.py" "R268/R269 装配树与镜像内回读断言不放宽（靠编译期补页满足）"
+  python3 tools/test-fetch-unpack.py > /tmp/r271-inline-fetch.log 2>&1
+  ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r271-inline-fetch.log" "内联实跑 R271 解包桩（19 形态 + 入口页补写零回归）"
+  for D in README.md RELEASE_NOTES.md 变更日志.md 配置与模式清单.md; do
+      ck "grep -q '## 🔴 R271' $D" "[$D] R271 两仓复核与运行期开销留档在位"
+  done
+
+  # ---- D49. R272 测速链编译期闭环（保证能测速，不等实机）----
+  ck "grep -q 'R272 镜像内测速二进制' tools/test-runtime-contract.py && grep -q 'data-tool=\"speed\"' tools/test-runtime-contract.py" "镜像内回读覆盖固件侧 iperf3 与 ZTJM 后台测速按钮等七环"
+  ck "grep -q '^CONFIG_PACKAGE_iperf3=y' config/.config.vs010 && grep -q 'iperf3' tools/check-no-protocols.py" "iperf3 三份 .config =y 且进 KEEP（step8 无参数硬校验锁死）"
+  ck "grep -q 'R269 镜像内 34 项装机映射 + 开机链 + R272 测速链七环全过' tools/test-runtime-contract.py" "step12 --image 输出含测速链闭环口径"
+  python3 tools/test-runtime-contract.py > /tmp/r272-inline-rt.log 2>&1
+  ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r272-inline-rt.log" "内联实跑 R272 运行期契约桩（含缺 iperf3 判红负例）"
+  for D in README.md RELEASE_NOTES.md 变更日志.md 配置与模式清单.md; do
+      ck "grep -q '## 🔴 R272' $D" "[$D] R272 测速链与主题嵌入实证留档在位"
+  done
+
 [ $fail -eq 0 ] && echo "OK  R243 定版契约全过：device注入位置/编译条目自动清理/系统版本/内核/口令三态/满速满格/机型专用/TTYD登录/全仓逐行核验/TTL紫色框真实值/TTL完整显示/编译页面清理/机型镜像内容断言/ubi.block/v1.0.54/R384 现行 + v1.0.49/R373 历史归档 + v1.0.47/R370、v1.0.38/R347 历史归档 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R243 复核有失败项"
 exit $fail

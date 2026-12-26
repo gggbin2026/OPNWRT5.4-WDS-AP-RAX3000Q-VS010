@@ -42,7 +42,9 @@ ENGINE = ("apply \"$r\" 0 0 1\n"
   "lan_fallback_check() { :; }\n"
   "sync_lan_runtime() { /sbin/ifup lan; }\n"
   "lan_baseline_selfcheck() { :; }\n"
-  "entry_ready_check() { :; }\n")
+  "entry_ready_check() { :; }\n"
+  "speed_once() { iperf3 -c \"$ip\" -t 3 -P 1 -J; }\n"
+  "# R272：镜像内测速链桩，与主题仓 ztjm-role speed_once 同关键词\n")
 CGI_DATA = """#!/bin/sh
 echo "Content-Type: application/json"
 echo '{"board_model":"x"}'
@@ -198,6 +200,13 @@ def build_min():
     for q in R268_MAP:
         if q in pre: continue
         put(q, '<html>ztjm-entry</html>\n' if q.endswith(('.html','.htm')) else '/* ztjm */\n')
+    # R272：镜像内测速链专用途桩（固件侧二进制 + 主题包四环同关键词）
+    put('usr/bin/iperf3', '#!/bin/sh\niperf3 -c "$1" -t 3 -P 1 -J\n', 0o755)
+    put('usr/bin/jsonfilter', '#!/bin/sh\ncat\n', 0o755)
+    put('usr/libexec/rpcd/ztjm', '#!/bin/sh\n"speed": { "params": { "ip": "string" } }\n/usr/sbin/ztjm-role speed "$ip"\n', 0o755)
+    put('usr/lib/rpcd/acl.d/ztjm.json', '{"luci-session":{"write":{"ubus":{"ztjm":["speed"]}}}}\n')
+    put('www/cgi-bin/ztjm-role', '#!/bin/sh\nif [ -n "$(qs speed)" ]; then /usr/sbin/ztjm-role speed; fi\n', 0o755)
+    put('www/luci-static/ztjm/admin.htm', '<html><button data-tool="speed">测速</button></html>\n')
     (T / 'etc/rc.d').mkdir(parents=True, exist_ok=True)
     os.symlink('../init.d/ztjm-role', str(T / 'etc/rc.d/S96ztjm-role'))
     return T
@@ -230,8 +239,8 @@ def run_offline():
         ck(hit, '负例判红：' + name)
     # R269 镜像内回读离线桩（同一份 47 项树当编译产物 rootfs）
     check_image(T)
-    ck(not [x for x in fails if x.startswith('R269')], '正例：镜像内 34 项映射 + 开机链真值全过',
-       [x for x in fails if x.startswith('R269')][:3])
+    ck(not [x for x in fails if x.startswith(('R269','R272'))], '正例：镜像内 34 项映射 + 开机链 + 测速链真值全过',
+       [x for x in fails if x.startswith(('R269','R272'))][:3])
     U2 = pathlib.Path(tempfile.mkdtemp(prefix='r269-neg-'))
     shutil.copytree(str(T), str(U2), symlinks=True, dirs_exist_ok=True)
     (U2 / 'www/luci-static/ztjm/ap.htm').unlink()
@@ -241,6 +250,16 @@ def run_offline():
     fails[:] = saved
     ck(hit, '负例判红：镜像内缺 AP 界面页（R269）')
     shutil.rmtree(str(U2), ignore_errors=True)
+    # R272 负例：固件侧测速二进制被裁 / 没进镜像 → 出包前判红
+    U3 = pathlib.Path(tempfile.mkdtemp(prefix='r272-neg-'))
+    shutil.copytree(str(T), str(U3), symlinks=True, dirs_exist_ok=True)
+    (U3 / 'usr/bin/iperf3').unlink()
+    saved = list(fails)
+    check_image(U3)
+    hit = len(fails) > len(saved)
+    fails[:] = saved
+    ck(hit, '负例判红：镜像内缺 /usr/bin/iperf3（测速链断，拒出包）')
+    shutil.rmtree(str(U3), ignore_errors=True)
 
 def check_image(root):
     """R269 镜像内真值回读：编译产物 rootfs 里逐项核 34 项装机映射。
@@ -271,13 +290,30 @@ def check_image(root):
         ck(exe(q), 'R269 镜像内可执行位：%s' % q)
     ck('/usr/sbin/ztjm-role boot' in text(f('etc/init.d/ztjm-role')),
        'R269 镜像内 init.d 含 boot 调用（S96 收敛链活）')
+    # ---- R272 测速链编译期闭环（出包前逐环回读，不再等实机「怎么没看到」）----
+    #   iperf3 是命令行二进制、LuCI 里没有「测速软件」菜单；入口在 ZTJM 系统后台
+    #   admin.htm 的「测速」按钮 → ubus ztjm.speed → 引擎 speed_once → iperf3 -c
+    #   → jsonfilter 取 -J 真值；ACL 组名不符时由 CGI 兜底（R300 口径）。
+    ck(exe('usr/bin/iperf3'), 'R272 镜像内测速二进制 /usr/bin/iperf3 可执行')
+    ck(exe('usr/bin/jsonfilter'), 'R272 镜像内 jsonfilter 可执行（iperf3 -J 吞吐取真值）')
+    _eng = text(f('usr/sbin/ztjm-role'))
+    ck('speed_once()' in _eng and 'iperf3 -c' in _eng,
+       'R272 镜像内引擎 speed_once + iperf3 -c 单次 3 秒单流调用在')
+    ck('"speed"' in text(f('usr/libexec/rpcd/ztjm')) and 'ztjm-role speed' in text(f('usr/libexec/rpcd/ztjm')),
+       'R272 镜像内 rpcd ztjm.speed 方法与引擎转调在')
+    ck('"speed"' in text(f('usr/lib/rpcd/acl.d/ztjm.json')), 'R272 镜像内 ACL 放行 ztjm.speed')
+    _cg = text(f('www/cgi-bin/ztjm-role'))
+    ck('qs speed' in _cg and 'ztjm-role speed' in _cg, 'R272 镜像内 CGI 测速兜底分支在（ACL 组名不符仍能测）')
+    ck('data-tool="speed"' in text(f('www/luci-static/ztjm/admin.htm')),
+       'R272 镜像内 ZTJM 系统后台「测速」按钮在（不是 LuCI 菜单）')
+
 
 def main():
     if '--image' in sys.argv:
         root = sys.argv[sys.argv.index('--image') + 1]
         print('[runtime-contract] R269 镜像内真值回读：%s' % root, flush=True)
         check_image(root)
-        print('[runtime-contract] R269 镜像内 34 项装机映射 + 开机链可执行位 + 根入口真值全过', flush=True)
+        print('[runtime-contract] R269 镜像内 34 项装机映射 + 开机链 + R272 测速链七环全过', flush=True)
     elif '--tree' in sys.argv:
         root = sys.argv[sys.argv.index('--tree') + 1]
         print('[runtime-contract] 只读核验装配树：%s' % root, flush=True)
@@ -286,7 +322,7 @@ def main():
     else:
         print('--- R256 运行期收敛链契约（借鉴 6.18 R215/R217 + R348 后段硬断言）---', flush=True)
         run_offline()
-        print('[runtime-contract] 正例 + 7 负例 + R269 镜像内正/负例 · R268 34 项映射逐项回读', flush=True)
+        print('[runtime-contract] 正例 + 7 负例 + R269/R272 镜像内正/负例 · R268 34 项映射逐项回读', flush=True)
     print('RESULT: %s (%d checks, %d failed)' % ('PASS' if not fails else 'FAIL', total, len(fails)), flush=True)
     for x in fails: print('  FAIL ' + x)
     return 1 if fails else 0

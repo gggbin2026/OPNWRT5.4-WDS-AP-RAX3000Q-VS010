@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """R230 · fetch-ztjm-clean.sh 拉包/解包自检（本地 HTTP 桩，零联网）。
-复现线上 v1.0.38（主题仓 R347 后）形态：主题仓 R346「24.10 opkg ipk 真口径」，即合法 .ipk 是
+复现线上 v1.0.38（主题仓 R347 后）容器形态；R271 起桩包带随包入口模板，复现 R393+ 形态：主题仓 R346「24.10 opkg ipk 真口径」，即合法 .ipk 是
 gzip(tar of ./debian-binary ./data.tar.gz ./control.tar.gz)，头 1f8b08(gzip -n)，
 清单带 R336 formats / magic_actual / magic_allowed / sha256 与 .ipk 结尾 URL。
 覆盖：ipk 双容器(ar / 24.10 gzip-tar)、按 tar 成员区分 apk v2 段、./ 前缀归一化、
@@ -44,10 +44,13 @@ def raw_tar(files):
 def data_tar(comp='gz', traversal=False, prefix=''):
     bio = io.BytesIO()
     with tarfile.open(fileobj=bio, mode='w') as t:
-        paths = KEY + ['etc/init.d/ztjm-role', 'lib/upgrade/keep.d/ztjm', 'www/luci-static/ztjm/ap.htm']
+        paths = KEY + ['etc/init.d/ztjm-role', 'lib/upgrade/keep.d/ztjm', 'www/luci-static/ztjm/ap.htm',
+                      'usr/lib/ztjm/ztjm-entry-index.html']  # R271：复现 R393+ 随包入口模板形态
         if traversal: paths += ['../evil']
         for p in paths:
-            b = (CONF % (os.urandom(60000)) if p == 'etc/config/ztjm' else b'#!/bin/sh\n# ' + p.encode() + b'\n' + os.urandom(800))
+            b = (CONF % (os.urandom(60000)) if p == 'etc/config/ztjm'
+                 else (b'<html>ztjm-entry /cgi-bin/ztjm-entry</html>\n' if 'ztjm-entry-index.html' in p
+                      else b'#!/bin/sh\n# ' + p.encode() + b'\n' + os.urandom(800)))
             ti = tarfile.TarInfo(prefix + p); ti.size = len(b)
             ti.mode = 0o755 if ('cgi-bin' in p or '/sbin/' in p or 'uci-defaults' in p or 'init.d' in p) else 0o644
             t.addfile(ti, io.BytesIO(b))
@@ -175,6 +178,11 @@ with tempfile.TemporaryDirectory(prefix='r227-fetch-') as td:
     ck('控制段校验 OK: Architecture: all' in log, '两种 ipk 容器都验 Architecture: all', log[:900])
     ck('data 成员=data.tar.gz / 压缩=gzip' in log, '压缩类型可审计（防下次看不见根因）', log[:900])
     ck(all((out/'openwrt/files'/p).is_file() for p in KEY), '11 项关键件全部落地（./ 前缀归一化生效）')
+    ck('R271' in FETCH.read_text('utf8') and 'ztjm-entry-index.html' in FETCH.read_text('utf8'),
+       'R271 解包器含入口页只补缺（兼容主题仓 R393 不装机 index.html 形态）')
+    _ix = out/'openwrt/files/www/index.html'
+    ck(_ix.is_file() and 'ztjm-entry' in _ix.read_text('utf8','replace'),
+       'R271 根入口页由随包模板补写且指向分流 CGI（step10 --tree / step12 --image 不判红）')
     ck('ZTJM_TAG=v1.0.38' in (out/'openwrt/files/etc/ztjm-pkgs-release').read_text('utf8'), '版本戳 ZTJM_TAG=v1.0.38')
     ck((out/'openwrt/files/etc/config/ztjm').read_bytes().startswith(CONF.split(b'filler')[0]), '包内 conffile 未被代改（零配置写入）')
 

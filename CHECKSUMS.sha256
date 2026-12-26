@@ -1,6 +1,6 @@
 830028eec23c8ec9bfe949a935551968913d59c5ac7d81694e0e3ad283d34fb0  ./.github/workflows/build.yml
-7c319a453e6d29b5074e5a53a911bfce44bfc6b2ca9ac12834bfdfa29db3a9fa  ./README.md
-026df042330e2b49ad092c669daf46cedef351d2a19891e3ec35f4a36222269d  ./RELEASE_NOTES.md
+2747d12ed181fb5305f87ecb83302d4ba8e320a98467cbcc49e2a02c2442ff3e  ./README.md
+bf73394dea483e186b6b8071a4ba7557011592d2b54c482d3f91066117375fad  ./RELEASE_NOTES.md
 76194d62979742c20e4addcbcd0e90b51092e6a2ae0986f59ccb1e316e2cd240  ./assets/boards/cmcc_mr3000d-ci/5.4-line/IPQ5018/hw1.0/board-2.bin
 56ef3da4f28f94a6d77b5a037e09827c876a152f27ef14edbfd97abb9367ed6b  ./assets/boards/cmcc_mr3000d-ci/5.4-line/QCN6122/hw1.0/board-2.bin
 2022bd1fe583224b3872a3b6907ea36159e85df3cd909952c74e6d4590893a61  ./assets/boards/cmcc_mr3000d-ci/5.4-line/README.md
@@ -29,11 +29,11 @@ d52e7b1b46778f07bf88d09e0f01382881e70264515f8f872e69ca27cae23c2e  ./config/.conf
 affca1c78210af71169f74f0bae2b237c80eb8aace20c74a97922fc9b5cab2ef  ./config/.config.vs010
 f9c8fb3d0e6fe45bdfc598f1e7b29c4bfd53fea0ce3d9fcfdbb98b844ed97a52  ./tools/apply-led-dts-mode.py
 5b4d00dc0d3828018f196b9b0e65586724dbb864078da2723c34b6c853f7d223  ./tools/check-no-protocols.py
-40b40d9f4e8ee8ebf89b3c5e667fdd7f707826698050f935a3e065e914d47f5d  ./tools/check-theme-r322-align.sh
+2dd06ce8e862d613b69b5a1bd9211283e530a0a224de06a274abb573c305de72  ./tools/check-theme-r322-align.sh
 860ea2df6474fe8d3a808b4d379f4a36b9c8b7e87aaecba5116a6a9e2c7aa407  ./tools/cleanup-actions-runs.sh
 db953535e6043ffd1263cab607becbc2d71729bc9ae0f3b5960908fb2b193e52  ./tools/ensure-deps.sh
 894a01951e7250a12919103706a5d55442aa5edf8170b5f0d6884bc7f21db366  ./tools/ensure-fullspeed.sh
-65e5ad5e84e68b8d6500b70a1e4f3701defa6143f5990badbb3573183e3633fb  ./tools/fetch-ztjm-clean.sh
+cd2424a939bbf811d6aa742e5eb7ad9c24bf3a9a882659a19ff01ac365f8c1ea  ./tools/fetch-ztjm-clean.sh
 f17df6a93b96653914d401e7661f89cc670d31b154201fa0fd7f91b1d16c080b  ./tools/keep-five-runs.py
 5d6bce62d92ae45990cee6150c0e2e032ba02e41c94f60b96f48571ec2911b5e  ./tools/make-download-page.py
 1087e44b1be4863189cebf7849b4ecd8e25c98582c782141f4233af5228de8a2  ./tools/minimal-defaults.sh
@@ -52,7 +52,7 @@ c9d4dae15d44432af556513994778fa5d0e0bc83e4758bde760c7ade98d91d55  ./tools/strip-
 b639529a7aa0841ae62435c7b3c20b668c79c38ee58cd1f601efd93696138bf8  ./tools/test-device-inject-order.py
 837da26f97939126ab328d73068eb423ddabd5ee3693b8a5a028b13a18229a05  ./tools/test-doc-consistency.py
 dcf8e80dd2e1ecd97329c4eda92d8b7ed08862fa7ad90b5edcff3788985710fc  ./tools/test-download-page.py
-c4037778d7a6636e8a81a4de7d69a2a455c2823505f803db1e3bc22232088eb4  ./tools/test-fetch-unpack.py
+3bfbd2ae9ab0ad05da0e788c7d26eabed2ae760983bb1ae179071fab21584d3f  ./tools/test-fetch-unpack.py
 722d3c04e28f01519777e458d1a4873d190a54dfa1a125397e251f437c1b50c3  ./tools/test-firmware-version.py
 6cb8d93160804feb7dc61040f37746fd2aa9809db78a5da142aafb691aa2e88b  ./tools/test-fullspeed-wireless.py
 e9004b305a39a456ad532ba14a9eca423581c1ce118a82a6cde4a3b5854cf2d5  ./tools/test-history-baseline.py
@@ -68,12 +68,12 @@ af005f7158b5faa5483784a47c8bc319e0cb5c1cf1d5007be59a0e2252cebbd0  ./tools/test-l
 143912144315bed08fe6102ac09c68ea62d006f85fd7b0fb1273ea06df3bc9c2  ./tools/test-per-device-assets.py
 3b74d5cc3ceba33ac0a9d2ab90b32edfe22ad5b2dc3296ce86e4e4590783c81e  ./tools/test-preinit-chain.py
 c19dd7cb9ab0f56640000f75f4aae409ce97698681bd7f9562d32f9a777ec627  ./tools/test-repo-shape.py
-ea5ebbd35e0bdde2759ef3db88bf8ab99510adf05e09b8f1f767ddd9dd153193  ./tools/test-runtime-contract.py
+30101459e5697d8b1fe6e3e4ce52665afcc185d7c830e83ee014eecb5bb5f9cc  ./tools/test-runtime-contract.py
 5f38a7d12f79d5d7591582d384e6ddc8e3e5b76767b41928836b180061958dc1  ./tools/test-ttl-banner.py
 84781787aaabe6f526e30158731d87c255c7a30b9df65a93ee62c8d08342479a  ./tools/test-ttyd-login.py
 b3db444660ec018932ff8adc171286661cdb4688d7d95fea2e3a17a746416ab8  ./tools/upstream-first.py
 e9e75f3e37b2fc59d828c8a127212aef4dd5ba7750d8c8eb4d6c1d09e0adb3db  ./tools/verify-full-repo.py
-e97d9d350d2a0dcd666185fa92a6fda6264bb93cd263da0bb32d45920f2e714c  ./变更日志.md
-8aa02b00506c952d67fbb93caa10c8690507ec5092a284cc87f3103079013cc8  ./配置与模式清单.md
+7a0b166dcd89cce4be5e4379aa7876a13a5fac9fb150c14a77f9289481c5a880  ./变更日志.md
+8d9305c84fdb027735e68932e09d0871a84a25dbd80fab86b2f72c5cbd392e1b  ./配置与模式清单.md
 715cf4604165543329d9b3c02dbc1d1aa65b6484be1f22b6230ea4f9540395eb  ./tools/test-package-policy.py
 a188200814f3400dc57d13cd9dfcc754c43e480e8e8c71d9e20f8f7fe0542302  ./tools/test-theme-baseline-align.py

@@ -116,6 +116,22 @@ for d in DOCS:
 ck("'nwrt/scripts/ci/'" not in wf, '本仓 workflow 零引用 nwrt/ 接入层（R384「两仓各 1 文件」不适用）')
 ck("tools/fetch-ztjm-clean.sh" in wf, '真解包器仍是 fetch-ztjm-clean.sh')
 
+print('--- 4b. 主题仓「两仓唯一必要动作」在本仓为空操作（编译链接线零改动）---', flush=True)
+ck(not (ROOT / 'nwrt/scripts/ci/ztjm-install-suite.sh').is_file(), '本仓无 nwrt/ 接入层主件（无文件可同步）')
+ck(not (ROOT / 'nwrt').is_dir(), '本仓无 nwrt/ 目录')
+ck("! grep -q 'nwrt/scripts/ci/'" in al, '复核 D9 硬断言禁止编译链引用 nwrt/ 留档层')
+fetch = text('tools/fetch-ztjm-clean.sh')
+ck('[ -s "$FILES/$p" ]' in fetch and "'etc/config/ztjm'" in fetch,
+   '拉包最小断言仍是 11 项关键件存在性（不做内容断言）')
+for old in ("option ssid_5g 'WDS_AP'", "option lan_proto 'dhcp_fallback'", 'hn="WDS_Z-', 'hn="WDS_C-'):
+    ck(old not in fetch, '解包器无 R383 前旧值内容断言（不会被新包误判红）→ ' + old[:34])
+ck('releases/latest/download/latest-release.json' in fetch and 'AUTH_TAG' in fetch,
+   'step7 走 /releases/latest + API/atom 权威 tag（重编自动拉新包）')
+ck("option lan_proto 'static'" in rt, '运行期契约桩 lan_proto=static 断言在位（R263 等价动作已落地）')
+ck('nwrt/scripts/ci/' not in wf, 'workflow 零引用 nwrt/ 接入层（本轮仍未动编译链）')
+for d in DOCS:
+    ck('R263-6 主题仓「两仓唯一必要动作」' in text(d), '[%s] R263-6 落地判定留档在位' % d)
+
 print('--- 5. 负例：旧口径文本必判红（临时字符串，零改仓） ---', flush=True)
 def truth_ok(s):
     return all(x in s for x in ('v1.0.54', 'R384', 'AP_WIFI', 'WDS-Z', 'static', 'psk2+ccmp'))

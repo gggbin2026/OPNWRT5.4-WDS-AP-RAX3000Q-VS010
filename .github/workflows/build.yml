@@ -228,7 +228,13 @@ jobs:
             chmod +x scripts/get_source_date_epoch.sh
           fi
           echo "[compile] $(nproc) 线程, SOURCE_DATE_EPOCH=$BUILD_EPOCH"
-          make -j$(nproc)
+          # R267：上游 include/toplevel.mk:216 + rules.mk:54 在 -j + 静默下吞掉真实错误，
+          #   只留 "make -r world: build failed"；失败时按官方提示 -j1 V=s 打出来再退出。
+          if ! make -j$(nproc); then
+            echo "::error::[compile] 并行静默构建吞掉真实错误，按上游提示重跑 -j1 V=s 打印"
+            make -j1 V=s 2>&1 | tail -200
+            exit 1
+          fi
 
       - name: 定位产物并改名（机型+5.4+版本+大小标识；两包 + 下载页说明）
         if: steps.gate.outputs.go == 'true'

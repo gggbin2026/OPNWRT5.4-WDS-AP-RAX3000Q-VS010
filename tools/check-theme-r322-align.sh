@@ -707,11 +707,12 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
   ck "grep -q 'test-package-policy.py' tools/verify-full-repo.py" "R262 桩接进全仓核验 27 自检桩"
   for C in config/.config.vs010 config/.config.rax3000q config/.config.3000d-ci; do
       ck "grep -q '^CONFIG_PACKAGE_luci-app-filetransfer=y' $C && grep -q '^CONFIG_PACKAGE_luci-i18n-filetransfer-zh-cn=y' $C" "[$C] 文件传输插件（含中文）编入"
-      ck "! grep -qE '^CONFIG_PACKAGE_(kmod-gre|kmod-tun|kmod-pptp|kmod-mppe|ppp|openvpn-openssl|wireguard-tools)=y' $C" "[$C] PPP/VPN/隧道内核零 =y（根本不拉取）"
+      ck "! grep -qE '^CONFIG_PACKAGE_(ppp|openvpn-openssl|wireguard-tools)=y' $C" "[$C] 用户态 PPP/VPN 零 =y（根本不拉取）"
+      ck "[ \$(grep -cE '^CONFIG_PACKAGE_(kmod-gre|kmod-iptunnel|kmod-iptunnel4|kmod-mppe|kmod-pptp|kmod-tun)=y' $C) -eq 6 ]" "[$C] R267：6 项隧道内核模块作 NSS 编译期依赖恢复 =y（闭包自洽）"
       ck "grep -qE '^CONFIG_PACKAGE_(kmod-ppp|kmod-pppoe|kmod-pppox|kmod-qca-nss-drv-pppoe)=y' $C" "[$C] 4 项 ECM/NSS 满速硬依赖保留"
   done
   ck "grep -q 'normalize_lan_only' tools/strip-upstream-basefiles.py && grep -q '所有机型都是 LAN 口' tools/strip-upstream-basefiles.py" "三机型 02_network 全 LAN 归一链在位（无 WAN）"
-  ck "grep -q 'PIN_OFF=.*kmod-gre' tools/ensure-deps.sh" "defconfig 前钉死 PPP/VPN 内核模块 not set"
+  ck "grep -qE '^PIN_OFF=.luci luci-lib-fs.' tools/ensure-deps.sh" "R267：PIN_OFF 只钉 luci/luci-lib-fs，隧道依赖不再 defconfig 前钉死"
   ck "grep -q 'R262' README.md && grep -q 'R262' RELEASE_NOTES.md && grep -q 'R262' 配置与模式清单.md && grep -q 'R262' 变更日志.md" "四份文档同步 R262 口径"
 
   # ---- D41. R263 主题仓 v1.0.54 / R384 现行基线对齐（首页/下载页/清单/日志/编译门禁）----
@@ -728,7 +729,7 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
   ck "grep -q 'v1.0.54 / R384' tools/make-download-page.py && grep -q 'AP_WIFI' tools/make-download-page.py && grep -q 'lan_proto=static' tools/make-download-page.py" "下载页生成器 R384 真值同步（标红必读/模式表/Release 正文/Summary）"
   ck "grep -q \"option lan_proto 'static'\" tools/test-runtime-contract.py && ! grep -q \"option lan_proto 'dhcp_fallback'\" tools/test-runtime-contract.py" "运行期契约桩 lan_proto=static 同步（v1.0.54 真包不判红）"
   ck "grep -q 'WDS-Z' tools/test-download-page.py && grep -q 'lan_proto=static' tools/test-download-page.py" "下载页自检桩按 R384 真值断言"
-  ck "[ \$(grep -c '^CONFIG_PACKAGE_.*=y' config/.config.vs010) -eq 232 ]" "现行 =y 包数 232（R265 后真实值，数字不锁死口径）"
+  ck "[ \$(grep -c '^CONFIG_PACKAGE_.*=y' config/.config.vs010) -eq 238 ]" "现行 =y 包数 238（R267 后真实值，数字不锁死口径）"
 
   # ---- D42. R265 ECM 编译期依赖链（修 run34 step11「缺 1 个满速件」三机型同挂）----
   for C in config/.config.vs010 config/.config.rax3000q config/.config.3000d-ci; do
@@ -752,6 +753,16 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
   ck "[ \$? = 0 ] && grep -q 'RESULT: PASS (52 checks)' /tmp/r266-inline-lb.log" "内联实跑 R266 板级桩 52 项（含闭合正例 + 两负例）"
   for D in README.md RELEASE_NOTES.md 配置与模式清单.md 变更日志.md; do
       ck "grep -q '## 🔴 R266' $D && grep -q '满速依赖闭包闭合' $D && grep -q 'iperf3 -c' $D" "[$D] R266 满速保证 / 动态闭包 / 实机验收串留档在位"
+  done
+
+  # ---- D44. R267 编译期依赖闭包回正 + -j1 V=s 诊断（修 run35 三机型 package/install 静默失败）----
+  ck "grep -q 'make -j1 V=s' .github/workflows/build.yml" "step12 失败时按上游提示 -j1 V=s 打印真实错误（不再被静默吞掉）"
+  ck "[ \$(grep -c '^      - name:' .github/workflows/build.yml) -ge 13 ]" "build 步骤数未缩水（诊断内嵌 step12）"
+  ck "grep -q 'R267' tools/check-no-protocols.py && grep -q 'R267' tools/ensure-deps.sh" "两脚本 R267 口径留档在位"
+  ck "[ -f tools/test-package-policy.py ] && python3 tools/test-package-policy.py > /tmp/r267-inline-pkg.log 2>&1" "内联实跑 R267 包策略桩"
+  ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r267-inline-pkg.log" "R267 包策略桩全过（用户态全关 / 隧道依赖 6 项 =y 且 --repair 不动）"
+  for D in README.md RELEASE_NOTES.md 变更日志.md 配置与模式清单.md; do
+      ck "grep -q '## 🔴 R267' $D && grep -q 'satisfy_dependencies_for' $D" "[$D] R267 根因与修复留档在位"
   done
 
 [ $fail -eq 0 ] && echo "OK  R243 定版契约全过：device注入位置/编译条目自动清理/系统版本/内核/口令三态/满速满格/机型专用/TTYD登录/全仓逐行核验/TTL紫色框真实值/TTL完整显示/编译页面清理/机型镜像内容断言/ubi.block/v1.0.54/R384 现行 + v1.0.49/R373 历史归档 + v1.0.47/R370、v1.0.38/R347 历史归档 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R243 复核有失败项"

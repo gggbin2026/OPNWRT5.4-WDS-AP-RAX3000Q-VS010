@@ -24,8 +24,12 @@ r29.24：--repair 不再硬写 KEEP！run 46221559140 证明「defconfig 之后�
 r29.23：dnsmasq（基础版）进 MUST_OFF —— DEFAULT_PACKAGES.router 会把它拉回；
    R261 起 dnsmasq-full 也不编，两者一并 not set，--repair 现在会关掉它们。
 r29.21：放行 kmod-ppp/pppoe/pppox（ECM 内核依赖），用户态 PPP 仍全关。
-    R262：保留 4 项 ECM/NSS 硬依赖（kmod-ppp/pppoe/pppox + kmod-qca-nss-drv-pppoe），删 kmod-pptp；
-       用户态 PPP/VPN 全清单 + 6 个隧道内核模块进 MUST_OFF，根本不拉取。
+    R262：保留 4 项 ECM/NSS 硬依赖（kmod-ppp/pppoe/pppox + kmod-qca-nss-drv-pppoe）；
+       用户态 PPP/VPN 全清单进 MUST_OFF，根本不拉取。
+R267：run35 三机型 package/install 静默失败实证 —— defconfig 拉回
+   kmod-gre/kmod-iptunnel/kmod-pptp 后 --repair 强关，ipk 的 Depends 仍指向它们
+   （qca-nss-clients/Makefile:97 KernelPackage/qca-nss-drv-pptp DEPENDS +kmod-pptp）；
+   6 个隧道内核模块移出 MUST_OFF、进 KEEP 作编译期依赖，用户态清单不变。
 r29.15：make defconfig 之后先 --repair 自动修正，再无参数硬校验复核。
 R265：上游 package/kernel/qca/qca-nss-ecm/Makefile:38 的 DEPENDS 含 +iptables-mod-extra，
 iptables-mod-extra 又依赖 iptables +kmod-ipt-extra，Default 还含 +kmod-br-netfilter；
@@ -53,7 +57,6 @@ ipv6helper luci-proto-ipv6 odhcp6c 6in4
 rpcd-mod-rrdns luci-theme-argon luci-lib-fs dnsmasq
 luci default-settings default-settings-chn
 dnsmasq-full dnsmasq_full_dhcp dnsmasq_full_noid iptables-mod-fullconenat firewall
-kmod-gre kmod-iptunnel kmod-iptunnel4 kmod-mppe kmod-pptp kmod-tun
 ppp ppp-mod-pppoe ppp-mod-pptp ppp-mod-pppol2tp ppp-multilink pppoe-discovery pppdump pppstats pppossh pptpd xl2tpd
 openvpn-openssl openvpn-mbedtls openvpn-easy-rsa openfortivpn vpnc vpnc-scripts strongswan wireguard-tools
 zerotier tailscale tailscaled tinyfecvpn chaosvpn ShadowVPN softethervpn-base softethervpn5-client
@@ -72,7 +75,9 @@ uhttpd uhttpd-mod-ubus rpcd rpcd-mod-luci opkg dropbear ttyd luci-app-ttyd
 luci-app-turboacc ethtool swconfig curl jsonfilter libuci ubus wpad-wolfssl
 kmod-ppp kmod-pppoe kmod-pppox kmod-qca-nss-drv-pppoe
 iperf3 luci-theme-bootstrap luci-app-filetransfer luci-i18n-filetransfer-zh-cn
-iptables iptables-mod-extra kmod-br-netfilter kmod-ipt-extra kmod-ipt-conntrack""".split()   # r29.21：ECM 内核依赖链；R265：5 项 ECM 编译期依赖进 KEEP，缺一 defconfig 必取消 ECM
+iptables iptables-mod-extra kmod-br-netfilter kmod-ipt-extra kmod-ipt-conntrack
+kmod-gre kmod-iptunnel kmod-iptunnel4 kmod-mppe kmod-pptp kmod-tun
+""".split()   # r29.21：ECM 内核依赖链；R265：5 项 ECM 编译期依赖进 KEEP，缺一 defconfig 必取消 ECM
 # R253：luci-theme-bootstrap = LuCI 后台唯一有效主题模板（dispatcher.lua:723 硬断言）。
 #   三份 .config 由 "# CONFIG_PACKAGE_luci-theme-bootstrap is not set" 改 =y；
 #   放进 KEEP = 缺一拒出包，防下次精简砍掉后 /cgi-bin/luci/ 又 500 白屏。

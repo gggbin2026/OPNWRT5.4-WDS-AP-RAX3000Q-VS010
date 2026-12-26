@@ -818,3 +818,38 @@ iperf3 -c <同网段对端> -t 3 -P 1 -J      # 对端先 iperf3 -s，测桥接�
 - 编译期能签字的是**链路与包基线到位**：13 满速件、ECM 依赖闭包、6 份满格 BDF、3 份 DTS 内存档 / 绿灯归一、IPv6 关门、232 个 `=y`、防火墙服务仍关。
 - 历史实机实证（`assets/dl/README.md`）覆盖 **开机绿灯 + 有线 NSS/ECM 满速 + 2.4G 满格**（`nss core 0 booted successfully` / `ECM init complete`）；**5G 无线满速 / 无线 NSS 加速生效 / 7×24 长稳，历史上没有实机结论**（当时 ath11k 因 Q6 解析 BDF 崩溃、`WMI ready -110`，换通用 BDF 后仍待实机验证），不冒充。
 - 本轮未跑真实 1 小时 `make`、未实机复刷；`defconfig` 对 `+` 依赖的 select 行为以 CI 实跑为准。上游若改 ECM DEPENDS，②d / D43 / 板级桩会先判红并点名具体包，不会静默出降速固件。
+
+## 🔴 R267 · 修 run #35 三机型 `package/install` 静默失败（编译期依赖闭包回正 + V=s 诊断）
+
+**问题**：#35（head `369b953`，R266 已生效）三机型 step9 拉 v1.0.55、step10 接线、step11 满速闭包全绿，step12 `make -j$(nproc)` 跑约 40 分钟后三机型同挂 `make -r world: build failed`。上游 `rules.mk:54` 的 `SUBMAKE` 在 `-j` + 静默下把子 make 的 stdout/stderr 吞掉（`include/toplevel.mk:216` 的 `WARN_PARALLEL_ERROR`），日志里只剩官方提示 `Please re-run make with -j1 V=s` —— **不是漏贴日志，是机制性静默**。
+
+**根因链（两仓/上游逐行实证）**：
+
+1. R262 把 6 个隧道内核模块（`kmod-gre / kmod-iptunnel / kmod-iptunnel4 / kmod-mppe / kmod-pptp / kmod-tun`）钉进 `MUST_OFF` + `ensure-deps.sh` 的 `PIN_OFF`，三份 `.config` 改 `is not set`；
+2. `make defconfig` 为满足上游 NSS 依赖**仍拉回** `kmod-gre / kmod-iptunnel / kmod-pptp`（日志 `[r29.24 repair] 关闭被拉回的协议 ...`），`--repair` 随后强关且**不再跑 defconfig**；
+3. 上游 `package/kernel/qca/qca-nss-clients/Makefile:97` 的 `KernelPackage/qca-nss-drv-pptp` 写死 `DEPENDS:=+kmod-qca-nss-drv +kmod-pptp`，同类 GRE/隧道子包同构 → 已编译 ipk 的 Depends 指向被强关、未编译的包；
+4. `check-no-protocols.py` 头部 r29.x 历史注释早已写下同构结论：「即使 repair 关掉，luci ipk 的 Depends 仍指向它们 → package/install `satisfy_dependencies_for` 失败 → Error 255」；
+5. 所有 `make[3] -C ... compile` 全跑完（176 项），最后 `make[2] package/install` 5 秒内静默失败 —— 正是 opkg 依赖校验阶段。三份 `.config` 同构，故三机型同挂。
+
+**修法（本仓编译期，零运行期写入）**：
+
+- 6 项恢复 `=y`，从 `MUST_OFF` / `PIN_OFF` 移出、进 `KEEP` 锁死；现行 `=y` 包数 **232 → 238**（与 #32 成功树 `789d741` 同值），`WARNING: your configuration is out of sync` 与「拉回又强关」形态消除；
+- **用户拍板口径不变**：41 项用户态 PPP/VPN 插件、firewall / dnsmasq / DHCP 仍全 `not set`，这 6 项只是内核模块/编译期依赖，不启用任何拨号或 VPN 功能；
+- step12 失败时按官方提示 `make -j1 V=s` 重跑并 `tail -200`，**以后编译失败直接看见真实错误**，不再空跑一轮；build 仍 13 步。
+
+**不变量**：13 满速件 + R266 上游 Makefile 动态闭包、R265 ECM 依赖链 5 项、6 份机型专属 BDF、3 份 DTS/绿灯归一、R260 编译当天系统时间、NTP `172.10.10.254`、两条接线、零运行期配置写入、产物批次命名与 6 直链，一字未动。
+
+### R267-1 重编验收串
+
+```
+step8   [cfg] 编译包基线: 238 个 =y
+        [r29.24 repair] 不再出现「关闭被拉回的协议 kmod-pptp / kmod-gre / kmod-iptunnel」
+step11  ✅ 满速编译件 13/13 全在 + ✅ 满速依赖闭包闭合
+step12  make[2] package/install 通过 → make -r world 正常收尾
+step13  两包改名出包（UBOOT + SYS）
+```
+若仍失败，step12 的 `::error::[compile] 并行静默构建吞掉真实错误` 与 `-j1 V=s` 输出会给出首个真实错误行，按那行收口即可。
+
+### R267-2 如实边界
+
+离线逐行核验（上游 `rules.mk`/`toplevel.mk`/`package/Makefile`/`qca-nss-clients/Makefile` + 三份完整 job 日志 + #32 成功树对比）+ 全仓桩实证；未跑真实 1 小时 `make`、未实机复刷。`satisfy_dependencies_for` 是依据历史同构注释、上游 DEPENDS 与「compile 全过 / install 5 秒失败」形态给出的最强实证推断，最终以 `-j1 V=s` 输出为准；若它指向别的包，按真值再收口，不放宽 13 满速件与用户态 PPP/VPN 全关口径。

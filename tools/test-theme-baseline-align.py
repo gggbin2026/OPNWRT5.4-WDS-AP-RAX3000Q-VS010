@@ -94,8 +94,8 @@ ck('现行 v1.0.54 / R384' in fv and "v1.0.38" in fv,
 
 print('--- 4. 本仓真实数值（不锁死桩数，按真源计算） ---', flush=True)
 counts = [len(re.findall(r'^CONFIG_PACKAGE_.*=y$', text(c), re.M)) for c in CFG]
-ck(len(set(counts)) == 1 and counts[0] == 238,
-   '三份 .config 现行 =y 包数一致且为 238（R267 后恢复 6 项隧道编译期依赖）', counts)
+ck(len(set(counts)) == 1 and counts[0] == 237,
+   '三份 .config 现行 =y 包数一致且为 237（R270 改编官方 feed 真包 luci-app-filebrowser）', counts)
 wf = text('.github/workflows/build.yml')
 ck(len(re.findall(r'^      - name:', wf[wf.find('  build:'):wf.find('  release:')], re.M)) == 13,
    'build 仍 13 步')

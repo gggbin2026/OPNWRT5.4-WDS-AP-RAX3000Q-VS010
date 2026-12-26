@@ -41,6 +41,12 @@ R261：用户拍板「卸载防火墙/DNS、关闭 DHCP」→ dnsmasq-full 及�
     firewall 全进 MUST_OFF（defconfig 后 --repair 兜住 CONFIG_DEFAULT_* 派生拉回），KEEP 移除 dnsmasq-full。
 MUST_OFF 被拉回 / MUST_KEEP 缺失  → ::error:: 拒绝出包（保证没多余协议、且加速与后台不坏）。
 BEST_EFFORT / KERNEL_SLIM 被 Kconfig 拉回 → 只给 notice，不阻断编译。
+R270：官方 luci feed（21.02/22.03/24.10/master）均无 luci-app-filetransfer
+   （ImmortalWrt 特有）；R262 起三份 .config 的 =y 与 KEEP 条目是空声明，
+   defconfig 必丢弃，--repair 只给「KEEP 缺失…交 defconfig 收敛」notice 而后面
+   已无第二次 defconfig（run37 三机型 annotation 实证）→ 刷机后没有文件传输页。
+   改编官方 feed 真实存在的 luci-app-filebrowser（LUCI_DEPENDS:=+luci-base，极轻、
+   无常驻服务），并在 workflow 把本脚本无参数硬校验接在 --repair 之后。
 --no-keep 仅用于 verify.sh 的单元测试（最小 .config 正例）。
 """
 import sys,pathlib,re
@@ -74,7 +80,7 @@ luci-base luci-mod-admin-full luci-mod-network luci-mod-status luci-mod-system
 uhttpd uhttpd-mod-ubus rpcd rpcd-mod-luci opkg dropbear ttyd luci-app-ttyd
 luci-app-turboacc ethtool swconfig curl jsonfilter libuci ubus wpad-wolfssl
 kmod-ppp kmod-pppoe kmod-pppox kmod-qca-nss-drv-pppoe
-iperf3 luci-theme-bootstrap luci-app-filetransfer luci-i18n-filetransfer-zh-cn
+iperf3 luci-theme-bootstrap luci-app-filebrowser
 luci-app-opkg luci-i18n-opkg-zh-cn cgi-io luci-compat rpcd-mod-file
 iptables iptables-mod-extra kmod-br-netfilter kmod-ipt-extra kmod-ipt-conntrack
 kmod-gre kmod-iptunnel kmod-iptunnel4 kmod-mppe kmod-pptp kmod-tun
@@ -136,10 +142,12 @@ PKGINFO=pathlib.Path('tmp/.packageinfo')
 HAVE=set()
 if PKGINFO.is_file():
     HAVE=set(re.findall(r'^Package:\s*(\S+)',PKGINFO.read_text(errors='replace'),re.M))
-UPSTREAM_OPTIONAL={'luci-app-turboacc'}
+UPSTREAM_OPTIONAL={'luci-app-turboacc','kmod-iptunnel4'}
 if not NO_KEEP:
     miss=[n for n in KEEP if not on(n)]
-    # 🔴 显式白名单：只有实证过的这一个包可放行；其它 KEEP 项永远硬拦
+    # 🔴 显式白名单：仅 2 项经上游源码树实证可放行；其它 KEEP 项永远硬拦
+    #   R270：kmod-iptunnel4 在 QSDK 5.4 上游树无有效包定义（defconfig 必丢弃），
+    #        与 luci-app-turboacc（ImmortalWrt 特有 UI 页）同属「上游无定义」形态。
     #    （避免离线单测临时目录里恰好有 mock packageinfo 时把真负例误放行）；
     #    HAVE 为空（未 defconfig / 离线单测）时同样全部硬拦，历史行为零回归。
     hard=[]; soft=[]
@@ -149,7 +157,7 @@ if not NO_KEEP:
         else:
             hard.append(n)
     for n in soft:
-        print(f'::notice::[r29.65ae] 上游源码树无 {n} 包定义（官方 luci feed 不含此 ImmortalWrt 特有 UI 页），按精简原则放行；LuCI 后台 / NSS 加速 / 管理通道均不依赖它')
+        print(f'::notice::[r29.65ae/R270] 上游源码树无 {n} 有效包定义（defconfig 已丢弃），按精简原则放行；LuCI 后台 / NSS 加速 / 管理通道均不依赖它')
     for n in hard: print(f'::error::[r29.5] 缺 {n}：KEEP 基线包丢失（加速链路 / LuCI 后台 / 管理通道 / 主题包测速能力之一会被破坏）')
     if hard: rc=1
 else:

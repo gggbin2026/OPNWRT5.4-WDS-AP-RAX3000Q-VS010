@@ -150,6 +150,10 @@ jobs:
           make defconfig
           python3 "$GITHUB_WORKSPACE/tools/pin-target-profile.py" --device "$D" .config
           python3 "$GITHUB_WORKSPACE/tools/check-no-protocols.py" --repair .config
+          # R270：--repair 对 KEEP 缺失只给 notice、且后面已无第二次 defconfig；
+          #   这里对 defconfig 后的真 .config 做一次无参数硬校验，KEEP 缺失当场判红，
+          #   不再让空声明静默出包（run37 的 luci-app-filetransfer 即此形态）。
+          python3 "$GITHUB_WORKSPACE/tools/check-no-protocols.py" .config
           echo "[cfg] 编译包基线: $(grep -c '^CONFIG_PACKAGE_.*=y' .config) 个 =y"
 
       - name: 拉取主题仓最新安装包并装进固件（配置/界面/切换/取数唯一来源）

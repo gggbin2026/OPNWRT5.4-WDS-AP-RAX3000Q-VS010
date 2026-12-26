@@ -7,7 +7,8 @@
     而是 defconfig 之前就钉死 not set，defconfig 拉回由 --repair 关掉、
     无参数复核再判红；用户态 PPP/VPN 全清单在 MUST_OFF。
   · R267：6 个隧道内核模块是 NSS 编译期依赖（run35 实证），=y 且在 KEEP。
-  · 「添加一个文件传输插件」→ luci-app-filetransfer + 中文包 =y 并进 KEEP。
+  · 「添加一个文件传输插件」→ R270 改编官方 feed 真实包 luci-app-filebrowser（+luci-base）并进 KEEP；
+    luci-app-filetransfer 是 ImmortalWrt 特有、官方 luci feed 全分支无定义，R262 起属空声明。
   · 「保留系统必要的插件」→ 4 项 ECM/NSS 满速内核硬依赖绝不误删。
   · 「所有机型都是 LAN 口，不要 WAN」→ strip 的 normalize_lan_only 全归一
     （网口实跑注入另由 test-network-mapping.py 负责）。
@@ -40,7 +41,7 @@ TUNNEL_ON = ('kmod-gre', 'kmod-iptunnel', 'kmod-iptunnel4', 'kmod-mppe',
 ECM_ON = ('kmod-ppp', 'kmod-pppoe', 'kmod-pppox', 'kmod-qca-nss-drv-pppoe')
 # R265：上游 qca-nss-ecm/Makefile:38 的编译期依赖链，缺一 defconfig 必丢弃 ECM（run34 根因）
 ECM_DEPS = ('iptables', 'iptables-mod-extra', 'kmod-br-netfilter', 'kmod-ipt-extra', 'kmod-ipt-conntrack')
-FILE_ON = ('luci-app-filetransfer', 'luci-i18n-filetransfer-zh-cn')
+FILE_ON = ('luci-app-filebrowser',)  # R270：官方 feed 真实包；luci-app-filetransfer 是 ImmortalWrt 特有、feed 无定义
 
 total = 0
 fail = []
@@ -88,15 +89,18 @@ if must:
     ck('dnsmasq-full' in m and 'firewall' in m, 'R261 DNS/防火墙/DHCP 关闭口径未回潮')
 if keep:
     k = set(keep.group(1).split())
-    ck(set(FILE_ON) <= k, '文件传输两件进 KEEP（缺一拒出包）')
+    ck(set(FILE_ON) <= k, 'R270 文件传输页（官方 feed 真实包）进 KEEP（缺一拒出包）')
+    ck('luci-app-filetransfer' not in k and 'luci-i18n-filetransfer-zh-cn' not in k,
+       'R270：两个不存在的空声明已从 KEEP 移除（不再骗 defconfig）')
     ck(set(ECM_ON) <= k and set(TUNNEL_ON) <= k, 'R267：KEEP 含 4 项 ECM/NSS 硬依赖 + 6 项隧道编译期依赖')
     ck('kmod-qca-nss-ecm-standard' in k and 'iperf3' in k, '满速/测速 KEEP 基线未动')
     ck(set(ECM_DEPS) <= k, 'R265 五项 ECM 编译期依赖进 KEEP（缺一拒出包）')
     ck('iptables' not in m and 'iptables-mod-extra' not in m,
        'R265 两项 ECM 编译期依赖已移出 MUST_OFF（firewall / dnsmasq 仍全关）')
 if best:
-    ck('luci-app-filetransfer' not in best.group(1) and 'luci-i18n-filetransfer-zh-cn' not in best.group(1),
-       'filetransfer 已移出 BEST（不再是「被依赖拉回只给 notice」）')
+    ck('luci-app-filebrowser' not in best.group(1), 'R270 文件传输页不在 BEST（不再只给 notice）')
+ck('UPSTREAM_OPTIONAL={\'luci-app-turboacc\',\'kmod-iptunnel4\'}' in CP.read_text('utf8'),
+   'R270：上游无有效包定义的 2 项显式软放行白名单（其余 KEEP 永远硬拦）')
 ed = ED.read_text('utf8')
 ck('PIN_ON="kmod-ppp kmod-pppoe kmod-pppox kmod-qca-nss-drv-pppoe"' in ed,
    'ensure-deps.sh PIN_ON 只钉 4 项满速硬依赖')
@@ -105,6 +109,10 @@ ck('PIN_OFF="luci luci-lib-fs"' in ed and not any(('kmod-' + n.split('kmod-')[-1
 wf = WF.read_text('utf8')
 ck(wf.find('tools/ensure-deps.sh') < wf.find('make defconfig') < wf.find('tools/check-no-protocols.py" --repair'),
    'workflow 顺序：ensure-deps 钉死 → defconfig → --repair 兜底（根本不拉取链成立）')
+ck(wf.find('tools/check-no-protocols.py" --repair') < wf.find('tools/check-no-protocols.py" .config'),
+   'R270：--repair 之后接无参数硬校验（defconfig 后真 .config 的 KEEP 缺失当场判红）')
+ck('luci-app-filebrowser=y' in (ROOT/'config/.config.vs010').read_text('utf8'),
+   'R270：三份模板 .config 改编官方 feed 真实包 luci-app-filebrowser')
 ck('feeds install -a' in wf, 'feeds install -a 只装包定义（不进固件），未粗暴删除依赖解析链')
 ck(len(re.findall(r'^      - name:', wf[wf.find('  build:'):wf.find('  release:')], re.M)) == 13,
    'build 仍 13 步')
@@ -136,9 +144,9 @@ with tempfile.TemporaryDirectory(prefix='r262-') as td:
     r = run()
     ck(r.returncode == 0 and 'MUST_OFF' in r.stdout, '负例1：修复后无参数复核 exit=0')
     cfg.write_text('\n'.join(l for l in s2.splitlines()
-                             if not l.startswith('CONFIG_PACKAGE_luci-app-filetransfer=')) + '\n', 'utf8')
+                             if not l.startswith('CONFIG_PACKAGE_luci-app-filebrowser=')) + '\n', 'utf8')
     r = run()
-    ck(r.returncode == 1 and 'luci-app-filetransfer' in (r.stdout + r.stderr),
+    ck(r.returncode == 1 and 'luci-app-filebrowser' in (r.stdout + r.stderr),
        '负例2：删掉文件传输插件 → KEEP 缺失判红（缺一拒出包）', (r.stdout + r.stderr)[-160:])
 
 print('RESULT: %s (%d checks, %d failed)' % ('PASS' if not fail else 'FAIL', total, len(fail)), flush=True)

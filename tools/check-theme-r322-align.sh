@@ -706,7 +706,7 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
   ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r262-inline-pkg.log" "内联实跑 R262 包策略桩（三 config / 护栏 / --repair 正负例 / KEEP 判红）"
   ck "grep -q 'test-package-policy.py' tools/verify-full-repo.py" "R262 桩接进全仓核验 27 自检桩"
   for C in config/.config.vs010 config/.config.rax3000q config/.config.3000d-ci; do
-      ck "grep -q '^CONFIG_PACKAGE_luci-app-filetransfer=y' $C && grep -q '^CONFIG_PACKAGE_luci-i18n-filetransfer-zh-cn=y' $C" "[$C] 文件传输插件（含中文）编入"
+      ck "grep -q '^CONFIG_PACKAGE_luci-app-filebrowser=y' $C && grep -q '^# CONFIG_PACKAGE_luci-app-filetransfer is not set' $C" "[$C] R270：改编官方 feed 真实文件传输页，旧空声明已清"
       ck "! grep -qE '^CONFIG_PACKAGE_(ppp|openvpn-openssl|wireguard-tools)=y' $C" "[$C] 用户态 PPP/VPN 零 =y（根本不拉取）"
       ck "[ \$(grep -cE '^CONFIG_PACKAGE_(kmod-gre|kmod-iptunnel|kmod-iptunnel4|kmod-mppe|kmod-pptp|kmod-tun)=y' $C) -eq 6 ]" "[$C] R267：6 项隧道内核模块作 NSS 编译期依赖恢复 =y（闭包自洽）"
       ck "grep -qE '^CONFIG_PACKAGE_(kmod-ppp|kmod-pppoe|kmod-pppox|kmod-qca-nss-drv-pppoe)=y' $C" "[$C] 4 项 ECM/NSS 满速硬依赖保留"
@@ -729,7 +729,7 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
   ck "grep -q 'v1.0.54 / R384' tools/make-download-page.py && grep -q 'AP_WIFI' tools/make-download-page.py && grep -q 'lan_proto=static' tools/make-download-page.py" "下载页生成器 R384 真值同步（标红必读/模式表/Release 正文/Summary）"
   ck "grep -q \"option lan_proto 'static'\" tools/test-runtime-contract.py && ! grep -q \"option lan_proto 'dhcp_fallback'\" tools/test-runtime-contract.py" "运行期契约桩 lan_proto=static 同步（v1.0.54 真包不判红）"
   ck "grep -q 'WDS-Z' tools/test-download-page.py && grep -q 'lan_proto=static' tools/test-download-page.py" "下载页自检桩按 R384 真值断言"
-  ck "[ \$(grep -c '^CONFIG_PACKAGE_.*=y' config/.config.vs010) -eq 238 ]" "现行 =y 包数 238（R267 后真实值，数字不锁死口径）"
+  ck "[ \$(grep -c '^CONFIG_PACKAGE_.*=y' config/.config.vs010) -eq 237 ]" "现行 =y 包数 237（R270 改编官方 feed 真包后真实值，数字不锁死口径）"
 
   # ---- D42. R265 ECM 编译期依赖链（修 run34 step11「缺 1 个满速件」三机型同挂）----
   for C in config/.config.vs010 config/.config.rax3000q config/.config.3000d-ci; do
@@ -770,7 +770,7 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
   ck "grep -q 'R268 34 项映射在位' tools/test-runtime-contract.py && grep -q '装配树缺 AP 界面页' tools/test-runtime-contract.py && grep -q '装配树缺根入口' tools/test-runtime-contract.py" "运行期契约桩含 34 项映射正例与两类界面缺件负例"
   ck "grep -q '^luci-app-opkg luci-i18n-opkg-zh-cn cgi-io luci-compat rpcd-mod-file' tools/check-no-protocols.py" "KEEP 锁死软件管理口/上传口/后台底座（6.18 R201/R221-J 砍掉的形态）"
   for C in config/.config.vs010 config/.config.rax3000q config/.config.3000d-ci; do
-      ck "[ \$(grep -c '^CONFIG_PACKAGE_luci-app-opkg=y' $C) -eq 1 ] && [ \$(grep -c '^CONFIG_PACKAGE_luci-app-filetransfer=y' $C) -eq 1 ] && [ \$(grep -c '^CONFIG_PACKAGE_cgi-io=y' $C) -eq 1 ]" "[$C] 软件管理页 + 文件上传页 + cgi-io 在位（刷机即有后台与上传入口）"
+      ck "[ \$(grep -c '^CONFIG_PACKAGE_luci-app-opkg=y' $C) -eq 1 ] && [ \$(grep -c '^CONFIG_PACKAGE_luci-app-filebrowser=y' $C) -eq 1 ] && [ \$(grep -c '^CONFIG_PACKAGE_cgi-io=y' $C) -eq 1 ]" "[$C] 软件管理页 + 文件上传页(官方feed真包) + cgi-io 在位（刷机即有后台与上传入口）"
   done
   python3 tools/test-runtime-contract.py > /tmp/r268-inline-rc.log 2>&1
   ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r268-inline-rc.log" "内联实跑 R268 扩展后的运行期契约桩（正例 + 7 负例 / 34 项映射）"
@@ -787,6 +787,17 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
   ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r269-inline-rc.log" "内联实跑 R269 扩展桩（正例 + 7 负例 + 镜像内正/负例）"
   for D in README.md RELEASE_NOTES.md 变更日志.md 配置与模式清单.md; do
       ck "grep -q '## 🔴 R269' $D && grep -q '镜像内' $D" "[$D] R269 结构性根因与镜像内验收留档在位"
+  done
+
+  # ---- D47. R270 空声明根治 + defconfig 后硬校验 ----
+  ck "grep -q 'R270' tools/check-no-protocols.py && grep -q 'luci-app-filebrowser' tools/check-no-protocols.py" "KEEP 改编官方 feed 真实包，旧 filetransfer 空声明移除"
+  ck "grep -qF \"UPSTREAM_OPTIONAL={'luci-app-turboacc','kmod-iptunnel4'}\" tools/check-no-protocols.py" "上游无有效包定义的 2 项显式软放行，其余 KEEP 永远硬拦"
+  ck "grep -qF 'tools/check-no-protocols.py\" .config' .github/workflows/build.yml" "step8 --repair 后接无参数硬校验（defconfig 后真 .config 的 KEEP 缺失当场判红）"
+  ck "[ \$(grep -c '^      - name:' .github/workflows/build.yml) -ge 13 ]" "R270 不新增 step（硬校验内嵌 step8，build 仍 13 步）"
+  python3 tools/test-package-policy.py > /tmp/r270-inline-policy.log 2>&1
+  ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r270-inline-policy.log" "内联实跑 R270 包策略桩（含改编真包 / 硬校验接入 / 删件判红负例）"
+  for D in README.md RELEASE_NOTES.md 变更日志.md 配置与模式清单.md; do
+      ck "grep -q '## 🔴 R270' $D" "[$D] R270 空声明根治与时间归属留档在位"
   done
 
 [ $fail -eq 0 ] && echo "OK  R243 定版契约全过：device注入位置/编译条目自动清理/系统版本/内核/口令三态/满速满格/机型专用/TTYD登录/全仓逐行核验/TTL紫色框真实值/TTL完整显示/编译页面清理/机型镜像内容断言/ubi.block/v1.0.54/R384 现行 + v1.0.49/R373 历史归档 + v1.0.47/R370、v1.0.38/R347 历史归档 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R243 复核有失败项"

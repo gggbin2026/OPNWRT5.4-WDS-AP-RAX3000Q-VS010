@@ -765,5 +765,29 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
       ck "grep -q '## 🔴 R267' $D && grep -q 'satisfy_dependencies_for' $D" "[$D] R267 根因与修复留档在位"
   done
 
+  # ---- D45. R268 界面/主题/根入口完整性 + 软件管理口锁死（借鉴 6.18 缺件形态）----
+  ck "grep -q 'R268_MAP' tools/test-runtime-contract.py && grep -q 'www/luci-static/ztjm/ap.htm' tools/test-runtime-contract.py && grep -q 'usr/lib/lua/luci/view/themes/ztjm/header.htm' tools/test-runtime-contract.py" "接线步桩已承载 34 项装机映射逐项回读（界面/主题/根入口缺一拒编）"
+  ck "grep -q 'R268 34 项映射在位' tools/test-runtime-contract.py && grep -q '装配树缺 AP 界面页' tools/test-runtime-contract.py && grep -q '装配树缺根入口' tools/test-runtime-contract.py" "运行期契约桩含 34 项映射正例与两类界面缺件负例"
+  ck "grep -q '^luci-app-opkg luci-i18n-opkg-zh-cn cgi-io luci-compat rpcd-mod-file' tools/check-no-protocols.py" "KEEP 锁死软件管理口/上传口/后台底座（6.18 R201/R221-J 砍掉的形态）"
+  for C in config/.config.vs010 config/.config.rax3000q config/.config.3000d-ci; do
+      ck "[ \$(grep -c '^CONFIG_PACKAGE_luci-app-opkg=y' $C) -eq 1 ] && [ \$(grep -c '^CONFIG_PACKAGE_luci-app-filetransfer=y' $C) -eq 1 ] && [ \$(grep -c '^CONFIG_PACKAGE_cgi-io=y' $C) -eq 1 ]" "[$C] 软件管理页 + 文件上传页 + cgi-io 在位（刷机即有后台与上传入口）"
+  done
+  python3 tools/test-runtime-contract.py > /tmp/r268-inline-rc.log 2>&1
+  ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r268-inline-rc.log" "内联实跑 R268 扩展后的运行期契约桩（正例 + 7 负例 / 34 项映射）"
+  for D in README.md RELEASE_NOTES.md 变更日志.md 配置与模式清单.md; do
+      ck "grep -q '## 🔴 R268' $D && grep -q '软件管理' $D" "[$D] R268 三仓核验与界面/主题/后台完整性留档在位"
+  done
+
+  # ---- D46. R269 镜像内真值回读（验收从装配树挪到编译产物 rootfs，一次性收口）----
+  ck "grep -q 'R269' .github/workflows/build.yml && grep -q -- '--image' .github/workflows/build.yml && grep -q 'build_dir -maxdepth 3 -type d' .github/workflows/build.yml" "step12 编译成功后回读 build_dir/target-*/root-*/（内嵌 step12，build 仍 13 步）"
+  ck "[ \$(grep -c '^      - name:' .github/workflows/build.yml) -ge 13 ]" "R269 不新增 step（镜像回读内嵌编译步）"
+  ck "grep -q 'def check_image' tools/test-runtime-contract.py && grep -q 'R269 镜像内' tools/test-runtime-contract.py && grep -q '镜像内缺 AP 界面页' tools/test-runtime-contract.py" "桩含镜像内 34 项映射回读正例与缺页负例"
+  ck "grep -q 'IPKG_INSTROOT' tools/test-runtime-contract.py" "桩留档编译期解包不走 postinst 的结构性根因"
+  python3 tools/test-runtime-contract.py > /tmp/r269-inline-rc.log 2>&1
+  ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r269-inline-rc.log" "内联实跑 R269 扩展桩（正例 + 7 负例 + 镜像内正/负例）"
+  for D in README.md RELEASE_NOTES.md 变更日志.md 配置与模式清单.md; do
+      ck "grep -q '## 🔴 R269' $D && grep -q '镜像内' $D" "[$D] R269 结构性根因与镜像内验收留档在位"
+  done
+
 [ $fail -eq 0 ] && echo "OK  R243 定版契约全过：device注入位置/编译条目自动清理/系统版本/内核/口令三态/满速满格/机型专用/TTYD登录/全仓逐行核验/TTL紫色框真实值/TTL完整显示/编译页面清理/机型镜像内容断言/ubi.block/v1.0.54/R384 现行 + v1.0.49/R373 历史归档 + v1.0.47/R370、v1.0.38/R347 历史归档 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R243 复核有失败项"
 exit $fail

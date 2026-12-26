@@ -9,7 +9,7 @@
 
 本桩只读、零联网、零改文件、非常驻：
   --tree <装配树>  真实 openwrt/files/ 逐项核验（CI 接线步调用）
-  无参数           离线自桩：最小装配树正例 + 5 个负例复现，RESULT: PASS/FAIL
+  无参数           离线自桩：最小装配树正例 + 7 负例（R268）+ 镜像内正例/缺页负例（R269），RESULT: PASS/FAIL
 不写 /etc/config/network、不写任何 uci、不启服务（6.18 R215 推倒口径同款）。
 """
 import os, sys, pathlib, tempfile, shutil
@@ -50,6 +50,54 @@ echo '{"board_model":"x"}'
 CGI_ENTRY = '#!/bin/sh\nexec /www/cgi-bin/ztjm-role\n'
 ZTJM_CFG = "config global 'global'\n\toption lan_proto 'static'\n\toption ntp '172.10.10.254'\n"  # R384 出厂真值
 GUARD34 = ('#!/bin/sh\nTARGET=index.html\n' "uci -q " 'set uhttpd.main.index_page=ztjm.html\n')
+
+# R268：与主题仓 package/ztjm-suite/Makefile 34 项装机映射 / 6.18 接入主件 R347 清单逐项对齐
+R268_MAP = """www/luci-static/ztjm/css/cascade.css
+www/luci-static/ztjm/js/ztjm.js
+www/luci-static/ztjm/js/ztjm-role.js
+www/luci-static/ztjm/ap.htm
+www/luci-static/ztjm/wds.htm
+www/luci-static/ztjm/admin.htm
+www/luci-static/ztjm/login.htm
+www/cgi-bin/ztjm-data
+www/cgi-bin/ztjm-role
+www/cgi-bin/ztjm-entry
+www/index.html
+www/ztjm.html
+usr/lib/ztjm/ztjm-entry-index.html
+usr/lib/lua/luci/controller/ztjm.lua
+usr/lib/lua/luci/view/ztjm/ap.htm
+usr/lib/lua/luci/view/ztjm/wds.htm
+usr/lib/lua/luci/view/ztjm/admin.htm
+usr/lib/lua/luci/view/ztjm/login.htm
+usr/lib/lua/luci/view/themes/ztjm/header.htm
+usr/lib/lua/luci/view/themes/ztjm/footer.htm
+usr/sbin/ztjm-role
+usr/sbin/ztjm-update
+usr/libexec/rpcd/ztjm
+usr/lib/ztjm/ztjm-postinst.sh
+usr/lib/rpcd/acl.d/ztjm.json
+usr/lib/ztjm/ztjm-role.js
+usr/share/luci/menu.d/ztjm-role.json
+usr/share/luci/menu.d/ztjm-zh-cn.json
+etc/ztjm/i18n/zh-cn.json
+etc/config/ztjm
+etc/init.d/ztjm-role
+etc/rc.d/S96ztjm-role
+etc/hotplug.d/iface/99-ztjm-lan-fallback
+etc/uci-defaults/30_luci-theme-ap-wds-ztjm
+etc/uci-defaults/30_ztjm-rpcd
+etc/uci-defaults/30_ztjm-role
+etc/uci-defaults/31_ztjm-plugin-policy
+etc/uci-defaults/32_ztjm-version-adapt
+etc/uci-defaults/33_ztjm-ui-entry
+etc/uci-defaults/34_ztjm-entry-guard
+etc/ztjm/plugin-policy-5.4.conf
+etc/ztjm/plugin-policy-6.18.conf
+etc/ztjm/version-adapt-matrix.conf
+usr/lib/ztjm/policy/plugin-policy-5.4.conf
+usr/lib/ztjm/policy/plugin-policy-6.18.conf
+lib/upgrade/keep.d/ztjm""".split()
 HOTPLUG = '#!/bin/sh\n/usr/sbin/ztjm-role refresh >/dev/null 2>&1\n'
 
 fails = []
@@ -114,6 +162,18 @@ def check(root):
     # ⑤ 固件仓零运行期配置写入（6.18 R215/R217 同款推倒口径）
     for p in ('etc/config/network', 'etc/config/system', 'etc/config/wireless'):
         ck(not f(p).exists(), '固件仓未写 %s（配置全归主题包）' % p)
+    # ⑥ R268 装配树 34 项装机映射逐项回读（借鉴 6.18 接入主件 R347 清单，47 条路径）
+    #   6.18 实机「刷完没界面/没配置/没主题」形态：装配树少一页也能编译绿。
+    #   本仓 step9 解包进 files/、step10 接线步在此逐项回读，缺一拒编（等效 R347 门禁），
+    #   保证刷机即有界面 / 主题 / 配置 / 后台 / 根入口 / 软件管理与上传入口。
+    for q in R268_MAP:
+        if q == 'etc/rc.d/S96ztjm-role':
+            ck(f(q).is_symlink(), 'R268 34 项映射在位：%s（开机收敛软链）' % q)
+        else:
+            ck(f(q).is_file() and f(q).stat().st_size > 0,
+               'R268 34 项映射在位：%s' % q)
+    ck('ztjm-entry' in text(f('www/index.html')), 'R268 5.4 根入口页指向分流 CGI')
+    ck('ztjm-entry' in text(f('www/ztjm.html')), 'R268 6.18 入口页指向分流 CGI')
 
 def build_min():
     T = pathlib.Path(tempfile.mkdtemp(prefix='r256-min-'))
@@ -128,6 +188,16 @@ def build_min():
     put('www/cgi-bin/ztjm-data', CGI_DATA, 0o755)
     put('www/cgi-bin/ztjm-entry', CGI_ENTRY, 0o755)
     put('etc/config/ztjm', ZTJM_CFG)
+    # R268：34 项装机映射最小桩（正例必须齐，与真实装配树同口径）
+    #   已有专用途内容的文件不能覆盖（init.d / 引擎 / CGI / 34 guard / 出厂配置 / 30 脚本），
+    #   否则正例会因丢掉 boot 语义与唯一写者真值而误判红。
+    pre = {'etc/init.d/ztjm-role', 'etc/uci-defaults/30_ztjm-role',
+           'etc/uci-defaults/34_ztjm-entry-guard', 'etc/hotplug.d/iface/99-ztjm-lan-fallback',
+           'usr/sbin/ztjm-role', 'www/cgi-bin/ztjm-data', 'www/cgi-bin/ztjm-entry',
+           'etc/config/ztjm', 'etc/rc.d/S96ztjm-role'}
+    for q in R268_MAP:
+        if q in pre: continue
+        put(q, '<html>ztjm-entry</html>\n' if q.endswith(('.html','.htm')) else '/* ztjm */\n')
     (T / 'etc/rc.d').mkdir(parents=True, exist_ok=True)
     os.symlink('../init.d/ztjm-role', str(T / 'etc/rc.d/S96ztjm-role'))
     return T
@@ -146,6 +216,8 @@ def run_offline():
         ('S96 软链指错', lambda t: ((t/'etc/rc.d/S96ztjm-role').unlink(),
                                    os.symlink('../init.d/nope', str(t/'etc/rc.d/S96ztjm-role')))),
         ('固件仓偷写 /etc/config/network', lambda t: (t/'etc/config/network').write_text("config interface 'lan'\n", 'utf8')),
+        ('装配树缺 AP 界面页（R268）', lambda t: (t/'www/luci-static/ztjm/ap.htm').unlink()),
+        ('装配树缺根入口 index.html（R268）', lambda t: (t/'www/index.html').unlink()),
     ]
     for name, mutate in cases:
         U = pathlib.Path(tempfile.mkdtemp(prefix='r256-neg-'))
@@ -156,18 +228,65 @@ def run_offline():
         hit = len(fails) > len(saved)
         fails[:] = saved
         ck(hit, '负例判红：' + name)
-    shutil.rmtree(str(T), ignore_errors=True)
+    # R269 镜像内回读离线桩（同一份 47 项树当编译产物 rootfs）
+    check_image(T)
+    ck(not [x for x in fails if x.startswith('R269')], '正例：镜像内 34 项映射 + 开机链真值全过',
+       [x for x in fails if x.startswith('R269')][:3])
+    U2 = pathlib.Path(tempfile.mkdtemp(prefix='r269-neg-'))
+    shutil.copytree(str(T), str(U2), symlinks=True, dirs_exist_ok=True)
+    (U2 / 'www/luci-static/ztjm/ap.htm').unlink()
+    saved = list(fails)
+    check_image(U2)
+    hit = len(fails) > len(saved)
+    fails[:] = saved
+    ck(hit, '负例判红：镜像内缺 AP 界面页（R269）')
+    shutil.rmtree(str(U2), ignore_errors=True)
+
+def check_image(root):
+    """R269 镜像内真值回读：编译产物 rootfs 里逐项核 34 项装机映射。
+    装配树 openwrt/files/ 齐 ≠ 镜像内齐 —— 编译期解包进 files/ 不走 opkg/apk
+    postinst（主题仓 Makefile: [ -n "${IPKG_INSTROOT}" ] && exit 0），全部收敛靠开机链；
+    以前所有护栏只查 files/，故「编译绿、刷机后什么都没有」只能实机才发现。
+    本函数在 make 成功后对 build_dir/target-*/root-*/ 直接回读，缺一停编。
+    注意：镜像内 /etc/config/network|system|wireless 由上游 base-files 提供，不在此判不存在；
+    uhttpd.main.index_page 由 34 脚本开机单写，编译期镜像内不硬断言其值。
+    """
+    R = pathlib.Path(root)
+    f = lambda p: R / p
+    exe = lambda p: os.access(str(f(p)), os.X_OK)
+    for q in R268_MAP:
+        if q == 'etc/rc.d/S96ztjm-role':
+            ck(f(q).is_symlink(), 'R269 镜像内 %s（开机收敛软链）' % q)
+        else:
+            ck(f(q).is_file() and f(q).stat().st_size > 0, 'R269 镜像内 %s' % q)
+    ck('ztjm-entry' in text(f('www/index.html')), 'R269 镜像内根入口页指向分流 CGI')
+    ck('ztjm-entry' in text(f('www/ztjm.html')), 'R269 镜像内 6.18 入口页指向分流 CGI')
+    ck("option lan_proto 'static'" in text(f('etc/config/ztjm')), 'R269 镜像内出厂 lan_proto=static')
+    z34 = text(f('etc/uci-defaults/34_ztjm-entry-guard'))
+    ck('uhttpd.main.index_page' in z34 and 'TARGET=index.html' in z34,
+       'R269 镜像内 34 根入口唯一写者真值在（开机链活）')
+    for q in ('etc/init.d/ztjm-role', 'etc/uci-defaults/30_ztjm-role',
+              'etc/uci-defaults/34_ztjm-entry-guard', 'usr/sbin/ztjm-role',
+              'www/cgi-bin/ztjm-data', 'www/cgi-bin/ztjm-entry'):
+        ck(exe(q), 'R269 镜像内可执行位：%s' % q)
+    ck('/usr/sbin/ztjm-role boot' in text(f('etc/init.d/ztjm-role')),
+       'R269 镜像内 init.d 含 boot 调用（S96 收敛链活）')
 
 def main():
-    if '--tree' in sys.argv:
+    if '--image' in sys.argv:
+        root = sys.argv[sys.argv.index('--image') + 1]
+        print('[runtime-contract] R269 镜像内真值回读：%s' % root, flush=True)
+        check_image(root)
+        print('[runtime-contract] R269 镜像内 34 项装机映射 + 开机链可执行位 + 根入口真值全过', flush=True)
+    elif '--tree' in sys.argv:
         root = sys.argv[sys.argv.index('--tree') + 1]
         print('[runtime-contract] 只读核验装配树：%s' % root, flush=True)
         check(root)
-        print('[runtime-contract] 开机链 = S96ztjm-role + uci-defaults(30 R368/R370) + hotplug(99) 三触发点可证', flush=True)
+        print('[runtime-contract] 开机链 = S96ztjm-role + uci-defaults(30 R368/R370) + hotplug(99) 三触发点可证；R268 34 项装机映射逐项回读已过', flush=True)
     else:
         print('--- R256 运行期收敛链契约（借鉴 6.18 R215/R217 + R348 后段硬断言）---', flush=True)
         run_offline()
-        print('[runtime-contract] 正例 + 5 负例（删 30 / 去 x 位 / 去 force / 软链错 / 偷写 network）', flush=True)
+        print('[runtime-contract] 正例 + 7 负例 + R269 镜像内正/负例 · R268 34 项映射逐项回读', flush=True)
     print('RESULT: %s (%d checks, %d failed)' % ('PASS' if not fails else 'FAIL', total, len(fails)), flush=True)
     for x in fails: print('  FAIL ' + x)
     return 1 if fails else 0

@@ -961,3 +961,27 @@ step13  两包改名出包（UBOOT + SYS）
 ### R267-2 如实边界
 
 离线逐行核验（上游 `rules.mk`/`toplevel.mk`/`package/Makefile`/`qca-nss-clients/Makefile` + 三份完整 job 日志 + #32 成功树对比）+ 全仓桩实证；未跑真实 1 小时 `make`、未实机复刷。`satisfy_dependencies_for` 是依据历史同构注释、上游 DEPENDS 与「compile 全过 / install 5 秒失败」形态给出的最强实证推断，最终以 `-j1 V=s` 输出为准；若它指向别的包，按真值再收口，不放宽 13 满速件与用户态 PPP/VPN 全关口径。
+
+## 🔴 R268 · 三仓核验：6.18 缺件形态与 5.4 完整性补强（刷机即有界面/主题/配置/后台）
+
+- **输入**：用户实机反馈 6.18 刷完「没有主题、配置、界面，也没有软件管理那个口」，要求核对 5.4 自己仓库、参考 6.18 的运行模式把它缺的补齐，保证 5.4 编好刷入后什么都有；并质疑主题仓安装包「才 16K」是否导致。
+- **主题仓包体核验（v1.0.55 / 2026-12-26T00:43Z）**：`ztjm-suite_1.0.55-r1_all.ipk` = **165 KB**、`ztjm-suite-1.0.55-r1.apk` = **160 KB**；9.93 KB 是 `ztjm-install-offline.sh`（兜底安装器）、4.93 KB 是 `latest-release.json`（权威清单）。noarch 包只装 HTML/CSS/JS/脚本/uci-defaults，160KB 量级正常，**不是 16K，也不是缺件原因**。
+- **6.18 缺件归属**：6.18 仓 `nwrt/config/common.seed:184-185` 显式 `# CONFIG_PACKAGE_luci-app-package-manager is not set` / `# CONFIG_PACKAGE_luci-light is not set`，`gen-config.sh` 第 7 段白名单只允许 `luci-app-ttyd` + `luci-app-filebrowser`，`flyfish-6.18-nss.seed:26` 断 luci 元包 → LuCI 无「软件管理/上传软件包」页，主题仓 R383 零命令安装无处落点。**这是 6.18 仓自己的包裁剪口径，不是主题仓**；主题仓 Makefile 仍逐项铺 34 项装机映射（含 `www/index.html`、`www/ztjm.html`、三份 `.htm`、`themes/ztjm/header.htm`）。
+- **5.4 自己核验（线上 ca4c870）**：编译期 step9 `tools/fetch-ztjm-clean.sh` 把 ipk 全树解进 `openwrt/files/`（不走 opkg install），step10 `minimal-defaults.sh` 接 S96 + `test-runtime-contract.py --tree` 回读三触发点；三份 `.config` 的 `luci-app-opkg` / `luci-i18n-opkg-zh-cn` / `luci-app-filetransfer` / `cgi-io` / `uhttpd-mod-ubus` / `luci-base` / `luci-mod-*` / `luci-theme-bootstrap` 全 `=y` → **软件管理口与文件上传口本来就在**，且界面/主题/配置由编译期落地，不依赖用户手动安装，比 6.18 更稳。
+- **真缺口（本轮补齐）**：R247 的 11 项关键件断言只覆盖 CSS/JS、配置、CGI、引擎、开机链，**没覆盖三份独立界面 `.htm`、根入口 `www/index.html`、登录页、`themes/ztjm/header.htm`**；KEEP 也没锁 `luci-app-opkg` / `cgi-io` / `luci-compat`。装配树少一页照样编译绿，下次精简也可能把软件管理口砍掉 —— 6.18 的形态在 5.4 是「护栏没覆盖」而非「已经缺件」。
+- **R268 修法（只加护栏，不改包集合）**：① 接线步 `test-runtime-contract.py --tree` 的 ⑥ 段扩到与主题仓 34 项映射逐项对齐（47 条路径，S96 按软链判），缺一拒编（等效 6.18 接入主件 R347 门禁）；正例桩同步构造、新增「缺 AP 界面页」「缺根入口」两负例；解包器 11 项断言保持不变、老桩不退化；③ `check-no-protocols.py` 的 KEEP 补 5 项软件管理/上传/后台底座，锁死不许精简；④ 复核加 D45，四文档与 CHECKSUMS 同步。
+- **不变量**：build 仍 13 步、三份 `.config` 的 `=y` 包集合一字未动（KEEP 只加断言）、R265/R266/R267 满速与依赖闭包、R260 编译当天系统时间、R259 VS010 恒绿、R253 LuCI 主题兜底、拉包权威 latest + 版本交叉校验、B 三处、零运行期配置写入、产物命名与 6 直链全部不动。
+- **刷机验收（VS010）**：裸输 `http://172.10.10.241` 出 AP 界面；`/cgi-bin/luci/` 有登录页且「系统 → 软件包」可上传；`ls /www/luci-static/ztjm/{ap,wds,admin}.htm`、`uci show ztjm`、`wifi status` 齐；`cat /etc/ztjm-pkgs-release` 的 `ZTJM_TAG` = 编译时最新 Release。
+- **边界如实**：三仓线上源码树 / v1.0.55 资产大小与 34 项映射逐行实读 + 离线桩核验；主题仓 ipk/apk 包体 CDN 在本环境 403，未逐字节下载；未跑真实 `make`、未实机复刷 6.18 与 R268 产物。
+
+## 🔴 R269 · 镜像内验收收口：为什么「拉包→编进固件」编译绿、刷机却什么都没有
+
+- **用户追问**：主题仓安装包 165 KB / 160 KB、47 项映射齐，为什么拉过来编进固件后刷机「启动不了、界面主题配置全无」，能不能一次性修好。
+- **结构性根因（这次钉死）**：编译期把主题包解包进 `openwrt/files/` 是**覆盖式文件落地，不是安装包安装**。主题仓 `package/ztjm-suite/Makefile` 的 `postinst` 开头就是 `[ -n "${IPKG_INSTROOT}" ] && exit 0` —— 编译进 `files/` 时 `IPKG_INSTROOT` 非空，6 个 `uci-defaults`、`ztjm-role enable`、`boot`、`refresh`、清 LuCI 缓存、`reload` **一条都不跑**；界面/主题/配置能不能出来，只取决于 ① 47 项静态文件有没有真进 rootfs 镜像、② 开机 S96 + 30 脚本 + hotplug 99 三触发点有没有起来、③ 34 脚本有没有把 `uhttpd.main.index_page` 单写掉。
+- **反复这么久的机制原因**：R268 之前所有护栏（11 项关键件断言、运行期契约 `--tree`、34 项映射）**全部只查装配树 `openwrt/files/`**，R265~R267 的门禁也只查 `.config` / 满速件；**没有任何一条查编译产物 rootfs 镜像内**。所以「装配树齐 + 编译绿」与「镜像内齐」之间有一段无人值守的空档，缺页/掉链只能靠实机刷机才发现 —— 这就是每轮都要等你刷完再回报的根子。
+- **R269 一次性修法（把验收挪到出包前）**：`make -j$(nproc)` 成功后、改名出包前，定位 `build_dir/target-*/root-*/` 并跑 `tools/test-runtime-contract.py --image <rootfs>`：逐项回读 47 条装机映射、S96 软链、6 个关键文件可执行位、34 根入口唯一写者真值、根入口分流、`lan_proto=static`。**缺一当场 `exit 1` 并打印具体路径**，问题不再留到实机。内嵌 step12，build 仍 13 步；离线桩带镜像内正例 + 缺 AP 界面页负例（748/0）。
+- **不变量**：不改任何包集合、不动三份 `.config`、不动拉包/接线/编译链语义、不动主题仓与 6.18 仓；`uhttpd.main.index_page` 是开机由 34 脚本单写，编译期镜像内**不**硬断言其值（避免造假门禁）；镜像内 `/etc/config/network|system|wireless` 由上游 base-files 提供，也不误判「固件仓偷写」。
+- **三仓归属再明确**：主题仓 v1.0.55 两包 165 KB / 160 KB、47 项映射齐，无缺件；6.18 仓「没有软件管理口」是它 `common.seed` 显式关 `luci-app-package-manager` / `luci-light` + `gen-config.sh` 白名单只放行 ttyd/filebrowser，属 6.18 仓自己的包裁剪口径，且改它会撞它自己的白名单门禁，本仓不越界；5.4 仓 `luci-app-opkg` / `luci-app-filetransfer` / `cgi-io` 全 `=y`，软件管理与上传口本来就在。
+- **出包后怎么判**：step12 日志出现 `[image] 回读编译产物 rootfs：build_dir/target-*/root-*/` 且 `R269 镜像内 34 项装机映射 + 开机链可执行位 + 根入口真值全过` 才算可刷；刷机后裸输 `http://172.10.10.241` 出 AP 界面、`/cgi-bin/luci/` 有登录页与「系统 → 软件包」、`ls /www/luci-static/ztjm/{ap,wds,admin}.htm` 齐。
+- **边界如实**：三仓线上源码树 + 主题仓 Makefile / Release 资产 + 5.4 workflow 逐行核验、离线桩实证；`build_dir` 的 rootfs 目录形态以 CI 真 `make` 实跑为准（找不到即停编并明确报错，不会静默放过）；未实机复刷 R269 产物。
+

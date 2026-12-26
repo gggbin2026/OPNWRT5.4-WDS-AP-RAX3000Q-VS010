@@ -75,9 +75,14 @@ uhttpd uhttpd-mod-ubus rpcd rpcd-mod-luci opkg dropbear ttyd luci-app-ttyd
 luci-app-turboacc ethtool swconfig curl jsonfilter libuci ubus wpad-wolfssl
 kmod-ppp kmod-pppoe kmod-pppox kmod-qca-nss-drv-pppoe
 iperf3 luci-theme-bootstrap luci-app-filetransfer luci-i18n-filetransfer-zh-cn
+luci-app-opkg luci-i18n-opkg-zh-cn cgi-io luci-compat rpcd-mod-file
 iptables iptables-mod-extra kmod-br-netfilter kmod-ipt-extra kmod-ipt-conntrack
 kmod-gre kmod-iptunnel kmod-iptunnel4 kmod-mppe kmod-pptp kmod-tun
-""".split()   # r29.21：ECM 内核依赖链；R265：5 项 ECM 编译期依赖进 KEEP，缺一 defconfig 必取消 ECM
+""".split()   # r29.21：ECM 内核依赖链；R265：5 项 ECM 编译期依赖进 KEEP；R268：软件管理口/上传口/后台底座进 KEEP
+# R268：6.18 仓 R201/R221-J 白名单把 luci-app-package-manager / luci-light 关掉，
+#   导致 LuCI 无「软件管理/上传软件包」入口（主题仓 R383 零命令安装无处落点）。
+#   本仓 .config 的 luci-app-opkg / luci-i18n-opkg-zh-cn / cgi-io / luci-compat /
+#   rpcd-mod-file 全 =y，一并进 KEEP 锁死：以后精简不许砍掉软件管理与文件上传入口。
 # R253：luci-theme-bootstrap = LuCI 后台唯一有效主题模板（dispatcher.lua:723 硬断言）。
 #   三份 .config 由 "# CONFIG_PACKAGE_luci-theme-bootstrap is not set" 改 =y；
 #   放进 KEEP = 缺一拒出包，防下次精简砍掉后 /cgi-bin/luci/ 又 500 白屏。

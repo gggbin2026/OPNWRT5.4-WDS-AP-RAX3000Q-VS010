@@ -235,6 +235,15 @@ jobs:
             make -j1 V=s 2>&1 | tail -200
             exit 1
           fi
+          # R269：验收从「装配树 files/」挪到「编译产物 rootfs 镜像内」。
+          #   主题包编译期解包进 files/ 不走 postinst（IPKG_INSTROOT 非空即退出），
+          #   以前只查 files/ 齐 / 编译绿，刷机后才发现界面/主题/配置全无。
+          #   这里在出包前逐项回读 34 项装机映射 + 开机链可执行位 + 根入口真值，
+          #   缺一当场停编并打印具体路径，不再把问题留到实机。
+          ROOTFS="$(find build_dir -maxdepth 3 -type d -name 'root-*' 2>/dev/null | head -1)"
+          [ -n "$ROOTFS" ] && [ -d "$ROOTFS" ] || { echo "::error::[image] 编译成功但未找到 build_dir/target-*/root-*/，拒绝出包"; exit 1; }
+          echo "[image] 回读编译产物 rootfs：$ROOTFS"
+          python3 "$GITHUB_WORKSPACE/tools/test-runtime-contract.py" --image "$ROOTFS"
 
       - name: 定位产物并改名（机型+5.4+版本+大小标识；两包 + 下载页说明）
         if: steps.gate.outputs.go == 'true'

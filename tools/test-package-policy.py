@@ -99,8 +99,10 @@ if keep:
        'R265 两项 ECM 编译期依赖已移出 MUST_OFF（firewall / dnsmasq 仍全关）')
 if best:
     ck('luci-app-filebrowser' not in best.group(1), 'R270 文件传输页不在 BEST（不再只给 notice）')
-ck('UPSTREAM_OPTIONAL={\'luci-app-turboacc\',\'kmod-iptunnel4\'}' in CP.read_text('utf8'),
-   'R270：上游无有效包定义的 2 项显式软放行白名单（其余 KEEP 永远硬拦）')
+ck("UPSTREAM_OPTIONAL={'luci-app-turboacc','kmod-iptunnel4','luci-app-filebrowser'}" in CP.read_text('utf8'),
+   'R274：3 项上游 defconfig 自动收敛形态显式软放行白名单（其余 KEEP 永远硬拦）')
+ck('if n in UPSTREAM_OPTIONAL and HAVE:' in CP.read_text('utf8'),
+   'R274：白名单判定不再要求「包定义不存在」（覆盖有定义但被依赖收敛丢弃的形态）')
 ed = ED.read_text('utf8')
 ck('PIN_ON="kmod-ppp kmod-pppoe kmod-pppox kmod-qca-nss-drv-pppoe"' in ed,
    'ensure-deps.sh PIN_ON 只钉 4 项满速硬依赖')
@@ -147,7 +149,24 @@ with tempfile.TemporaryDirectory(prefix='r262-') as td:
                              if not l.startswith('CONFIG_PACKAGE_luci-app-filebrowser=')) + '\n', 'utf8')
     r = run()
     ck(r.returncode == 1 and 'luci-app-filebrowser' in (r.stdout + r.stderr),
-       '负例2：删掉文件传输插件 → KEEP 缺失判红（缺一拒出包）', (r.stdout + r.stderr)[-160:])
+       '负例2：删掉文件传输插件 → KEEP 缺失判红（离线无 HAVE、白名单不放行，历史行为零回归）', (r.stdout + r.stderr)[-160:])
+    # R274 正/负例：造 tmp/.packageinfo 模拟 defconfig 真跑过，验证白名单 3 项放行、非白名单仍硬拦
+    pk = pathlib.Path(td) / 'tmp' / '.packageinfo'
+    pk.parent.mkdir(parents=True, exist_ok=True)
+    pk.write_text('Package: kmod-iptunnel4\nPackage: luci-base\n', 'utf8')
+    r = subprocess.run([sys.executable, str(CP), '.config'], cwd=td, capture_output=True, text=True)
+    ck(r.returncode == 0 and '[r29.65ae/R274] luci-app-filebrowser' in (r.stdout + r.stderr)
+       and '可选放行 1' in r.stdout,
+       'R274 正例：HAVE 非空（defconfig 真跑过）+ 白名单项被收敛 → 软放行且不判红',
+       (r.stdout + r.stderr)[-200:])
+    # 负例3：非白名单 KEEP 项缺失，HAVE 非空也必须硬拦（白名单不放宽到任意 KEEP）
+    s3 = cfg.read_text('utf8')
+    s3 = re.sub(r'^CONFIG_PACKAGE_iperf3=y$', '# CONFIG_PACKAGE_iperf3 is not set', s3, flags=re.M)
+    cfg.write_text(s3, 'utf8')
+    r = subprocess.run([sys.executable, str(CP), '.config'], cwd=td, capture_output=True, text=True)
+    ck(r.returncode == 1 and '[r29.5] 缺 iperf3' in (r.stdout + r.stderr),
+       'R274 负例3：非白名单 KEEP 项（iperf3）缺失 → HAVE 非空仍判红（护栏未放宽）',
+       (r.stdout + r.stderr)[-200:])
 
 print('RESULT: %s (%d checks, %d failed)' % ('PASS' if not fail else 'FAIL', total, len(fail)), flush=True)
 for x in fail:

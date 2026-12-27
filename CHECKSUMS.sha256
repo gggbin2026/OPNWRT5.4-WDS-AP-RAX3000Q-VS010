@@ -1,6 +1,6 @@
 830028eec23c8ec9bfe949a935551968913d59c5ac7d81694e0e3ad283d34fb0  ./.github/workflows/build.yml
-0154e2b94d354829b630acd53415f871a68d31aa502cd022fa96c1cd788a7b3c  ./README.md
-191f153d6cfd095ff412e7fb99f4227a1d77507132c0fc3cb58234875040c526  ./RELEASE_NOTES.md
+83c8c6770b1af880e9a345b58b5e8e3696ef603be510bc94cdd4e7cadbcf154e  ./README.md
+222d04294ad37e0ef33596f54b209c596e71c599a88c3954b7384a7e94550a26  ./RELEASE_NOTES.md
 76194d62979742c20e4addcbcd0e90b51092e6a2ae0986f59ccb1e316e2cd240  ./assets/boards/cmcc_mr3000d-ci/5.4-line/IPQ5018/hw1.0/board-2.bin
 56ef3da4f28f94a6d77b5a037e09827c876a152f27ef14edbfd97abb9367ed6b  ./assets/boards/cmcc_mr3000d-ci/5.4-line/QCN6122/hw1.0/board-2.bin
 2022bd1fe583224b3872a3b6907ea36159e85df3cd909952c74e6d4590893a61  ./assets/boards/cmcc_mr3000d-ci/5.4-line/README.md
@@ -28,8 +28,8 @@ d52e7b1b46778f07bf88d09e0f01382881e70264515f8f872e69ca27cae23c2e  ./config/.conf
 94a522d90e79c4150e9ce8e4e467c92189c13c15ba9b9264837b141e00ed57fb  ./config/.config.rax3000q
 affca1c78210af71169f74f0bae2b237c80eb8aace20c74a97922fc9b5cab2ef  ./config/.config.vs010
 f9c8fb3d0e6fe45bdfc598f1e7b29c4bfd53fea0ce3d9fcfdbb98b844ed97a52  ./tools/apply-led-dts-mode.py
-5b4d00dc0d3828018f196b9b0e65586724dbb864078da2723c34b6c853f7d223  ./tools/check-no-protocols.py
-258f2003b946c7eaf6397f578fc823acb2fba741f260ed1787e8e0eb4577b2f8  ./tools/check-theme-r322-align.sh
+9753e6aa3a7e0cc4602743b92f68cf81c8320483403b54236c0015b0d8f5a0cf  ./tools/check-no-protocols.py
+bf7656b7037e4774c7c2c7fdfbc96ec550cb7407c13823dc8df7767f9790ce0e  ./tools/check-theme-r322-align.sh
 860ea2df6474fe8d3a808b4d379f4a36b9c8b7e87aaecba5116a6a9e2c7aa407  ./tools/cleanup-actions-runs.sh
 db953535e6043ffd1263cab607becbc2d71729bc9ae0f3b5960908fb2b193e52  ./tools/ensure-deps.sh
 894a01951e7250a12919103706a5d55442aa5edf8170b5f0d6884bc7f21db366  ./tools/ensure-fullspeed.sh
@@ -73,7 +73,7 @@ c19dd7cb9ab0f56640000f75f4aae409ce97698681bd7f9562d32f9a777ec627  ./tools/test-r
 84781787aaabe6f526e30158731d87c255c7a30b9df65a93ee62c8d08342479a  ./tools/test-ttyd-login.py
 b3db444660ec018932ff8adc171286661cdb4688d7d95fea2e3a17a746416ab8  ./tools/upstream-first.py
 e9e75f3e37b2fc59d828c8a127212aef4dd5ba7750d8c8eb4d6c1d09e0adb3db  ./tools/verify-full-repo.py
-27d4fd890c6a85f7308740b496ca3e504705e42544d6fb5ac582f669cbdf4410  ./变更日志.md
-1f7e58681671b66e3189b396b3a97d0fcb99da19b8e57cbcef00d42a43db121f  ./配置与模式清单.md
-715cf4604165543329d9b3c02dbc1d1aa65b6484be1f22b6230ea4f9540395eb  ./tools/test-package-policy.py
+6a29ddfd9345a6776644864cdcb5249aa7ea326515ed89f6edbf7dea3482902c  ./变更日志.md
+a1251cb54d36aadca7dbe983bbce74d8311b39f99836cce6051a62adf3054300  ./配置与模式清单.md
+a5e867a9a43563483f03ece9c44331198a24f41746bca7f219d490e460fcabef  ./tools/test-package-policy.py
 a188200814f3400dc57d13cd9dfcc754c43e480e8e8c71d9e20f8f7fe0542302  ./tools/test-theme-baseline-align.py

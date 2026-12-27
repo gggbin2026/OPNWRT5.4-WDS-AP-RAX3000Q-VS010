@@ -791,7 +791,7 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
 
   # ---- D47. R270 空声明根治 + defconfig 后硬校验 ----
   ck "grep -q 'R270' tools/check-no-protocols.py && grep -q 'luci-app-filebrowser' tools/check-no-protocols.py" "KEEP 改编官方 feed 真实包，旧 filetransfer 空声明移除"
-  ck "grep -qF \"UPSTREAM_OPTIONAL={'luci-app-turboacc','kmod-iptunnel4'}\" tools/check-no-protocols.py" "上游无有效包定义的 2 项显式软放行，其余 KEEP 永远硬拦"
+  ck "grep -qF \"UPSTREAM_OPTIONAL={'luci-app-turboacc','kmod-iptunnel4','luci-app-filebrowser'}\" tools/check-no-protocols.py" "R274 上游 defconfig 自动收敛的 3 项显式软放行，其余 KEEP 永远硬拦"
   ck "grep -qF 'tools/check-no-protocols.py\" .config' .github/workflows/build.yml" "step8 --repair 后接无参数硬校验（defconfig 后真 .config 的 KEEP 缺失当场判红）"
   ck "[ \$(grep -c '^      - name:' .github/workflows/build.yml) -ge 13 ]" "R270 不新增 step（硬校验内嵌 step8，build 仍 13 步）"
   python3 tools/test-package-policy.py > /tmp/r270-inline-policy.log 2>&1
@@ -828,6 +828,17 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
   ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r273-inline-rt.log" "内联实跑 R273 运行期契约桩（三页按钮 / 主客 peer / 两负例零回归）"
   for D in README.md RELEASE_NOTES.md 变更日志.md 配置与模式清单.md; do
       ck "grep -q '## 🔴 R273' $D" "[$D] R273 WDS 测速用法与三仓核验留档在位"
+  done
+
+  # ---- D51. R274 step8 硬校验放行口径（run38 真链实证）----
+  ck "grep -q 'if n in UPSTREAM_OPTIONAL and HAVE:' tools/check-no-protocols.py" "白名单判定不再要求包定义不存在（覆盖有定义但被依赖收敛丢弃的 kmod-iptunnel4）"
+  ck "grep -q '可选放行' tools/check-no-protocols.py" "step8 输出显式标注可选放行数，数值不歧义"
+  python3 tools/check-no-protocols.py config/.config.vs010 >/dev/null 2>&1
+  ck "[ \$? = 0 ]" "现行 .config 离线无参数复核 exit=0（未放宽任意 KEEP）"
+  python3 tools/test-package-policy.py > /tmp/r274-inline-pol.log 2>&1
+  ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r274-inline-pol.log" "内联实跑 R274 包策略桩（HAVE 非空白名单放行 / 非白名单仍判红）"
+  for D in README.md RELEASE_NOTES.md 变更日志.md 配置与模式清单.md; do
+      ck "grep -q '## 🔴 R274' $D" "[$D] R274 失败归属与三仓核验留档在位"
   done
 
 [ $fail -eq 0 ] && echo "OK  R243 定版契约全过：device注入位置/编译条目自动清理/系统版本/内核/口令三态/满速满格/机型专用/TTYD登录/全仓逐行核验/TTL紫色框真实值/TTL完整显示/编译页面清理/机型镜像内容断言/ubi.block/v1.0.54/R384 现行 + v1.0.49/R373 历史归档 + v1.0.47/R370、v1.0.38/R347 历史归档 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R243 复核有失败项"

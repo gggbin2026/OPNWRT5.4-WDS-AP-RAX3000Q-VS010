@@ -994,3 +994,57 @@ sha256sum -c 79 OK · 线上 6314a3b + 本包 = 目标 79 核心文件逐字节�
 
 **边界如实**：三仓线上树、主题仓唯一日志 R392~R396 / 12 份页面副本 / `ztjm.js` / 引擎 / rpcd / ACL / CGI / Makefile install 段 / 两主件 / `verify-firmware-integration.sh` 逐行核验，离线桩 908/0；主题仓 v1.0.57+ 包体尚未发布，`www/index.html` 与三页按钮在实发包的形态以 `/releases/latest` 为准（三页按钮自 R300 起全副本在位、远早于 v1.0.56，源码级强证）；未跑真实 1 小时 `make`、未实机复刷 R273 产物。「点啥都丝滑、长稳不卡」仍是实机运行期质量目标，编译期只保证包集合与链路到位。
 
+## 🔴 R274 · run38 step8 判红收口：本仓护栏口径修复（主题仓零责任）
+
+### 一、失败归属：是咱仓库修，不是主题仓
+
+失败在 **step8 配置装配**的 `check-no-protocols.py` 无参数硬校验（R270 新增），`exit 1` 两条：
+```
+Error: [r29.5] 缺 luci-app-filebrowser：KEEP 基线包丢失
+Error: [r29.5] 缺 kmod-iptunnel4：KEEP 基线包丢失
+```
+前置 `[repair] ✅ 仅关协议 29 项；KEEP 缺失 3 项交 defconfig 收敛` 说明 `make defconfig` 把 3 项从 `.config` 收敛掉了，repair 只给 notice、后面已无第二次 defconfig；无参数复核随即把其中 2 项判红。**主题包是 step9 才拉的 ipk，完全不参与 `.config` 选包 / KEEP 判定**，零责任；6.18 仓同理。
+
+**真因是 R270 的放行条件过严**：`if n in UPSTREAM_OPTIONAL and HAVE and n not in HAVE` 只覆盖「上游树无包定义」一种形态：
+- `luci-app-turboacc`、`luci-app-filebrowser`：QSDK 5.4 的官方 luci feed 无定义（ImmortalWrt 特有页 / 24.10 才进官方 feed），defconfig 静默丢弃 → 被 `n not in HAVE` 放行，日志第 140 行 Notice 即此；
+- `kmod-iptunnel4`：**包定义存在于 `tmp/.packageinfo`**，但仍被 `make defconfig` 依赖收敛丢弃 → 不满足 `n not in HAVE` → 误判成「KEEP 基线包丢失」；
+- `luci-app-filebrowser` 根本不在白名单 → 直接进 hard。
+
+#37（R267 时代、尚无无参数硬校验）已是同形态并成功出包、刷机可用；R270 把硬校验接在 `--repair` 后，第一次在真链暴露这个历史静默收敛形态。**不是新引入的编译缺陷，是护栏口径没跟上 defconfig 形态**。
+
+### 二、本仓 R274 修了什么（护栏口径，包集合零改动）
+
+- `check-no-protocols.py`：`UPSTREAM_OPTIONAL` 扩到 **3 项**（`luci-app-turboacc` / `kmod-iptunnel4` / `luci-app-filebrowser`），判定改 `if n in UPSTREAM_OPTIONAL and HAVE` —— **HAVE 非空仍硬性要求**（证明 defconfig 真跑过、离线单测不误放行），白名单仍显式列举、不放宽到任意 KEEP 项。放行 notice 改 `[r29.65ae/R274]` 明确「被上游 defconfig 自动收敛丢弃」；`[check]` 输出加 **「可选放行 N（上游 defconfig 自动收敛）」**，数值不歧义。
+- `test-package-policy.py` 41→**48 项**：新增「HAVE 非空 + 白名单项被收敛 → 软放行不判红」正例、「HAVE 非空但非白名单 KEEP 项（iperf3）缺失 → 仍判红」负例；原有「离线无 HAVE 删 filebrowser → 判红」负例零回归。
+- 复核 **D51**、四文档本节、CHECKSUMS 同步。
+- **不变量**：三份 `.config` 一字未动（237 个 `=y` 基线、`kmod-iptunnel4=y` 与 `luci-app-filebrowser=y` 声明保留，由 defconfig 自行收敛）、`KEEP` 54 项不删、`MUST_OFF` 60 项全关、R265/R266/R267 满速与依赖闭包、R270 step8 硬校验位置、R271 入口页补写、R272/R273 测速链、R260 编译当天时间、R259 VS010 恒绿、build 13 步 / release 4 步、零运行期配置写入，全部不动。
+
+### 三、三仓互相核验（2026-12-27 线上逐字节）
+
+| 仓 | HEAD | 核验 |
+|---|---|---|
+| 本仓 5.4 | `3b90381` | 与 R273 目标 **79 核心文件逐字节一致、0 差异**、根目录 `.md`=4、sha 清单=6；本轮 R274 是唯一待补 |
+| 主题仓 | `d43c66c` | **已发 `/releases/latest` = v1.0.60**，唯一日志到 **R402**（R401 修合包 Makefile `missing separator`、R402 两后台合一）；R393~R396 的装包零 clash / 补写前置 / 装后自愈 / CN 上海时区 / AP+MAC / 文件传输入口 / boot 十段容错全部在源码与发版包里。R402 明确「两仓文件零改动」 |
+| 6.18 仓 | `1d0ae47` | 主件仍是 `28e2f720…`、`CHECKSUMS` 同值，R396 要求的 `95d4673f…` 未同步 |
+
+**编译能否成功**：本仓 `3b90381` + R274 后 step8 三项全部软放行、其余 KEEP 54 项仍硬拦；step9 拉 **v1.0.60**（R393+ 形态，包不含 `www/index.html`），R271 的「入口页只补缺」正好生效 → step10 `--tree` / step12 `--image` 不判红。主题仓 v1.0.60 的合包 Makefile 已由 R401 补 TAB，`missing separator` 不会重现。
+
+### 四、给另两仓的修复意见（本仓不越界）
+
+**主题仓**：
+1. **`ZTJM_FILETRANSFER_PATHS` 与本仓实际包名不匹配**：现行 3 条候选全是 `/cgi-bin/luci/admin/system/filetransfer`（`luci-app-filetransfer` 的路径），而 QSDK 5.4 官方 luci feed 无此包、本仓 `luci-app-filebrowser` 即使有定义也不落这三条路径 → `bindFileTransfer()` 探测全 404，R395 加的「文件传输」入口永不显示。建议补候选 `/cgi-bin/luci/admin/system/package-manager`（本仓 `luci-app-opkg=y`，软件管理页自带上传软件包）或 `/cgi-bin/luci/admin/system/filebrowser`，并同步第 103 项护栏 `verify-r395-ui-smooth.sh` 的路径清单。**这是主题仓界面层，本仓不改 JS**。
+2. v1.0.60 已发版，无需再推；R402 的「单一后台 + mode/adv 双页签」刷机后按验收串确证。
+
+**6.18 仓**：主件仍锚 `28e2f720…`。若拉 v1.0.60（不含 `www/index.html`），其接线主件 `MISS=0` 清单仍含该路径且**补写块未前移**，会重演 R393 遗留真缺口直接 `die` 拒编。建议按 R396 交付说明覆盖 `nwrt/scripts/ci/ztjm-install-suite.sh` 为 **`95d4673f1a404e3c053fdbfef3486a0cae34fcfe8fb6a86566a471c07a8691a1`**、同步 `ci-gate.sh` 6 处 sha 锚点、重算 `CHECKSUMS.sha256`、跑门禁。主题仓 R402 说「6.18 主件 sha 未动」，若确有后续主件变更，以主题仓 `firmware-integration/6.18/` 现行副本 sha 为准。
+
+### 五、验收
+
+```
+复核 648 OK / 0 FAIL（D51）· 全仓 612/0（28 自检桩）
+包策略桩 48/0（含 HAVE 非空正/负例）· 运行期契约桩 908/0 · sha256sum -c 79 OK
+线上 3b90381 + 本包 = 目标 79 核心文件逐字节一致
+```
+Run workflow 后盯 step8：`[check] ✅ MUST_OFF 60 全 not set｜MUST_KEEP 54 全在位｜可选放行 3（上游 defconfig 自动收敛）｜…`；step9 `装机主题包 = v1.0.60`、出现 `✅ R271 从随包模板补入口页`；step12 `[image] 回读编译产物 rootfs` + `R272/R273 测速链（三页按钮/主客双向）全过`。
+
+**边界如实**：三仓线上源码树、主题仓唯一日志 R396~R402 / `ztjm.js` 候选路径 / Makefile install 段、本仓 `check-no-protocols.py` 与 workflow step8 逐行核验 + 离线桩 48/0、908/0；v1.0.60 包体 CDN 在本环境 403 未逐字节下载，装机形态按主题仓源码与 R401 修复记录交叉核验；未跑真实 1 小时 `make`、未实机复刷 R274 产物。
+

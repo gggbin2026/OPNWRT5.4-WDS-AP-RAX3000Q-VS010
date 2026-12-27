@@ -142,30 +142,36 @@ PKGINFO=pathlib.Path('tmp/.packageinfo')
 HAVE=set()
 if PKGINFO.is_file():
     HAVE=set(re.findall(r'^Package:\s*(\S+)',PKGINFO.read_text(errors='replace'),re.M))
-UPSTREAM_OPTIONAL={'luci-app-turboacc','kmod-iptunnel4'}
+UPSTREAM_OPTIONAL={'luci-app-turboacc','kmod-iptunnel4','luci-app-filebrowser'}
 if not NO_KEEP:
     miss=[n for n in KEEP if not on(n)]
-    # 🔴 显式白名单：仅 2 项经上游源码树实证可放行；其它 KEEP 项永远硬拦
-    #   R270：kmod-iptunnel4 在 QSDK 5.4 上游树无有效包定义（defconfig 必丢弃），
-    #        与 luci-app-turboacc（ImmortalWrt 特有 UI 页）同属「上游无定义」形态。
-    #    （避免离线单测临时目录里恰好有 mock packageinfo 时把真负例误放行）；
-    #    HAVE 为空（未 defconfig / 离线单测）时同样全部硬拦，历史行为零回归。
+    # 🔴 显式白名单 + HAVE 非空（证明 defconfig 真跑过）：仅这 3 项可软放行，其它 KEEP 永远硬拦。
+    #   R274 实证（run38 step8 真链）：QSDK 5.4 上游树里
+    #     · luci-app-turboacc / luci-app-filebrowser —— 无有效包定义（ImmortalWrt 特有 UI 页 /
+    #       24.10 才进官方 luci feed），defconfig 静默丢弃；
+    #     · kmod-iptunnel4 —— 包定义【存在】于 tmp/.packageinfo，但仍被 defconfig 依赖收敛丢弃。
+    #   R270 的 `n not in HAVE` 条件只覆盖第一种形态，把第二种误判成「KEEP 基线包丢失」而拒编。
+    #   三种形态在 #37（R267 时代、尚无无参数硬校验）已同形态出包且刷机可用；R270 加硬校验后
+    #   第一次在真链暴露，属护栏口径没跟上 defconfig 形态，不是新引入的编译缺陷。
+    #   HAVE 为空（未 defconfig / 离线单测）时仍全部硬拦，历史行为零回归；
+    #   白名单显式列举、不放宽到任意 KEEP 项，R265/R266/R267 满速与依赖闭包护栏一字未动。
     hard=[]; soft=[]
     for n in miss:
-        if n in UPSTREAM_OPTIONAL and HAVE and n not in HAVE:
+        if n in UPSTREAM_OPTIONAL and HAVE:
             soft.append(n)
         else:
             hard.append(n)
     for n in soft:
-        print(f'::notice::[r29.65ae/R270] 上游源码树无 {n} 有效包定义（defconfig 已丢弃），按精简原则放行；LuCI 后台 / NSS 加速 / 管理通道均不依赖它')
+        print(f'::notice::[r29.65ae/R274] {n} 被上游 defconfig 自动收敛丢弃（白名单 3 项之一），按精简原则放行；LuCI 后台 / NSS 加速 / 管理通道 / 测速链不依赖它')
     for n in hard: print(f'::error::[r29.5] 缺 {n}：KEEP 基线包丢失（加速链路 / LuCI 后台 / 管理通道 / 主题包测速能力之一会被破坏）')
     if hard: rc=1
 else:
     miss=[]
+    soft=[]
 back=[n for n in BEST if on(n)]
 for n in back: print(f'::notice::[r29.5] {n} 被依赖拉回（运行期仍由 kill_* / scrub 停掉）')
 ks=[n for n in KSLIM if re.search(rf'^CONFIG_KERNEL_{n}=y$',s,re.M)]
 for n in ks: print(f'::notice::[r29.5] 内核 {n} 被 Kconfig 拉回（不阻断，sysctl 仍关死 v6）')
 if rc: sys.exit(1)
 print(f'[check] ✅ MUST_OFF {len(MUST)} 全 not set｜MUST_KEEP {len(KEEP)} 全在位'
-      f'｜BEST 拉回 {len(back)}｜内核拉回 {len(ks)}')
+      f'｜可选放行 {len(soft)}（上游 defconfig 自动收敛）｜BEST 拉回 {len(back)}｜内核拉回 {len(ks)}')

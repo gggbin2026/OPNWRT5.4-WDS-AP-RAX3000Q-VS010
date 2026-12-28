@@ -104,8 +104,8 @@ ck(len(set(counts)) == 1 and counts[0] == 237,
 wf = text('.github/workflows/build.yml')
 ck(len(re.findall(r'^      - name:', wf[wf.find('  build:'):wf.find('  release:')], re.M)) == 13,
    'build 仍 13 步')
-ck(len(re.findall(r'^      - name:', wf[wf.find('  release:'):], re.M)) == 4,
-   'release 仍 4 步')
+ck(len(re.findall(r'^      - name:', wf[wf.find('  release:'):], re.M)) == 5,
+   'release 5 步（R412 含 18 包发布闸）')
 ck(len([p for p in (ROOT).glob('*.md')]) == 4, '根目录 md 恰好 4 份（防说明文件污染）')
 man = [l for l in text('CHECKSUMS.sha256').splitlines() if l.strip()]
 ck(all(hashlib.sha256((ROOT / l.split('  ', 1)[1].strip().removeprefix('./')).read_bytes()).hexdigest()

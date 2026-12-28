@@ -60,6 +60,8 @@ ck('UB="${TAG}-UBOOT.ubi"' in rn and 'R242' in rn, 'UBOOT 仍 .ubi（来源语�
 ck('写进不用的系统槽' in rn and '不是 raw .bin' in rn, '出货日志写明 U-Boot 救援页 UBI 卷刷入口径')
 ck('系统内升级走 sysupgrade，勿按 UBI 卷整片写 mtd' in rn, 'SYS 非 .bin 来源 warning 明示勿整片写 mtd')
 ck('拒绝把 factory UBI 卷复制成 -SYS.bin' in rn, 'R410 无原生 sysupgrade 判红（不出假系统升级包）')
+ck('normalize_native_sysupgrade' in sd and 'NATIVE' in sd,
+   'R411 归一覆盖上游原生 cmcc_rax3000q（三机型都真出 sysupgrade.bin）')
 ck('test-boot-contract.py' in rn,
    'R241 启动契约只读诊断未被覆盖')
 

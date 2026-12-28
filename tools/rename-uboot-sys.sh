@@ -126,6 +126,13 @@ case "$SYS" in
   *) echo "::error::[art] SYS 来源扩展名不在契约内: $SYS"; exit 1 ;;
 esac
 SY="${TAG}-SYS.bin"
+# 🔴 R412 内容级硬闸：SYS 必须是 sysupgrade-tar 容器、UBOOT 必须是 UBI 卷、两者字节不同。
+#   只按文件名认 SYS 不够——出同名 UBI 卷照样「能升级」是空话；判红点名注入块与升级形态。
+TOOLS="$(cd "$(dirname "$0")" && pwd)"
+python3 "$TOOLS/test-sysupgrade-image.py" --uboot "$FAC" --sys "$SYS" --device "$DEV" --mode "$MODE" || {
+  echo "::error::[art] R412 两包语义硬闸未过：SYS 非 sysupgrade-tar 容器或与 UBOOT 同镜像，拒绝出货";
+  exit 1;
+}
 cp "$SYS" "$OUT/$SY"
 echo "[art] SYS 升级包: $SY ($(wc -c < "$OUT/$SY" | tr -d ' ') B) · 来源 $(basename "$SYS")（sysupgrade 容器，不是 UBI 卷镜像）"
 N=0; for f in "$OUT"/*; do [ -f "$f" ] && N=$((N+1)); done

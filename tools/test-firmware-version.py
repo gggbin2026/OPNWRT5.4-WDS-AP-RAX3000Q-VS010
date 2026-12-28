@@ -55,9 +55,16 @@ for dev,(m,model) in DEVS.items():
         W=pathlib.Path(td)
         d=W/'openwrt/bin/targets/ipq50xx/arm'; d.mkdir(parents=True)
         fac=d/('openwrt-ipq50xx-arm-'+dev+'-nand-factory.ubi')
-        fac.write_bytes(b'FAKE-FIT '+model.encode()+b' '+(b'x'*2048))
+        # R412：UBOOT 带 UBI 卷 magic；SYS 是与 OpenWrt sysupgrade-tar 同构的真 tar 容器
+        fac.write_bytes(b'UBI#\x01\x00\x00\x00FAKE-FIT '+model.encode()+b' '+(b'x'*2048))
         sy=d/'openwrt-ipq50xx-arm-nand-sysupgrade.ubi'
-        sy.write_bytes(b'FAKE-SYS '+(b'y'*1024))
+        import io, tarfile
+        buf=io.BytesIO()
+        with tarfile.open(fileobj=buf,mode='w') as tf:
+            for nm,data in [('sysupgrade-test/CONTROL',b'board=test\n'),
+                            ('sysupgrade-test/kernel',b'K'*512),('sysupgrade-test/root',b'R'*1024)]:
+                ti=tarfile.TarInfo(nm); ti.size=len(data); tf.addfile(ti,io.BytesIO(data))
+        sy.write_bytes(buf.getvalue()+b'\n# append-metadata\n')
         go=W/'gh_output'
         env=dict(os.environ,GITHUB_WORKSPACE=str(W),GITHUB_OUTPUT=str(go))
         r=subprocess.run(['sh',str(RENAME),dev,STAMP,mode],capture_output=True,text=True,env=env)

@@ -86,6 +86,8 @@ al=txt('tools/apply-led-dts-mode.py'); mk=txt('tools/verify-full-repo.py')
 for dev,(model,dts,cfg) in DEV2.items():
     if dev == 'cmcc_rax3000q':
         ck('define Device/cmcc_rax3000q' in sd, 'rax3000q 由上游原生定义（注入脚本结构护栏认得它）')
+        ck('normalize_native_sysupgrade' in sd and 'sysupgrade-tar | append-metadata' in sd,
+           'R411 上游原生 rax3000q 也归一出 sysupgrade.bin（修 Run 52221477352 的 9 errors）')
     else:
         ck(("'%s'"%dev) in sd or ('"%s"'%dev) in sd, '%s 在注入脚本 DEVICES 定义'%dev)
     ck(('DEVICE_DTS_CONFIG := '+cfg) in sd, '%s 注入块 FIT config = %s（5.4 线口径）'%(dev,cfg))

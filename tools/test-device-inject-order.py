@@ -37,6 +37,8 @@ define Device/cmcc_rax3000q
   $(call Device/FitImage)
   $(call Device/UbiFit)
   SOC := ipq5000
+  IMAGES := nand-factory.ubi release.json
+  IMAGE/release.json := rt3000-release-manifest
 endef
 TARGET_DEVICES += cmcc_rax3000q
 
@@ -94,6 +96,16 @@ with tempfile.TemporaryDirectory(prefix='r239-new-') as td:
     ck(rc == 0 and all(d in line for d in DEVICES),
        'GNU make 真解析 AT_BUILDIMAGE 含本仓 2 机型 → 会出 factory 产物', line + err)
     ck('cmcc_rax3000q' in line, '上游原生 cmcc_rax3000q 未受影响')
+    # R411：上游原生设备也必须归一出 sysupgrade.bin（否则 rax3000q 三 job 出货判红）
+    bt = p.read_text('utf8')
+    bi = bt.find('define Device/cmcc_rax3000q'); be = bt.find('endef', bi)
+    b = bt[bi:be]
+    ck('IMAGES := nand-factory.ubi release.json sysupgrade.bin' in b,
+       'R411 归一上游原生 IMAGES 含 sysupgrade.bin')
+    ck('IMAGE/sysupgrade.bin := sysupgrade-tar | append-metadata' in b,
+       'R411 上游原生补 sysupgrade-tar 容器定义（与 h3c_* 同款）')
+    ck('IMAGE/release.json := rt3000-release-manifest' in b,
+       'R411 保留上游 release.json 生成链（manifest 宏不遍历 IMAGES）')
 
     print('--- 3. 幂等 + 历史误位修复 ---', flush=True)
     before = p.read_text('utf8')

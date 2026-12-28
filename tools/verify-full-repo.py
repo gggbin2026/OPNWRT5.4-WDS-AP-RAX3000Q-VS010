@@ -44,7 +44,7 @@ PYDANGER = re.compile(r'^\s*(eval\(|exec\(|os\.system\(|subprocess\.(run|Popen)\
 
 BINARY_KEYS = ('.bin','.tar.xz','.meta')
 SELFTESTS = ['test-fetch-unpack.py','test-local-board-assets.py','test-download-page.py','test-runtime-contract.py',
-             'test-build-boot-sanity.py','test-ttl-banner.py','test-ttyd-login.py','test-per-device-assets.py','test-fullspeed-wireless.py','test-firmware-version.py','test-keep-five-runs.py','test-device-inject-order.py','test-doc-consistency.py','test-boot-contract.py','test-brush-contract.py','test-repo-shape.py','test-preinit-chain.py','test-history-baseline.py','test-network-mapping.py','test-latest-release-fetch.py','test-luci-theme.py','test-led-boot-green.py','test-led-always-green.py','test-led-ownership.py','test-led-color-map.py','test-build-time.py','test-package-policy.py','test-theme-baseline-align.py','test-three-mode.py','test-r405-mode.py','test-no-ambiguity.py']
+             'test-build-boot-sanity.py','test-ttl-banner.py','test-ttyd-login.py','test-per-device-assets.py','test-fullspeed-wireless.py','test-firmware-version.py','test-keep-five-runs.py','test-device-inject-order.py','test-doc-consistency.py','test-boot-contract.py','test-brush-contract.py','test-repo-shape.py','test-preinit-chain.py','test-history-baseline.py','test-network-mapping.py','test-latest-release-fetch.py','test-luci-theme.py','test-led-boot-green.py','test-led-always-green.py','test-led-ownership.py','test-led-color-map.py','test-build-time.py','test-package-policy.py','test-theme-baseline-align.py','test-three-mode.py','test-r405-mode.py','test-no-ambiguity.py','test-sysupgrade-image.py','test-release-bundle.py']
 TEXT_EXT = {'.sh':'sh','.py':'py','.yml':'yml','.yaml':'yml','.dts':'dts','.css':'css',
             '.htm':'htm','.json':'json','.conf':'conf','.md':'md','.txt':'txt'}
 
@@ -121,9 +121,9 @@ for p in files:
         except Exception: ok=False; d={}
         ck(ok,'%s YAML safe_load 结构'%rel)
         if ok:
-            ck(len(d['jobs']['build']['steps'])==13 and len(d['jobs']['release']['steps'])==4
+            ck(len(d['jobs']['build']['steps'])==13 and len(d['jobs']['release']['steps'])==5
                and len(d['jobs']['build']['strategy']['matrix']['device'])==3,
-               '%s workflow 13 步 / release 4 步 / matrix 3'%rel)
+               '%s workflow 13 步 / release 5 步（R412 发布闸） / matrix 3'%rel)
         ck(not DANGER.search(code),'%s 逐行无危险执行语句'%rel)
     elif kind=='config':
         bad=[(i,l) for i,l in enumerate(lines,1) if l.strip() and not re.match(r'^(# )?CONFIG_[A-Za-z0-9_.\-]+(=.*| is not set)?$|^\s*#',l)]

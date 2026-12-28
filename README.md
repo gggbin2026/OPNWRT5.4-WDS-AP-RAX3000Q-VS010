@@ -28,7 +28,7 @@
 
 **防歧义**：旧 `<机型>+5.4+24.10+<批次>+<大小标识>-UBOOT.ubi / -SYS.ubi`、`<大小标识>.zip`、`-factory.ubi` 一律 **历史归档、非现行命名**；全仓不再出现「两包一机型」「双固件」「配置归主题仓」「界面切模式」「零写入」「6 份固件」这类旧版表述；历轮日志中类似字样只作历史归档。线上主题仓 HEAD `08edb8f`（2026-12-28 09:12 北京）已发布 **v1.0.62**：R405 三模式包 `ztjm-theme-ap` / `ztjm-theme-wds-master` / `ztjm-theme-wds-client`（3 `.ipk` + 3 `.apk`）；本仓 R407 已按线上真清单（schema 5 / `mode_packages` 数组 / `compat.ipk.MODE`）对接就绪，编译期按 `matrix.mode` 拉对应 `.ipk` 具体 tag 直链。
 
-**现行护栏**：全仓核验 **31 自检桩**（按 `tools/verify-full-repo.py` 的 SELFTESTS 真值动态取）；R410 新增 `tools/test-no-ambiguity.py` 全仓歧义护栏，与 `tools/test-three-mode.py` / `tools/test-r405-mode.py` 一并接进接线步与全仓核验。
+**现行护栏**：全仓核验 **33 自检桩**（按 `tools/verify-full-repo.py` 的 SELFTESTS 真值动态取）；R410 新增 `tools/test-no-ambiguity.py`，R412 新增 `tools/test-sysupgrade-image.py` / `tools/test-release-bundle.py`，与 `tools/test-three-mode.py` / `tools/test-r405-mode.py` 一并接进接线步、出货步、发布步与全仓核验。
 
 
 
@@ -1321,3 +1321,69 @@ WDS 的 2.4G radio 与 iface 双层显式 `disabled '1'`，AP 四段显式 `disa
 `test-no-ambiguity.py` 按句扫描「现行与旧版本锚点同句 / 已退役口径混入 / 假 SYS 包 / S96 链回归」，
 历史归档语境豁免；接入 `CHECKSUMS.sha256`、`verify-full-repo.py` SELFTESTS 与 workflow 接线步。
 逐项实证与如实边界见 `交付/最新配置清单与日志.md` §八。
+
+## 🟢 R411 · 本次编译失败根修（上游原生 rax3000q 归一 · 现行唯一口径仍为 R410）
+
+> 线上 Run `52221477352`（提交 `95d116d`，北京 2026-12-28 12:04:59 启动）最终 **Failure**：
+> `9 errors, 10 warnings, and 153 notices`。R410 的现行口径全部有效，本节只补一个漏掉的编译前归一（R411）。
+
+### 现象与定位
+- 9 个 build job 里 **6 个成功**（`cucc_vs010` / `cmcc_mr3000d-ci` 各 AP / WDS-Z / WDS-K），
+  **3 个失败**：`cmcc_rax3000q` 的 AP / WDS-Z / WDS-K 全部挂在「定位产物并改名」步，
+  每个 3 条 error（`Process completed with exit code 1.` + 两条 `[art]`），合计 9 errors；
+  10 warnings 都是 `actions/checkout@v4` / `actions/upload-artifact@v4` 的 Node.js 20 弃用提示，与失败无关；
+  release job 因 `needs.build.result == 'success'` 被跳过（0s）。
+- 失败文案：
+  `[art] 源码树无原生 sysupgrade 产物，拒绝把 factory UBI 卷复制成 -SYS.bin 冒充系统内升级包`
+  +
+  `[art] 检查 tools/stage-local-devices.py 注入块是否含 sysupgrade.bin / IMAGE/sysupgrade.bin := sysupgrade-tar | append-metadata`。
+
+### 根因（不是护栏误判，是归一没覆盖全）
+R410 把**本仓注入的两机型**块改成 `IMAGES := nand-factory.ubi sysupgrade.bin` +
+`IMAGE/sysupgrade.bin := sysupgrade-tar | append-metadata`，所以这 6 个 job 真出了系统升级包。
+但 `cmcc_rax3000q` 是**上游 PIN `ec46e0e` 的原生 define**，逐行实读为：
+```
+  IMAGES := nand-factory.ubi release.json
+  IMAGE/release.json := rt3000-release-manifest
+```
+**没有 sysupgrade.bin**。出货脚本 R410 起禁复制 factory UBI 卷贴 `-SYS.bin`，缺件即判红——
+护栏行为正确，拦住的正是"假 SYS 包"；缺的是编译前对上游原生设备的归一。
+（`Build/rt3000-release-manifest` 只读 `IMAGE_KERNEL` / `IMAGE_ROOTFS` / `$@`，不遍历 `IMAGES`，保留 release.json 无副作用。）
+
+### 修复（R411，编译前幂等归一，不回退任何护栏）
+`tools/stage-local-devices.py` 新增 `normalize_native_sysupgrade()`：
+在 `define Device/cmcc_rax3000q` 块内把 `IMAGES` 追加 `sysupgrade.bin`，
+并补 `IMAGE/sysupgrade.bin := sysupgrade-tar | append-metadata`（与上游 `h3c_nx30_hw_d` / `h3c_rt3000`
+已实证成功的形态同款）；**保留** `release.json` 生成链。
+至此三机型的 device 定义都真出 sysupgrade-tar 容器：两机型靠注入块，rax3000q 靠归一。
+`rename-uboot-sys.sh` 的「无原生 sysupgrade 判红」**一字未退**，仍是防假包的最后一道闸。
+
+同步护栏：`test-device-inject-order.py`（stub 补上游两行 + 归一/保留 release.json 断言）、
+`test-boot-contract.py`、`test-brush-contract.py`、`test-no-ambiguity.py`、
+`check-theme-r322-align.sh` 各加归一覆盖断言。
+
+### 现行口径不变
+R406 六段式 18 包、R408 权威追新不锁版本、R405/R409 配置全归固件仓编译期固化、
+AX-only 与频段开关、R410 唯一现行口径章节 —— 全部不动。
+逐项实证与如实边界见 `交付/最新配置清单与日志.md` §九。
+
+## 🟢 R412 · 两包语义 / 三机型全出 / 输入链的自动判红闸
+
+> 用户硬要求：「一份是 UBOOT 刷机包，一份是系统升级包，能正常升级；三个机型都能正常编译成功，并能正常输入」。
+> 本节把这三件事从「口头保证」变成**编译期/出货期/发布期自动判红**，缺一不发版。
+
+| 要求 | 自动判红闸 | 落点 |
+| --- | --- | --- |
+| UBOOT 是 UBI 卷刷机包 | `test-sysupgrade-image.py` 检 UBI EC/VID magic（`UBI!` / `UBI#`） | 出货步 `rename-uboot-sys.sh` 复制前 |
+| SYS 是能升级的系统升级包 | 同桩检 SYS 是可解析的 `sysupgrade-tar` 容器（`sysupgrade-*/CONTROL` + `kernel`/`root`）、头不是 UBI magic、与 UBOOT sha 不同 | 同上；`stage-local-devices.py` 三机型 device 块都带 `IMAGE/sysupgrade.bin := sysupgrade-tar \| append-metadata` |
+| 三机型都正常编译成功出全 18 包 | `test-release-bundle.py` 检恰好 18 个 R406 六段式固件、9 组 (机型,模式) 全覆盖、每组 UBOOT+SYS 两包且内容级语义通过、`sha256sums-all.txt` 18 行逐字节一致 | release 步 `download-artifact` 后 + 下载页产出后各跑一次 |
+| 能正常输入（输 IP 进该模式界面） | 编译期配置真值回读（`network` / `wireless` / `uhttpd` / `role` / 版本戳，`minimal-defaults.sh` 接线①）、`index_page=ztjm.html` + `cgi_prefix=/cgi-bin` + `ztjm.html` 跳 `ztjm-entry`、11 项装机映射 `--image` 回读、AP `dhcp_fallback` 三态与 WDS 静态 IP 真值桩 | 接线步 + 编译产物 rootfs 回读步 |
+
+**端到端实证**：真实上游 `ec46e0e` 的 `image/Makefile` 上跑 R411 归一/注入 → 三机型 device 块都真出
+`sysupgrade.bin` → 9 套各造 UBI 卷 + sysupgrade-tar 容器并实跑出货脚本（9/9 exit=0）→ 归集 18 包
+→ 18 包发布闸 PASS（21 项）/ 带 sha PASS（24 项）→ 下载页生成器出 18 直链、sha 18 行。
+逐项实证与如实边界见 `交付/最新配置清单与日志.md` §十。
+
+**如实边界（不空口保证到实机）**：上述硬闸保证的是「出货/发布前自动拦住不合规产物」；
+真 `make world` 能否为三机型各产出合形态镜像、UBOOT 实机刷入、SYS 实机 `sysupgrade` 升级、
+刷机后输 IP 进对应模式界面，仍需推仓重跑 9 个 job 并按 §十 的实机验收清单逐项确认。

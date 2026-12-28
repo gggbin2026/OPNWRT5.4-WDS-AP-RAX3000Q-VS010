@@ -16,6 +16,16 @@
       stage-local-board-assets.py 从本仓 assets/dts 兜底落位，
       LED + bootargs 由 apply-led-dts-mode.py 归一。
 
+🔴 R411 · 修 Run 52221477352 的 9 errors（rax3000q 三模式 SYS 判红）：
+  上游 PIN ec46e0e 的原生 define Device/cmcc_rax3000q 是
+  `IMAGES := nand-factory.ubi release.json` + `IMAGE/release.json := rt3000-release-manifest`，
+  **没有 sysupgrade.bin**；本仓 R410 注入的两机型带 sysupgrade.bin → 6 个 job 成功、
+  3 个 rax3000q job 在出货步被「无原生 sysupgrade 拒绝复制 factory 冒充」判红。
+  现于编译前幂等归一上游原生定义：IMAGES 追加 sysupgrade.bin，并补
+  `IMAGE/sysupgrade.bin := sysupgrade-tar | append-metadata`（与上游 h3c_* 已成功形态同款）。
+  `rt3000-release-manifest` 只读 IMAGE_KERNEL/IMAGE_ROOTFS/$@，不遍历 IMAGES →
+  保留 release.json 生成链无副作用。护栏不回退：真没有 sysupgrade 产物仍判红。
+
 🔴 R239 · 修 #20「出包时报 [art] 未找到任何 factory(UBOOT) 产物」：
   上游 image/Makefile 最后一行是 `$(eval $(call BuildImage))`，GNU make 在【读到
   这一行时立即展开】其中的 `$(foreach device,$(TARGET_DEVICES),...)`。
@@ -67,6 +77,34 @@ endef
 TARGET_DEVICES += {dev}
 '''
 
+NATIVE = 'cmcc_rax3000q'   # 上游原生设备（本仓不注入，只归一 IMAGES）
+SYSIMG_LINE = '  IMAGE/sysupgrade.bin := sysupgrade-tar | append-metadata'
+
+def normalize_native_sysupgrade(lines):
+    """R411：让上游原生 cmcc_rax3000q 也真出 sysupgrade.bin（幂等、只动该 define 块内）。
+
+    上游 cmcc_rax3000q 的 IMAGES 是 `nand-factory.ubi release.json`，无系统升级镜像；
+    出货脚本 R410 起禁止复制 factory UBI 卷贴成 -SYS.bin，缺件即判红。
+    这里在编译前把它的 IMAGES 追加 sysupgrade.bin，并补与上游 h3c_nx30_hw_d
+    同款的 IMAGE/sysupgrade.bin 定义（sysupgrade-tar 容器，不是 UBI 卷）。
+    """
+    start = next((i for i,l in enumerate(lines) if l.strip() == 'define Device/' + NATIVE), None)
+    if start is None:
+        fail('上游 image/Makefile 缺 define Device/%s（结构漂移，无法归一 SYS 镜像）' % NATIVE)
+    end = next((i for i in range(start+1,len(lines)) if lines[i].strip() == 'endef'), None)
+    if end is None: fail('define Device/%s 缺 endef' % NATIVE)
+    blk = lines[start:end+1]
+    imgs = next((i for i,l in enumerate(blk) if l.strip().startswith('IMAGES :=')), None)
+    if imgs is None: fail('define Device/%s 缺 IMAGES 行（上游结构漂移）' % NATIVE)
+    if 'sysupgrade.bin' not in blk[imgs]:
+        blk[imgs] = blk[imgs].rstrip() + ' sysupgrade.bin'
+    if not any(l.strip().startswith('IMAGE/sysupgrade.bin') for l in blk):
+        anchor = next((i for i,l in enumerate(blk) if l.strip().startswith('IMAGE/release.json')), imgs)
+        blk.insert(anchor+1, SYSIMG_LINE)
+    out = lines[:start] + blk + lines[end+1:]
+    print('[devices] ✅ R411 归一 %s: IMAGES 含 sysupgrade.bin + sysupgrade-tar 定义（与上游 h3c_* 同款）' % NATIVE)
+    return out
+
 def strip_injected(lines):
     """剥离任何历史注入块（含 R231 误追加到 BuildImage 之后的），便于幂等重插。"""
     out, i, n = [], 0, len(lines)
@@ -97,7 +135,7 @@ def main():
         fail('上游 image/Makefile 的 DEVICE_DTS 生成规则已变，需重新核对本仓 DTS 命名口径')
     if 'define Device/cmcc_rax3000q' not in txt:
         fail('上游 image/Makefile 缺 cmcc_rax3000q 定义，树结构漂移')
-    lines = strip_injected(txt.splitlines())
+    lines = normalize_native_sysupgrade(strip_injected(txt.splitlines()))
     idx = next((i for i, l in enumerate(lines) if l.strip() == ANCHOR), None)
     if idx is None:
         fail('上游 image/Makefile 缺 BuildImage 锚点 `$(eval $(call BuildImage))`，无法安全注入（结构漂移）')

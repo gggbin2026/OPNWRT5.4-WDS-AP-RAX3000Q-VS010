@@ -104,8 +104,16 @@ with tempfile.TemporaryDirectory(prefix='r231-boot-') as td:
     (tree/'files/etc').mkdir(parents=True, exist_ok=True)
     for d in DEV:
         make_ubi(bind / ('openwrt-ipq50xx-arm-%s-squashfs-nand-factory.ubi' % d), MODEL[d], d)
-        # R410：真 sysupgrade 产物（sysupgrade-tar 容器），出货脚本不再复制 factory 兜底
-        (bind / ('openwrt-ipq50xx-arm-%s-squashfs-sysupgrade.bin' % d)).write_bytes(b'FAKE-SYSUPGRADE-TAR ' + d.encode() + b' ' + b'z'*1024)
+        # R410/R412：真 sysupgrade-tar 容器（出货脚本内容级硬闸认它），不再复制 factory 兜底
+        import io, tarfile
+        buf = io.BytesIO()
+        with tarfile.open(fileobj=buf, mode='w') as tf:
+            for nm, data in [('sysupgrade-%s/CONTROL' % d, b'board=%s\n' % d.encode()),
+                             ('sysupgrade-%s/kernel' % d, b'K'*512),
+                             ('sysupgrade-%s/root' % d, b'R'*1024)]:
+                ti = tarfile.TarInfo(nm); ti.size = len(data); tf.addfile(ti, io.BytesIO(data))
+        (bind / ('openwrt-ipq50xx-arm-%s-squashfs-sysupgrade.bin' % d)).write_bytes(
+            buf.getvalue() + b'\n# append-metadata\n')
     for d in DEV:
         env = dict(os.environ, GITHUB_WORKSPACE=str(W))
         r = run(['sh', str(T/'rename-uboot-sys.sh'), d], env=env)

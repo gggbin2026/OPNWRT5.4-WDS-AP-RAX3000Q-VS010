@@ -67,6 +67,12 @@ def scan():
     ck('IMAGES := nand-factory.ubi sysupgrade.bin' in sd and
        'IMAGE/sysupgrade.bin := sysupgrade-tar | append-metadata' in sd,
        'R410 注入块真出 sysupgrade-tar 容器（不是 UBI 卷）')
+    ck('normalize_native_sysupgrade' in sd and 'NATIVE' in sd,
+       'R411 归一覆盖上游原生 cmcc_rax3000q（三机型都出真 SYS 包）')
+    ck('test-sysupgrade-image.py' in (ROOT/'tools/rename-uboot-sys.sh').read_text('utf8'),
+       'R412 出货步内容级校验 UBI 卷 / sysupgrade-tar / 字节不同（保证能升级）')
+    ck('test-release-bundle.py' in (ROOT/'.github/workflows/build.yml').read_text('utf8'),
+       'R412 发布闸保证三机型 × 三模式 18 包全出才发 Release')
     rn = (ROOT/'tools/rename-uboot-sys.sh').read_text('utf8')
     ck('拒绝把 factory UBI 卷复制成 -SYS.bin' in rn and
        'else cp "$FAC" "$OUT/$SY"' not in rn,

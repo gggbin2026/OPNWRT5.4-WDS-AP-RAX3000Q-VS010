@@ -393,7 +393,7 @@ ck "grep -q 'actions: write' .github/workflows/build.yml && grep -q '^  meta:' .
 ck "grep -q 'continue-on-error: true' .github/workflows/build.yml && grep -q 'secrets.GITHUB_TOKEN' .github/workflows/build.yml" "清理总在跑、用 CI 自带 GITHUB_TOKEN（不需要用户 PAT）"
 ck "grep -q 'needs: meta' .github/workflows/build.yml && grep -q 'keep-five-runs.py' .github/workflows/build.yml" "build 依赖 meta 且接线到清理脚本"
 ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' .github/workflows/build.yml | grep -c '^      - name:') -eq 13 ]" "R238 build 仍 13 步（meta 是独立 job，不挤进编译链）"
-ck "[ \$(awk '/^  release:/{f=1} f' .github/workflows/build.yml | grep -c '^      - name:') -eq 4 ]" "R238 release 仍 4 步"
+ck "[ \$(awk '/^  release:/{f=1} f' .github/workflows/build.yml | grep -c '^      - name:') -eq 5 ]" "R238/R412 release 5 步（含 18 包发布闸）"
 ck "grep -q 'KEEP5_FIXTURE' tools/keep-five-runs.py && grep -q 'status.*completed' tools/keep-five-runs.py" "全局 /actions/runs 口径：只删 completed、当前 run/进行中不动"
 ck "grep -q 'R1_TMP = tempfile.TemporaryDirectory' tools/test-per-device-assets.py && ! grep -q 'SKIP 上游 R1 树不在' tools/test-per-device-assets.py" "#19 根因回归：机型专用性桩自带等价 R1 桩、不再 SKIP（否则线上 CI 接线步必挂）"
 ck "grep -q 'ARCHIVE=' tools/test-per-device-assets.py && grep -q 'R238 自带最小等价 R1 桩' tools/test-per-device-assets.py" "自带最小等价 R1 桩 + 清单断言排除留档层（线上 110 文件形态也能过）"
@@ -406,7 +406,7 @@ ck "grep -q 'BuildImage 锚点' tools/stage-local-devices.py && grep -q 'strip_i
 ck "grep -q '严格在 BuildImage 之前' tools/stage-local-devices.py && grep -q '位于 BuildImage 之前' tools/stage-local-devices.py" "注入后核验 define/TARGET_DEVICES 严格在锚点之前"
 ck "[ -f tools/test-device-inject-order.py ] && python3 -m py_compile tools/test-device-inject-order.py" "注入位置自检桩在位且语法通过"
 python3 tools/test-device-inject-order.py > /tmp/r239-inline-order.log 2>&1
-ck "[ \$? = 0 ] && grep -q 'RESULT: PASS (18 checks, 0 failed)' /tmp/r239-inline-order.log" "内联实跑注入位置 18 项（GNU make 真解析 + #20 负例复现 + 幂等/误位修复/护栏）"
+ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r239-inline-order.log && grep -q ', 0 failed)' /tmp/r239-inline-order.log" "内联实跑注入位置桩（GNU make 真解析 + #20 负例 + 幂等/误位修复/护栏；R411 后项数不锁死）"
 ck "grep -q 'BuildImage' tools/rename-uboot-sys.sh && grep -q 'stage-local-devices.py' tools/rename-uboot-sys.sh" "零 factory 产物时给注入位置诊断（防下次含糊报错）"
 ck "grep -q 'BuildImage' tools/test-build-boot-sanity.py && grep -q 'BuildImage' tools/test-per-device-assets.py" "两个旧桩的 R1 结构桩同步锚点（不放水）"
 ck "grep -q 'R239' README.md && grep -q 'R239' RELEASE_NOTES.md && grep -q 'R239' 配置与模式清单.md && grep -q 'R239' 变更日志.md" "四份文档同步 R239 出包修复口径"
@@ -719,7 +719,7 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
   ck "[ -f tools/test-theme-baseline-align.py ] && python3 -m py_compile tools/test-theme-baseline-align.py" "R263 主题仓基线对齐桩在位且语法通过"
   python3 tools/test-theme-baseline-align.py > /tmp/r263-inline-baseline.log 2>&1
   ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r263-inline-baseline.log" "内联实跑 R263 基线桩（R384 真值/下载页/门禁/旧值负例/28 自检桩）"
-  ck "grep -q 'test-theme-baseline-align.py' tools/verify-full-repo.py" "R263 桩接进全仓核验 30 自检桩"
+  ck "grep -q 'test-theme-baseline-align.py' tools/verify-full-repo.py" "R263 桩接进全仓核验 SELFTESTS（项数按真值动态取）"
   for D in README.md RELEASE_NOTES.md 配置与模式清单.md 变更日志.md; do
       ck "grep -q '## 🔵 R263' $D && grep -q 'v1.0.54' $D && grep -q 'R384' $D" "[$D] R263 当时口径节 + v1.0.54/R384 历史锚点在位"
       ck "grep -q 'AP_WIFI' $D && grep -q 'WDS-Z' $D && grep -q 'psk2+ccmp' $D" "[$D] R384 SSID/加密真值在位"
@@ -730,6 +730,9 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
   ck "grep -q \"option lan_proto 'static'\" tools/test-runtime-contract.py && ! grep -q \"option lan_proto 'dhcp_fallback'\" tools/test-runtime-contract.py" "运行期契约桩 lan_proto=static 同步（v1.0.54 真包不判红）"
   ck "grep -q 'R406.match' tools/test-download-page.py && grep -q -- '--ztjm-version' tools/test-download-page.py" "下载页自检桩按 R406 六段式 / 动态版本戳断言"
   ck "grep -q 'test-no-ambiguity.py' '$B'" "R410 接线步实跑全仓歧义护栏"
+  ck "grep -q 'test-sysupgrade-image.py' tools/rename-uboot-sys.sh" "R412 出货步实跑两包语义内容级硬闸"
+  ck "grep -q 'test-release-bundle.py' '$B'" "R412 release 步实跑 18 包发布闸（三机型 × 三模式全覆盖）"
+  ck "grep -q 'normalize_native_sysupgrade' tools/stage-local-devices.py" "R411 上游原生 rax3000q 归一出 sysupgrade.bin（防 9 errors 复发）"
   ck "[ \$(grep -c '^CONFIG_PACKAGE_.*=y' config/.config.vs010) -eq 237 ]" "现行 =y 包数 237（R270 改编官方 feed 真包后真实值，数字不锁死口径）"
 
   # ---- D42. R265 ECM 编译期依赖链（修 run34 step11「缺 1 个满速件」三机型同挂）----

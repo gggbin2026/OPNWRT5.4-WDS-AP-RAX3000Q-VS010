@@ -34,6 +34,8 @@ define Device/cmcc_rax3000q
   $(call Device/FitImage)
   $(call Device/UbiFit)
   SOC := ipq5000
+  IMAGES := nand-factory.ubi release.json
+  IMAGE/release.json := rt3000-release-manifest
 endef
 TARGET_DEVICES += cmcc_rax3000q
 

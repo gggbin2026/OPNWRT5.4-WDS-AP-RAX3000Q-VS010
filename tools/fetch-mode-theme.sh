@@ -1,117 +1,225 @@
 #!/bin/sh
-# R405 · 按模式拉主题仓三模式主题包（ztjm-theme-ap / wds-master / wds-client）
-#   固件仓每机型出三份固件（AP / WDS 主 / WDS 客），按模式拉对应包；
-#   主题包不再下发任何配置，全部配置由固件仓编译期固化。
-#   从 latest-release.json 读 mode_packages / assets.ipk.<包名>.latest_url /
-#   recommended.ipk.<包名> / compat.MODE；不再找 ztjm-suite、不按 v<VERSION> 拼固定名。
-#   5.4/24.10 只接 .ipk(opkg)，6.18/25.12 只接 .apk(apk)，不交叉。
+# R408 · 编译期永远拉主题仓【权威最新】三模式主题包（不锁任何版本号）
+#   每次编译都走「权威 latest tag 锚定 → 固定资产名清单 → 精确资产 → 具体 tag 直链」：
+#     ① 权威锚：GitHub API /releases/latest 的 tag_name（no-cache），API 403 时退 releases.atom 首条 title；
+#        两路都不通即判红停编，绝不拿可能缓存的老清单冒充最新；
+#     ② 清单：/releases/latest/download/latest-release.json（no-cache + ts 防 CDN 缓存）；
+#     ③ 自动追新：清单 tag != 权威 tag 即判定 CDN 缓存老清单，自动改从
+#        /releases/download/<权威 tag>/latest-release.json 重取该 tag 的清单（主题仓每版都上传），
+#        重取后仍不符才判红——绝不装老包、也绝不因缓存停编；
+#     ④ 契约从清单动态读 tag / version / 精确资产名 / sha256 / size / url / latest_url，
+#        代码里不出现任何具体版本号，主题仓下次发版无需改本仓一行；
+#     ⑤ 下载优先 assets.url（具体 tag 直链），latest_url 仅失败兜底并留痕。
+#   线上清单契约（schema 5 / R405 三模式）：mode_packages 三包名数组、single_package=false、
+#   assets.ipk.<pkg>、recommended.ipk.<pkg>、compat.ipk.MODE、formats.ipk(5.4/opkg/magic_actual)。
+#   5.4/24.10 只接 .ipk(opkg)；不再找 ztjm-suite、不按 v<VERSION> 拼固定名。
+#   主题包不下发任何配置：全部配置由本仓 apply-mode-config.sh 编译期固化。
+#   自检注入（仅离线桩用）：ZTJM_API_TAG=权威 tag、ZTJM_API_MANIFEST=该 tag 的清单文件；
+#        非注入路径绝不联网猜测资产名，只从清单精确资产名取包。
 set -eu
 MODE="${1:-}"
 case "$MODE" in
-  AP)    PKG=ztjm-theme-ap ;;
-  WDS-Z) PKG=ztjm-theme-wds-master ;;
-  WDS-K) PKG=ztjm-theme-wds-client ;;
-  *) echo "::error::[r405] 模式必须是 AP / WDS-Z / WDS-K，实得 '$MODE'"; exit 1 ;;
+  AP)    PKG=ztjm-theme-ap; PAGE=ap.htm ;;
+  WDS-Z) PKG=ztjm-theme-wds-master; PAGE=wds.htm ;;
+  WDS-K) PKG=ztjm-theme-wds-client; PAGE=wds.htm ;;
+  *) echo "::error::[r408] 模式必须是 AP / WDS-Z / WDS-K，实得 '$MODE'"; exit 1 ;;
 esac
 WS="${GITHUB_WORKSPACE:-$(pwd)}"
 FILES="${ZTJM_FILES:-$WS/openwrt/files}"
 REPO="${ZTJM_REPO:-https://github.com/gggbin2026/AP-WDS-ZTJM}"
+API_REPO="${ZTJM_API_REPO:-gggbin2026/AP-WDS-ZTJM}"
 MAN="$REPO/releases/latest/download/latest-release.json"
-say(){ echo "[r405] $*"; }
+say(){ echo "[r408] $*"; }
 mkdir -p "$FILES"
 
-# 清单：本地桩（自检）或线上固定入口（no-cache 防 CDN 老清单）
+# ---- ① 权威最新锚定：API 的 tag_name 是唯一新旧判据（不受 latest/download CDN 缓存影响）----
+AUTH_TAG=''
+if [ -n "${ZTJM_API_TAG:-}" ]; then
+  AUTH_TAG="$ZTJM_API_TAG"; say "权威 latest tag=$AUTH_TAG（自检注入）"
+elif curl -fsSL --max-time 30 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' \
+     "https://api.github.com/repos/$API_REPO/releases/latest" -o /tmp/ztjm-r408-api.json 2>/dev/null; then
+  AUTH_TAG="$(python3 - <<'PYAPI'
+import json
+try: print(str(json.load(open('/tmp/ztjm-r408-api.json',encoding='utf8')).get('tag_name') or '').strip())
+except Exception: print('')
+PYAPI
+)"
+  [ -n "$AUTH_TAG" ] && say "权威 latest tag=$AUTH_TAG（GitHub API）"
+fi
+# 兼容锚：API 被限流/403 时，releases.atom 首条 entry 的 title 同样是权威最新 tag
+if [ -z "$AUTH_TAG" ] && curl -fsSL --max-time 30 -H 'Cache-Control: no-cache' \
+     "$REPO/releases.atom" -o /tmp/ztjm-r408-atom.xml 2>/dev/null; then
+  AUTH_TAG="$(python3 - <<'PYATOM'
+import re
+try:
+    s=open('/tmp/ztjm-r408-atom.xml',encoding='utf8').read()
+    m=re.search(r'<entry>.*?<title>\s*(v\d+\.\d+\.\d+)\s*</title>',s,re.S)
+    print(m.group(1) if m else '')
+except Exception: print('')
+PYATOM
+)"
+  [ -n "$AUTH_TAG" ] && say "权威 latest tag=$AUTH_TAG（releases.atom 兼容锚）"
+fi
+# 离线自检桩：清单即权威最新，锚定不联网（生产路径绝不走此分支）
+if [ -z "$AUTH_TAG" ] && [ -n "${ZTJM_MANIFEST_LOCAL:-}" ]; then
+  AUTH_TAG='__SELFTEST_MANIFEST_TAG__'
+  say "权威锚=本地桩清单自带 tag（自检专用，零联网）"
+fi
+if [ -z "$AUTH_TAG" ]; then
+  echo "::error::[r408] 权威 latest tag 双路（GitHub API + releases.atom）都不可达，拒绝拿可能缓存的老清单当最新"; exit 1
+fi
+
+# ---- ② 固定资产名清单 ----
 if [ -n "${ZTJM_MANIFEST_LOCAL:-}" ]; then
-  cp "$ZTJM_MANIFEST_LOCAL" /tmp/ztjm-r405-manifest.json
-  say "清单来源=本地桩（自检）"
+  cp "$ZTJM_MANIFEST_LOCAL" /tmp/ztjm-r408-manifest.json
+  say "清单来源=本地同构桩（自检，字段与线上真清单一致）"
 else
   curl -fsSL --max-time 30 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' \
-    "${MAN}?ts=$(date +%s)$$" -o /tmp/ztjm-r405-manifest.json || {
-    echo "::error::[r405] 拉不到主题仓 latest-release.json（R405 三模式包清单）"; exit 1; }
+    "${MAN}?ts=$(date +%s)$$" -o /tmp/ztjm-r408-manifest.json || {
+    echo "::error::[r408] 拉不到主题仓 latest-release.json（R405 三模式包清单）"; exit 1; }
   say "清单来源=$MAN"
 fi
+SRC_MAN='fixed-latest'
 
-# 契约核验：mode_packages / assets.ipk.<PKG> / recommended.ipk.<PKG> / compat.MODE
-if ! python3 - /tmp/ztjm-r405-manifest.json "$MODE" "$PKG" <<'PYCONTRACT'
-import json, sys
+# ---- ③ 自动追新：清单 tag 老于权威 tag 时，自动重取权威 tag 的清单 ----
+MTAG="$(python3 - <<'PYMTAG'
+import json
+try: print(str(json.load(open('/tmp/ztjm-r408-manifest.json',encoding='utf8')).get('tag') or '').strip())
+except Exception: print('')
+PYMTAG
+)"
+if [ "$AUTH_TAG" = '__SELFTEST_MANIFEST_TAG__' ]; then
+  AUTH_TAG="$MTAG"
+  say "权威锚落地=本地桩清单 tag=$AUTH_TAG（不触发追新）"
+fi
+if [ -n "$AUTH_TAG" ] && [ -n "$MTAG" ] && [ "$MTAG" != "$AUTH_TAG" ]; then
+  say "⚠ 清单 tag=$MTAG != 权威 latest=$AUTH_TAG（CDN 缓存老清单），自动追新到权威 tag 的清单"
+  NEW_OK=0
+  if [ -n "${ZTJM_API_MANIFEST:-}" ] && [ -f "$ZTJM_API_MANIFEST" ]; then
+    cp "$ZTJM_API_MANIFEST" /tmp/ztjm-r408-authoritative.json && NEW_OK=1
+    say "追新清单来源=自检注入（权威 tag 同构桩）"
+  elif curl -fsSL --max-time 30 -H 'Cache-Control: no-cache' \
+       "$REPO/releases/download/$AUTH_TAG/latest-release.json" -o /tmp/ztjm-r408-authoritative.json 2>/dev/null; then
+    NEW_OK=1; say "追新清单来源=$REPO/releases/download/$AUTH_TAG/latest-release.json"
+  fi
+  if [ "$NEW_OK" = 1 ] && python3 - /tmp/ztjm-r408-authoritative.json "$AUTH_TAG" <<'PYNEW'
+import json,sys
+d=json.load(open(sys.argv[1],encoding='utf8')); want=sys.argv[2]
+t=str(d.get('tag') or '').strip()
+if t!=want: raise SystemExit('追新清单 tag=%s != 权威 %s（主题仓该 tag 未上传清单）'%(t,want))
+print('[r408] ✅ 追新清单 tag=%s 与权威一致'%t)
+PYNEW
+  then
+    cp /tmp/ztjm-r408-authoritative.json /tmp/ztjm-r408-manifest.json
+    SRC_MAN='authoritative-tag'
+    say "✅ 已切到权威最新清单（$AUTH_TAG），后续资产/sha/版本戳全部取自它"
+  else
+    echo "::error::[r408] 权威 latest=$AUTH_TAG 但拉不到该 tag 的清单，拒绝装老清单 $MTAG（不静默降级）"; exit 1
+  fi
+elif [ -n "$AUTH_TAG" ] && [ "$MTAG" = "$AUTH_TAG" ]; then
+  say "✅ 清单 tag=$MTAG 与权威 latest 一致"
+fi
+
+# ---- ④ 清单契约硬核验（全部字段动态读，不出现任何具体版本号）----
+if ! python3 - /tmp/ztjm-r408-manifest.json "$MODE" "$PKG" "$PAGE" <<'PYCONTRACT'
+import json, sys, re
 d = json.load(open(sys.argv[1], encoding='utf8'))
-mode, pkg = sys.argv[2], sys.argv[3]
+mode, pkg, page = sys.argv[2], sys.argv[3], sys.argv[4]
+FMT = 'ipk'                      # 5.4/24.10/opkg 硬口径，不靠 runner 猜
+PKGS = ['ztjm-theme-ap', 'ztjm-theme-wds-master', 'ztjm-theme-wds-client']
+def die(m): raise SystemExit(m)
+if d.get('schema') != 5: die('清单 schema=%s != 5（拉到的不是主题仓现行发布清单）' % d.get('schema'))
+if d.get('single_package') is not False: die('single_package != false（仍是 ztjm-suite 单包老清单）')
 mp = d.get('mode_packages')
-if not mp:
-    raise SystemExit('主题仓尚未发布 R405 三模式包（清单无 mode_packages）；等主题仓发版后重编，不静默回退 ztjm-suite')
-names = list(mp.values()) if isinstance(mp, dict) else list(mp)
-if pkg not in names and not any(str(x).startswith(pkg) for x in names):
-    raise SystemExit('mode_packages 不含 %s：%s' % (pkg, names))
-c = d.get('compat', {})
-cm = c.get('MODE') if isinstance(c, dict) else None
-if cm and mode not in (cm if isinstance(cm, list) else [cm] if isinstance(cm, str) else (cm.keys() if isinstance(cm, dict) else [])):
-    raise SystemExit('compat.MODE=%s 与本次模式 %s 不符' % (cm, mode))
-a = ((d.get('assets') or {}).get('ipk') or {}).get(pkg)
-if not isinstance(a, dict):
-    raise SystemExit('assets.ipk.%s 缺位（5.4 只接 ipk）' % pkg)
-url = str(a.get('latest_url') or '')
-sha = str(a.get('sha256') or '')
-size = str(a.get('size') or '')
-if not url or not sha:
-    raise SystemExit('assets.ipk.%s 缺 latest_url / sha256' % pkg)
-rec = ((d.get('recommended') or {}).get('ipk') or {}).get(pkg)
-if rec is None:
-    raise SystemExit('recommended.ipk.%s 缺位' % pkg)
-if 'ztjm-suite' in url or pkg not in url:
-    raise SystemExit('latest_url 不是本模式精确资产名（禁止 ztjm-suite / 拼版本名）: %s' % url)
-print('[r405] mode_packages=%s / compat.MODE=%s / recommended=%s' % (names, cm, rec))
-print('[r405] ✅ 精确资产: %s / sha256=%s / size=%s' % (url, sha[:16], size))
-open('/tmp/ztjm-r405-want', 'w').write('WANT_URL=%s\nWANT_SHA=%s\nWANT_SIZE=%s\nWANT_NAME=%s\n' % (url, sha, size, pkg))
+if not isinstance(mp, list) or len(mp) != 3 or sorted(mp) != sorted(PKGS):
+    die('mode_packages 必须是三个模式包名数组，实得 %s' % mp)
+if pkg not in mp: die('mode_packages 不含 %s' % pkg)
+if d.get('packages') and sorted(d['packages']) != sorted(PKGS):
+    die('packages 与 mode_packages 不一致（清单串档）')
+tag, ver = str(d.get('tag') or ''), str(d.get('version') or '')
+if not re.fullmatch(r'v\d+\.\d+\.\d+', tag) or not re.fullmatch(r'\d+\.\d+\.\d+', ver) or tag != 'v'+ver:
+    die('tag/version 不是 v<版本号>/<版本号> 同版对: tag=%s version=%s' % (tag, ver))
+assets = (d.get('assets') or {}).get(FMT)
+if not isinstance(assets, dict): die('assets.%s 缺位（5.4 只接 ipk）' % FMT)
+a = assets.get(pkg)
+if not isinstance(a, dict): die('assets.%s.%s 缺位' % (FMT, pkg))
+name = str(a.get('name') or ''); url = str(a.get('url') or ''); latest = str(a.get('latest_url') or '')
+sha = str(a.get('sha256') or ''); size = str(a.get('size') or '')
+if not name.startswith(pkg) or not name.endswith('.ipk') or 'ztjm-suite' in name:
+    die('精确资产名不是本模式 .ipk（禁止 ztjm-suite / 拼版本名）: %s' % name)
+if '/releases/download/'+tag+'/' not in url or not url.endswith('/'+name):
+    die('assets.url 不是本 tag 的具体 tag 直链（防 CDN 缓存老清单）: %s' % url)
+if '/releases/latest/download/' not in latest or not latest.endswith('/'+name):
+    die('assets.latest_url 不是 latest/download/<精确资产名>: %s' % latest)
+if not re.fullmatch(r'[0-9a-f]{64}', sha): die('assets.sha256 不是 64 位 hex: %s' % sha)
+if not size.isdigit() or int(size) < 24*1024: die('assets.size < 主题仓 MIN_PKG 24KiB（空壳/半包）: %s' % size)
+rec = ((d.get('recommended') or {}).get(FMT) or {}).get(pkg)
+if rec != name: die('recommended.%s.%s=%s 与精确资产名 %s 不符（清单串档）' % (FMT, pkg, rec, name))
+cm = ((d.get('compat') or {}).get(FMT) or {}).get('MODE')
+if not isinstance(cm, dict) or sorted(cm.keys()) != sorted(PKGS):
+    die('compat.%s.MODE 缺位/不全（MODE 在 ipk/apk 分组内，不是顶层）: %s' % (FMT, cm))
+if cm.get(pkg) != latest: die('compat.%s.MODE[%s] 与 latest_url 不符: %s' % (FMT, pkg, cm.get(pkg)))
+f = ((d.get('formats') or {}).get(FMT) or {})
+if f.get('kernel_series') != '5.4' or f.get('package_manager') != 'opkg':
+    die('formats.%s 内核/包管理器不符 5.4/opkg: %s' % (FMT, f))
+magic = str(f.get('magic_actual') or '')
+allowed = {'ar:!<arch>+debian-binary+control.tar.gz+data.tar.gz', 'ipk:gzip-tar(24.10 opkg)'}
+if magic not in allowed: die('formats.%s.magic_actual=%s 不在 ipk 双容器允许集' % (FMT, magic))
+if magic not in (f.get('magic_allowed') or allowed): die('magic_actual 不在 magic_allowed 集')
+if f.get('magic_ok') is False: die('清单自述 magic_ok=false')
+print('[r408] 清单契约: tag=%s schema=5 single_package=false mode_packages=%s' % (tag, mp))
+print('[r408] ✅ %s → %s / recommended=%s / compat.ipk.MODE 一致 / formats.magic=%s' % (mode, name, rec, magic))
+open('/tmp/ztjm-r408-want','w').write(
+ 'WANT_URL=%s\nWANT_LATEST=%s\nWANT_SHA=%s\nWANT_SIZE=%s\nWANT_NAME=%s\n'
+ 'WANT_PKG=%s\nWANT_TAG=%s\nWANT_VER=%s\nWANT_PAGE=%s\n'
+ % (url, latest, sha, size, name, pkg, tag, ver, page))
+# magic_actual 含空格/括号，不进 shell 点文件；单独纯文本传 PYUNPACK
+open('/tmp/ztjm-r408-magic','w').write(magic)
 PYCONTRACT
 then
-  echo "::error::[r405] R405 清单契约不符（不静默回退 ztjm-suite、不猜包名）"; exit 1
+  echo "::error::[r408] 清单契约不符（不静默回退 ztjm-suite、不猜包名、不装老包）"; exit 1
 fi
-. /tmp/ztjm-r405-want
-# R249 教训：清单 tag 与 API 权威 latest tag 硬比对（CDN 缓存老清单当场判红）
-if [ -z "${ZTJM_MANIFEST_LOCAL:-}" ] && curl -fsSL --max-time 30 -H 'Cache-Control: no-cache' \
-     "https://api.github.com/repos/gggbin2026/AP-WDS-ZTJM/releases/latest" -o /tmp/ztjm-r405-api.json 2>/dev/null; then
-  if ! python3 - /tmp/ztjm-r405-manifest.json /tmp/ztjm-r405-api.json <<'PYTAG'
-import json,sys
-m=json.load(open(sys.argv[1],encoding='utf8')); a=json.load(open(sys.argv[2],encoding='utf8'))
-mt=str(m.get('tag') or m.get('tag_name') or ''); at=str(a.get('tag_name') or '')
-if mt and at and mt!=at: raise SystemExit('清单 %s != 权威 %s'%(mt,at))
-print('[r405] ✅ 清单 tag=%s 与权威 latest=%s 一致'%(mt,at))
-PYTAG
-  then
-    echo "::error::[r405] 清单 tag 与 API 权威 latest 不一致（CDN 缓存老清单）"; exit 1
-  fi
+. /tmp/ztjm-r408-want
+# 收口：权威 tag 存在时，最终清单 tag 必须等于它（追新后的清单也不许串档）
+if [ -n "$AUTH_TAG" ] && [ "$WANT_TAG" != "$AUTH_TAG" ]; then
+  echo "::error::[r408] 最终清单 tag=$WANT_TAG != 权威 latest=$AUTH_TAG（拒绝装非最新版本）"; exit 1
 fi
 
-TMP="$(mktemp -d /tmp/r405.XXXXXX)"; trap 'rm -rf "$TMP"' EXIT
-case "$WANT_URL" in
-  http*) DL="$WANT_URL" ;;
-  *)     DL="$REPO/releases/latest/download/$WANT_URL" ;;
-esac
+TMP="$(mktemp -d /tmp/r408.XXXXXX)"; trap 'rm -rf "$TMP"' EXIT
+# ---- ⑤ 下载：优先具体 tag 直链（绕 CDN 缓存），latest_url 仅兜底并留痕 ----
+DL="$WANT_URL"
 if [ -n "${ZTJM_LOCAL_PKG:-}" ]; then
   cp "$ZTJM_LOCAL_PKG" "$TMP/pkg.ipk"
-  say "包体来源=本地桩（自检）"
+  say "包体来源=本地同构桩（自检）"
 else
-  curl -fsSL --retry 3 --max-time 300 "$DL" -o "$TMP/pkg.ipk" || {
-    echo "::error::[r405] 下载失败: $WANT_URL"; exit 1; }
+  if ! curl -fsSL --retry 3 --max-time 300 "$DL" -o "$TMP/pkg.ipk"; then
+    say "⚠ 具体 tag 直链失败，退 latest_url（仅兜底）"
+    curl -fsSL --retry 3 --max-time 300 "$WANT_LATEST" -o "$TMP/pkg.ipk" || {
+      echo "::error::[r408] 下载失败: $WANT_URL / 兜底 $WANT_LATEST"; exit 1; }
+  fi
 fi
 GOT="$(sha256sum "$TMP/pkg.ipk" | awk '{print $1}')"
-[ "$GOT" = "$WANT_SHA" ] || { echo "::error::[r405] 包体 sha256 与清单不符: 期望 ${WANT_SHA}… 实得 $GOT"; exit 1; }
-if [ -n "$WANT_SIZE" ] && [ "$(stat -c%s "$TMP/pkg.ipk")" != "$WANT_SIZE" ]; then
-  echo "::error::[r405] 包体 size 与清单不符: 期望 $WANT_SIZE"; exit 1; fi
-say "✅ $MODE → $WANT_NAME ($(stat -c%s "$TMP/pkg.ipk")B / sha $(printf '%.16s' "$GOT")…)"
-case "$WANT_URL" in *.apk) echo "::error::[r405] 5.4/24.10 只接 .ipk(opkg)，拉到 6.18 的 .apk"; exit 1 ;; esac
+[ "$GOT" = "$WANT_SHA" ] || { echo "::error::[r408] 包体 sha256 与清单不符: 期望 $WANT_SHA 实得 $GOT"; exit 1; }
+[ "$(stat -c%s "$TMP/pkg.ipk")" = "$WANT_SIZE" ] || { echo "::error::[r408] 包体 size 与清单不符: 期望 $WANT_SIZE"; exit 1; }
+case "$WANT_NAME" in *.apk) echo "::error::[r408] 5.4/24.10 只接 .ipk(opkg)，拉到 6.18 的 .apk"; exit 1 ;; esac
+say "✅ $MODE → $WANT_NAME ($WANT_SIZE B / sha $(printf '%.16s' "$GOT")… / tag $WANT_TAG / 权威 ${AUTH_TAG:-不可用})"
 
-# 解包：24.10 opkg ipk 双容器（gzip-tar 三件套 / ar）+ 通用 ar + 魔数自适应
-if ! ZTJM_FILES="$FILES" ZTJM_MODE="$MODE" ZTJM_PKG="$WANT_NAME" python3 - "$TMP/pkg.ipk" <<'PYUNPACK'
+# 解包前清空 files/（R249 防混存；apply-mode-config.sh 在其后写配置，顺序不变）
+rm -rf "$FILES"; mkdir -p "$FILES"
+# 解包：24.10 opkg ipk 双容器（gzip-tar 三件套 / ar）+ 通用 ar + 魔数自适应 + 清单 magic 对照
+if ! ZTJM_FILES="$FILES" ZTJM_MODE="$MODE" ZTJM_PKG="$WANT_PKG" ZTJM_TAG="$WANT_TAG" \
+     ZTJM_VER="$WANT_VER" ZTJM_ASSET="$WANT_NAME" ZTJM_SHA="$WANT_SHA" ZTJM_URL="$WANT_URL" \
+     ZTJM_AUTH_TAG="$AUTH_TAG" ZTJM_SOURCE_MANIFEST="$SRC_MAN" \
+     ZTJM_MAGIC="$(cat /tmp/ztjm-r408-magic)" ZTJM_PAGE="$WANT_PAGE" python3 - "$TMP/pkg.ipk" <<'PYUNPACK'
 import sys, io, os, tarfile, gzip, hashlib, lzma, subprocess
 pkg = sys.argv[1]
 files = os.environ['ZTJM_FILES']
 d = open(pkg,'rb').read()
-print('[r405-unpack] diag: size=%d sha=%s magic=%s' % (len(d), hashlib.sha256(d).hexdigest()[:16], d[:8].hex()))
+print('[r408-unpack] diag: size=%d sha=%s magic=%s' % (len(d), hashlib.sha256(d).hexdigest()[:16], d[:8].hex()))
 IPK_MEMBERS = {'debian-binary','control.tar.gz','data.tar.gz'}
 body, ctl, container, members = None, b'', '', []
 if d.startswith(b'!<arch>\n'):
-    container='ar'; off=8; longtable=b''
+    container='ar:!<arch>+debian-binary+control.tar.gz+data.tar.gz'; off=8; longtable=b''
     while off+60 <= len(d):
         h=d[off:off+60]; raw=h[0:16].decode(errors='replace').strip()
         try: size=int(h[48:58].decode(errors='replace').strip() or 0)
@@ -131,12 +239,11 @@ if d.startswith(b'!<arch>\n'):
             if nm=='data.tar.gz': body=b
         off += 60+size+(size%2)
 elif d.startswith(b'\x1f\x8b\x08'):
-    container='24.10 gzip-tar'
+    container='ipk:gzip-tar(24.10 opkg)'
     raw = gzip.GzipFile(fileobj=io.BytesIO(d)).read()
     outer = tarfile.open(fileobj=io.BytesIO(raw))
     for m in outer.getmembers():
-        nm=m.name.lstrip('./')
-        members.append(nm)
+        nm=m.name.lstrip('./'); members.append(nm)
         b=outer.extractfile(m).read() if m.isfile() else b''
         if nm=='control.tar.gz': ctl=b
         if nm=='data.tar.gz': body=b
@@ -144,7 +251,9 @@ elif d.startswith(b'\x1f\x8b\x08'):
         raise SystemExit('gzip 但无 24.10 opkg 三件套，很可能拉到 6.18 的 apk v2 段')
 else:
     raise SystemExit('魔数不是 ipk 双容器之一（ADBd/apk v3 或坏包）')
-print('[r405-unpack] 容器=%s 成员=%s' % (container, members))
+print('[r408-unpack] 容器=%s 成员=%s' % (container, members))
+if container != os.environ['ZTJM_MAGIC']:
+    raise SystemExit('包体容器 %s 与清单 formats.ipk.magic_actual=%s 不符（清单说谎/串包）' % (container, os.environ['ZTJM_MAGIC']))
 if 'control.tar.gz' not in members or 'data.tar.gz' not in members:
     raise SystemExit('缺 control.tar.gz / data.tar.gz')
 ctrl = gzip.GzipFile(fileobj=io.BytesIO(ctl)).read() if ctl.startswith(b'\x1f\x8b') else ctl
@@ -166,17 +275,26 @@ for m in data.getmembers():
     if rel.startswith('/') or '..' in rel.split('/'): raise SystemExit('路径穿越拒绝: '+rel)
     dst=os.path.join(files,rel); os.makedirs(os.path.dirname(dst),exist_ok=True)
     open(dst,'wb').write(data.extractfile(m).read()); n+=1
-print('[r405-unpack] ✅ 解出 %d 文件进 %s（不改包内任何配置）' % (n,files))
+print('[r408-unpack] ✅ 解出 %d 文件进 %s（不改包内任何配置）' % (n,files))
+# R405 模式包 11 项装机映射逐项回读（缺一拒编，防编译绿/刷机无界面）
 KEY=['www/ztjm.html','www/luci-static/ztjm/css/cascade.css','www/luci-static/ztjm/js/ztjm.js',
-     'www/luci-static/ztjm/admin.htm','www/cgi-bin/ztjm-data']
+     'www/luci-static/ztjm/login.htm','www/luci-static/ztjm/'+os.environ['ZTJM_PAGE'],
+     'www/luci-static/ztjm/admin.htm','www/cgi-bin/ztjm-data','www/cgi-bin/ztjm-entry',
+     'usr/lib/ztjm/ztjm-entry-index.html','etc/ztjm/i18n/zh-cn.json',
+     'usr/share/luci/menu.d/ztjm-zh-cn.json']
 miss=[k for k in KEY if not os.path.isfile(os.path.join(files,k))]
-if miss: raise SystemExit('R405 模式包缺关键界面件: '+', '.join(miss))
+if miss: raise SystemExit('R405 模式包缺装机件(%d/11): %s' % (len(miss), ', '.join(miss)))
+print('[r408-unpack] ✅ R405 11 项装机映射齐全（含模式页 %s / 只读取数 / 中文词表 / 包固化入口）' % os.environ['ZTJM_PAGE'])
 os.makedirs(os.path.join(files,'etc'), exist_ok=True)
 open(os.path.join(files,'etc','ztjm-pkgs-release'),'w').write(
-    'ZTJM_TAG=%s\nZTJM_MODE=%s\nZTJM_PKG=%s\nZTJM_SINGLE_MODE_PACKAGE=1\n' %
-    (os.environ.get('ZTJM_BUILD_STAMP','r405'), os.environ['ZTJM_MODE'], os.environ['ZTJM_PKG']))
+ 'ZTJM_TAG=%s\nZTJM_VERSION=%s\nZTJM_MODE=%s\nZTJM_PKG=%s\nZTJM_ASSET=%s\n'
+ 'ZTJM_SHA256=%s\nZTJM_URL=%s\nZTJM_SCHEMA=5\nZTJM_SINGLE_MODE_PACKAGE=1\n'
+ 'ZTJM_AUTH_TAG=%s\nZTJM_SOURCE_MANIFEST=%s\n'
+ % (os.environ['ZTJM_TAG'],os.environ['ZTJM_VER'],os.environ['ZTJM_MODE'],
+    os.environ['ZTJM_PKG'],os.environ['ZTJM_ASSET'],os.environ['ZTJM_SHA'],os.environ['ZTJM_URL'],
+    os.environ['ZTJM_AUTH_TAG'],os.environ['ZTJM_SOURCE_MANIFEST']))
 PYUNPACK
 then
-  echo "::error::[r405] 解包失败（详见 [r405-unpack] 诊断）"; exit 1
+  echo "::error::[r408] 解包失败（详见 [r408-unpack] 诊断）"; exit 1
 fi
-say "✅ $MODE 模式包已固化进 files/（配置全部由固件仓编译期解决）"
+say "✅ $MODE 当前权威最新包已固化进 files/（配置全部由固件仓编译期解决 / 版本戳 $WANT_TAG / 来源 $SRC_MAN）"

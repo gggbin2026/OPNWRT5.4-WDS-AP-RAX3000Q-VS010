@@ -60,8 +60,11 @@ for d in DOCS:
 
 print('--- 2. 下载页 / 首页 / 清单 / 日志真值逐项对齐 ---', flush=True)
 page = text('tools/make-download-page.py')
-for k in ('version', 'revision', 'ssid_ap', 'ssid_5g', 'key_ap', 'key_5g', 'encryption', 'ntp'):
+for k in ('revision', 'ssid_ap', 'ssid_5g', 'key_ap', 'key_5g', 'encryption', 'ntp'):
     ck(TRUTH[k] in page, '下载页生成器含现行真值 %s=%s' % (k, TRUTH[k]))
+# R408：主题仓版本由权威 latest 动态追新，下载页不许写死静态版本
+ck('a.ztjm_version' in page and 'v1.0.54 / R384' not in page,
+   '下载页生成器不锁主题仓版本：动态引 --ztjm-version 版本戳（R408）')
 for k in ('lan_proto=static', "option lan_proto 'static'", 'D_LAN_PROTO=static', 'psk2+ccmp', 'AP_WIFI', 'WDS-Z'):
     ck(k in page, '下载页生成器含 R384 键/值 ' + k)
 ck('dhcp_fallback' in page and '已退役' in page, '下载页把 dhcp_fallback 明确标为已退役历史链（不歧义）')

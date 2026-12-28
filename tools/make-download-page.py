@@ -216,7 +216,9 @@ def main():
           '逐项真值与"哪个键管哪一项"见仓库 [`配置与模式清单.md`](https://github.com/%s/blob/main/配置与模式清单.md)。'
           % a.repo, '',
           '> 主题包版本戳 `ZTJM_TAG` 见本次 Run 的 Summary 与固件内 `/etc/ztjm-pkgs-release`；'
-          '主题仓现行口径 **v1.0.54 / R384**：NTP 服务端 `.254`（R335 回正、R384 沿用）；出厂 `HE160/HE40` 由主题包按内核矩阵在 5.4 QSDK 归一 `HT160/HT40`（R334），固件仓不归一；本次装机版本戳见固件内 `/etc/ztjm-pkgs-release`。', '',
+          '本次装机主题包版本 **%s**（编译期按 GitHub API 权威 latest 动态追新，不锁任何版本号）；'
+          '出厂无线只 AX（`11axa`/`11axg`）、28dBm、自动信道；NTP 客户端 `.254`；主题仓口径随最新 Release 走，下载页不写死版本。'
+          % (a.ztjm_version or '见版本戳'), '',
           '> 构建批次 `%s` · %s · 内核 5.4 QSDK11.5 · NSS 12.2-156 · Run `%s`。'
           % (a.build_stamp or '—', a.build_time, a.run_id)]
     (rel / 'release-body.md').write_text('\n'.join(M) + '\n', encoding='utf-8')

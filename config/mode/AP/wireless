@@ -1,3 +1,7 @@
+# R408 · 无线硬约束：只允许 AX 模式（hwmode 11axa / 11axg），其它模式（11a/11g/11n/11ac/11b/11ng/11na 等）一律不出现。
+# 每个 config wifi-device 段都必须显式写 hwmode；QSDK 11.5 下 11axa=5G AX-only、11axg=2.4G AX-only。
+# 频宽 htmode(HT160/HT40) 是 QSDK 的 160/40MHz 标识，不是协议模式，不改。
+# 频段开关（用户现行口径）：AP 2.4G+5G 双频全开；WDS 主/客 2.4G radio 与 iface 均显式 disabled=1，只开 5G。
 config wifi-device 'wifi0'
 	option type 'qcawificfg80211'
 	option wband '2.4g'
@@ -6,6 +10,7 @@ config wifi-device 'wifi0'
 	option htmode 'HT40'
 	option txpower '28'
 	option hwmode '11axg'
+	option disabled '0'
 
 config wifi-iface 'w24'
 	option device 'wifi0'
@@ -17,6 +22,7 @@ config wifi-iface 'w24'
 	option ssid 'AP_WIFI'
 	option mu_beamformer '1'
 	option wmm '1'
+	option disabled '0'
 
 config wifi-device 'wifi1'
 	option type 'qcawificfg80211'

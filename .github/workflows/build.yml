@@ -176,6 +176,7 @@ jobs:
           set -eu
           sh "$GITHUB_WORKSPACE/tools/minimal-defaults.sh" --stamp "$ZTJM_BUILD_STAMP"
           python3 "$GITHUB_WORKSPACE/tools/test-three-mode.py"
+          python3 "$GITHUB_WORKSPACE/tools/test-ax-only.py"
           python3 "$GITHUB_WORKSPACE/tools/test-r405-mode.py"
           python3 "$GITHUB_WORKSPACE/tools/test-runtime-contract.py"
           python3 "$GITHUB_WORKSPACE/tools/test-build-time.py" --tree "$GITHUB_WORKSPACE/openwrt/files"
@@ -183,6 +184,7 @@ jobs:
           python3 "$GITHUB_WORKSPACE/tools/test-local-board-assets.py"
           sh "$GITHUB_WORKSPACE/tools/check-theme-r322-align.sh"
           python3 "$GITHUB_WORKSPACE/tools/test-r405-mode.py" --tree "$GITHUB_WORKSPACE/openwrt/files"
+          python3 "$GITHUB_WORKSPACE/tools/test-ax-only.py" --tree "$GITHUB_WORKSPACE/openwrt/files"
           python3 "$GITHUB_WORKSPACE/tools/test-led-ownership.py" --tree "$GITHUB_WORKSPACE/openwrt/files"
           echo "[defaults] 固件 files/ 内容清单:"
           find openwrt/files -type f | sed "s#openwrt/files/##" | sort | awk 'NR<=60'
@@ -254,6 +256,7 @@ jobs:
           [ -n "$ROOTFS" ] && [ -d "$ROOTFS" ] || { echo "::error::[image] 编译成功但未找到 build_dir/target-*/root-*/，拒绝出包"; exit 1; }
           echo "[image] 回读编译产物 rootfs：$ROOTFS"
           python3 "$GITHUB_WORKSPACE/tools/test-r405-mode.py" --image "$ROOTFS"
+          python3 "$GITHUB_WORKSPACE/tools/test-ax-only.py" --image "$ROOTFS"
 
       - name: 定位产物并改名（R406 六段式；两包 + 下载页说明）
         if: steps.gate.outputs.go == 'true'

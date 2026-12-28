@@ -30,7 +30,14 @@ for tag, (role, ip, page) in MODES.items():
         chk("option ssid 'AP_WIFI'" in w, 'AP 双频 AP_WIFI')
         chk("option htmode 'HT40'" in w and "option htmode 'HT160'" in w, 'AP HT40/HT160')
         chk("option disabled '1'" not in w, 'AP 双频全开')
+        chk("option disabled '0'" in w and "config wifi-device 'wifi0'" in w, 'AP 2.4G radio 显式开')
     else:
+        chk("option disabled '1'" in w, f'{tag} 2.4G 关闭')
+        chk("config wifi-device 'wifi0'" in w and "option disabled '1'" in w.split("config wifi-device 'wifi1'")[0],
+            f'{tag} 2.4G radio 段显式关闭（不是只关 iface）')
+        chk("option disabled '1'" in w.split("config wifi-iface 'w24'")[1].split("config wifi-device")[0],
+            f'{tag} 2.4G iface 关闭')
+        chk("option disabled '0'" in w.split("config wifi-device 'wifi1'")[1], f'{tag} 5G 恒开')
         chk("option wds '1'" in w, f'{tag} 4-address WDS')
         chk("option ssid 'WDS-Z'" in w, f'{tag} 5G WDS-Z')
         chk(("option mode 'sta'" in w) if tag == 'WDS-K' else ("option mode 'ap'" in w), f'{tag} 5G 形态')

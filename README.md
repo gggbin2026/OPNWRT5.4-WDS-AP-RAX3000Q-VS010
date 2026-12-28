@@ -26,7 +26,7 @@
 | 系统后台 | 改 IP / 设备名可保存（`cfgsave` → `/etc/ztjm/user-config`），开机不回灌、不覆盖用户值、不推翻模式定型 |
 | 验收串 | `uci get uhttpd.main.index_page`、`grep '^root:' /etc/shadow`、`uci show wireless | grep '=wifi-device'`、`ls /www/luci-static/ztjm/`、`opkg list-installed | grep ztjm-theme`（详见交付文档 §八） |
 
-**防歧义**：旧 `<机型>+5.4+24.10+<批次>+<大小标识>-UBOOT.ubi / -SYS.ubi`、`<大小标识>.zip`、`-factory.ubi` 一律 **历史归档、非现行命名**；全仓不再出现「两包一机型」「双固件」「配置归主题仓」「界面切模式」「零写入」「6 份固件」这类旧版表述；历轮日志中类似字样只作历史归档。线上主题仓 HEAD `ab3806c` 暂未发布 `mode_packages` 三模式包，本仓已按 R405 对接就绪，等主题仓发版即可拉对应包。
+**防歧义**：旧 `<机型>+5.4+24.10+<批次>+<大小标识>-UBOOT.ubi / -SYS.ubi`、`<大小标识>.zip`、`-factory.ubi` 一律 **历史归档、非现行命名**；全仓不再出现「两包一机型」「双固件」「配置归主题仓」「界面切模式」「零写入」「6 份固件」这类旧版表述；历轮日志中类似字样只作历史归档。线上主题仓 HEAD `08edb8f`（2026-12-28 09:12 北京）已发布 **v1.0.62**：R405 三模式包 `ztjm-theme-ap` / `ztjm-theme-wds-master` / `ztjm-theme-wds-client`（3 `.ipk` + 3 `.apk`）；本仓 R407 已按线上真清单（schema 5 / `mode_packages` 数组 / `compat.ipk.MODE`）对接就绪，编译期按 `matrix.mode` 拉对应 `.ipk` 具体 tag 直链。
 
 **现行护栏**：全仓核验 **30 自检桩**（按 `tools/verify-full-repo.py` 的 SELFTESTS 真值动态取）；新增 `tools/test-three-mode.py` 与 `tools/test-r405-mode.py` 接进接线步与全仓核验。
 
@@ -1203,3 +1203,41 @@ Run workflow 后盯 step8：`[check] ✅ MUST_OFF 60 全 not set｜MUST_KEEP 54 
 
 实证（本仓离线实桩）：改名步 3 机型 × 3 模式 9 套实跑、18 名字符合六段式；生成器 18 份实桩 → 9 卡、三处各 18 直链、sha 18 行；旧 `+5.4+24.10+<大小>` 命名零直链。未跑真 `make world`、未实机刷新名产物，真 runner 产物名以重编结果为准。
 
+## 🟣 R407 · 主题仓 v1.0.62 线上真清单对接（现行拉包口径）
+
+主题仓最新 Release **v1.0.62** 已出 R405 三模式包（3 `.ipk` + 3 `.apk`），`latest-release.json` 为 schema 5：
+`mode_packages` 是**三包名数组**，`assets.ipk.<pkg>` 给 `name` / `url`（具体 tag 直链）/ `latest_url`（latest 兜底）/ `sha256` / `size`，
+`recommended.ipk.<pkg>` 给精确资产名，`compat.ipk.MODE` 给按模式 URL（`MODE` 在 ipk/apk 分组内，不是顶层），
+`formats.ipk` 给 5.4/opkg 与 `magic_actual`，`single_package=false`。
+
+本仓 `tools/fetch-mode-theme.sh` 已按真清单重写契约硬核验：优先 `assets.url` 具体 tag 直链（防 CDN 缓存老清单）、
+`latest_url` 仅兜底留痕；`recommended` / `compat.ipk.MODE` / tag-version / formats / sha256 / size / 24KiB 下限逐项判红；
+包体 magic 与清单 `magic_actual` 对照、R405 **11 项装机映射**逐项回读、解包前清空 `files/` 防混存、
+版本戳写 `ZTJM_TAG=v1.0.62` 与资产 sha/URL。自检桩 `tools/test-r405-mode.py` 用与线上 release.yml 同构清单实跑三模式正例与 16 类负例。
+逐项差异、待优化项与实证日志见 `交付/最新配置清单与日志.md`。
+
+## 🟢 R408 · 编译期永远拉权威最新主题包 + 无线 AX-only 硬约束（现行）
+
+**拉最新，不锁版本**：每次编译先取 GitHub API `/releases/latest` 的 `tag_name` 作权威锚（API 403 时退 `releases.atom` 首条 title，双路都不通即判红停编），
+再读固定资产名清单 `latest-release.json`；清单 tag 与权威 tag 不一致即判定 CDN 缓存老清单，
+**自动重取 `/releases/download/<权威 tag>/latest-release.json`** 追到最新版，绝不装老包、也不因缓存停编。
+tag / version / 精确资产名 / sha256 / size / 具体 tag 直链全部从清单动态读，
+`tools/fetch-mode-theme.sh` 源码里 **0 个具体版本号字面量**，主题仓下次发版本仓无需改一行。
+版本戳新增 `ZTJM_AUTH_TAG`（权威锚）与 `ZTJM_SOURCE_MANIFEST`（`fixed-latest` / `authoritative-tag`）留痕；
+下载页不再写死静态主题仓版本，改引本次真实版本戳。
+
+**无线只 AX，其它模式不要**：三模式 `config/mode/*/wireless` 的 6 个 `config wifi-device` 段
+全部显式写 `option hwmode`，只允许 `11axa`（5G AX-only）/ `11axg`（2.4G AX-only）；
+WDS-Z / WDS-K 的 2.4G radio 补齐 `11axg`（此前缺 hwmode，存在回落 11ng 的隐患，虽 iface 已 disabled）。
+`htmode`（`HT160`/`HT40`）是 QSDK 频宽标识、不是协议模式，不改。
+新增 `tools/test-ax-only.py` 在**接线步 / 装配树 / 编译产物 rootfs** 三处回读硬护栏，
+`apply-mode-config.sh` 只整体 cp `wireless`、不代改不归一 hwmode。
+**频段开关（用户现行口径，R408 补充）**：**AP 模式 2.4G + 5G 双频全开；WDS 主 / WDS 客 2.4G 关闭、只开 5G**。
+此前 WDS 只把 2.4G 的 `w24` iface 写成 `disabled=1`、`wifi0` radio 段没有显式关闭；
+本轮把 `wifi0` radio 也写成 `option disabled '1'`，radio + iface 双层显式关闭，不留"radio 仍在、iface 关"的半开半关隐患；
+AP 侧 `wifi0` / `w24` / `wifi1` / `w50` 全部显式 `option disabled '0'`，把"双频全开"变成编译期真值而不是靠默认。
+`tools/test-ax-only.py` 按段解析 disabled，并在**接线步 / 装配树 / 编译产物 rootfs** 按 `etc/ztjm/role`（或版本戳 `ZTJM_MODE`）推断模式逐段断言；
+`tools/test-three-mode.py` 同步补 6 条频段开关断言。注意：**关闭的 2.4G radio 仍写 `hwmode '11axg'`**，
+这是"若被启用也只允许 AX"的模式声明，不等于开启 2.4G，与 `disabled '1'` 不冲突。
+
+逐项差异与实证日志见 `交付/最新配置清单与日志.md` §六。

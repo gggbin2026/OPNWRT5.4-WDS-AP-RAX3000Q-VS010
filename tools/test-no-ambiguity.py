@@ -73,6 +73,17 @@ def scan():
        'R412 出货步内容级校验 UBI 卷 / sysupgrade-tar / 字节不同（保证能升级）')
     ck('test-release-bundle.py' in (ROOT/'.github/workflows/build.yml').read_text('utf8'),
        'R412 发布闸保证三机型 × 三模式 18 包全出才发 Release')
+    ck('GHSA-788h-w5m4-j5xv' in (ROOT/'.github/workflows/build.yml').read_text('utf8'),
+       'R413 uhttpd 9.8 分漏洞 backport 接线留痕')
+    ck((ROOT/'tools/patches/uhttpd-010-ubus-list-hardening.patch').is_file(),
+       'R413 安全补丁是仓内可见资源（不靠运行时下载）')
+    ck((ROOT/'tools/test-config-user-override.py').is_file(),
+       'R414 出厂默认值≠只读锁护栏在位')
+    ck('出厂默认值' in (ROOT/'README.md').read_text('utf8'),
+       'R414 现行口径章节消歧（默认可覆盖，不写锁死）')
+    ck((ROOT/'tools/test-ui-telemetry.py').is_file(), 'R415 界面遥测真值链护栏在位')
+    ck('13 段' in (ROOT/'tools/make-download-page.py').read_text('utf8'),
+       'R415 下载页标注 13 段真值链与能力边界')
     rn = (ROOT/'tools/rename-uboot-sys.sh').read_text('utf8')
     ck('拒绝把 factory UBI 卷复制成 -SYS.bin' in rn and
        'else cp "$FAC" "$OUT/$SY"' not in rn,

@@ -1,3 +1,5 @@
+# R415 · wifi-iface 用匿名段（与 5.4.213 三模式备份包、主题仓 ztjm-data 的
+#   @wifi-iface[N] 枚举口径一致）；2.4G/5G 归属由 option device 真值决定。
 # R408 · 无线硬约束：只允许 AX 模式（hwmode 11axa / 11axg），其它模式（11a/11g/11n/11ac/11b/11ng/11na 等）一律不出现。
 # 每个 config wifi-device 段都必须显式写 hwmode；QSDK 11.5 下 11axa=5G AX-only、11axg=2.4G AX-only。
 # 频宽 htmode(HT160/HT40) 是 QSDK 的 160/40MHz 标识，不是协议模式，不改。
@@ -12,7 +14,7 @@ config wifi-device 'wifi0'
 	option hwmode '11axg'
 	option disabled '0'
 
-config wifi-iface 'w24'
+config wifi-iface
 	option device 'wifi0'
 	option network 'lan'
 	option mode 'ap'
@@ -34,7 +36,7 @@ config wifi-device 'wifi1'
 	option htmode 'HT160'
 	option txpower '28'
 
-config wifi-iface 'w50'
+config wifi-iface
 	option device 'wifi1'
 	option network 'lan'
 	option ifname 'ath1'

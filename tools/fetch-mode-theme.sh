@@ -274,8 +274,13 @@ for m in data.getmembers():
     while rel.startswith('./'): rel=rel[2:]
     if rel.startswith('/') or '..' in rel.split('/'): raise SystemExit('路径穿越拒绝: '+rel)
     dst=os.path.join(files,rel); os.makedirs(os.path.dirname(dst),exist_ok=True)
-    open(dst,'wb').write(data.extractfile(m).read()); n+=1
-print('[r408-unpack] ✅ 解出 %d 文件进 %s（不改包内任何配置）' % (n,files))
+    open(dst,'wb').write(data.extractfile(m).read())
+    # R415：还原 ipk 内 tar 权限位（主题包 Makefile 用 $(INSTALL_BIN) 装两个 CGI）。
+    #   旧写法只写内容、不 chmod → files/ 里 CGI 落成 0644，刷机后 uhttpd 执行 CGI 失败，
+    #   13 段取数全 '--'。这是「界面在、数值读不出来」的本仓真根因之一。
+    os.chmod(dst, m.mode & 0o777)
+    n+=1
+print('[r408-unpack] ✅ 解出 %d 文件进 %s（R415 已还原包内权限位；不改包内任何配置）' % (n,files))
 # R405 模式包 11 项装机映射逐项回读（缺一拒编，防编译绿/刷机无界面）
 KEY=['www/ztjm.html','www/luci-static/ztjm/css/cascade.css','www/luci-static/ztjm/js/ztjm.js',
      'www/luci-static/ztjm/login.htm','www/luci-static/ztjm/'+os.environ['ZTJM_PAGE'],
@@ -285,6 +290,13 @@ KEY=['www/ztjm.html','www/luci-static/ztjm/css/cascade.css','www/luci-static/ztj
 miss=[k for k in KEY if not os.path.isfile(os.path.join(files,k))]
 if miss: raise SystemExit('R405 模式包缺装机件(%d/11): %s' % (len(miss), ', '.join(miss)))
 print('[r408-unpack] ✅ R405 11 项装机映射齐全（含模式页 %s / 只读取数 / 中文词表 / 包固化入口）' % os.environ['ZTJM_PAGE'])
+# R415：取数/分流 CGI 必须可执行（uhttpd cgi_prefix=/cgi-bin 直接 exec）
+CGI=['www/cgi-bin/ztjm-data','www/cgi-bin/ztjm-entry']
+for k in CGI:
+    p=os.path.join(files,k)
+    if not (os.stat(p).st_mode & 0o111):
+        raise SystemExit('R415 CGI 不可执行（%s）→ 界面数值会全 --；检查主题包 INSTALL_BIN 或解包权限' % k)
+print('[r415-cgi] ✅ 取数/分流 CGI 均可执行（13 段遥测真值链 / 根分流入口）')
 os.makedirs(os.path.join(files,'etc'), exist_ok=True)
 open(os.path.join(files,'etc','ztjm-pkgs-release'),'w').write(
  'ZTJM_TAG=%s\nZTJM_VERSION=%s\nZTJM_MODE=%s\nZTJM_PKG=%s\nZTJM_ASSET=%s\n'

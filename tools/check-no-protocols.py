@@ -82,13 +82,21 @@ luci-app-turboacc ethtool swconfig curl jsonfilter libuci ubus wpad-wolfssl
 kmod-ppp kmod-pppoe kmod-pppox kmod-qca-nss-drv-pppoe
 iperf3 luci-theme-bootstrap luci-app-filebrowser
 luci-app-opkg luci-i18n-opkg-zh-cn cgi-io luci-compat rpcd-mod-file
+iw iwinfo rpcd-mod-iwinfo libiwinfo libiwinfo-lua jshn libubus libubus-lua
+libblobmsg-json libjson-c libjson-script lua
 iptables iptables-mod-extra kmod-br-netfilter kmod-ipt-extra kmod-ipt-conntrack
 kmod-gre kmod-iptunnel kmod-iptunnel4 kmod-mppe kmod-pptp kmod-tun
 """.split()   # r29.21：ECM 内核依赖链；R265：5 项 ECM 编译期依赖进 KEEP；R268：软件管理口/上传口/后台底座进 KEEP
+# R415 · 界面 13 段遥测真值链依赖（ztjm-data 只读采集用到，缺一个就全 '--'）：
+#   uci/iw/iwinfo/ip/brctl/jsonfilter/jshn 与 /proc /sys + rpcd-mod-iwinfo(LuCI 无线状态)。
+#   注释必须放在 .split() 之后，三引号内的 '#' 会被当成包名。
 # R268：6.18 仓 R201/R221-J 白名单把 luci-app-package-manager / luci-light 关掉，
 #   导致 LuCI 无「软件管理/上传软件包」入口（主题仓 R383 零命令安装无处落点）。
 #   本仓 .config 的 luci-app-opkg / luci-i18n-opkg-zh-cn / cgi-io / luci-compat /
 #   rpcd-mod-file 全 =y，一并进 KEEP 锁死：以后精简不许砍掉软件管理与文件上传入口。
+# R415：ztjm-data（主题包只读取数 CGI）逐行实读依赖 uci/iw/iwinfo/ip/brctl/
+#   jsonfilter/jshn/awk 与 /proc /sys；三份 .config 全 =y，进 KEEP 锁死防精简砍掉
+#   → 防「编译绿、刷机后 AP/WDS/后台 37 个字段全 '--'」。
 # R253：luci-theme-bootstrap = LuCI 后台唯一有效主题模板（dispatcher.lua:723 硬断言）。
 #   三份 .config 由 "# CONFIG_PACKAGE_luci-theme-bootstrap is not set" 改 =y；
 #   放进 KEEP = 缺一拒出包，防下次精简砍掉后 /cgi-bin/luci/ 又 500 白屏。

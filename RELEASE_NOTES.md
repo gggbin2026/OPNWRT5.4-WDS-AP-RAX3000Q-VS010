@@ -28,7 +28,7 @@
 
 **防歧义**：旧 `<机型>+5.4+24.10+<批次>+<大小标识>-UBOOT.ubi / -SYS.ubi`、`<大小标识>.zip`、`-factory.ubi` 一律 **历史归档、非现行命名**；全仓不再出现「两包一机型」「双固件」「配置归主题仓」「界面切模式」「零写入」「6 份固件」这类旧版表述；历轮日志中类似字样只作历史归档。线上主题仓 HEAD `08edb8f`（2026-12-28 09:12 北京）已发布 **v1.0.62**：R405 三模式包 `ztjm-theme-ap` / `ztjm-theme-wds-master` / `ztjm-theme-wds-client`（3 `.ipk` + 3 `.apk`）；本仓 R407 已按线上真清单（schema 5 / `mode_packages` 数组 / `compat.ipk.MODE`）对接就绪，编译期按 `matrix.mode` 拉对应 `.ipk` 具体 tag 直链。
 
-**现行护栏**：全仓核验 **33 自检桩**（按 `tools/verify-full-repo.py` 的 SELFTESTS 真值动态取）；R410 新增 `tools/test-no-ambiguity.py`，R412 新增 `tools/test-sysupgrade-image.py` / `tools/test-release-bundle.py`，与 `tools/test-three-mode.py` / `tools/test-r405-mode.py` 一并接进接线步、出货步、发布步与全仓核验。
+**现行护栏**：全仓核验 **36 自检桩**（按 `tools/verify-full-repo.py` 的 SELFTESTS 真值动态取）；R410 新增 `tools/test-no-ambiguity.py`，R412 新增 `tools/test-sysupgrade-image.py` / `tools/test-release-bundle.py`；R413 新增 `tools/test-uhttpd-cve.py`，与 `tools/test-three-mode.py` / `tools/test-r405-mode.py` 一并接进接线步、出货步、发布步与全仓核验。
 
 
 
@@ -1279,3 +1279,123 @@ AX-only 与频段开关、R410 唯一现行口径章节 —— 全部不动。
 **如实边界（不空口保证到实机）**：上述硬闸保证的是「出货/发布前自动拦住不合规产物」；
 真 `make world` 能否为三机型各产出合形态镜像、UBOOT 实机刷入、SYS 实机 `sysupgrade` 升级、
 刷机后输 IP 进对应模式界面，仍需推仓重跑 9 个 job 并按 §十 的实机验收清单逐项确认。
+
+## 🔴 R413 · uhttpd 未认证 root RCE（GHSA-788h-w5m4-j5xv）安全 backport
+
+> 依据用户贴来的 OpenWrt 25.12.7 安全修复通报核验：**不是标题党**。官方 25.12.7（2026-12-21）修
+> uhttpd `/ubus` 的 `list` 方法堆破坏（CVSS 3.1 9.8、无 CVE、CWE-252/CWE-787），未登录即可触发，
+> 报告者在 25.12.6 上演示 root 命令执行；缺陷代码自 2013 年，**所有带 `uhttpd-mod-ubus` 的版本受影响**，
+> 24.10 及更早已停止支持、无官方修复版。修复提交 `93b05e0`（uhttpd `2026.11.05~93b05e0b`）。[citation:29][citation:30][citation:34]
+
+**本仓适用性（逐项实证）**：上游 `FlyFish-go/H3C-RT3000-Product-R1@ec46e0e` 的
+`package/network/services/uhttpd/Makefile` 指向 `PKG_SOURCE_DATE:=2021-03-21` /
+`PKG_SOURCE_VERSION:=15346de8…`，正是受影响老代码；三份 `.config` 全 `uhttpd=y` + `uhttpd-mod-ubus=y`；
+`files/ubus.default`（uci-defaults `00_uhttpd_ubus`）开机写 `ubus_prefix=/ubus`，且本仓按用户口径
+**卸载防火墙 / 全 LAN 无 WAN**，官方「默认防火墙挡 WAN」这条缓解在本仓不成立 → **确需修**。
+
+**修法（零改 `.config`、零运行期写入、build 仍 13 步）**：仓内新增
+`tools/patches/uhttpd-010-ubus-list-hardening.patch`（针对 2021 源码的等价 backport：list 响应封顶
+2 MiB、单次路径上限 512、重复路径去重、`blobmsg_open_table` 返回值检查、`format_json` NULL 检查），
+由 `tools/patch-uhttpd-ubus-cve.py` 在既有「净化上游板级 base-files」步落到上游包 `patches/`，
+构建系统 `Build/Prepare/Default` 自动应用；落盘前核源码版本锚，失配即 `::error::` 判红，不静默编译。
+**不删 `ubus_prefix`、不停 uhttpd、不砍 KEEP 项**——界面 / 系统后台 / 测速链全部保持。
+
+**同批其它 25.12.7 修复的适用性**：dnsmasq / odhcpd / firewall / nat46 / 各 `luci-app-*` 可选包
+本仓均不编 → 不适用；dropbear（ECDSA 时序泄露）、rpcd-mod-iwinfo（WiFi 扫描栈溢出）、busybox、
+hostapd、procd 属低危或本地面、且官方未给 24.10 前 backport → 本轮**不追改**，避免破坏刚成功的编译；
+`wifi-scripts` 的「WDS 站点不再启用 proxy ARP / hairpin，减少多跳 WDS 丢包」是 25.12 新架构修复，
+本仓 QSDK 5.4 用 `wireless` UCI + hostapd、`config/mode/*/wireless` 无这两项 → 不适用，桥接长稳仍以
+实机 iperf3 长测验收。
+
+**逐项实证与如实边界**见 `交付/最新配置清单与日志.md` §十一。
+
+## 🟢 R414 · 出厂默认值 ≠ 只读锁（所有配置可改可保存）
+
+> 用户现行口径：5G 默认 **160MHz**（`HT160`），但**允许手动调到 80 / 40MHz**；推广为原则——
+> 编译期 `config/mode/<模式>/` 给的只是**出厂默认值**，不是强制固定值；系统后台里
+> **所有配置**（IP、设备名、频宽、信道、功率、SSID、密钥、NTP、STP 等）改完 `cfgsave`
+> 写 UCI overlay（ubifs `rootfs_data`），重启不回弹、开机不 force 回灌。
+
+**机制实证（本仓逐项核验）**：
+
+| 层 | 真值 |
+| --- | --- |
+| 出厂默认 | `tools/apply-mode-config.sh` 只 `cp` 到 `openwrt/files/etc/config/`，进 squashfs 只读层当默认值 |
+| 用户改动 | UCI 写 overlay，天然可改可保存；`/etc/ztjm/user-config` 由后台 `cfgsave` 写、编译期不预置 |
+| 开机回灌 | **零**：`strip-upstream-basefiles.py` 删净上游 `uci-defaults/` `hotplug.d/` `lib/rt3000/`（含上游 `wifi-c.sh` 的 `uci set wireless.*.htmode`）；本仓零 `uci set wireless`、零 `wifi reload`、零 S96 收敛链 |
+| 首启一次性 | 仅 AP 两件：`90-mode-hostname`（读本机 MAC）、`91-ap-lan-fallback`（`user-config` + `MARK` 双保护，用户保存值优先） |
+| 频宽与协议解耦 | `htmode`（`HT160`/`HT80`/`HT40`）是频宽标识、运行期可覆盖；`hwmode`（`11axa`/`11axg`）只 AX 由 R408 护栏锁，两者互不牵连 |
+
+**护栏改动**：新增 `tools/test-config-user-override.py`（R414 硬护栏，含离线模拟 uci 覆盖为
+`HT80`/`HT40`/`HT20` 后回读、结构不坏、AX-only 不受影响）；`test-three-mode.py` 把
+「AP HT40/HT160」改为「出厂默认频宽…运行期可 uci 覆盖」——**默认真值一字未改**，只改"锁死"式表述；
+`test-ax-only.py` 维持「只管 hwmode、不管 htmode」边界；下载页与四文档口径统一消歧。
+
+**给主题仓的意见（本仓不越界）**：后台频宽选项（`HT160`/`HT80`/`HT40`）与 `cfgsave` 要落到
+`/etc/config/wireless` 的 `htmode`；若 `cfgget/cfgsave` 只写 `/etc/config/ztjm` 的 `htmode_5g`，
+界面改了频宽而真正生效的 wireless 没变，会呈现「改了不生效」。建议两处同步写、或把
+`wireless` 纳入 `keep.d/ztjm` 保留范围。**6.18 仓**同口径自查即可，本轮零改动。
+
+**如实边界**：本轮只改护栏口径与文档消歧，**未改任何出厂默认真值、未改编译链、未跑真 `make`、
+未实机复刷**；`HT80` 是否为本机 radio 实际支持的 QSDK 标识，以实机 `iwinfo` / 后台下拉可选项为准，
+本仓只保证 UCI 层不设只读锁。逐项实证见 `交付/最新配置清单与日志.md` §十二。
+
+## 🟢 R415 · 界面遥测真值链（AP 页 / WDS 网桥页 / 系统后台 13 段数据可读）
+
+> 用户现行口径：仿 UBNT 的 AP 界面与网桥界面里**速率、连接两端大概距离、两端实际速率、
+> 调节的无线速率/匹配速率、频段信号**等数值都要能读取出来、体现出来；调完频宽能回读到新的匹配速率。
+> 主题仓 `docs/R405-三模式与取数总览表.md` 已给 13 段 JSON 契约、37 个 `data-k` 键与
+> 第 113 项「键 ⊆ CGI 真字段」护栏；本仓负责让这条链**在真机上真能跑到**。
+
+### 用户点名数值 → 取数字段 → 真值来源
+
+| 用户要的 | 字段（13 段 JSON） | 真值来源 |
+| --- | --- | --- |
+| 协商/匹配速率 | `wireless.rate_mbps` `tx_rate_mbps` `rx_rate_mbps` `expected_throughput_mbps` `ccq` `capacity_pct` | `iw <iface> station dump` 的 tx/rx bitrate、expected throughput、tx packets/retries/failed；**不假设 1000/1200/2400** |
+| 调节后的无线速率 | `wireless.ht_mhz` `channel` `freq_mhz` `txpower` | `ht_mhz()` 读 `uci wireless.<radio>.htmode`（`HT160`→160、`HT80`→80、`HT40`→40）；R414 默认可覆盖，下一轮 5s 轮询回读新匹配速率 |
+| 频段信号 | `rssi` `noise` `snr_db` `signal_avg` `quality_pct` `w24.*` | `iwinfo` / station dump；SNR=RSSI−噪声、质量按 SNR 线性换算，公式明示 |
+| 两端实际速率 | `speed_mbps`（测速结果） | 「测速」按钮 → `ztjm.js speedOnce()` → `ubus ztjm.speed` / CGI 兜底 → `iperf3 -c -t 3 -P 1 -J` → `jsonfilter` |
+| 连接两端距离 | `self.coord` `peer.coord` → 前端 `haversineKm()` | 坐标只认 `ztjm.location.latitude/longitude/peer_*`（或 GPS 真值）；缺一端 `--`，**主题仓铁律禁止 RSSI 反推** |
+| 两端身份/拓扑 | `peer.ip/mac/hostname/rssi`、`links`、`network.ports`、`traffic` | station dump + 邻居表/租约 + `/sys/class/net/br-lan` 计数 |
+
+### 本轮三处真修复（都是本仓侧，逐条实证）
+1. **匿名 `config wifi-iface`**：用户 5.4.213 三模式备份包逐字实证为匿名段，主题仓
+   `ztjm-data` 的 `w5_iface()/w24_iface()` 按 `uci show` 的 `@wifi-iface[N]` 枚举找 5G 段。
+   本仓 R408 起写成具名 `'w24'/'w50'`，`uci show` 输出 `wireless.w24=wifi-iface`，
+   枚举一个都匹配不到 → 退化 `@wifi-iface[0]`（常是 2.4G）或默认 `radio0` →
+   **5G 速率/信号/CCQ/连接用户表全 `--`**。现恢复匿名段，2.4G/5G 归属由 `option device` 真值决定；
+   `test-ax-only.py` 按 device 回映射逻辑键、`test-three-mode.py` 按出现顺序，频段开关/AX-only 断言零回归。
+2. **CGI 权限位还原**：`fetch-mode-theme.sh` 解包旧写法 `open(dst,'wb').write(...)` 不还原 tar mode，
+   主题包 `$(INSTALL_BIN)` 装的 `www/cgi-bin/ztjm-data` / `ztjm-entry` 落进 `files/` 变 0644 →
+   uhttpd exec CGI 失败、**13 段全 `--`**。现按 `m.mode & 0o777` 还原，并对两个 CGI 加可执行硬校验；
+   `test-r405-mode.py` 同构桩加 0755 正例与 0644 判红负例。
+3. **遥测依赖进 KEEP**：`iw iwinfo rpcd-mod-iwinfo libiwinfo libiwinfo-lua jshn libubus
+   libubus-lua libblobmsg-json libjson-c libjson-script lua` 三份 `.config` 全 `=y`，进 KEEP 锁死；
+   注释放在 `.split()` 之后（三引号内 `#` 会被当包名）。
+
+新增 `tools/test-ui-telemetry.py`：13 段契约、用户点名字段、匿名 iface 的 `@wifi-iface[N]`
+离线等价枚举、出厂默认/改 HT80 后回读、20+ 项依赖与 KEEP、CGI 权限与 11 项装机映射、
+`cgi_prefix`/`index_page`、零示例值、坐标口径、文档消歧；支持 `--tree/--image` 回读。
+
+### 如实标注：一处主题仓侧能力缺口（不谎称可用）
+R405 三模式包（`ztjm-theme-ap/wds-master/wds-client` 的 Makefile）装机清单只有 11 项，
+**不含 `ztjm-role` 引擎、`www/cgi-bin/ztjm-role`、`usr/libexec/rpcd/ztjm`、ACL**。
+而 `ztjm.js` 的 `speedOnce()` 走 `ubus ztjm.speed`（1.2s 超时后 `/cgi-bin/ztjm-role?speed=1` 兜底），
+两条路当前都不可达 → 点「测速」不会出 `speed_mbps`。**「两端实际速率」需主题仓补能力**，
+本仓不越界、不写死假值；下载页与交付清单同步标注。
+
+### 给主题仓的意见（零改动）
+1. 三模式包补 `ztjm.speed` 能力（最小：在 `ztjm-data` 加 `speed=1` 分支，或随包带精简
+   `usr/libexec/rpcd/ztjm` + ACL），让实际速率真能出值；否则 `speedOnce()` 永远 `finish(null)`。
+2. `dump_stations()` 用 `iw dev "$WL_IF"`，而 `$WL_IF` 是 UCI `wifi-device` 段名（本仓 `wifi1`），
+   QSDK 下真实接口名是 `ath1`/`wlan1`（备份包 `option ifname 'ath1'`）→ 建议按
+   `wireless.@wifi-iface[N].ifname` 取真实接口名做 station dump，否则速率/信号/CCQ 仍可能全 `--`。
+3. `radio_count()` 硬数 `wireless.radio[0-9]+=`、`w24_snr()` 硬写 `iw dev radio0`；本仓沿用备份包
+   `wifi0/wifi1` 段名 → 建议改用 `grep -c '=wifi-device'` 与 `$W24_DEV`（与 `w5_iface()` 兜底同口径）。
+4. 距离铁律「禁止 RSSI 反推、只认坐标」与用户「大概距离」诉求有张力：若要做 RSSI 粗估需主题仓
+   明确拍板并标注「估算」，本仓不预置 `ztjm.location.*`（避免臆造）；用户可在系统后台填两端坐标后
+   界面即按 haversine 出真值。**6.18 仓**按同口径自查，本轮零改动。
+
+**如实边界**：本轮未跑真 `make`、未实机复刷；匿名段/CGI 权限/依赖包三项为编译期静态真值 +
+离线桩实证，界面数值最终是否全部出真值仍以实机 `/cgi-bin/ztjm-data` 回包为准。
+逐项实证见 `交付/最新配置清单与日志.md` §十三。

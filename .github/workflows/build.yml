@@ -109,6 +109,10 @@ jobs:
         run: |
           cd openwrt
           python3 "$GITHUB_WORKSPACE/tools/strip-upstream-basefiles.py" --apply target/linux/ipq50xx/base-files || true
+          # R413 · GHSA-788h-w5m4-j5xv（CVSS 9.8，未认证 /ubus list 堆破坏 root RCE）backport：
+          #   本树 uhttpd 源码是 2021-03-21/15346de8，官方 25.12.7 才修、24.10 及更早无修复版。
+          #   编译期落补丁到上游包 patches/（构建系统自动应用），版本锚失配即判红，不静默编译。
+          python3 "$GITHUB_WORKSPACE/tools/patch-uhttpd-ubus-cve.py" .
 
       - name: Feeds（仅 4 个官方源）
         if: steps.gate.outputs.go == 'true'

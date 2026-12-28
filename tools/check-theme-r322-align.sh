@@ -732,6 +732,9 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
   ck "grep -q 'test-no-ambiguity.py' '$B'" "R410 接线步实跑全仓歧义护栏"
   ck "grep -q 'test-sysupgrade-image.py' tools/rename-uboot-sys.sh" "R412 出货步实跑两包语义内容级硬闸"
   ck "grep -q 'test-release-bundle.py' '$B'" "R412 release 步实跑 18 包发布闸（三机型 × 三模式全覆盖）"
+  ck "grep -q 'patch-uhttpd-ubus-cve.py' '$B'" "R413 编译期落 uhttpd 安全 backport（GHSA-788h-w5m4-j5xv）"
+  ck "grep -q 'test-config-user-override.py' tools/verify-full-repo.py" "R414 默认值可覆盖护栏接入全仓核验"
+  ck "grep -q 'test-ui-telemetry.py' tools/verify-full-repo.py" "R415 界面遥测真值链护栏接入全仓核验"
   ck "grep -q 'normalize_native_sysupgrade' tools/stage-local-devices.py" "R411 上游原生 rax3000q 归一出 sysupgrade.bin（防 9 errors 复发）"
   ck "[ \$(grep -c '^CONFIG_PACKAGE_.*=y' config/.config.vs010) -eq 237 ]" "现行 =y 包数 237（R270 改编官方 feed 真包后真实值，数字不锁死口径）"
 

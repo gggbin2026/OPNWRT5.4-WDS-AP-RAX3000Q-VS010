@@ -22,11 +22,13 @@ def ck(c, m, extra=''):
     if not c: fail.append(m)
     print(('  ✅ ' if c else '  ❌ ') + m + ((' | ' + str(extra)[:240]) if (extra and not c) else ''), flush=True)
 
-def tar_of(items):
+def tar_of(items, MODE_OK=True):
     b = io.BytesIO()
     with tarfile.open(fileobj=b, mode='w') as t:
         for name, data in items:
-            ti = tarfile.TarInfo(name); ti.size = len(data); ti.mode = 0o644
+            ti = tarfile.TarInfo(name); ti.size = len(data)
+            # R415：与主题包 Makefile 的 $(INSTALL_BIN) 同构，CGI 0755、其余 0644
+            ti.mode = 0o755 if ('cgi-bin/' in name and MODE_OK) else 0o644
             t.addfile(ti, io.BytesIO(data))
     return b.getvalue()
 
@@ -38,7 +40,7 @@ def key_paths(mode):
             'usr/lib/ztjm/ztjm-entry-index.html','etc/ztjm/i18n/zh-cn.json',
             'usr/share/luci/menu.d/ztjm-zh-cn.json']
 
-def build_pkg(mode, drop=None, ver=VER):
+def build_pkg(mode, drop=None, ver=VER, MODE_OK=True):
     pkg, page = MODES[mode]
     items = []
     for k in key_paths(mode):
@@ -49,7 +51,7 @@ def build_pkg(mode, drop=None, ver=VER):
         elif k.endswith('.htm'): v = ('<html>' + mode + '</html>').encode()
         else: v = ('/* ztjm ' + mode + ' */\n').encode()
         items.append(('./' + k, v))
-    data = gzip.compress(tar_of(items))
+    data = gzip.compress(tar_of(items, MODE_OK))
     ctl = gzip.compress(tar_of([('./control', ('Package: %s\nVersion: %s\nArchitecture: all\n' % (pkg, ver)).encode())]))
     return gzip.compress(tar_of([('./debian-binary', b'2.0\n'), ('./data.tar.gz', data), ('./control.tar.gz', ctl)]))
 
@@ -143,9 +145,17 @@ def run_offline():
             ck('ZTJM_TAG='+TAG in stamp and 'ZTJM_PKG='+pkg in stamp, mode+' 版本戳含主题仓 tag 与模式包名')
             ck('ZTJM_SCHEMA=5' in stamp and 'ZTJM_SINGLE_MODE_PACKAGE=1' in stamp, mode+' 版本戳含 schema / 单模式标记')
             ck(all((tree/k).is_file() for k in key_paths(mode)), mode+' R405 11 项装机映射齐全')
+            ck(all((tree/k).stat().st_mode & 0o111 for k in ('www/cgi-bin/ztjm-data','www/cgi-bin/ztjm-entry')),
+               mode+' R415 取数/分流 CGI 可执行（13 段遥测链不落 --')
             ck('ztjm-entry' in (tree/'www/ztjm.html').read_text('utf8','ignore'), mode+' ztjm.html 跳分流 CGI')
             ck(page in (tree/'www/cgi-bin/ztjm-entry').read_text('utf8','ignore'), mode+' ztjm-entry 固化到 '+page)
         shutil.rmtree(str(tree.parent.parent), ignore_errors=True)
+
+    print('--- 2b. R415 负例：包内 CGI 非可执行 → 拉包链判红 ---', flush=True)
+    bad = build_pkg('AP', MODE_OK=False)
+    r, tree = run_fetch('AP', man, bad)
+    ck(r.returncode != 0, 'CGI 0644 包被拒编（防界面数值全 --）', r.stdout[-400:]+r.stderr[-300:])
+    shutil.rmtree(str(tree.parent.parent), ignore_errors=True)
 
     print('--- 3. 权威追新（不锁版本：老清单 → 自动追到最新 tag 的包）---', flush=True)
     pkgs_new = {m: build_pkg(m, ver=NEXT_VER) for m in MODES}
@@ -220,6 +230,8 @@ def run_offline():
               'magic_actual', '具体 tag 直链', '11 项装机映射', 'ZTJM_TAG=', '防混存', 'latest_url 仅兜底',
               '权威 latest', '自动追新', 'ZTJM_SOURCE_MANIFEST', 'ZTJM_AUTH_TAG'):
         ck(k in fs, '拉包链含线上真契约：'+k)
+    ck('os.chmod(dst, m.mode' in fs and 'R415 CGI 不可执行' in fs,
+       'R415 解包还原权限位 + CGI 可执行硬校验在拉包链')
     ck(not re.search(r'v1\.0\.\d+|1\.0\.\d+-r1', fs), '拉包链源码 0 具体版本字面量（主题仓发版无需改本仓）')
     ck('/releases/latest' in fs and '/releases/download/' in fs, 'latest 清单入口 + 具体 tag 直链都在')
 

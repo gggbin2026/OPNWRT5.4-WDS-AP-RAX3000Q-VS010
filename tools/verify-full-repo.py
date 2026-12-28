@@ -29,7 +29,9 @@ def line_ck(p, rel, lines, kind):
         if '\x00' in l: prob.append('%d:NUL'%i)
         if i==1 and l.startswith('\ufeff'): prob.append('%d:BOM'%i)
         if len(l)>4000: prob.append('%d:超长行(%d)'%(i,len(l)))
-        if l.rstrip(' \t')!=l and kind not in ('config','md','txt'): prob.append('%d:尾随空白'%i)
+        # R413：unified diff 的空上下文行天然是单空格 ' '，不是脏尾随空白，.patch 豁免
+        if l.rstrip(' \t')!=l and kind not in ('config','md','txt') and not rel.endswith('.patch'):
+            prob.append('%d:尾随空白'%i)
         # 会扰终端/网页的控制字符（banner 的 ESC 合法除外）
         if kind=='banner' and ('\x07' in l or '\x08' in l or '\x0b' in l or '\x0c' in l): prob.append('%d:扰终端控制符'%i)
     ck(not prob,'%s 逐行干净（%d 行）'%(rel,len(lines)),'; '.join(prob[:4]))
@@ -44,7 +46,7 @@ PYDANGER = re.compile(r'^\s*(eval\(|exec\(|os\.system\(|subprocess\.(run|Popen)\
 
 BINARY_KEYS = ('.bin','.tar.xz','.meta')
 SELFTESTS = ['test-fetch-unpack.py','test-local-board-assets.py','test-download-page.py','test-runtime-contract.py',
-             'test-build-boot-sanity.py','test-ttl-banner.py','test-ttyd-login.py','test-per-device-assets.py','test-fullspeed-wireless.py','test-firmware-version.py','test-keep-five-runs.py','test-device-inject-order.py','test-doc-consistency.py','test-boot-contract.py','test-brush-contract.py','test-repo-shape.py','test-preinit-chain.py','test-history-baseline.py','test-network-mapping.py','test-latest-release-fetch.py','test-luci-theme.py','test-led-boot-green.py','test-led-always-green.py','test-led-ownership.py','test-led-color-map.py','test-build-time.py','test-package-policy.py','test-theme-baseline-align.py','test-three-mode.py','test-r405-mode.py','test-no-ambiguity.py','test-sysupgrade-image.py','test-release-bundle.py']
+             'test-build-boot-sanity.py','test-ttl-banner.py','test-ttyd-login.py','test-per-device-assets.py','test-fullspeed-wireless.py','test-firmware-version.py','test-keep-five-runs.py','test-device-inject-order.py','test-doc-consistency.py','test-boot-contract.py','test-brush-contract.py','test-repo-shape.py','test-preinit-chain.py','test-history-baseline.py','test-network-mapping.py','test-latest-release-fetch.py','test-luci-theme.py','test-led-boot-green.py','test-led-always-green.py','test-led-ownership.py','test-led-color-map.py','test-build-time.py','test-package-policy.py','test-theme-baseline-align.py','test-three-mode.py','test-r405-mode.py','test-no-ambiguity.py','test-sysupgrade-image.py','test-release-bundle.py','test-uhttpd-cve.py','test-config-user-override.py','test-ui-telemetry.py']
 TEXT_EXT = {'.sh':'sh','.py':'py','.yml':'yml','.yaml':'yml','.dts':'dts','.css':'css',
             '.htm':'htm','.json':'json','.conf':'conf','.md':'md','.txt':'txt'}
 

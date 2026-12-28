@@ -4,13 +4,15 @@
   无参数                  核验仓内三模式 wireless 源 + 全仓 option hwmode 赋值 + 接线/workflow/文档
   --tree / --image <dir>  回读固件装配树 / 编译产物 rootfs 的 etc/config/wireless
 QSDK 11.5 下 11axa / 11axg 是 AX-only；htmode(HT160/HT40) 是频宽标识不是协议模式，不在此护栏范围。
+R415：wifi-iface 匿名段口径（按 option device 归属判 2.4G/5G 开关）。
 """
 import sys, re, pathlib
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 AX = {'11axa', '11axg'}
 HW = re.compile(r"^\s*option\s+hwmode\s+'([^']+)'\s*$", re.M)
 DEV = re.compile(r"^\s*config\s+wifi-device\b", re.M)
-SEG = re.compile(r"^\s*config\s+(wifi-device|wifi-iface)\s+'([^']+)'", re.M)
+SEG = re.compile(r"^\s*config\s+(wifi-device|wifi-iface)(?:\s+'([^']+)')?", re.M)
+DEVREF = re.compile(r"^\s*option\s+device\s+'([^']+)'", re.M)
 DIS = re.compile(r"^\s*option\s+disabled\s+'([^']+)'\s*$", re.M)
 MODES = ['AP', 'WDS-Z', 'WDS-K']
 total, fail = 0, []
@@ -36,10 +38,19 @@ def check_wireless(text, label):
 def segments(text):
     """按 UCI 段切分，取每段的 disabled 值（None=未写，靠默认不靠谱）。"""
     ms = list(SEG.finditer(text)); out = {}
+    # R415：wifi-iface 为匿名段（备份包/主题 CGI 口径），按 option device 归属回映射
+    # 到逻辑键 w24/w50，check_band_switch 的四个段断言保持不变。
+    iface_n = 0
     for i, m in enumerate(ms):
         body = text[m.end():ms[i+1].start() if i+1 < len(ms) else len(text)]
         d = DIS.search(body)
-        out[(m.group(1), m.group(2))] = d.group(1) if d else None
+        typ, name = m.group(1), m.group(2)
+        if typ == 'wifi-iface' and not name:
+            ref = DEVREF.search(body)
+            name = {'wifi0': 'w24', 'wifi1': 'w50'}.get(ref.group(1) if ref else '') \
+                   or '@wifi-iface[%d]' % iface_n
+            iface_n += 1
+        out[(typ, name)] = d.group(1) if d else None
     return out
 
 def check_band_switch(text, mode, label):

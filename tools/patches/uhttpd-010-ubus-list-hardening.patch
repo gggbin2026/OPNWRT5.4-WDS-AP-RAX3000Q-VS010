@@ -1,0 +1,222 @@
+--- a/ubus.c
++++ b/ubus.c
+@@ -22,6 +22,7 @@
+ #include <libubox/avl.h>
+ #include <libubox/avl-cmp.h>
+ #include <stdio.h>
++#include <string.h>
+ #include <poll.h>
+ 
+ #include "uhttpd.h"
+@@ -36,6 +37,13 @@
+ 
+ #define UH_UBUS_MAX_POST_SIZE	65536
+ #define UH_UBUS_DEFAULT_SID	"00000000000000000000000000000000"
++
++/* GHSA-788h-w5m4-j5xv (CVSS 9.8) / OpenWrt 25.12.7 backport for this 2021 tree:
++ * libubox blob attributes carry a 24 bit length field, so appending data beyond
++ * 16 MiB makes blobmsg_open_table() fail. Never encode a "list" response into a
++ * blob which no longer fits, and bound the number of requested object paths. */
++#define UH_UBUS_MAX_LIST_SIZE	(2 * 1024 * 1024)
++#define UH_UBUS_MAX_LIST_PATHS	512
+ 
+ enum {
+ 	RPC_JSONRPC,
+@@ -74,6 +82,7 @@
+ struct list_data {
+ 	bool verbose;
+ 	bool add_object;
++	bool failed;
+ 	struct blob_buf *buf;
+ };
+ 
+@@ -204,8 +213,16 @@
+ 		sep = ",";
+ 
+ 	str = blobmsg_format_json(buf->head, true);
+-	ops->chunk_printf(cl, "%s%s", sep, str);
+-	free(str);
++	if (str) {
++		ops->chunk_printf(cl, "%s%s", sep, str);
++		free(str);
++	} else {
++		/* never pass a NULL string to chunk_printf; emit a bounded error object */
++		ops->chunk_printf(cl, "%s{\"jsonrpc\":\"2.0\",\"id\":null,"
++		                  "\"error\":{\"code\":%d,\"message\":\"%s\"}}",
++		                  sep, json_errors[ERROR_INTERNAL].code,
++		                  json_errors[ERROR_INTERNAL].msg);
++	}
+ 
+ 	du->jsobj_cur = NULL;
+ 	if (du->array)
+@@ -240,7 +257,8 @@
+ 	c = blobmsg_open_table(&buf, "error");
+ 	blobmsg_add_u32(&buf, "code", json_errors[type].code);
+ 	blobmsg_add_string(&buf, "message", json_errors[type].msg);
+-	blobmsg_close_table(&buf, c);
++	if (c)
++		blobmsg_close_table(&buf, c);
+ 	uh_ubus_send_response(cl, &buf);
+ }
+ 
+@@ -472,10 +490,12 @@
+ 			c = blobmsg_open_table(&buf, NULL);
+ 			blob_for_each_attr(cur, du->buf.head, rem)
+ 				blobmsg_add_blob(&buf, cur);
+-			blobmsg_close_table(&buf, c);
++			if (c)
++				blobmsg_close_table(&buf, c);
+ 		}
+ 
+-		blobmsg_close_array(&buf, r);
++		if (r)
++			blobmsg_close_array(&buf, r);
+ 		uh_ubus_send_response(cl, &buf);
+ 		return;
+ 	}
+@@ -487,7 +507,8 @@
+ 		c = blobmsg_open_table(&buf, "error");
+ 		blobmsg_add_u32(&buf, "code", ret);
+ 		blobmsg_add_string(&buf, "message", ubus_strerror(ret));
+-		blobmsg_close_table(&buf, c);
++		if (c)
++			blobmsg_close_table(&buf, c);
+ 		uh_ubus_send_response(cl, &buf);
+ 	} else {
+ 		uh_ubus_init_json_rpc_response(cl, &buf);
+@@ -495,7 +516,8 @@
+ 			r = blobmsg_open_table(&buf, "result");
+ 			blob_for_each_attr(cur, du->buf.head, rem)
+ 				blobmsg_add_blob(&buf, cur);
+-			blobmsg_close_table(&buf, r);
++			if (r)
++				blobmsg_close_table(&buf, r);
+ 		} else {
+ 			blobmsg_add_field(&buf, BLOBMSG_TYPE_UNSPEC, "result", NULL, 0);
+ 		}
+@@ -588,20 +610,38 @@
+ 	struct blob_attr *sig, *attr;
+ 	struct list_data *data = priv;
+ 	int rem, rem2;
+-	void *t, *o;
++	void *t, *o = NULL;
++
++	/* GHSA-788h-w5m4-j5xv: once the accumulated blob outgrows what an
++	 * attribute can describe, all further lookups are dropped. A failing
++	 * open_table hands back NULL; closing that cookie writes out of bounds. */
++	if (data->failed || blob_pad_len(data->buf->head) > UH_UBUS_MAX_LIST_SIZE) {
++		data->failed = true;
++		return;
++	}
+ 
+ 	if (!data->verbose) {
+-		blobmsg_add_string(data->buf, NULL, obj->path);
++		if (blobmsg_add_string(data->buf, NULL, obj->path) < 0)
++			data->failed = true;
+ 		return;
+ 	}
+ 
+ 	if (!obj->signature)
+ 		return;
+ 
+-	if (data->add_object)
++	if (data->add_object) {
+ 		o = blobmsg_open_table(data->buf, obj->path);
++		if (!o) {
++			data->failed = true;
++			return;
++		}
++	}
+ 	blob_for_each_attr(sig, obj->signature, rem) {
+ 		t = blobmsg_open_table(data->buf, blobmsg_name(sig));
++		if (!t) {
++			data->failed = true;
++			break;
++		}
+ 		rem2 = blobmsg_data_len(sig);
+ 		__blob_for_each_attr(attr, blobmsg_data(sig), rem2) {
+ 			if (blob_id(attr) != BLOBMSG_TYPE_INT32)
+@@ -630,7 +670,7 @@
+ 		}
+ 		blobmsg_close_table(data->buf, t);
+ 	}
+-	if (data->add_object)
++	if (data->add_object && o)
+ 		blobmsg_close_table(data->buf, o);
+ }
+ 
+@@ -638,8 +678,9 @@
+ {
+ 	struct blob_attr *cur, *dup;
+ 	struct list_data data = { .buf = &cl->dispatch.ubus.buf, .verbose = false, .add_object = true };
++	const char *seen[UH_UBUS_MAX_LIST_PATHS];
+ 	void *r;
+-	int rem;
++	int rem, npaths = 0;
+ 
+ 	blob_buf_init(data.buf, 0);
+ 
+@@ -647,28 +688,56 @@
+ 
+ 	if (!params || blob_id(params) != BLOBMSG_TYPE_ARRAY) {
+ 		r = blobmsg_open_array(data.buf, "result");
+-		ubus_lookup(ctx, NULL, uh_ubus_list_cb, &data);
+-		blobmsg_close_array(data.buf, r);
++		if (r) {
++			ubus_lookup(ctx, NULL, uh_ubus_list_cb, &data);
++			blobmsg_close_array(data.buf, r);
++		}
+ 	}
+ 	else {
+ 		r = blobmsg_open_table(data.buf, "result");
+ 		dup = blob_memdup(params);
+-		if (dup)
++		if (r && dup)
+ 		{
+ 			rem = blobmsg_data_len(dup);
+ 			data.verbose = true;
+-			__blob_for_each_attr(cur, blobmsg_data(dup), rem)
+-				ubus_lookup(ctx, blobmsg_data(cur), uh_ubus_list_cb, &data);
++			/* GHSA-788h-w5m4-j5xv: ignore duplicate paths, cap the number of
++			 * paths and stop before the response blob cannot grow further. */
++			__blob_for_each_attr(cur, blobmsg_data(dup), rem) {
++				const char *path;
++				int i, skip = 0;
++
++				if (blob_id(cur) != BLOBMSG_TYPE_STRING)
++					continue;
++				path = blobmsg_data(cur);
++				if (!path || npaths >= UH_UBUS_MAX_LIST_PATHS || data.failed ||
++				    blob_pad_len(data.buf->head) > UH_UBUS_MAX_LIST_SIZE)
++					break;
++				for (i = 0; i < npaths; i++)
++					if (!strcmp(seen[i], path)) { skip = 1; break; }
++				if (skip)
++					continue;
++				seen[npaths++] = path;
++				ubus_lookup(ctx, path, uh_ubus_list_cb, &data);
++			}
+ 			free(dup);
+ 		}
+-		blobmsg_close_table(data.buf, r);
++		if (r)
++			blobmsg_close_table(data.buf, r);
+ 	}
+ 
+ 	uh_client_unref(cl);
++
++	if (data.failed) {
++		uh_ubus_json_rpc_error(cl, ERROR_INTERNAL);
++		return;
++	}
+ 
+ 	blob_buf_init(&buf, 0);
+ 	uh_ubus_init_json_rpc_response(cl, &buf);
+-	blobmsg_add_blob(&buf, blob_data(data.buf->head));
++	if (blobmsg_add_blob(&buf, blob_data(data.buf->head)) < 0) {
++		uh_ubus_json_rpc_error(cl, ERROR_INTERNAL);
++		return;
++	}
+ 	uh_ubus_send_response(cl, &buf);
+ }
+ 

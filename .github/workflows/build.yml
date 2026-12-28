@@ -176,6 +176,7 @@ jobs:
           set -eu
           sh "$GITHUB_WORKSPACE/tools/minimal-defaults.sh" --stamp "$ZTJM_BUILD_STAMP"
           python3 "$GITHUB_WORKSPACE/tools/test-three-mode.py"
+          python3 "$GITHUB_WORKSPACE/tools/test-no-ambiguity.py"
           python3 "$GITHUB_WORKSPACE/tools/test-ax-only.py"
           python3 "$GITHUB_WORKSPACE/tools/test-r405-mode.py"
           python3 "$GITHUB_WORKSPACE/tools/test-runtime-contract.py"

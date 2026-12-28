@@ -76,9 +76,13 @@ ck(not any(l.startswith('root::') for l in ls),'/etc/profile 的 grep -qs "^root
 
 print('--- 3. 接线步落地 + 权限 + 不覆盖用户口令 ---',flush=True)
 with tempfile.TemporaryDirectory(prefix='r234-wire-') as td:
-    W=pathlib.Path(td); (W/'openwrt/files/etc/init.d').mkdir(parents=True); (W/'assets').mkdir()
+    W=pathlib.Path(td); (W/'openwrt/files/etc/config').mkdir(parents=True); (W/'assets').mkdir()
     shutil.copytree(AS,W/'assets/ttl-banner')
-    (W/'openwrt/files/etc/init.d/ztjm-role').write_text('#!/bin/sh /etc/rc.common\nUSE_PROCD=0\nSTART=96\n','utf8')
+    # R409 现行：不造 init.d/ztjm-role；按现行形态落最小编译期配置真值
+    f0=W/'openwrt/files'; (f0/'etc/ztjm').mkdir(parents=True, exist_ok=True)
+    for _f,_v in (('network',"config interface 'lan'\n"),('wireless',"config wifi-device 'wifi1'\n"),('uhttpd',"config uhttpd 'main'\n")):
+        (f0/'etc/config'/_f).write_text(_v,'utf8')
+    (f0/'etc/ztjm/role').write_text('ap\n','utf8'); (f0/'etc/ztjm-pkgs-release').write_text('ZTJM_TAG=v1.0.62\n','utf8')
     r=subprocess.run(['sh',str(WIRE)],capture_output=True,text=True,env=dict(os.environ,GITHUB_WORKSPACE=str(W)))
     ck(r.returncode==0 and 'TTYD 登录链' in r.stdout,'接线步 ④ 生成 TTYD 登录链',r.stdout+r.stderr)
     f=W/'openwrt/files'
@@ -86,7 +90,8 @@ with tempfile.TemporaryDirectory(prefix='r234-wire-') as td:
     ck(oct((f/'etc/shadow').stat().st_mode & 0o777)=='0o600','shadow 权限 600（/bin/login 可读、非 root 不可读）')
     ck((f/'etc/banner').read_bytes()==BANNER.read_bytes() and (f/'etc/profile.d/10-ztjm-ttl-info.sh').read_bytes()==PROF.read_bytes(),
        'R233 紫色框两文件逐字节未动')
-    ck((f/'etc/rc.d/S96ztjm-role').is_symlink() and (f/'www/index.html').is_file(),'原两条接线未动')
+    ck(not (f/'etc/rc.d/S96ztjm-role').exists() and (f/'www/index.html').is_file(),
+       'R409：无 S96 接线链（已退役）；根跳转页仍在')
     wcmd='\n'.join(l for l in w.splitlines() if not l.lstrip().startswith('#'))
     ck('chpasswd' not in wcmd and 'passwd root' not in wcmd and 'uci set' not in wcmd,
        '接线步零运行期改口令 / 零 uci set（编译期一次性落地）')

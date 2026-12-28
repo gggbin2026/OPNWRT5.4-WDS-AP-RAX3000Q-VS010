@@ -17,7 +17,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 DOCS = ('README.md', 'RELEASE_NOTES.md', '配置与模式清单.md', '变更日志.md')
 CFG = ('config/.config.vs010', 'config/.config.rax3000q', 'config/.config.3000d-ci')
 
-# ---- R384 现行真值（唯一口径） ----
+# ---- R384 当时真值（历史锚点；现行由 R408 权威追新 + R410 编译期固化决定） ----
 TRUTH = {
     'version': 'v1.0.54', 'revision': 'R384', 'head': '389f0bfe',
     'ip_ap': '172.10.10.241', 'ip_master': '172.10.10.241', 'ip_client': '172.10.10.242',
@@ -60,14 +60,16 @@ for d in DOCS:
 
 print('--- 2. 下载页 / 首页 / 清单 / 日志真值逐项对齐 ---', flush=True)
 page = text('tools/make-download-page.py')
-for k in ('revision', 'ssid_ap', 'ssid_5g', 'key_ap', 'key_5g', 'encryption', 'ntp'):
-    ck(TRUTH[k] in page, '下载页生成器含现行真值 %s=%s' % (k, TRUTH[k]))
+for k in ('ssid_ap', 'ssid_5g', 'key_ap', 'key_5g', 'encryption', 'ntp'):
+    ck(TRUTH[k] in page, '下载页生成器含现行配置真值 %s=%s' % (k, TRUTH[k]))
+ck(TRUTH['revision'] in page and '历史时点锚点' in page, '下载页保留 R384 历史时点锚点标注（非现行版本）')
 # R408：主题仓版本由权威 latest 动态追新，下载页不许写死静态版本
 ck('a.ztjm_version' in page and 'v1.0.54 / R384' not in page,
    '下载页生成器不锁主题仓版本：动态引 --ztjm-version 版本戳（R408）')
 for k in ('lan_proto=static', "option lan_proto 'static'", 'D_LAN_PROTO=static', 'psk2+ccmp', 'AP_WIFI', 'WDS-Z'):
     ck(k in page, '下载页生成器含 R384 键/值 ' + k)
-ck('dhcp_fallback' in page and '已退役' in page, '下载页把 dhcp_fallback 明确标为已退役历史链（不歧义）')
+ck('dhcp_fallback' in page and '已退役' in page,
+   '下载页 dhcp_fallback 为 AP 现行三态真值；已退役的是 R383 前主题包引擎运行期回灌链（不歧义）')
 ck('WDS_AP' not in page and '`AP` / `12345678`' not in page,
    '下载页模式表无 R383 前 SSID 残留')
 ck('实际管理地址落地链' in page, '下载页仍保留实际管理地址落地链标题（旧桩契约）')
@@ -88,9 +90,9 @@ dp = text('tools/test-download-page.py')
 ck("R406.match" in dp and "18 个可点直链" in dp and "9 张卡" in dp,
    '下载页自检桩按 R406 六段式 / 18 直链 / 9 卡断言')
 dc = text('tools/test-doc-consistency.py')
-ck("'v1.0.54' in s and 'R384' in s" in dc, '文档一致性桩现行口径 = v1.0.54/R384')
+ck("'v1.0.54' in s and 'R384' in s" in dc, '文档一致性桩保留 v1.0.54/R384 历史锚点校验')
 al = text('tools/check-theme-r322-align.sh')
-ck('v1.0.54/R384 现行' in al, '复核脚本输出串/自指断言同步 R384')
+ck('v1.0.54/R384 历史锚点' in al, '复核脚本输出串/自指断言已解锁旧版本（现行由 R408 追新）')
 fv = text('tools/test-firmware-version.py')
 ck('R406' in fv and '5.4.213' in fv and '9 套' in fv,
    '命名桩换 R406 六段式判据（现行版本号 5.4.213 / 9 套共用时间）')

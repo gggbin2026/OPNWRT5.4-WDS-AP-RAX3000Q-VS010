@@ -2,11 +2,11 @@
 # R221 · 推倒版：本仓【只出固件，编译期按模式固化配置】。
 # 固件职责(编译期): 精简 .config / 编译期关 IPv6 / 有线无线满速 / 满格 BDF /
 #   DTS 开机绿灯 / 一机型 UBOOT+SYS 两包 / 拉主题仓最新安装包。
-# 配置职责(全归主题包安装文件): IP 与掩码 / NTP 客户端与服务端 IP / 24h /
-#   无线 SSID 密码角色频宽功率信道 / 界面 / 切换 / 取数 / 插件策略 / 服务停用。
-# 本脚本只做【两条接线 + 一条只读显示层 + 一条出厂账号落地】, 不是运行期配置:
-#   ① 把主题包自带 etc/init.d/ztjm-role 接进 rc.d(S96) —— 编译期解包不走 opkg
-#      postinst, 不接这条链主题包自己的 boot 收敛(IP/掩码/NTP/无线回灌)永远不跑;
+# 配置职责(R405 现行, 全归固件仓编译期按模式固化): IP 与掩码 / NTP / 24h /
+#   无线 SSID 密码角色频宽/开关/功率信道 / 根入口 / 插件策略 / 服务停用;
+#   主题包只给对应模式的界面 + 系统后台界面 + 只读取数 CGI + 中文词表。
+# 本脚本只做【编译期配置真值回读 + 一条根跳转 + 一条只读显示层 + 一条出厂账号落地】, 不是运行期配置:
+#   ① 回读 config/mode/<模式> 已固化进 files/ 的配置真值, 并挡住旧 init.d 收敛链混入（R409）;
 #   ② 根跳转页 → 主题界面(输入设备 IP 进 ZTJM 界面, 不进 LuCI 登录页)。
 #   ③ R233/R236: TTL 串口登录紫色框(之前那种紫色继续显示) —— /etc/banner 静态出厂基准
 #      (不含任何密码字面值) + /etc/profile.d/10-ztjm-ttl-info.sh 口令三态状态行;
@@ -17,7 +17,7 @@
 #      登录后必打 "WARNING! There is no root password defined" 报错；固化后
 #      TTYD(root/admin) 正常登录、紫色框 admin 是真值、无 WARNING。
 #      一次性编译期落地，不是运行期归一：用户 passwd 改过写 overlay 覆盖，绝不回退。
-#      IP/NTP/无线/LED/界面/切换/取数等运行期配置仍 100% 归主题包，本仓不碰。
+#      IP/NTP/无线/LED/界面/取数等配置 R405 起 100% 由固件仓编译期固化，主题包不碰。
 # 不再生成 99_vs010-minimal uci-defaults: 零 uci set / 零 sysfs / 零 wireless /
 #   零 ztjm.global 回灌 / 零 reload / 零常驻 / 零守护 / 零收敛戳 / 零归一。
 set -eu
@@ -64,26 +64,31 @@ else
   say "ℹ️ [time] 未传 --stamp（离线形态），跳过时间基准落地；CI 接线步必传"
 fi
 
-# ---- 接线 ①: 主题包 init.d 开机收敛链 ----
-if [ -f "$FILES/etc/init.d/ztjm-role" ] && grep -q 'USE_PROCD=0' "$FILES/etc/init.d/ztjm-role"; then
-  mkdir -p "$FILES/etc/rc.d"
-  ln -sf ../init.d/ztjm-role "$FILES/etc/rc.d/S96ztjm-role"
-  say "✅ S96ztjm-role → 主题包自带 init.d (START=96, 一次性, 零常驻)"
-else
-  echo "::error::[wire] 主题包未带 etc/init.d/ztjm-role, 刷机后主题包配置无法收敛"
-  exit 1
+# ---- 接线 ①(R409 现行): 编译期配置固化真值回读, 不再接主题包 init.d 收敛链 ----
+#   R405 起主题仓每内核只出三个模式主题包, 明确不装 init.d / 不装切换引擎 /
+#   不写 uci / 不做模式切换; 配置与根入口全部由本仓 apply-mode-config.sh 编译期按模式固化。
+#   旧 R221 接线要求主题包自带 etc/init.d/ztjm-role 且 USE_PROCD=0, 缺件即判红 ——
+#   这是单包+切换引擎架构的历史口径, #40 编译失败即栽在这条硬断言上, 现予退役:
+#   不接、不找、不因缺件判红。
+#   现行护栏两件事: ① 回读本仓编译期配置真值在位; ② 装配树若仍混进旧 init.d /
+#   切换引擎(说明拉到 v1.0.61 前的老合包), 当场判红, 绝不让旧链混进 R405 装配树。
+for f in network wireless uhttpd; do
+  [ -s "$FILES/etc/config/$f" ] || { echo "::error::[wire] 编译期配置缺失: etc/config/$f（apply-mode-config.sh 未落地）"; exit 1; }
+done
+[ -s "$FILES/etc/ztjm/role" ] || { echo "::error::[wire] 模式角色文件缺失: etc/ztjm/role"; exit 1; }
+[ -s "$FILES/etc/ztjm-pkgs-release" ] || { echo "::error::[wire] 主题包版本戳缺失（fetch-mode-theme.sh 未落地）"; exit 1; }
+if [ -e "$FILES/etc/init.d/ztjm-role" ] || [ -e "$FILES/usr/sbin/ztjm-role" ] || [ -e "$FILES/etc/rc.d/S96ztjm-role" ]; then
+  echo "::error::[wire] 装配树混入旧切换引擎 / init.d 收敛链（R405 主题包不装这些），疑似拉到老版合包"; exit 1
 fi
+say "✅ [R409] 编译期配置真值回读通过（network / wireless / uhttpd / role / 版本戳齐全）"
+say "✅ [R409] 无 init.d / 切换引擎残留；S96ztjm-role 接线链已退役（配置全归固件仓编译期固化，运行期不切换）"
 
-  # ---- R256 运行期收敛链回读（借鉴 6.18 仓 R215/R217 + R348 后段硬断言）----
-  #   6.18 正常通的运行逻辑：不赌开机服务链是否只调 S96，靠 uci-defaults(30 R368/R370)
-  #   首刷 LAN 基线 + 直调 boot、S96、hotplug(99) 三触发点，并在编译期把整条链
-  #   「可执行位 / 软链目标 / boot 语义 / force 回灌 / wifi reload / 出厂真值」逐项钉死。
-  #   5.4 此前只补一条 S96 软链 + 11 项关键件，装配树齐 ≠ 开机链活，于是编译全绿而
-  #   刷机后 uci 有地址、netifd 没生效 / 无线不回灌 / 界面不通。
-  #   只读回读由接线步调用 tools/test-runtime-contract.py --tree 完成（6.18 回读步同款），
-  #   接线层仍零配置写入、不起服务（推倒口径不变）；开机链三触发点：
-  #   S96 + uci-defaults(30 R368/R370) + hotplug(99)，不再只赌单一触发点。
-  say "✅ 开机链三触发点已登记: S96 / 30 / 99（装配树回读由接线步统一执行）"
+  # ---- R256 运行期收敛链回读（历史归档口径, 仅离线自桩使用）----
+  #   6.18 旧架构靠 S96 + uci-defaults(30) + hotplug(99) 三触发点回灌配置；
+  #   R405 起主题包不下发配置、不带 init.d、不带引擎, 这条链对现行装配树已不成立。
+  #   tools/test-runtime-contract.py 仍作为历史契约离线桩在接线步实跑（自造树, 零联网、
+  #   零改文件）, 只用于防止旧桩自身退化, 不再代表现行装配树验收口径。
+  say "ℹ️ [R409] 三触发点链已退役；运行期契约桩仅作历史契约离线自桩（现行验收看编译期真值回读）"
   # R258 · LED 全部由本仓编译期解决，主题仓零责任；装配树写者由接线步桩判红
   say "✅ [led] 恒绿 0.1 唯一写者 = 本仓编译期 DTS（四别名全指绿）；装配树 LED 写者由接线步桩判红"
 
@@ -131,4 +136,4 @@ say "   口令状态可用命令自查(仅 root): awk -F: '\$1==\"root\"{print \
 say "   一次性编译期落地；用户 passwd 自设后写 overlay 覆盖，绝不回退、不覆盖用户口令"
 
 say "✅ 本仓按模式固化配置: IP/NTP/IPv6/无线/LED 由 config/mode/<模式> 编译期写入，后台改完可保存"
-say "   files/ 本仓定制层(配置/脚本类) = 0; rc.d 仅 S96ztjm-role 一条链; 另有 2 个只读显示层文件 + 1 个编译期出厂账号文件"
+say "   files/ 本仓定制层(配置/脚本类) = 0; rc.d 无 S96 链(R409 退役); 另有 2 个只读显示层文件 + 1 个编译期出厂账号文件"

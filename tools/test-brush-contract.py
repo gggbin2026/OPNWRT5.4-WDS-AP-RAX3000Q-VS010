@@ -43,8 +43,8 @@ UP='KERNEL_IN_UBI := 1'; UBIFIT='IMAGE/nand-factory.ubi := append-ubi'
 SYSIMG='IMAGE/nand-sysupgrade.bin := sysupgrade-tar | append-metadata'
 ck(UP in rn and UBIFIT in rn, '出货脚本注释保留上游 Device/UbiFit 证据（KERNEL_IN_UBI / append-ubi）')
 ck(SYSIMG in rn, '出货脚本注释保留 sysupgrade.bin 是 tar 容器证据（不是 UBI 卷）')
-ck('$(call Device/UbiFit)' in sd and 'IMAGES := nand-factory.ubi release.json' in sd,
-   '注入块用 Device/UbiFit 且只出 nand-factory.ubi（不生成 nand-sysupgrade.bin）')
+ck('$(call Device/UbiFit)' in sd and 'IMAGES := nand-factory.ubi sysupgrade.bin' in sd,
+   'R410 注入块用 Device/UbiFit 且真出 sysupgrade.bin（sysupgrade-tar 容器）')
 ck("option lan_proto 'dhcp_fallback'" in docs['配置与模式清单.md'] or 'lan_proto=dhcp_fallback' in docs['README.md'],
    '文档录入主题仓 /etc/config/ztjm 的 lan_proto 真值')
 ck('D_LAN_PROTO=dhcp_fallback' in docs['配置与模式清单.md'] or 'D_LAN_PROTO' in docs['配置与模式清单.md'],
@@ -59,6 +59,7 @@ ck('SY="${TAG}-SYS.bin"' in rn and 'R406 统一 SYS 出货名' in rn,
 ck('UB="${TAG}-UBOOT.ubi"' in rn and 'R242' in rn, 'UBOOT 仍 .ubi（来源语义一致）+ R242 契约在位')
 ck('写进不用的系统槽' in rn and '不是 raw .bin' in rn, '出货日志写明 U-Boot 救援页 UBI 卷刷入口径')
 ck('系统内升级走 sysupgrade，勿按 UBI 卷整片写 mtd' in rn, 'SYS 非 .bin 来源 warning 明示勿整片写 mtd')
+ck('拒绝把 factory UBI 卷复制成 -SYS.bin' in rn, 'R410 无原生 sysupgrade 判红（不出假系统升级包）')
 ck('test-boot-contract.py' in rn,
    'R241 启动契约只读诊断未被覆盖')
 

@@ -101,8 +101,10 @@ print('--- 2. 编译期确实把契约写进产物（不是只写在文档里）
 ck('bootargs_line(ref_txt)' in al and "'ubi.block=0,1' not in line" in al,
    'apply-led-dts-mode.py 强制真源 bootargs 含 ubi.block=0,1')
 ck('set_bootargs(t, ba)' in al and "nb != 1" in al, 'bootargs 行级归一命中数硬断言（不整份替换）')
-ck('$(call Device/UbiFit)' in sd and 'IMAGES := nand-factory.ubi release.json' in sd,
-   '注入块用 Device/UbiFit（上游宏带 KERNEL_IN_UBI=1）→ 生成 UBI kernel 卷与 nand-factory.ubi')
+ck('$(call Device/UbiFit)' in sd and 'IMAGES := nand-factory.ubi sysupgrade.bin' in sd,
+   'R410 注入块用 Device/UbiFit（上游宏带 KERNEL_IN_UBI=1）→ 生成 UBI kernel 卷 + 真 sysupgrade.bin')
+ck('IMAGE/sysupgrade.bin := sysupgrade-tar | append-metadata' in sd,
+   'R410 注入块明确 sysupgrade-tar 容器（不是 UBI 卷镜像）')
 ck('$(call Device/FitImage)' in sd, '注入块用 Device/FitImage 生成 FIT')
 ck('位于 BuildImage 之前' in sd and "ANCHOR = '$(eval $(call BuildImage))'" in sd,
    '注入位置仍在 BuildImage 之前（#20 出包失败修复未退化）')

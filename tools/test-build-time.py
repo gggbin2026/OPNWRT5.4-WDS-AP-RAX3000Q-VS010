@@ -87,8 +87,15 @@ def make_tree(root, stamp):
     for f in ('banner','10-ztjm-ttl-info.sh','shadow'):
         shutil.copy2(ROOT/'assets/ttl-banner'/f, ws/'assets/ttl-banner'/f)
     files = ws/'openwrt/files'
-    (files/'etc/init.d').mkdir(parents=True, exist_ok=True)
-    (files/'etc/init.d/ztjm-role').write_text('#!/bin/sh /etc/rc.common\nUSE_PROCD=0\nSTART=96\n','utf8')
+    # R409 现行：主题包不装 init.d / 切换引擎；本仓按模式配置真值由 apply-mode-config.sh 落地，
+    # 此处按现行形态造最小装配树（五件编译期配置真值），不造 S96 链。
+    (files/'etc/config').mkdir(parents=True, exist_ok=True)
+    for _f, _v in (('network', "config interface 'lan'\n"), ('wireless', "config wifi-device 'wifi1'\n"),
+                   ('uhttpd', "config uhttpd 'main'\n")):
+        (files/'etc/config'/_f).write_text(_v, 'utf8')
+    (files/'etc/ztjm').mkdir(parents=True, exist_ok=True)
+    (files/'etc/ztjm/role').write_text('ap\n', 'utf8')
+    (files/'etc/ztjm-pkgs-release').write_text('ZTJM_TAG=v1.0.62\n', 'utf8')
     env = dict(__import__('os').environ, GITHUB_WORKSPACE=str(ws))
     return subprocess.run(['sh', str(ROOT/'tools/minimal-defaults.sh'), '--stamp', stamp],
                           capture_output=True, text=True, env=env)
@@ -117,7 +124,8 @@ with tempfile.TemporaryDirectory(prefix='r260-time-') as td:
         ck(o.get('ZTJM_BUILD_STAMP','').startswith(TODAY), '批次日期 = 当天（不落回旧时间）')
     idx = pathlib.Path(td)/'openwrt/files/www/index.html'
     ck(idx.is_file() and 'ztjm-entry' in idx.read_text('utf8'), '入口页仍纯跳 ztjm-entry')
-    ck((pathlib.Path(td)/'openwrt/files/etc/rc.d/S96ztjm-role').is_symlink(), 'S96 接线链不受影响')
+    ck(not (pathlib.Path(td)/'openwrt/files/etc/rc.d/S96ztjm-role').exists(),
+       'R409：装配树不产生 S96 接线链（配置全归编译期固化）')
     bad1 = make_tree(td, '20261225')
     ck(bad1.returncode != 0 and '格式必须是' in (bad1.stdout+bad1.stderr), '负例：错格式批次当场判红')
     yesterday = (datetime.datetime.now(TZ8) - datetime.timedelta(days=1)).strftime('%Y%m%d')

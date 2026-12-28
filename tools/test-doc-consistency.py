@@ -125,7 +125,7 @@ for d in DOCS[:3]:
     ck('全仓' in s and '0 失败' in s, '%s 现行全仓核验口径（不锁死项数）'%d)
     ck(('%d 个自检桩'%N_STUB) in s or ('%d 自检桩'%N_STUB) in s,
        '%s 现行自检桩 %d 个（按 SELFTESTS 真值，不锁死）'%(d,N_STUB))
-    ck('v1.0.54' in s and 'R384' in s, '%s 现行主题仓口径 v1.0.54/R384 在位（R263）' % d)
+    ck('v1.0.54' in s and 'R384' in s, '%s 保留 v1.0.54/R384 历史锚点（R263 当时口径；现行由 R408 追新）' % d)
     # R247 消歧：旧版本/旧数字不得再当现行；NTP 服务端 .254 口径必须在位
     ck('R347 现行' not in s and '现行 v1.0.38' not in s and '508 项 0 失败' not in s
        and '主题仓现行真值' not in s and '现行 v1.0.49' not in s,
@@ -142,8 +142,8 @@ ck(n_stub==N_STUB, 'SELFTESTS 真值与文档桩数一致', str((n_stub,N_STUB))
 ck('test-runtime-contract.py' in (m.group(1) if m else ''), 'R256 运行期收敛链桩已纳入全仓核验')
 for d in ('README.md','RELEASE_NOTES.md','配置与模式清单.md','变更日志.md'):
     ck('## 🔵 R256' in txt(d), '%s 有 R256 借鉴 6.18 运行逻辑章节'%d)
-ck('S96 + uci-defaults(30 R368/R370) + hotplug(99)' in txt('tools/minimal-defaults.sh'),
-   '接线层登记三触发点（不再只赌 S96）')
+ck('R409' in txt('tools/minimal-defaults.sh') and '三触发点链已退役' in txt('tools/minimal-defaults.sh'),
+   '接线层 R409 明确三触发点链退役（配置全归编译期固化）')
 ck('test-runtime-contract.py' in txt('.github/workflows/build.yml'),
    '接线步实跑运行期契约回读（6.18 R215/R217 同款）')
 ck('test-doc-consistency.py' in (m.group(1) if m else ''), '本桩已纳入全仓核验')

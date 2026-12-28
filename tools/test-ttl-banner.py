@@ -110,15 +110,20 @@ ck('http://172.10.10.241' in r5.stdout,'全无配置 → 回落主题仓出厂�
 
 print('--- 4. 接线步落位与零配置写入 ---',flush=True)
 with tempfile.TemporaryDirectory(prefix='r236-wire-') as td:
-    W=pathlib.Path(td); (W/'openwrt/files/etc/init.d').mkdir(parents=True); (W/'assets').mkdir()
+    W=pathlib.Path(td); (W/'openwrt/files/etc/config').mkdir(parents=True); (W/'assets').mkdir()
     shutil.copytree(AS,W/'assets/ttl-banner')
-    (W/'openwrt/files/etc/init.d/ztjm-role').write_text('#!/bin/sh /etc/rc.common\nUSE_PROCD=0\nSTART=96\n','utf8')
+    # R409 现行：不造 init.d/ztjm-role；按现行形态落最小编译期配置真值
+    f0=W/'openwrt/files'; (f0/'etc/ztjm').mkdir(parents=True, exist_ok=True)
+    for _f,_v in (('network',"config interface 'lan'\n"),('wireless',"config wifi-device 'wifi1'\n"),('uhttpd',"config uhttpd 'main'\n")):
+        (f0/'etc/config'/_f).write_text(_v,'utf8')
+    (f0/'etc/ztjm/role').write_text('ap\n','utf8'); (f0/'etc/ztjm-pkgs-release').write_text('ZTJM_TAG=v1.0.62\n','utf8')
     r=subprocess.run(['sh',str(WIRE)],capture_output=True,text=True,env=dict(os.environ,GITHUB_WORKSPACE=str(W)))
     ck(r.returncode==0 and 'TTL 紫色框' in r.stdout,'接线步生成紫色显示层',r.stdout+r.stderr)
     f=W/'openwrt/files'
     ck((f/'etc/banner').read_bytes()==BANNER.read_bytes(),'/etc/banner 逐字节来自本仓资产')
     ck((f/'etc/profile.d/10-ztjm-ttl-info.sh').read_bytes()==PROF.read_bytes(),'/etc/profile.d/10-ztjm-ttl-info.sh 逐字节来自本仓资产')
-    ck((f/'etc/rc.d/S96ztjm-role').is_symlink() and (f/'www/index.html').is_file(),'原两条接线未动')
+    ck(not (f/'etc/rc.d/S96ztjm-role').exists() and (f/'www/index.html').is_file(),
+       'R409：无 S96 接线链（已退役）；根跳转页仍在')
     ck('按模式固化配置' in r.stdout and '显示层' in r.stdout,'按模式固化配置口径 + 显示层声明')
     tree=''.join(x.read_text('utf8','ignore') for x in f.rglob('*') if x.is_file())
     ck('admin' not in (f/'etc/banner').read_text('utf8','ignore') and

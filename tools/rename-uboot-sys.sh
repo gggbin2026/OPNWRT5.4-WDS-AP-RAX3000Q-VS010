@@ -16,11 +16,12 @@
 #   上游 IMAGE/nand-sysupgrade.bin := sysupgrade-tar | append-metadata 是【tar 容器】，
 #   IMAGE/sysupgrade.bin 同理，都不是 UBI 卷。
 #   旧口径把 CANDS 的 *-factory.bin 与 SYS 的 *-sysupgrade.bin / *.tar 一律贴成 .ubi 出货，
-#   字节没变但刷入语义变了（与 6.18 R204 把 factory.ubi 改名 -factory.bin 同型反向错误）；
-#   当前靠注入块恰好只出 nand-factory.ubi、无原生 sysupgrade（SYS 复制 FAC）侥幸没触发。
-#   现改为：UBOOT 来源必须 nand-factory.ubi（*.ubi）→ 输出 -UBOOT.ubi；
-#   SYS 按来源扩展名原样输出（.ubi / .bin / .tar），绝不把非 UBI 冒充 .ubi；
-#   复制兜底仍出 -SYS.ubi 但 warning 明示是 UBI 卷镜像、系统内升级勿整片写 mtd。
+#   字节没变但刷入语义变了（与 6.18 R204 把 factory.ubi 改名 -factory.bin 同型反向错误）。
+#   R410 根修：注入块（stage-local-devices.py）已改成上游 h3c_nx30_hw_d 同款
+#   IMAGES := nand-factory.ubi sysupgrade.bin + IMAGE/sysupgrade.bin := sysupgrade-tar | append-metadata，
+#   编译树真出 sysupgrade-tar 容器；本脚本不再有「复制 FAC 充 SYS」兜底——
+#   找不到原生 sysupgrade 产物直接判红，绝不把 UBI 卷镜像贴成 -SYS.bin 冒充系统内升级包。
+#   UBOOT 来源必须 nand-factory.ubi（UBI 卷）；SYS 来源是 sysupgrade 容器（.bin/.ubi/.tar）。
 #
 # R231（修 #18 刷机卡 Waiting for root device）：不再 `find | sort | head -1` 盲选。
 #   上游 R1 树没有 cucc_vs010 / cmcc_mr3000d-ci 的 device 定义，make defconfig 会把
@@ -118,14 +119,15 @@ cp "$FAC" "$OUT/$UB"
 echo "[art] UBOOT 刷机包: $UB ($SZ B · $(awk -v b="$SZ" 'BEGIN{printf "%.1fMB", b/1048576}')) · UBI 卷镜像"
 # R406 统一 SYS 出货名 -SYS.bin（字节不变）；来源是 .ubi/.tar 时留痕，绝不冒充 UBI 卷镜像
 case "$SYS" in
-  *.bin|"") : ;;
+  "") echo "::error::[art] 源码树无原生 sysupgrade 产物，拒绝把 factory UBI 卷复制成 -SYS.bin 冒充系统内升级包";
+     echo "::error::[art] 检查 tools/stage-local-devices.py 注入块是否含 sysupgrade.bin / IMAGE/sysupgrade.bin := sysupgrade-tar | append-metadata"; exit 1 ;;
+  *.bin) : ;;
   *.ubi|*.tar) echo "::warning::[art] R406 SYS 来源是 $(basename "$SYS")，按六段式统一出 -SYS.bin；系统内升级走 sysupgrade，勿按 UBI 卷整片写 mtd" ;;
   *) echo "::error::[art] SYS 来源扩展名不在契约内: $SYS"; exit 1 ;;
 esac
 SY="${TAG}-SYS.bin"
-if [ -n "$SYS" ]; then cp "$SYS" "$OUT/$SY"; else cp "$FAC" "$OUT/$SY"; fi
-echo "[art] SYS 升级包: $SY ($(wc -c < "$OUT/$SY" | tr -d ' ') B)"
-[ -z "$SYS" ] && echo "::warning::[art] 源码树无原生 sysupgrade, SYS 与 UBOOT 同镜像(仅用途/命令不同)"
+cp "$SYS" "$OUT/$SY"
+echo "[art] SYS 升级包: $SY ($(wc -c < "$OUT/$SY" | tr -d ' ') B) · 来源 $(basename "$SYS")（sysupgrade 容器，不是 UBI 卷镜像）"
 N=0; for f in "$OUT"/*; do [ -f "$f" ] && N=$((N+1)); done
 [ "$N" = 2 ] || { echo "::error::本机型应每模式恰好 2 包, 实得 $N"; exit 1; }
 (cd "$OUT" && sha256sum * > SHA256SUMS)

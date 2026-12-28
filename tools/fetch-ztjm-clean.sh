@@ -15,7 +15,9 @@ ZTJM_MODE="${1:-AP}"
 #   · 清单 formats 段硬隔离（主题仓 R336：5.4=ipk=opkg=ar）+ 清单 sha256 强校验。
 #   · 拉到 6.18 的 apk 体、sha 不符、包体坏 → 明确判红并打印诊断，不再含糊报"格式不支持"。
 # R221 推倒: 拉包后【不改包内任何配置】(不归一 conffile / 不写 wireless / 不回灌 uci)。
-#   配置 100% 由主题包安装文件自带, 保证别人单独用主题安装包也不缺配置。
+#   （历史归档·R405 前单包合包链）配置 100% 由主题包安装文件自带。
+#   R405 起现行拉包链是 tools/fetch-mode-theme.sh：主题包只给界面/后台/只读取数，
+#   配置全归固件仓 config/mode/<模式> 编译期固化；本脚本仅作旧线留档，workflow 不再调用。
 # R218 · 对齐主题仓 R318 单包化 / latest-release.json schema 5：
 #   清单递归只收【纯资产名】(过滤 latest_url/url 等完整 URL)，并校验恰好 1 个 ztjm-suite*.ipk
 # R223: 修 v1.0.32 SDK ipk 的 ar 成员名带 / 后缀导致的解包误判(对齐主题仓 R325 主件口径)。

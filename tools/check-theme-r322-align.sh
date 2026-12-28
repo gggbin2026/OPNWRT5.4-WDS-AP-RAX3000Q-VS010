@@ -40,10 +40,10 @@ ck "grep -q '绝不\|die ' tools/ensure-fullspeed.sh" "掉档拒编(不放水/�
 ck "[ \$(ls assets/boards/cucc_vs010/5.4-line/*/IPQ5018/hw1.0/board-2.bin 2>/dev/null | wc -l) -ge 1 ]" "满速满格 BDF 真源在本仓(不取上游)"
 ck "[ \$(ls assets/dts/*.dts | wc -l) -eq 3 ]" "开机绿灯 DTS 真源三份在本仓(不取上游)"
 # ---- C. 两条接线（不是配置） ----
-ck "grep -q 'S96ztjm-role' '$M'" "接线① 主题包 init.d 开机收敛链在(配置能生效的前提)"
+ck "grep -q '\[R409\]' '$M'" "接线① 改为编译期配置真值回读（R409 现行）"
 ck "grep -q '/cgi-bin/ztjm-entry' '$M'" "接线② 根入口进主题包唯一分流 CGI 在（R247 不写死业务页）"
-ck "grep -q 'USE_PROCD=0' '$M'" "接线① 先校验主题包 init.d 真身"
-ck "grep -q '::error::\[wire\]' '$M'" "缺主题包 init.d 判红(不静默出空壳)"
+ck "grep -q '已退役' '$M'" "接线① 旧 S96/init.d 收敛链明确退役（防 #40 形态复发）"
+ck "grep -q '::error::\[wire\]' '$M'" "编译期配置缺件 / 旧切换引擎混入判红(不静默出空壳)"
 # ---- D. 拉包链（只拿包，不改包） ----
 ck "grep -qF 'not in x' '$F'" "清单递归只收纯资产名（过滤 latest_url/url）"
 ck "grep -q '单包化契约被破' '$F'" "CNT=1 硬校验在"
@@ -311,7 +311,7 @@ ck "grep -q '口令状态可用命令自查' tools/minimal-defaults.sh" "管理�
 ck "grep -q 'br-lan' assets/ttl-banner/10-ztjm-ttl-info.sh && grep -q '/etc/shadow' assets/ttl-banner/10-ztjm-ttl-info.sh && grep -q 'ZTJM_TTL_SHADOW' assets/ttl-banner/10-ztjm-ttl-info.sh" "状态行读实机真实值（实际 IP + 真实口令状态，可注入同构真实值自检）"
 ck "! grep -q '192.168.1.1' assets/ttl-banner/banner" "框内不写任何假管理 IP"
 ck "grep -q '只读显示层' tools/minimal-defaults.sh && grep -q 'ttl-banner/banner' tools/minimal-defaults.sh && grep -q 'ttl-banner/10-ztjm-ttl-info.sh' tools/minimal-defaults.sh" "接线步第 ③ 条只读显示层落位两文件（13 步链不变）"
-ck "grep -q '按模式固化配置' tools/minimal-defaults.sh && grep -q 'S96ztjm-role' tools/minimal-defaults.sh" "按模式固化 + 原两条接线未动"
+ck "grep -q '按模式固化配置' tools/minimal-defaults.sh && grep -q 'R409' tools/minimal-defaults.sh" "按模式固化 + R409 接线口径同步"
 ck "[ -f tools/test-ttl-banner.py ] && python3 -m py_compile tools/test-ttl-banner.py" "TTL 紫色框自检桩在位且语法通过"
 python3 tools/test-ttl-banner.py > /tmp/r233-inline-ttl.log 2>&1
 ck "[ $? = 0 ] && grep -q 'RESULT: PASS (44 checks, 0 failed)' /tmp/r233-inline-ttl.log" "接线步内联实跑紫色框 44 项自检（紫色/框线/真实值/三态/零写入）"
@@ -440,7 +440,7 @@ ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' .github/workflows/build.yml
 ck "[ -f tools/test-brush-contract.py ] && python3 -m py_compile tools/test-brush-contract.py" "刷入/落地链防回归桩在位且语法通过"
 python3 tools/test-brush-contract.py > /tmp/r242-inline-brush.log 2>&1
 ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r242-inline-brush.log" "内联实跑防回归桩（uci 三态 / 来源扩展名 / 四处页面 / 旧错 0 残留）"
-ck "grep -q 'nand-factory.ubi) : ;;' tools/rename-uboot-sys.sh && grep -q 'SY=.*-SYS.*EXT' tools/rename-uboot-sys.sh" "出货脚本来源扩展名契约（UBOOT 必 UBI 卷 / SYS 按来源原样）"
+ck "grep -q 'nand-factory.ubi) : ;;' tools/rename-uboot-sys.sh && grep -q 'SY=.*-SYS.bin' tools/rename-uboot-sys.sh" "出货脚本来源扩展名契约（UBOOT 必 UBI 卷 / R406 SYS 统一 -SYS.bin）"
 ck "grep -q '实际管理地址落地链' README.md && grep -q '实际管理地址落地链' RELEASE_NOTES.md && grep -q '实际管理地址落地链' 配置与模式清单.md && grep -q '实际管理地址落地链' tools/make-download-page.py" "四处页面统一 IP 落地链三态口径"
 ck "grep -q 'UBI 卷，不是 raw .bin' tools/make-download-page.py && grep -q '写进不用的系统槽' README.md && grep -q '别改扩展名' README.md" "四处页面统一 U-Boot 救援页 UBI 卷刷入口径"
 ck "grep -q 'R242' README.md && grep -q 'R242' RELEASE_NOTES.md && grep -q 'R242' 配置与模式清单.md && grep -q 'R242' 变更日志.md" "四份文档同步 R242 口径"
@@ -510,7 +510,7 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
   ck "grep -q '172.10.10.254' README.md && grep -q '172.10.10.254' RELEASE_NOTES.md && grep -q '172.10.10.254' 配置与模式清单.md && grep -q '172.10.10.254' '$LG'" "NTP 服务端 172.10.10.254 四份文档口径一致"
   ck "grep -q '结案不改' README.md && grep -q '结案不改' RELEASE_NOTES.md && grep -q '结案不改' 配置与模式清单.md && grep -q '结案不改' '$LG'" "NTP .254 用户拍板结案不改四份文档留痕"
   ck "grep -q 'R222 当时口径' '$LG'" "历史段 NTP 目标 .241 已标注为当时口径（不作现行）"
-  ck "grep -q 'v1.0.54/R384 现行' tools/check-theme-r322-align.sh" "复核输出串现行口径为 v1.0.54/R384 现行（R263 同步，v1.0.49/R373 属历史归档）"
+  ck "grep -q 'v1.0.54/R384 历史锚点' tools/check-theme-r322-align.sh" "复核输出串把 v1.0.54/R384 标为历史锚点（现行由 R408 权威追新决定）"
   ck "grep -q '旧版本/旧数字不再当现行' tools/test-doc-consistency.py && grep -q 'NTP 服务端 172.10.10.254 口径在位' tools/test-doc-consistency.py" "文档一致性桩同步消歧护栏"
   ck "grep -q '历史归档' tools/test-firmware-version.py && grep -q '历史归档' tools/test-history-baseline.py" "版本桩与基线桩不再把旧版当现行"
 
@@ -632,7 +632,7 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
     ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r256-inline-contract.log && ! grep -q '^  FAIL ' /tmp/r256-inline-contract.log" "内联实跑契约桩（正例 + 删30/去x位/去force/软链错/偷写network 五负例）"
     ck "grep -q 'test-r405-mode.py.*--tree' '$B'" "接线步实跑 R405 装配树回读（模式包 + 固件仓固化配置）"
     ck "grep -q 'test-runtime-contract.py' tools/verify-full-repo.py" "R256 桩接进全仓核验 23 自检桩"
-    ck "grep -q 'S96 + uci-defaults(30 R368/R370) + hotplug(99)' tools/minimal-defaults.sh" "开机链三触发点登记（不再只赌 S96）"
+    ck "grep -q '三触发点链已退役' tools/minimal-defaults.sh && grep -q '编译期配置真值回读' tools/minimal-defaults.sh" "R409 开机链三触发点退役 + 编译期配置真值回读（S96 不再需要）"
     ck "! grep -q '/etc/config/network' tools/minimal-defaults.sh" "接线层仍零配置写入（R256 不越界）"
     ck "grep -q 'R256' README.md && grep -q 'R256' RELEASE_NOTES.md && grep -q 'R256' 配置与模式清单.md && grep -q 'R256' '$LG'" "四份文档同步 R256 借鉴 6.18 章节"
 
@@ -715,20 +715,21 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
   ck "grep -qE '^PIN_OFF=.luci luci-lib-fs.' tools/ensure-deps.sh" "R267：PIN_OFF 只钉 luci/luci-lib-fs，隧道依赖不再 defconfig 前钉死"
   ck "grep -q 'R262' README.md && grep -q 'R262' RELEASE_NOTES.md && grep -q 'R262' 配置与模式清单.md && grep -q 'R262' 变更日志.md" "四份文档同步 R262 口径"
 
-  # ---- D41. R263 主题仓 v1.0.54 / R384 现行基线对齐（首页/下载页/清单/日志/编译门禁）----
+  # ---- D41. R263 主题仓 v1.0.54 / R384 历史锚点对齐（首页/下载页/清单/日志/编译门禁）----
   ck "[ -f tools/test-theme-baseline-align.py ] && python3 -m py_compile tools/test-theme-baseline-align.py" "R263 主题仓基线对齐桩在位且语法通过"
   python3 tools/test-theme-baseline-align.py > /tmp/r263-inline-baseline.log 2>&1
   ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r263-inline-baseline.log" "内联实跑 R263 基线桩（R384 真值/下载页/门禁/旧值负例/28 自检桩）"
-  ck "grep -q 'test-theme-baseline-align.py' tools/verify-full-repo.py" "R263 桩接进全仓核验 28 自检桩"
+  ck "grep -q 'test-theme-baseline-align.py' tools/verify-full-repo.py" "R263 桩接进全仓核验 30 自检桩"
   for D in README.md RELEASE_NOTES.md 配置与模式清单.md 变更日志.md; do
-      ck "grep -q '## 🔵 R263' $D && grep -q 'v1.0.54' $D && grep -q 'R384' $D" "[$D] R263 现行口径节 + v1.0.54/R384 在位"
+      ck "grep -q '## 🔵 R263' $D && grep -q 'v1.0.54' $D && grep -q 'R384' $D" "[$D] R263 当时口径节 + v1.0.54/R384 历史锚点在位"
       ck "grep -q 'AP_WIFI' $D && grep -q 'WDS-Z' $D && grep -q 'psk2+ccmp' $D" "[$D] R384 SSID/加密真值在位"
       ck "grep -q 'R263-3 历史归档对照' $D && grep -q 'R263-5 刷机后一次定死' $D" "[$D] 历史归档对照 + 验收命令串在位"
       ck "! grep -q '主题仓现行真值' $D && ! grep -q '现行 v1.0.49' $D" "[$D] 旧版不再被称作现行"
   done
-  ck "grep -q 'v1.0.54 / R384' tools/make-download-page.py && grep -q 'AP_WIFI' tools/make-download-page.py && grep -q 'lan_proto=static' tools/make-download-page.py" "下载页生成器 R384 真值同步（标红必读/模式表/Release 正文/Summary）"
+  ck "grep -q 'a.ztjm_version' tools/make-download-page.py && grep -q 'AP_WIFI' tools/make-download-page.py && grep -q 'lan_proto=static' tools/make-download-page.py" "下载页生成器动态版本戳（R408 不锁主题仓版本）+ 现行配置真值同步"
   ck "grep -q \"option lan_proto 'static'\" tools/test-runtime-contract.py && ! grep -q \"option lan_proto 'dhcp_fallback'\" tools/test-runtime-contract.py" "运行期契约桩 lan_proto=static 同步（v1.0.54 真包不判红）"
-  ck "grep -q 'WDS-Z' tools/test-download-page.py && grep -q 'lan_proto=static' tools/test-download-page.py" "下载页自检桩按 R384 真值断言"
+  ck "grep -q 'R406.match' tools/test-download-page.py && grep -q -- '--ztjm-version' tools/test-download-page.py" "下载页自检桩按 R406 六段式 / 动态版本戳断言"
+  ck "grep -q 'test-no-ambiguity.py' '$B'" "R410 接线步实跑全仓歧义护栏"
   ck "[ \$(grep -c '^CONFIG_PACKAGE_.*=y' config/.config.vs010) -eq 237 ]" "现行 =y 包数 237（R270 改编官方 feed 真包后真实值，数字不锁死口径）"
 
   # ---- D42. R265 ECM 编译期依赖链（修 run34 step11「缺 1 个满速件」三机型同挂）----
@@ -841,5 +842,5 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
       ck "grep -q '## 🔴 R274' $D" "[$D] R274 失败归属与三仓核验留档在位"
   done
 
-[ $fail -eq 0 ] && echo "OK  R243 定版契约全过：device注入位置/编译条目自动清理/系统版本/内核/口令三态/满速满格/机型专用/TTYD登录/全仓逐行核验/TTL紫色框真实值/TTL完整显示/编译页面清理/机型镜像内容断言/ubi.block/v1.0.54/R384 现行 + v1.0.49/R373 历史归档 + v1.0.47/R370、v1.0.38/R347 历史归档 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置由固件仓按模式固化，介绍页可点直链" || echo "FAIL R243 复核有失败项"
+[ $fail -eq 0 ] && echo "OK  R243 定版契约全过：device注入位置/编译条目自动清理/系统版本/内核/口令三态/满速满格/机型专用/TTYD登录/全仓逐行核验/TTL紫色框真实值/TTL完整显示/编译页面清理/机型镜像内容断言/ubi.block/v1.0.54/R384 历史锚点 + v1.0.49/R373 历史归档 + v1.0.47/R370、v1.0.38/R347 历史归档 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置由固件仓按模式固化，介绍页可点直链" || echo "FAIL R243 复核有失败项"
 exit $fail

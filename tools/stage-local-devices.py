@@ -54,8 +54,12 @@ define Device/{dev}
   BLOCKSIZE := 128k
   PAGESIZE := 2048
   DEVICE_DTS_CONFIG := config@mp02.1
-  IMAGES := nand-factory.ubi release.json
-  IMAGE/release.json := rt3000-release-manifest
+  # R410：照上游 image/Makefile 的 h3c_nx30_hw_d 同款形态（IMAGES 含 sysupgrade.bin），
+  #   让编译树真出 sysupgrade-tar 容器；旧 IMAGES := nand-factory.ubi release.json 无原生
+  #   sysupgrade，出货脚本只能复制 factory UBI 卷贴成 -SYS.bin（假系统升级包，R410 已禁）。
+  IMAGES := nand-factory.ubi sysupgrade.bin
+  IMAGE/nand-factory.ubi := append-ubi
+  IMAGE/sysupgrade.bin := sysupgrade-tar | append-metadata
   DEVICE_PACKAGES := \\
 \tath11k-firmware-ipq5018 \\
 \tath11k-firmware-qcn6122

@@ -104,6 +104,8 @@ with tempfile.TemporaryDirectory(prefix='r231-boot-') as td:
     (tree/'files/etc').mkdir(parents=True, exist_ok=True)
     for d in DEV:
         make_ubi(bind / ('openwrt-ipq50xx-arm-%s-squashfs-nand-factory.ubi' % d), MODEL[d], d)
+        # R410：真 sysupgrade 产物（sysupgrade-tar 容器），出货脚本不再复制 factory 兜底
+        (bind / ('openwrt-ipq50xx-arm-%s-squashfs-sysupgrade.bin' % d)).write_bytes(b'FAKE-SYSUPGRADE-TAR ' + d.encode() + b' ' + b'z'*1024)
     for d in DEV:
         env = dict(os.environ, GITHUB_WORKSPACE=str(W))
         r = run(['sh', str(T/'rename-uboot-sys.sh'), d], env=env)
@@ -114,6 +116,12 @@ with tempfile.TemporaryDirectory(prefix='r231-boot-') as td:
     r = run(['sh', str(T/'rename-uboot-sys.sh'), 'cucc_vs010'], env=env)
     ck(r.returncode != 0 and '期望恰好 1 个含' in r.stdout and 'CONFIG_TARGET_PROFILE' in r.stdout,
        '#18 串包回放判红且诊断指向 profile/device 注入', r.stdout+r.stderr)
+    # R410 负例：无原生 sysupgrade 产物 → 判红，不复制 factory UBI 卷冒充 -SYS.bin
+    for p in bind.glob('*sysupgrade*'): p.unlink()
+    env = dict(os.environ, GITHUB_WORKSPACE=str(W))
+    r = run(['sh', str(T/'rename-uboot-sys.sh'), 'cmcc_rax3000q'], env=env)
+    ck(r.returncode != 0 and '拒绝把 factory UBI 卷复制成 -SYS.bin' in r.stdout,
+       'R410 无原生 sysupgrade 判红（不出假系统升级包）', r.stdout+r.stderr)
 
     print('--- 5. 结构漂移不放水 ---', flush=True)
     bad = W/'bad'; (bad/'target/linux/ipq50xx/image').mkdir(parents=True)

@@ -54,11 +54,11 @@ print('--- 2. 出货脚本：来源扩展名契约（按来源原样输出 / 禁
 ck('*nand-factory.ubi) : ;;' in rn, 'UBOOT 只放行 nand-factory.ubi（UBI 卷镜像）')
 ck('*-factory.bin|*.bin)' in rn and '不是 nand-factory.ubi' in rn,
    'raw .bin / factory.bin 来源直接判红（禁止改名 .ubi 冒充）')
-ck('SY="${TAG}-SYS.${EXT}"' in rn and '*.bin) EXT=bin' in rn and '*.tar) EXT=tar' in rn,
-   'SYS 按来源扩展名原样输出（.ubi/.bin/.tar），不再一律贴 .ubi')
+ck('SY="${TAG}-SYS.bin"' in rn and 'R406 统一 SYS 出货名' in rn,
+   'R406 SYS 统一 -SYS.bin（来源是 .ubi/.tar 时留痕，不冒充 UBI 卷）')
 ck('UB="${TAG}-UBOOT.ubi"' in rn and 'R242' in rn, 'UBOOT 仍 .ubi（来源语义一致）+ R242 契约在位')
 ck('写进不用的系统槽' in rn and '不是 raw .bin' in rn, '出货日志写明 U-Boot 救援页 UBI 卷刷入口径')
-ck('系统内升级请勿按 raw .bin 整片写 mtd' in rn, 'SYS 复制兜底 warning 明示勿整片写 mtd')
+ck('系统内升级走 sysupgrade，勿按 UBI 卷整片写 mtd' in rn, 'SYS 非 .bin 来源 warning 明示勿整片写 mtd')
 ck('test-boot-contract.py' in rn,
    'R241 启动契约只读诊断未被覆盖')
 
@@ -101,9 +101,9 @@ for k in KEY:
     ck(len(hit)>=2, '文档口径「%s」≥2 处'%k, str(hit))
 ck('实际管理地址落地链' in dl and 'UBI 卷，不是 raw .bin' in dl and 'lan_proto' in dl,
    '下载页生成器（HTML 关键块 / Release 正文 / 汇总）三处口径统一')
-ck("'-SYS.bin', '-SYS.tar'" in dl or "'-SYS.ubi', '-SYS.bin'" in dl,
-   '下载页 kind_of 支持 SYS 按来源扩展名原样输出（防漂移漏资产）')
-ck("out.glob('*.bin')" in dl and "out.glob('*.tar')" in dl, '下载页扫描覆盖 .bin/.tar 来源（不漏直链）')
+ck('R406_RE' in dl and 'parse(p.name)' in dl,
+   '下载页 parse() 用 R406 正则判据（不猜旧名、不漏资产）')
+ck("out.glob('*.ubi')" in dl and "out.glob('*.bin')" in dl, '下载页扫描覆盖 .ubi/.bin 两类 R406 用途后缀')
 # 旧错口径 0 残留（禁止无条件出厂静态 IP 的裸表述）
 bad=['出厂基线：管理 IP `172.10.10.241`', '出厂静态 IP 恒为', '一律写无条件的']
 for b in bad:

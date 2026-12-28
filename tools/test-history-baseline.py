@@ -164,7 +164,7 @@ for s in ['R215 | 满速/满格底线硬链', 'R216 | 开机绿灯 + 黄闪模�
 
 print('--- 9. 推倒后已知差异登记（防把推倒口径当 bug 修回去） ---', flush=True)
 four = [txt(x) for x in ('README.md', 'RELEASE_NOTES.md', '配置与模式清单.md', LOG)]
-for s in ['S96ztjm-role', '配置 100% 归主题包', 'stage-local-devices.py',
+for s in ['S96ztjm-role', '配置 100% 由固件仓按模式固化', 'stage-local-devices.py',
           'pin-target-profile.py', 'panic=0', 'qcn6122/hw1.0',
           '99_vs010-minimal']:
     ck(any(s in x for x in four), '现行文档登记推倒后口径：' + s[:46])

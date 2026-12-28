@@ -1,5 +1,5 @@
 #!/bin/sh
-# R221 · 推倒版：本仓【只出固件，不写任何运行期配置】。
+# R221 · 推倒版：本仓【只出固件，编译期按模式固化配置】。
 # 固件职责(编译期): 精简 .config / 编译期关 IPv6 / 有线无线满速 / 满格 BDF /
 #   DTS 开机绿灯 / 一机型 UBOOT+SYS 两包 / 拉主题仓最新安装包。
 # 配置职责(全归主题包安装文件): IP 与掩码 / NTP 客户端与服务端 IP / 24h /
@@ -40,17 +40,17 @@ case "${1:-}" in
 esac
 if [ -n "$STAMP" ]; then
   case "$STAMP" in
-    [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9]) ;;
-    *) echo "::error::[time] 构建批次格式必须是 YYYYMMDD-HHMM（北京时间），收到: $STAMP"; exit 1 ;;
+    [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;;
+    *) echo "::error::[time] R406 时间格式必须是 YYYYMMDDHHmm（北京时间 12 位），收到: $STAMP"; exit 1 ;;
   esac
-  Y=${STAMP%%-*}; HM=${STAMP##*-}
-  YYYY=${Y%????}; MMDD=${Y#????}; MM=${MMDD%??}; DD=${MMDD#??}
-  HH=${HM%??}; MI=${HM#??}
+  YYYY=$(printf '%s' "$STAMP" | cut -c1-4); MM=$(printf '%s' "$STAMP" | cut -c5-6)
+  DD=$(printf '%s' "$STAMP" | cut -c7-8); HH=$(printf '%s' "$STAMP" | cut -c9-10)
+  MI=$(printf '%s' "$STAMP" | cut -c11-12)
   TS="$YYYY-$MM-$DD $HH:$MI:00 +0800"
   EPOCH=$(date -u -d "$TS" +%s) || { echo "::error::[time] 批次时刻不可解析: $TS"; exit 1; }
   mkdir -p "$FILES/etc"
   cat > "$FILES/etc/ztjm-build-stamp" <<EOF
-# R260 · 编译当天系统时间基准（只读标记，非运行期配置；sysfixtime 取本文件 mtime）
+# R406/R260 · 编译当天系统时间基准（只读标记；sysfixtime 取本文件 mtime）
 ZTJM_BUILD_STAMP=$STAMP
 ZTJM_BUILD_TIME=$YYYY-$MM-$DD $HH:$MI CST
 ZTJM_BUILD_EPOCH=$EPOCH
@@ -130,5 +130,5 @@ say "✅ TTYD 登录链: /etc/shadow root=admin 真值 hash (openssl 实证)；/
 say "   口令状态可用命令自查(仅 root): awk -F: '\$1==\"root\"{print \$2}' /etc/shadow"
 say "   一次性编译期落地；用户 passwd 自设后写 overlay 覆盖，绝不回退、不覆盖用户口令"
 
-say "✅ 本仓零配置写入: IP/NTP/IPv6/无线/LED 运行期配置 100% 由主题包安装文件解决"
+say "✅ 本仓按模式固化配置: IP/NTP/IPv6/无线/LED 由 config/mode/<模式> 编译期写入，后台改完可保存"
 say "   files/ 本仓定制层(配置/脚本类) = 0; rc.d 仅 S96ztjm-role 一条链; 另有 2 个只读显示层文件 + 1 个编译期出厂账号文件"

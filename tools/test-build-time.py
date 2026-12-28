@@ -7,7 +7,7 @@
   开机时间靠上游 /etc/init.d/sysfixtime（S00sysfixtime）取 /etc 下最新文件 mtime 落地；
   只赌 SOURCE_DATE_EPOCH 归一全树 mtime 时，形态一漏就落回旧时间。
 R260 修法（本仓编译期、零运行期写者）：
-  meta 一次生成批次 YYYYMMDD-HHMM（北京，与产物版本段同一个值）→ 接线步
+  meta 一次生成批次 YYYYMMDDHHmm（北京，与产物版本段同一个值）→ 接线步
   minimal-defaults.sh --stamp 把它写进 files/etc/ztjm-build-stamp，
   并把该文件 mtime 设成该时刻 → sysfixtime 开机取到编译当天当时；
   编译步 SOURCE_DATE_EPOCH=$(date -u +%s) 仍是编译时刻，双保险、同属当天。
@@ -42,7 +42,7 @@ A = txt('tools/check-theme-r322-align.sh')
 
 print('--- 1. 编译当天基准：meta 生成 / 接线步接收 / 编译步双保险 ---', flush=True)
 ck("TZ: Asia/Shanghai" in B, 'build.yml 时区为北京时间')
-ck("TZ=Asia/Shanghai date '+%Y%m%d-%H%M'" in B, 'meta 生成 YYYYMMDD-HHMM 批次（与产物版本段同一个值）')
+ck("TZ=Asia/Shanghai date '+%Y%m%d%H%M'" in B, 'meta 生成 YYYYMMDDHHmm 批次（与产物版本段同一个值）')
 ck('build_stamp: ${{ steps.stamp.outputs.stamp }}' in B, 'meta outputs 暴露 build_stamp')
 ck('ZTJM_BUILD_STAMP: ${{ needs.meta.outputs.build_stamp }}' in B, '接线步 env 接收 meta 批次')
 ck('minimal-defaults.sh" --stamp "$ZTJM_BUILD_STAMP"' in B, '接线步把批次传给接线脚本')
@@ -54,8 +54,8 @@ ck(not re.search(r'SOURCE_DATE_EPOCH\s*=\s*\d{9,}', B), '无写死的旧 epoch �
 
 print('--- 2. 接线脚本：格式校验 / mtime 落地 / 零运行期写者 ---', flush=True)
 ck("case \"${1:-}\" in" in M and "--stamp) STAMP" in M, '接线脚本接收 --stamp 参数')
-ck('[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9])' in M, '批次格式硬校验 YYYYMMDD-HHMM')
-ck('格式必须是 YYYYMMDD-HHMM' in M, '错格式点名报错')
+ck('[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9])' in M, '批次格式硬校验 YYYYMMDDHHmm')
+ck('格式必须是 YYYYMMDDHHmm' in M, '错格式点名报错')
 ck('date -u -d "$TS" +%s' in M and '+0800' in M, '按北京时刻换算 epoch')
 ck('touch -d "$TS" "$FILES/etc/ztjm-build-stamp"' in M, '把标记文件 mtime 设成编译当天当时')
 ck('ZTJM_BUILD_TIME=' in M and 'ZTJM_BUILD_EPOCH=' in M and 'ZTJM_BUILD_TZ=Asia/Shanghai' in M,
@@ -101,7 +101,7 @@ def parse_stamp(p):
     return out
 
 with tempfile.TemporaryDirectory(prefix='r260-time-') as td:
-    stamp = TODAY + '-1610'
+    stamp = TODAY + '1610'
     r = make_tree(td, stamp)
     ck(r.returncode == 0, '正例接线脚本 exit=0', r.stderr[-300:])
     p = pathlib.Path(td)/'openwrt/files/etc/ztjm-build-stamp'
@@ -121,7 +121,7 @@ with tempfile.TemporaryDirectory(prefix='r260-time-') as td:
     bad1 = make_tree(td, '20261225')
     ck(bad1.returncode != 0 and '格式必须是' in (bad1.stdout+bad1.stderr), '负例：错格式批次当场判红')
     yesterday = (datetime.datetime.now(TZ8) - datetime.timedelta(days=1)).strftime('%Y%m%d')
-    bad2 = make_tree(td, yesterday + '-1610')
+    bad2 = make_tree(td, yesterday + '1610')
     ck(bad2.returncode == 0, '负例旧日期脚本本身能跑（由桩与 CI 口径判红，不在脚本内锁死历史重编）')
     p2 = pathlib.Path(td)/'openwrt/files/etc/ztjm-build-stamp'
     ck(not parse_stamp(p2).get('ZTJM_BUILD_STAMP','').startswith(TODAY),
@@ -133,7 +133,7 @@ if TREE is not None:
     ck(p.is_file(), '真实装配树含 etc/ztjm-build-stamp')
     if p.is_file():
         o = parse_stamp(p)
-        ck(re.fullmatch(r'\d{8}-\d{4}', o.get('ZTJM_BUILD_STAMP','')) is not None, '装配树批次格式正确')
+        ck(re.fullmatch(r'\d{12}', o.get('ZTJM_BUILD_STAMP','')) is not None, '装配树批次格式正确')
         ck(o.get('ZTJM_BUILD_STAMP','').startswith(TODAY), '装配树批次日期 = 编译当天', o.get('ZTJM_BUILD_STAMP'))
         ck(int(p.stat().st_mtime) == int(o['ZTJM_BUILD_EPOCH']), '装配树 mtime 与 epoch 一致')
         ck(o.get('ZTJM_BUILD_TZ') == 'Asia/Shanghai', '装配树时区为北京时间')

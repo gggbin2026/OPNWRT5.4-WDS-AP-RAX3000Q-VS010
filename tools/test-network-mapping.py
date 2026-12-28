@@ -141,7 +141,7 @@ with tempfile.TemporaryDirectory() as td:
     ck(r.returncode == 0 and '跳过 R248 网口映射注入' in (r.stdout + r.stderr),
        '上游改址无 02_network 时明确留痕跳过、不误判红', (r.stdout + r.stderr)[-200:])
 
-print('--- 4. 归属边界（零运行期配置写入） ---', flush=True)
+print('--- 4. 归属边界（编译期按模式固化配置（运行期不切换、不回灌）） ---', flush=True)
 md = (ROOT / 'tools/minimal-defaults.sh').read_text('utf8')
 ck('/etc/config/network' not in md and not [l for l in md.splitlines() if 'uci set' in l and not l.strip().startswith('#')],
    '接线步不写 /etc/config/network、无活动 uci set（配置全归主题包）')

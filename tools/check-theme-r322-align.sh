@@ -1,7 +1,7 @@
 #!/bin/sh
 # R234 · 定版契约复核（含页面/下载页可点直链）（静态断言，零联网、零改文件、非常驻）
 # 定版口径：本仓只出精简固件 + 编译期硬链 + 拉包 + 2 条接线；
-#           所有运行期配置 100% 由主题包安装文件自带（别人单装主题包也不缺配置）。
+#           所有配置由固件仓在编译期按模式固化（主题仓只给对应模式的主题包）。
 set -u
 cd "$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)" || exit 1
 fail=0
@@ -13,7 +13,7 @@ B=.github/workflows/build.yml; R=tools/rename-uboot-sys.sh
 RD=README.md; RN=RELEASE_NOTES.md; CL=配置与模式清单.md; LG=变更日志.md
 
 echo "== R234 定版契约复核 =="
-# ---- A. 固件侧零运行期配置写入（推倒核心） ----
+# ---- A. 固件侧编译期按模式固化配置（运行期不切换、不回灌）（推倒核心） ----
 ck "[ \$(grep -cE '^[^#]*uci (-q )?(set|commit|add_list|delete|batch)' '$M') -eq 0 ]" "接线脚本零 uci 写入"
 ck "[ \$(grep -cE '^[^#]*uci-defaults' '$M') -eq 0 ]" "不再生成 99_vs010-minimal uci-defaults"
 ck "[ \$(grep -cE '^[^#]*set wireless\.' '$M') -eq 0 ]" "零 wireless.* 写入"
@@ -24,7 +24,7 @@ ck "[ \$(grep -cE '^[^#]*(wifi reload|network reload|ip addr flush)' '$M') -eq 0
 ck "! grep -q 'mediaurlbase' '$M'" "不写 mediaurlbase（主题仓 R292）"
 ck "! grep -qE '^[^#]*(index_page=|uhttpd\.main|/etc/config/uhttpd)' '$M'" "不动 etc/config/uhttpd（R193 实证：改根页即生效）"
 ck "! grep -q 'KERNEL_SERIES\|ZTJM_KERNEL_ADAPT\|内核归一' '$F'" "拉包后不改主题包内任何配置"
-ck "grep -q '不写任何运行期配置\|零配置写入' '$M'" "推倒口径声明在"
+ck "grep -q '编译期按模式固化配置\|零配置写入' '$M'" "推倒口径声明在"
 # ---- B. 编译期硬链（只出固件 / 关IPv6 / 满速 / 满格 / DTS 绿灯） ----
 for f in tools/slim-config.sh tools/ensure-fullspeed.sh tools/apply-led-dts-mode.py \
          tools/ensure-deps.sh tools/check-no-protocols.py tools/stage-vendor-dl.sh \
@@ -199,11 +199,11 @@ PYFULLSPEED
 ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' '$B' | grep -c '^      - name:') -eq 13 ]" "build job 仍 13 步（release 汇总 job 不并入计数）"
 # ---- F. 产物命名 + 下载页说明 ----
 ck "grep -q 'M=rax3000q' '$R'" "机型前缀 rax3000q 在(内核段之前)"
-ck "grep -q '\+5\.4\+' '$R'" "命名格式 <机型>+5.4+<系统版本>+<定版号>+<大小标识> 在"
-ck "grep -q 'SYSVER=\"\${4:-24.10}\"' '$R'" "系统版本段默认 24.10（用户态 opkg/ipk/Lua LuCI 口径）"
-ck "grep -q 'VER=\"\${3:-\$STAMP}\"' '$R'" "版本段默认取构建批次 STAMP（旧定版号 R237 已归档）"
-ck "grep -q 'TAG=\"\${M}+5.4+\${SYSVER}+\${VER}+\${SIZETAG}\"' '$R'" "产物 TAG 含系统版本 + 定版号"
-ck "grep -q 'SIZETAG' '$R'" "大小标识按 UBOOT 实际字节换算在"
+ck "grep -q 'TAG=\"\${M}-5.4-\${MCODE}' '$R'" "R406 六段式 TAG 前缀 <机型>-5.4-<模式> 在"
+ck "grep -q 'VER=\"\${4:-5.4.213}\"' '$R'" "版本号段默认 5.4.213（R406）"
+ck "grep -q 'MODE=\"\${3:-AP}\"' '$R'" "改名步第 3 参数 = matrix.mode（R406）"
+ck "grep -q 'TAG=\"\${M}-5.4-\${MCODE}-\${VER}-\${STAMP}\"' '$R'" "产物 TAG 含模式码/版本号/12 位时间"
+ck "! grep -q 'SIZETAG' '$R'" "R406 不带大小标识（旧 SIZETAG 已退役）"
 ck "grep -q 'steps.art.outputs.tag' '$B'" "artifact 名 = TAG"
 ck "grep -q 'GITHUB_STEP_SUMMARY' '$B'" "下载页说明写进 run Summary"
 ck "grep -q 'RELEASE_NOTES.md' '$B'" "下载页说明模板已接线"
@@ -236,7 +236,7 @@ ck "[ \$(ls 修复日志-*.md 核验报告-*.md 2>/dev/null | wc -l) -eq 0 ]" "�
 for d in "$RD" "$RN" "$CL"; do
   ck "grep -q '172.10.10.241' '$d'" "$d 写明实际 IP"
   ck "grep -q '主题仓' '$d'" "$d 写明 IP 归主题仓库"
-  ck "grep -q 'rax3000q+5.4+' '$d'" "$d 写明新命名规则"
+  ck "grep -q 'vs010-5.4-AP-5.4.213-' '$d'" "$d 写明 R406 六段式命名规则"
   ck "grep -q 'DHCP' '$d'" "$d 写明 DHCP 口径"
 done
 ck "grep -q 'WDS 主' '$CL'" "清单有三模式矩阵: WDS 主"
@@ -250,7 +250,7 @@ ck "[ \$(grep -c '192.168.1.1' '$CL') -ge 1 ]" "清单写明开机默认 IP 与�
 ck "[ \$(grep -c 'R222' '$LG') -ge 1 ]" "变更日志含本轮"
 ck "! grep -qE '编译期归一|出厂四件事|boot 跳过 wifi reload' '$RD'" "README 无过时结论"
 ck "grep -q 'check-theme-r322-align.sh' '$B'" "复核脚本已接进 CI"
-ck "[ \$(grep -c 'UBOOT' tools/rename-uboot-sys.sh) -ge 1 ]" "一机型 UBOOT+SYS 两包形态在"
+ck "[ \$(grep -c 'UBOOT' tools/rename-uboot-sys.sh) -ge 1 ]" "每模式 UBOOT+SYS 两包形态在"
 sh -n "$M" >/dev/null 2>&1 && ok "minimal-defaults.sh sh -n" || bad "minimal-defaults.sh sh -n"
 sh -n "$F" >/dev/null 2>&1 && ok "fetch-ztjm-clean.sh sh -n" || bad "fetch-ztjm-clean.sh sh -n"
 sh -n "$R" >/dev/null 2>&1 && ok "rename-uboot-sys.sh sh -n" || bad "rename-uboot-sys.sh sh -n"
@@ -266,7 +266,7 @@ ck "! grep -q 'nwrt/scripts/ci/' '$B'" "干净版编译链零引用 nwrt/ 留档
 ck "[ ! -f nwrt/scripts/ci/ztjm-install-suite.sh ] || ( grep -q 'R346' nwrt/scripts/ci/ztjm-install-suite.sh && grep -q 'R344' nwrt/scripts/ci/ztjm-install-suite.sh )" "R347 接线补丁若落位须对齐 R346/R344 双容器口径（留档，不强制存在）"
 ck "grep -q 'R347' README.md && grep -q 'v1.0.38' 配置与模式清单.md" "四份文档保留 R347 / v1.0.38 历史归档条目"
 ck "grep -q 'R234' '$LG'" "变更日志含本轮核验记录"
-ck "grep -q 'fetch-ztjm-clean.sh' '$B' && ! grep -q 'ztjm-install-suite.sh' '$B'" "拉包唯一解包器仍是 tools/fetch-ztjm-clean.sh（接线补丁不被误接）"
+ck "grep -q 'fetch-mode-theme.sh' '$B' && ! grep -q 'ztjm-install-suite.sh' '$B'" "R405 现行拉包链 = tools/fetch-mode-theme.sh（按模式三包；旧解包器留档）"
 
 # ---- D10. R231 启动链（修 #18 刷机卡 Waiting for root device） ----
 ck "grep -q 'stage-local-devices.py' '$B' && grep -q 'pin-target-profile.py' '$B'" "workflow 第8步先注入本仓 device 定义并在 defconfig 后钉死 profile"
@@ -311,7 +311,7 @@ ck "grep -q '口令状态可用命令自查' tools/minimal-defaults.sh" "管理�
 ck "grep -q 'br-lan' assets/ttl-banner/10-ztjm-ttl-info.sh && grep -q '/etc/shadow' assets/ttl-banner/10-ztjm-ttl-info.sh && grep -q 'ZTJM_TTL_SHADOW' assets/ttl-banner/10-ztjm-ttl-info.sh" "状态行读实机真实值（实际 IP + 真实口令状态，可注入同构真实值自检）"
 ck "! grep -q '192.168.1.1' assets/ttl-banner/banner" "框内不写任何假管理 IP"
 ck "grep -q '只读显示层' tools/minimal-defaults.sh && grep -q 'ttl-banner/banner' tools/minimal-defaults.sh && grep -q 'ttl-banner/10-ztjm-ttl-info.sh' tools/minimal-defaults.sh" "接线步第 ③ 条只读显示层落位两文件（13 步链不变）"
-ck "grep -q '零配置写入' tools/minimal-defaults.sh && grep -q 'S96ztjm-role' tools/minimal-defaults.sh" "零配置写入 + 原两条接线未动"
+ck "grep -q '按模式固化配置' tools/minimal-defaults.sh && grep -q 'S96ztjm-role' tools/minimal-defaults.sh" "按模式固化 + 原两条接线未动"
 ck "[ -f tools/test-ttl-banner.py ] && python3 -m py_compile tools/test-ttl-banner.py" "TTL 紫色框自检桩在位且语法通过"
 python3 tools/test-ttl-banner.py > /tmp/r233-inline-ttl.log 2>&1
 ck "[ $? = 0 ] && grep -q 'RESULT: PASS (44 checks, 0 failed)' /tmp/r233-inline-ttl.log" "接线步内联实跑紫色框 44 项自检（紫色/框线/真实值/三态/零写入）"
@@ -377,14 +377,14 @@ ck "[ -f tools/test-firmware-version.py ] && python3 -m py_compile tools/test-fi
 ck "grep -q '系统版本（用户态口径）' README.md && grep -q '**24.10**' README.md" "README 首页写明系统版本 24.10"
 ck "grep -q '5.4.164 / QSDK 11.5.0.5' README.md && grep -q 'NSS 12.2-156' README.md" "README 首页写明内核细版本与 NSS 版本"
 ck "grep -q '不是 25.xx' README.md && grep -q '不是官方 OpenWrt 24.10 发行版' README.md" "README 如实澄清版本号（不猜 25.xx / 不冒充官方发行版）"
-ck "grep -q '24.10+<批次>' README.md && grep -q '24.10+<批次>' RELEASE_NOTES.md" "首页 / 发布说明版本段 24.10+<批次> 同步"
+ck "grep -q '<机型>-5.4-<AP|W-Z|W-K>' README.md && grep -q '## 🟢 R406' RELEASE_NOTES.md" "首页 / 发布说明 R406 六段式口径同步"
 ck "grep -q '系统版本 <b>24.10</b>' tools/make-download-page.py && grep -q '5.4 QSDK11.5（5.4.164）' tools/make-download-page.py" "下载页 HTML 明示系统版本与内核"
-ck "grep -q \"'sys_version': '24.10'\" tools/make-download-page.py && grep -q \"'version': '24.10+'\" tools/make-download-page.py" "下载页 JSON 汇总含 sys_version / 随批次生成的 version"
+ck "grep -q \"'sys_version': '24.10'\" tools/make-download-page.py && grep -q \"'version': '5.4.213'\" tools/make-download-page.py" "下载页 JSON 汇总含 sys_version / R406 版本号段"
 ck "grep -q '系统版本: 24.10' .github/workflows/build.yml && grep -q 'build_stamp' .github/workflows/build.yml" "Run Summary 明示系统版本/内核/构建批次"
 ck "[ -f config/.config.vs010 ] && grep -q '24.10' tools/fetch-ztjm-clean.sh && grep -q '5.4.164' assets/dl/README.md" "24.10 口径与 5.4.164 内核真源可追"
 python3 tools/test-firmware-version.py > /tmp/r237-inline-fwver.log 2>&1
 ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r237-inline-fwver.log && grep -q ', 0 failed)' /tmp/r237-inline-fwver.log" "内联实跑系统版本/内核/批次命名（不锁死项数）"
-ck "grep -q 'YYYYMMDD-HHMM' 配置与模式清单.md && grep -q 'YYYYMMDD-HHMM' 变更日志.md" "文档同步构建批次口径"
+ck "grep -q 'YYYYMMDDHHmm' 配置与模式清单.md && grep -q 'YYYYMMDDHHmm' 变更日志.md" "文档同步 R406 时间口径"
 
 # ---- D17. R238 编译条目自动清理（6.18 仓同款）+ #19 接线步失败回归 ----
 ck "[ -f tools/keep-five-runs.py ] && python3 -m py_compile tools/keep-five-runs.py" "编译条目自动清理脚本在位且语法通过"
@@ -525,7 +525,7 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
   ck "grep -q 'R248' README.md && grep -q 'R248' RELEASE_NOTES.md && grep -q 'R248' 配置与模式清单.md && grep -q 'R248' '$LG'" "四份文档同步 R248 归属与主题仓建议"
   ck "grep -q 'strip-upstream-basefiles.py' '$B' && grep -q -- '--apply' '$B'" "workflow step4 仍调 strip（13 步零扩改）"
   ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' .github/workflows/build.yml | grep -c '^      - name:') -eq 13 ]" "R248 build 仍 13 步"
-  ck "! grep -q '/etc/config/network' tools/minimal-defaults.sh" "接线步零运行期配置写入（/etc/config/network 由 config_generate + 主题包收敛链决定）"
+  ck "! grep -q '/etc/config/network' tools/minimal-defaults.sh" "接线步编译期按模式固化配置（运行期不切换、不回灌）（/etc/config/network 由 config_generate + 主题包收敛链决定）"
 
   # R255 · 本地 HTTP 桩偶发启动竞态：内联实跑允许一次重试（不改桩行为，防复核偶发判红）
   # ---- D29. R249 拉包版本判定（修主题仓「不是最新 / 混存老包」） ----
@@ -575,12 +575,12 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
   ck "grep -q 'R251' README.md && grep -q 'R251' RELEASE_NOTES.md && grep -q 'R251' 配置与模式清单.md && grep -q 'R251' '$LG'" "四份文档同步 R251/B 三处片段章节"
 
   # ---- D32. R252 构建批次命名（版本号换成生成的年月日几点）逐行护栏 ----
-  ck "grep -q 'YYYYMMDD-HHMM' '$R' && grep -q '版本段必须是构建批次' '$R'" "改名脚本批次格式硬校验（传 R237 固定号判红）"
+  ck "grep -q 'YYYYMMDDHHmm' '$R' && grep -q 'R406 时间必须是' '$R'" "改名脚本时间格式硬校验（旧带横线批次判红）"
   ck "grep -q 'outputs:' '$B' && grep -q 'build_stamp: \${{ steps.stamp.outputs.stamp }}' '$B'" "meta job 输出统一批次"
-  ck "[ \$(grep -c 'needs.meta.outputs.build_stamp' '$B') -ge 2 ]" "build 三机型 + release 下载页共用同一批次（不各跑 date）"
+  ck "[ \$(grep -c 'needs.meta.outputs.stamp' '$B') -ge 3 ]" "改名步 / 下载页 / Release tag 共用 meta 一次算好的时间"
   ck "grep -q 'TZ=Asia/Shanghai date' '$B'" "批次按北京时间生成（年月日-时分）"
-  ck "grep -q '+5.4+' tools/rename-uboot-sys.sh && grep -q '24.10' tools/rename-uboot-sys.sh" "系统版本 24.10 与内核系 5.4 仍在文件名（用户 R237 口径未丢）"
-  ck "grep -q '24.10+%s' tools/make-download-page.py" "下载页 HTML 版本段随批次"
+  ck "grep -q -- '-5.4-' tools/rename-uboot-sys.sh && grep -q '5.4.213' tools/rename-uboot-sys.sh" "R406 内核系 5.4 与版本号 5.4.213 在文件名"
+  ck "grep -q 'R406 六段式' tools/make-download-page.py" "下载页 HTML 标明 R406 六段式口径"
   python3 tools/test-download-page.py > /tmp/r252-inline-dp.log 2>&1
   ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r252-inline-dp.log && ! grep -q '^  FAIL ' /tmp/r252-inline-dp.log" "内联实跑下载页桩（含两批戳场景）"
   ck "grep -q 'R252' README.md && grep -q 'R252' RELEASE_NOTES.md && grep -q 'R252' 配置与模式清单.md && grep -q 'R252' 变更日志.md" "四份文档同步 R252 构建批次命名章节"
@@ -630,7 +630,7 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
     ck "[ -f tools/test-runtime-contract.py ] && python3 -m py_compile tools/test-runtime-contract.py" "运行期收敛链契约桩在位且语法通过"
     python3 tools/test-runtime-contract.py > /tmp/r256-inline-contract.log 2>&1
     ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r256-inline-contract.log && ! grep -q '^  FAIL ' /tmp/r256-inline-contract.log" "内联实跑契约桩（正例 + 删30/去x位/去force/软链错/偷写network 五负例）"
-    ck "grep -q 'test-runtime-contract.py.*--tree' '$B'" "接线步实跑装配树回读（6.18 R215 同款，接线层只登记不越界）"
+    ck "grep -q 'test-r405-mode.py.*--tree' '$B'" "接线步实跑 R405 装配树回读（模式包 + 固件仓固化配置）"
     ck "grep -q 'test-runtime-contract.py' tools/verify-full-repo.py" "R256 桩接进全仓核验 23 自检桩"
     ck "grep -q 'S96 + uci-defaults(30 R368/R370) + hotplug(99)' tools/minimal-defaults.sh" "开机链三触发点登记（不再只赌 S96）"
     ck "! grep -q '/etc/config/network' tools/minimal-defaults.sh" "接线层仍零配置写入（R256 不越界）"
@@ -671,7 +671,7 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
       #    用户实机：刷机后系统时间老是"之前的时间"；曾修成编译当天，此形态退化。
       #    本板无 RTC，靠 S00sysfixtime 取 /etc 最新 mtime；本轮由 meta 批次固化标记文件 mtime。
       ck "[ \$(awk '/^  build:/{f=1} /^  release:/{f=0} f' '$B' | grep -c '^      - name:') -eq 13 ]" "R260 build 仍 13 步（时间基准只在接线步内加命令）"
-      ck "grep -q \"TZ=Asia/Shanghai date '+%Y%m%d-%H%M'\" '$B' && grep -q 'build_stamp: \${{ steps.stamp.outputs.stamp }}' '$B'" "meta 一次生成北京批次并暴露 build_stamp"
+      ck "grep -q \"TZ=Asia/Shanghai date '+%Y%m%d%H%M'\" '$B' && grep -q 'stamp: \${{ steps.stamp.outputs.stamp }}' '$B'" "meta 一次生成 R406 12 位时间并暴露 stamp"
       ck "grep -q 'ZTJM_BUILD_STAMP: \${{ needs.meta.outputs.build_stamp }}' '$B'" "接线步 env 接收 meta 批次（与产物版本段同一个值）"
       ck "grep -q 'minimal-defaults.sh\" --stamp \"\$ZTJM_BUILD_STAMP' '$B'" "接线步把批次传入接线脚本"
       ck "grep -q 'test-build-time.py\" --tree' '$B'" "接线步实跑装配树时间基准回读"
@@ -680,7 +680,7 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
       python3 tools/test-build-time.py > /tmp/r260-inline-time.log 2>&1
       ck "[ \$? = 0 ] && grep -q 'RESULT: PASS' /tmp/r260-inline-time.log && ! grep -q '^  FAIL ' /tmp/r260-inline-time.log" "内联实跑时间基准桩（正例 mtime/epoch + 错格式/旧日期负例）"
       ck "grep -q 'touch -d \"\$TS\" \"\$FILES/etc/ztjm-build-stamp\"' '$M'" "接线脚本把标记文件 mtime 设成编译当天当时"
-      ck "grep -q '格式必须是 YYYYMMDD-HHMM' '$M' && grep -q 'S00sysfixtime' '$M'" "接线脚本格式硬校验 + sysfixtime 消费链留档"
+      ck "grep -q '格式必须是 YYYYMMDDHHmm' '$M' && grep -q 'S00sysfixtime' '$M'" "接线脚本 R406 时间硬校验 + sysfixtime 消费链留档"
       ck "! grep -qE '^\s*date\s+-s' '$M' && ! grep -qE '^\s*uci\s+(set|commit|batch)' '$M'" "R260 零运行期写者（不写 date -s / 零 uci，推倒口径不破）"
       ck "grep -q 'test-build-time.py' tools/verify-full-repo.py" "R260 桩接进全仓核验 26 自检桩"
       ck "grep -q '纯跳无登录态/业务页硬跳' '$M'" "登录回环只读契约在位（闸与重定向归主题包 CGI，本仓不加写者）"
@@ -841,5 +841,5 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
       ck "grep -q '## 🔴 R274' $D" "[$D] R274 失败归属与三仓核验留档在位"
   done
 
-[ $fail -eq 0 ] && echo "OK  R243 定版契约全过：device注入位置/编译条目自动清理/系统版本/内核/口令三态/满速满格/机型专用/TTYD登录/全仓逐行核验/TTL紫色框真实值/TTL完整显示/编译页面清理/机型镜像内容断言/ubi.block/v1.0.54/R384 现行 + v1.0.49/R373 历史归档 + v1.0.47/R370、v1.0.38/R347 历史归档 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置全归主题包，介绍页可点直链" || echo "FAIL R243 复核有失败项"
+[ $fail -eq 0 ] && echo "OK  R243 定版契约全过：device注入位置/编译条目自动清理/系统版本/内核/口令三态/满速满格/机型专用/TTYD登录/全仓逐行核验/TTL紫色框真实值/TTL完整显示/编译页面清理/机型镜像内容断言/ubi.block/v1.0.54/R384 现行 + v1.0.49/R373 历史归档 + v1.0.47/R370、v1.0.38/R347 历史归档 + 512M 档实物锚点+R346 双容器+专属 DTS/BDF，配置由固件仓按模式固化，介绍页可点直链" || echo "FAIL R243 复核有失败项"
 exit $fail

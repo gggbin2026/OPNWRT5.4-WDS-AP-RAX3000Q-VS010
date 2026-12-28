@@ -1,0 +1,6 @@
+config uhttpd 'main'
+	list listen_http '0.0.0.0:80'
+	option home '/www'
+	option cgi_prefix '/cgi-bin'
+	option index_page 'ztjm.html'
+	option no_dirlists '1'

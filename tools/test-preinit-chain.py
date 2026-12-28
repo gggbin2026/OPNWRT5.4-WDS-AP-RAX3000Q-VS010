@@ -64,7 +64,7 @@ platform_compat_devices() {
 }
 '''
 UCI_DEFAULTS_STUB = '''#!/bin/sh
-# 离线桩：只提供 board.d 需要的 json 写入函数，不写任何运行期配置
+# 离线桩：只提供 board.d 需要的 json 写入函数，编译期按模式固化配置
 CFG=/etc/board.json
 json_init(){ : > "$CFG"; }
 json_add_object(){ echo "{\\"$1\\":{}}" >> "$CFG"; }

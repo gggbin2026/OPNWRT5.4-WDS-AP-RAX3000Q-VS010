@@ -1,4 +1,8 @@
 #!/bin/sh
+# MODE3 · 可传入模式（AP / WDS-Z / WDS-K）；主题仓按模式给对应主题包，
+# 当前线上为单包 ztjm-suite（含 ap.htm / wds.htm / admin.htm），
+# 由 apply-mode-config.sh 按模式固化角色与根入口，运行期无需切换。
+ZTJM_MODE="${1:-AP}"
 # R227 · 只做一件事 —— 拿主题仓最新 Release 的 .ipk 安装包, 解包装进固件 files/
 # R227: 对齐主题仓 R346「24.10 opkg ipk 真口径」—— 24.10 scripts/ipkg-build 产出的合法
 #   .ipk 是 gzip(tar of ./debian-binary ./data.tar.gz ./control.tar.gz)，头 1f8b08(gzip -n)，

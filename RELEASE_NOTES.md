@@ -1,9 +1,36 @@
 # 下载与刷机说明（Release 介绍页 / 下载页 / Actions 汇总页 同源）
 
 > 本仓编译的固件**只保证精简、关 IPv6、有线无线满速、无线满格、开机绿灯（本仓 DTS/BDF）**；三机型 DTS 各自独立、BDF 按机型专属（3000D-CI 用专属 5.4 移植档，不与 3000Q 共用），全部取自本仓 `assets/`，上游树缺文件或改地址由本仓兜底，不依赖上游路径。主题包按 R336 契约（5.4=ipk=opkg + 清单 sha256）强校验；R346 起 24.10 的合法 opkg ipk 是 gzip-tar 三件套容器，R347 当时 Release 为 v1.0.38（历史归档；现行 v1.0.54 / R384 见文末 R263 现行口径节），与 ar 容器并列受支持，按外层 tar 成员区分 6.18 的 apk 段、并验 control 的 `Architecture: all`；通用 ar 与按魔数自适应解包，SDK 换压缩器/改地址不会让编译停编。R228/R229 满速硬链按机型分内存档：3000D-CI 是 512 MiB DDR3L、上游无 `ATH11K_MEM_PROFILE` 符号，改验 DTS `0x3b00000` 分支与本仓注入的专属 BDF 实物；上游树无 `ipq-wifi-cmcc_mr3000d-ci` 包定义时 `make defconfig` 会丢弃该符号，只软诊断不判红，专属板级数据仍由本仓 `assets/boards` 注入；另两机型仍硬要 256M 档符号，公共 12 项全机型不放水。
-> **刷机后的实际 IP、掩码、NTP、SSID、密码、DHCP、模式配置，全部来自主题仓库安装包**，本仓不写任何运行期配置。
+> **刷机后的实际 IP、掩码、NTP、SSID、密码、DHCP、模式配置，全部来自主题仓库安装包**，本仓编译期按模式固化配置。
 
 ## 下载页面：介绍页里直接点下载
+
+## 🔴 现行唯一口径 · R405 分模式三包（合并口径）
+
+> 本段是本仓**唯一验收口径**；正文历轮 R2xx / R3xx 条目一律 **历史归档**，冲突时以本段为准。
+> 合并两轮诉求：① 检索主题仓网址与配置备份、三模式 IP / 设备名、所有配置由固件仓解决；
+> ② 主题仓《R405-分模式三包对接意见》+ 用户拍板「AP 有 DHCP 服务端后自动获得 IP，不然多个 AP 会冲突」。
+
+| 项 | 现行真值 |
+| --- | --- |
+| 三仓地址 | 主题仓 `https://github.com/gggbin2026/AP-WDS-ZTJM`；5.4 固件仓 `https://github.com/gggbin2026/OPNWRT5.4-WDS-AP-RAX3000Q-VS010`；6.18 固件仓 `https://github.com/gggbin2026/OPENWRT6.18NSS-RAX3000Q-VS010`（来源：两仓 `5.4-6.18仓库地址.txt`，GBK 编码） |
+| 配置备份 | `5.4系统备份文件/编译固件用的备份文件/5.4内核备份文件/` 三份 5.4.213 实机备份（AP .241 / WDS-Z .241 / WDS-K .242）+ `备注.txt`（GBK）；逐键解析见交付文档 |
+| 产物矩阵 | **每机型 3 模式 × 2 包 = 6 包**，三机型共 **18 包**；每模式 = UBOOT 首次刷机包 + 系统升级专用包，刷机即定型、无需切换 |
+| 产物命名（R406 六段式） | `<机型>-5.4-<AP|W-Z|W-K>-5.4.213-<YYYYMMDDHHmm>-<UBOOT.ubi|SYS.bin>`；例 `vs010-5.4-AP-5.4.213-202612280746-UBOOT.ubi` / `vs010-5.4-AP-5.4.213-202612280746-SYS.bin`；时间 `YYYYMMDDHHmm` 北京时间精确到分、meta 一次算好 9 套共用；**不带大小标识**；Release tag `24.10-5.4.213-<批次>` 只作直链与版本锚点，不是文件名前缀 |
+| 管理 IP | WDS 主 `172.10.10.241`、WDS 客 `172.10.10.242`、AP 默认 `172.10.10.241`，掩码 `/22` 恒定；**AP 有 DHCP 服务端 → 自动取址；无 DHCP → 回落 `.241/22`**，多个 AP 不抢地址；**IP 改完可保存** |
+| 设备名称 | AP = `AP-<本机 MAC>`（MAC 用设备自己的）、WDS 主 = `WDS-Z`、WDS 客 = `WDS-K` |
+| 配置归属 | **所有配置由固件仓编译期固化**：`config/mode/<模式>/` 写进 `openwrt/files/etc/config/` 与 `/etc/ztjm/role`；主题包不再下发任何配置 |
+| 主题包（R405） | 每内核三个模式包：`ztjm-theme-ap` / `ztjm-theme-wds-master` / `ztjm-theme-wds-client`（5.4 `.ipk`、6.18 `.apk`）；从 `latest-release.json` 读 `mode_packages`、`assets[ipk|apk][<包名>].latest_url`、`recommended`、`compat.MODE`；**不找 `ztjm-suite`、不按 `v<VERSION>` 拼固定名** |
+| 根入口 | `uhttpd.main.index_page=ztjm.html`、`cgi_prefix=/cgi-bin`（固件仓固化 `/etc/config/uhttpd`）；主题包装 `/www/ztjm.html`，**主题包不装 `/www/index.html`（归 luci-base）** |
+| 口令 / 插件 | `files/etc/shadow` 放 `admin` 对应的 root hash；插件（`luci-app-opkg` / `luci-app-filetransfer` / `iperf3` 等）按仓内 `.config` 选包，主题包只做界面能力探测 |
+| 系统后台 | 改 IP / 设备名可保存（`cfgsave` → `/etc/ztjm/user-config`），开机不回灌、不覆盖用户值、不推翻模式定型 |
+| 验收串 | `uci get uhttpd.main.index_page`、`grep '^root:' /etc/shadow`、`uci show wireless | grep '=wifi-device'`、`ls /www/luci-static/ztjm/`、`opkg list-installed | grep ztjm-theme`（详见交付文档 §八） |
+
+**防歧义**：旧 `<机型>+5.4+24.10+<批次>+<大小标识>-UBOOT.ubi / -SYS.ubi`、`<大小标识>.zip`、`-factory.ubi` 一律 **历史归档、非现行命名**；全仓不再出现「两包一机型」「双固件」「配置归主题仓」「界面切模式」「零写入」「6 份固件」这类旧版表述；历轮日志中类似字样只作历史归档。线上主题仓 HEAD `ab3806c` 暂未发布 `mode_packages` 三模式包，本仓已按 R405 对接就绪，等主题仓发版即可拉对应包。
+
+**现行护栏**：全仓核验 **30 自检桩**（按 `tools/verify-full-repo.py` 的 SELFTESTS 真值动态取）；新增 `tools/test-three-mode.py` 与 `tools/test-r405-mode.py` 接进接线步与全仓核验。
+
+
 
 每次编译成功发**一个 Release**（`fw-5.4-<run_id>`），三处都是可点直链 `https://github.com/<仓库>/releases/download/<tag>/<文件名>`：
 
@@ -134,14 +161,14 @@ TTYD 是 xterm.js（256 色）：紫色 `38;5;141` 与 Unicode 框线逐行对�
 - 主题包 R300 的桥接链路测速先 `command -v iperf3`，工具缺失会明确返回「固件未安装 iperf3：本包不含测速二进制」，**主题包不带二进制**。
 - 本仓三份 `.config` 各把 `# CONFIG_PACKAGE_iperf3 is not set` 改成 `CONFIG_PACKAGE_iperf3=y`（唯一新增编译包，`=y` 237→238）；`iperf` / `iperf3-ssl` 仍不装；`iperf3` 进 `KEEP` 硬护栏，防下次精简砍掉。
 - **怎么用**：对端运行 `iperf3 -s`，在主题包测速窗口测「本机 ↔ 对端」这一段无线桥接链路（**不是外网宽带速度**）；单次 3 秒单流、`timeout 8`、不常驻不轮询，绝不编造 Mbps。
-- **不变**：13 满速件、6 份机型专属 BDF、3 份独立 DTS 与开机绿灯、IPv6 关、两条接线、零运行期配置写入、产物名与 6 直链、13 步 build / release 4 步。仅同步日志与配置清单口径。
+- **不变**：13 满速件、6 份机型专属 BDF、3 份独立 DTS 与开机绿灯、IPv6 关、两条接线、编译期按模式固化配置（运行期不切换、不回灌）、产物名与 6 直链、13 步 build / release 4 步。仅同步日志与配置清单口径。
 
 ## 🔵 R245：修刷机后红灯 / 无 WiFi / IP 不通（preinit 死机链）
 
 - TTL 实证：内核已正常起来（`cucc_vs010` DTB、`ubi.block=0,1`、`VFS: Mounted root`），卡在 `init: - preinit -` 后的 `/bin/board_detect: .: line 13: can't open '/lib/rt3000/mac.sh'`。
 - 根因：上游 `etc/board.d/02_macaddr` 第 13 行 source `/lib/rt3000/mac.sh`，而 `strip-upstream-basefiles.py` 把它留在 KEEP、把 `lib/rt3000/` 整组删了 → `/etc/board.json` 生成链断。
 - 修法：`02_macaddr` 移出 KEEP；`guard_orphan_sources()` 条件化 `lib/upgrade/platform.sh` 的私有库引用并硬拦其它裸引用；新增 `test-preinit-chain.py`（真跑 `board_detect` 生成 board.json + 旧口径负例复现）与复核 D24。
-- **不变**：13 步 build、三份 `.config`（含 R244 iperf3）、6 份专属 BDF、3 份 DTS/绿灯、13 满速件、IPv6 关、两条接线、零运行期配置写入、产物名与 6 直链、主题包口径。
+- **不变**：13 步 build、三份 `.config`（含 R244 iperf3）、6 份专属 BDF、3 份 DTS/绿灯、13 满速件、IPv6 关、两条接线、编译期按模式固化配置（运行期不切换、不回灌）、产物名与 6 直链、主题包口径。
 
 ## 🔵 R245 修订：QCN6122 小写 BDF 路径（无 WiFi 的确证根因）
 
@@ -155,7 +182,7 @@ TTYD 是 xterm.js（256 色）：紫色 `38;5;141` 与 Unicode 框线逐行对�
 - **历史实证基线（你记得的那版）**：`变更日志.md` 的 **R215**（满速/满格底线硬链：满格 BDF 逐字节注入 + 13 个满速编译件，掉档拒编、不回退 stable）、**R216**（开机绿灯 + 黄闪固化进编译期 DTS，真源取本仓 `assets/dts`，只归一 LED 行）、**R217**（删 `br-lan` 回退，改为只等无线 VAP 注册，开机纯绿不闪）；`assets/boards/cucc_vs010/5.4-line/cucc_vs010-VS010实机满格档-5.4.164专用/` 的 README 与两份 `.meta`（实机日志 ①：`size=131156` / `sha=d5e813cd…` / variant 空 / **2.4G 信号满格** / 两个 phy 注册 / 两次 `qmi caldata downloaded`；日志 ⑤：缺 QCN6122 BDF 时 5G 靠 `caldata_1.bin`/ART 也能起）；`assets/dts/ipq5000-vs010.dts` 头部第 23 次（按实机 `vs010.dtb` 反编译 311 节点 + `VS010文件.txt` 实机 SSH 日志修正 GPIO：mesh GPIO33 / pwr GPIO31 / 唯一 wps GPIO34，恩山互刷变砖案例正是复位键 GPIO 不一致）；`assets/dl/README.md` 的完整串口实证（`nss core 0 booted successfully`、`ECM init complete`、**有线 NSS/ECM 加速早已在跑**）。
 - 🔴 **如实边界**：历史实证覆盖的是「开机绿灯 + 有线满速 + 2.4G 满格」；`assets/dl/README.md` 自己写明无线 NSS 模块虽编入加载，但当时 ath11k 因 Q6 解析 BDF 崩溃（`phyrf_bdf.c:6245` → `WMI ready -110`）没起来，换通用 BDF 后仍「待实机刷入验证」——**5G 无线满速 / 无线 NSS 加速生效 / 长稳，历史上没有实机结论**，不冒充。
 - **现行仓库与基线逐字节对齐**：6 份机型专属 BDF（VS010/3000Q = `d5e813cd…`/`b6cbcddc…`，3000D-CI = `76194d62…`/`56ef3da4…` 且禁止共用）、3 份互异 DTS（绿 on / 红 off、`led-boot`/`led-running` 指绿）、13 满速件三份 `.config` 全 `=y` —— **满格/满速/绿灯的料一个字节没丢**。
-- **推倒后 5 项已知差异（别当 bug 修回去）**：① `99_vs010-minimal` 运行期 uci-defaults 已推倒，配置 100% 归主题包 `S96ztjm-role` boot 收敛；② `stage-local-devices.py` 注入 device 定义 + `pin-target-profile.py` 钉死 profile；③ DTS bootargs 加 `root=/dev/ubiblock0_1` / `ubi.block=0,1` / `panic=0`；④ BDF 需大写 `QCN6122/` 与小写 `qcn6122/` 双落位（5.4 ath11k 按小写查找）；⑤ 主题包 ipk 为 24.10 gzip-tar 双容器（历史基线登记时 v1.0.38；现行 Release 走 /releases/latest，见 R247 口径消歧节）。
+- **推倒后 5 项已知差异（别当 bug 修回去）**：① `99_vs010-minimal` 运行期 uci-defaults 已推倒，配置 100% 由固件仓按模式固化 `S96ztjm-role` boot 收敛；② `stage-local-devices.py` 注入 device 定义 + `pin-target-profile.py` 钉死 profile；③ DTS bootargs 加 `root=/dev/ubiblock0_1` / `ubi.block=0,1` / `panic=0`；④ BDF 需大写 `QCN6122/` 与小写 `qcn6122/` 双落位（5.4 ath11k 按小写查找）；⑤ 主题包 ipk 为 24.10 gzip-tar 双容器（历史基线登记时 v1.0.38；现行 Release 走 /releases/latest，见 R247 口径消歧节）。
 - **修复前必跑**：`python3 tools/test-history-baseline.py`（`RESULT: PASS` 才可动手）→ `sh tools/check-theme-r322-align.sh`（复核 D25 内联实跑）→ `python3 tools/verify-full-repo.py --report`（全仓逐行核验，**26 个自检桩**）。该桩已接进接线步与全仓核验，谁把基线漂移或把推倒口径改回去当场判红。
 
 **下载页与产物**：不变（仍是 6 直链 + `sha256sums-all.txt`，版本段固定 `24.10+R237`）。**全仓逐行核验现有 18 个自检桩**（R246 当时 17 桩），R246 只增护栏与文档，不改编译期行为。
@@ -166,7 +193,7 @@ TTYD 是 xterm.js（256 色）：紫色 `38;5;141` 与 Unicode 框线逐行对�
 - **R247 当时真值（历史归档）**：`AP-WDS-ZTJM` HEAD `401b95e`、当时 Release **v1.0.49**、当时口径 **R373**；**现行 v1.0.54 / R384 见文末 R263 节**；R368~R370 修首刷 LAN 基线自检、S96 三触发点、STP 角色自适应；R371~R373 补入口页自愈、双仓核验与鉴权/射频/LAN 检查。本仓 `tools/fetch-ztjm-clean.sh` 走 API/atom 权威 tag + 清单交叉校验拉最新（R249），**重编即生效**。
 - 文中历轮 `v1.0.38` / `R347` 等条目均为**历史归档与离线桩形态**（`test-fetch-unpack.py` 的 `v1.0.38` 用于复现 24.10 gzip-tar ipk 容器，与版本号无关），不再作为现行版本声明。
 - **本轮修复（A1 / A3 / A4）**：接线②根入口页改为纯跳 `/cgi-bin/ztjm-entry`（对齐主题仓 R338 / R363 / R368 分流契约，不覆盖主题包界面、不写 uci）；拉包最小断言 8 → 11 项，补 `www/cgi-bin/ztjm-entry`、`etc/uci-defaults/34_ztjm-entry-guard`、`etc/hotplug.d/iface/99-ztjm-lan-fallback`，解包执行位白名单补 `etc/hotplug.d/`；复核新增 D26 段护栏，离线桩同步 11 项形态。
-- **不变量**：13 步 build、三份 `.config`（238 个 `=y` 含 R244 iperf3）、6 份专属 BDF、3 份 DTS / 绿灯、13 满速件、IPv6 关、两条接线、零运行期配置写入、产物命名 `+5.4+24.10+R237+`、下载页 6 直链。
+- **不变量**：13 步 build、三份 `.config`（238 个 `=y` 含 R244 iperf3）、6 份专属 BDF、3 份 DTS / 绿灯、13 满速件、IPv6 关、两条接线、编译期按模式固化配置（运行期不切换、不回灌）、产物命名 `+5.4+24.10+R237+`、下载页 18 直链。
 - **A2 未纳入本补丁**：`br-lan` 只桥 `eth0` 的编译期网口映射错配，须先核 DTS 位图 / 老 5.4 快照 / 实机 carrier 真源再修，不凭 3000Q 档猜端口；主题仓 R370 的 STP 角色自适应替代不了板级网口映射。
 
 
@@ -175,12 +202,12 @@ TTYD 是 xterm.js（256 色）：紫色 `38;5;141` 与 Unicode 框线逐行对�
 | 项 | 现行真值（唯一验收口径） | 历史归档（不作现行） |
 |---|---|---|
 | 主题仓版本 / 口径 | Release **v1.0.47** / **R370**（HEAD `503089a`）；走 `/releases/latest` 自动拉，不锁死旧版 | `v1.0.38` / `R347` 等历轮条目；`test-fetch-unpack.py` 的 `TAG='v1.0.38'` 仅为复现 24.10 gzip-tar ipk 容器的离线桩形态 |
-| 构建批次（版本段） | **`YYYYMMDD-HHMM`**（北京时间 年月日-时分，每次编译不同） | 旧定版号 R237 / R222 等固定版本段（历史归档） |
+| 时间（六段式第五段） | **`YYYYMMDDHHmm`**（北京时间精确到分，9 套共用） | 旧 `YYYYMMDD-HHMM` 批次 / R237 / R222 固定版本段（历史归档） |
 | 全仓核验 | **78 核心文件 / 26 自检桩 / 核验项不锁死**（R247 当时 524 项 0 失败、复核 369 OK；项数随每轮护栏增长，以实跑为准） | 71 文件 / 16 桩 / 508 项、62 文件 / 297 项等当时实测 |
 | 关键件断言 | **11 项**（R247 补根入口分流链三件） | 8 项 |
 | NTP 服务端 | **`172.10.10.254`**（`ntp_mode=client`、`enable_server=0`），**用户 2026-12-24 拍板结案不改** | 「NTP 目标 .241」等 R222 期一次性补齐清单；主题仓 R333 曾误改 `.241`，R335 已回正 |
 
-**三个地址不混**：管理地址 `.241`（WDS 主 / AP；WDS 客 `.242`）、附加管理别名 `.254`（`extra_ip`，不抢主 IP）、NTP 服务端 `.254`（`ntp` / `ntp_client`）——后两者数值相同但语义独立。主题仓 6.18 实机意见单 P1-⑩ 曾建议把 NTP 由 `.254` 改 `.241`，主题仓 R370 与用户均已明确**结案不改**；主题仓两接线主件硬断言 `option ntp '172.10.10.254'`，改则门禁判红。本仓**零运行期配置写入**，NTP 只随主题包 `/etc/config/ztjm` 落地，固件仓不代改、不归一、不写 uci。
+**三个地址不混**：管理地址 `.241`（WDS 主 / AP；WDS 客 `.242`）、附加管理别名 `.254`（`extra_ip`，不抢主 IP）、NTP 服务端 `.254`（`ntp` / `ntp_client`）——后两者数值相同但语义独立。主题仓 6.18 实机意见单 P1-⑩ 曾建议把 NTP 由 `.254` 改 `.241`，主题仓 R370 与用户均已明确**结案不改**；主题仓两接线主件硬断言 `option ntp '172.10.10.254'`，改则门禁判红。本仓**编译期按模式固化配置（运行期不切换、不回灌）**，NTP 只随主题包 `/etc/config/ztjm` 落地，固件仓不代改、不归一、不写 uci。
 
 历轮条目里把旧版本或旧数字称作现时的字样，一律按**当时真值的历史归档**读（正文已就地加标或改写）；发现冲突时以本小节为准。复核 **D27** 与 `tools/test-doc-consistency.py` 第 3 节自动拦回潮，避免再出现「一份文档两套现行口径」。
 
@@ -279,7 +306,7 @@ dmesg | grep -iE 'led|failsafe|diag'
 
 #### 三、本轮落地与边界
 
-`tools/fetch-ztjm-clean.sh`（严格拒编 / 资产归属 / 包内 Version / `ZTJM_STRICT_LATEST` / 桩可覆盖 `ZTJM_API_URL`）；`tools/test-latest-release-fetch.py` 扩到 **23 项**（新增：权威不可达拒编、显式放行留痕、API 权威路径、资产错档、包内 Version 老包）；`tools/test-fetch-unpack.py` 本地桩显式离线放行（严格性由新桩实证）；复核 **D30** 内联实跑；四份文档与 `CHECKSUMS.sha256` 同步。`build.yml` 13 步、三份 `.config`、DTS/BDF、13 满速件、R248 网口映射、两条接线、零运行期配置写入、产物命名与 6 直链一字未动。
+`tools/fetch-ztjm-clean.sh`（严格拒编 / 资产归属 / 包内 Version / `ZTJM_STRICT_LATEST` / 桩可覆盖 `ZTJM_API_URL`）；`tools/test-latest-release-fetch.py` 扩到 **23 项**（新增：权威不可达拒编、显式放行留痕、API 权威路径、资产错档、包内 Version 老包）；`tools/test-fetch-unpack.py` 本地桩显式离线放行（严格性由新桩实证）；复核 **D30** 内联实跑；四份文档与 `CHECKSUMS.sha256` 同步。`build.yml` 13 步、三份 `.config`、DTS/BDF、13 满速件、R248 网口映射、两条接线、编译期按模式固化配置（运行期不切换、不回灌）、产物命名与 6 直链一字未动。
 
 边界：离线同构桩 + 静态核验，未跑真实 1 小时 `make`、未实机刷机；真 CI、实机红灯复测与长稳仍需确认。主题仓现行口径 **v1.0.49 / R373 / HEAD `401b95e`**；Release 资产 CDN 在本环境 403，ipk 包体未逐字节下载。
 
@@ -304,7 +331,7 @@ grep -E '权威 latest:|装机主题包 =|解后 sha256sum -c' <job log>
 cat /etc/ztjm-pkgs-release    # ZTJM_STRICT_LATEST=1 不受影响
 ```
 
-**不变量**：`build.yml` 13 步、三份 `.config`（238 个 `=y` 含 iperf3）、6 份专属 BDF、3 份 DTS/绿灯归一、13 满速件、R248 网口映射、两条接线、零运行期配置写入、产物命名与 6 直链、NTP `172.10.10.254` 一字未动。复核 **D31** 内联实跑 32 项桩，四份文档与 `CHECKSUMS.sha256` 同步。
+**不变量**：`build.yml` 13 步、三份 `.config`（238 个 `=y` 含 iperf3）、6 份专属 BDF、3 份 DTS/绿灯归一、13 满速件、R248 网口映射、两条接线、编译期按模式固化配置（运行期不切换、不回灌）、产物命名与 6 直链、NTP `172.10.10.254` 一字未动。复核 **D31** 内联实跑 32 项桩，四份文档与 `CHECKSUMS.sha256` 同步。
 
 边界：离线同构桩 + 静态核验，未跑真实 1 小时 `make`、未实机刷机；真 CI 与实机红灯复测仍需确认。主题仓现行口径 v1.0.49 / R373 / HEAD `401b95e`；Release 资产 CDN 在本环境 403，ipk 包体未逐字节下载。
 
@@ -322,7 +349,7 @@ cat /etc/ztjm-pkgs-release    # ZTJM_STRICT_LATEST=1 不受影响
 
 **验收**：CI step7 之后搜 `构建批次:` / `版本段 <b>24.10+`，或看产物名 `+5.4+24.10+2026…+` 段；`cat /etc/ztjm-pkgs-release` 仍是主题包版本戳（`ZTJM_TAG`），**不进文件名**。
 
-**不变量**：`build.yml` 13 步结构（meta 只多 1 个 stamp 步 + outputs）、三份 `.config`（238 个 `=y` 含 iperf3）、6 份专属 BDF、3 份 DTS/绿灯、13 满速件、R248 网口映射、两条接线、零运行期配置写入、下载页 6 直链、NTP `172.10.10.254`、主题包严格最新链（R249/R250/R251）—— 除命名与时间源外一字未动。
+**不变量**：`build.yml` 13 步结构（meta 只多 1 个 stamp 步 + outputs）、三份 `.config`（238 个 `=y` 含 iperf3）、6 份专属 BDF、3 份 DTS/绿灯、13 满速件、R248 网口映射、两条接线、编译期按模式固化配置（运行期不切换、不回灌）、下载页 18 直链、NTP `172.10.10.254`、主题包严格最新链（R249/R250/R251）—— 除命名与时间源外一字未动。
 
 边界：离线实桩 + 静态核验，未跑真实 1 小时 `make`、未实机刷机；批次取自 run 起始时间，不是 `make` 结束时刻（编译约 1 小时，若需"出包时刻"可改 stamp 生成位置，口径你定）。
 
@@ -375,7 +402,7 @@ logread | grep -iE 'failsafe|diag|led'
 1. 若确需"上电瞬间也不闪红"，由主题仓在 `diag.sh` 或 `/etc/config/system` 的 LED 段统一（本仓不写运行期配置）；并明确 `led-failsafe` 是否应改指绿。
 2. 发版说明补「LuCI 后台 `/cgi-bin/luci/` 需固件侧 `luci-theme-bootstrap` 兜底，主题包只提供 ZTJM 界面」，避免两仓互相误判归属。
 
-**不变量**：`build.yml` 13 步结构、DTS/绿灯归一、6 份专属 BDF、13 满速件、R248 网口映射、R249/R250/R251 严格最新链、两条接线、零运行期配置写入、下载页 6 直链、NTP `172.10.10.254`、根入口分流 CGI —— 一字未动；只多编 1 个 `luci-theme-bootstrap` 包（=y 包 238→239）。
+**不变量**：`build.yml` 13 步结构、DTS/绿灯归一、6 份专属 BDF、13 满速件、R248 网口映射、R249/R250/R251 严格最新链、两条接线、编译期按模式固化配置（运行期不切换、不回灌）、下载页 18 直链、NTP `172.10.10.254`、根入口分流 CGI —— 一字未动；只多编 1 个 `luci-theme-bootstrap` 包（=y 包 238→239）。
 
 **边界**：上游 dispatcher 源码逐行实读 + 离线复现桩 + TTL 真值交叉核验；未跑真实 1 小时 `make`、未实机复刷验证 LuCI 登录页与 LED 观察窗口。
 
@@ -422,7 +449,7 @@ for a in led-boot led-running led-failsafe led-upgrade; do echo -n "$a="; cat /p
 
 主题仓不用改：本仓零运行期点灯写者，绿灯只由编译期 DTS 归一；主题包 R373 注释口径正确。若主题仓想恢复「无线有数据黄闪」，需自己在 `30_ztjm-role` 补回 R322 段并明确绑定哪颗灯——本仓不再用 `netdev` trigger 留半成品。
 
-**不变量**：`build.yml` 13 步结构、6 份专属 BDF、13 满速件、R248 网口映射、R249/R250/R251 严格最新链、R253 `luci-theme-bootstrap` 兜底、两条接线、零运行期配置写入、下载页 6 直链、NTP `172.10.10.254`、R252 构建批次命名 —— 一字未动。
+**不变量**：`build.yml` 13 步结构、6 份专属 BDF、13 满速件、R248 网口映射、R249/R250/R251 严格最新链、R253 `luci-theme-bootstrap` 兜底、两条接线、编译期按模式固化配置（运行期不切换、不回灌）、下载页 18 直链、NTP `172.10.10.254`、R252 构建批次命名 —— 一字未动。
 
 **边界**：DTS/归一脚本逐行核验 + 官方 Linux 5.4 `ledtrig-netdev` 源码实读 + 三机型离线归一实跑（含旧下拉负例）；未跑真实 1 小时 `make`、未实机复刷观察上电瞬间。U-Boot/TLMM 复位默认态不在本仓源码控制范围内，若改完仍红按 ④ 收口。
 
@@ -462,7 +489,7 @@ led-boot = &<绿>; led-failsafe = &<绿>; led-running = &<绿>; led-upgrade = &<
 - 若 TTL 显示 `/etc/config/system` 里被写入了 `config led` 段（而非 `diag.sh` 态），那是**运行期配置归属**，归主题仓 / 系统 overlay，本仓 DTS 改动覆盖不到；贴 `uci show system` 回来按归属收口，别再改 DTS。
 - TTL 一次定死：`for l in /sys/class/leds/*; do echo "$l $(cat $l/brightness) $(cat $l/trigger)"; done`、`uci show system`、`for a in led-boot led-failsafe led-running led-upgrade; do echo -n "$a="; cat /proc/device-tree/aliases/$a; echo; done`、`logread | grep -iE 'failsafe|upgrade|diag'`。四别名全指绿且 `pwr=0 / mesh=255` 即恒绿生效。
 
-**不变量**：`build.yml` 13 步、三份 `.config`（239 个 `=y` 含 `iperf3` 与 `luci-theme-bootstrap`）、6 份专属 BDF、13 满速件、R248 网口映射、R249/R250/R251 严格最新链、R252 构建批次命名、R253 LuCI 主题兜底、两条接线、零运行期配置写入、NTP `172.10.10.254`、下载页 6 直链 —— 一字未动；只改 DTS 的 4 行 aliases + 归一脚本。
+**不变量**：`build.yml` 13 步、三份 `.config`（239 个 `=y` 含 `iperf3` 与 `luci-theme-bootstrap`）、6 份专属 BDF、13 满速件、R248 网口映射、R249/R250/R251 严格最新链、R252 构建批次命名、R253 LuCI 主题兜底、两条接线、编译期按模式固化配置（运行期不切换、不回灌）、NTP `172.10.10.254`、下载页 18 直链 —— 一字未动；只改 DTS 的 4 行 aliases + 归一脚本。
 
 **边界如实**：上游 `diag.sh` / `leds.sh` / `init.d/led` 源码逐行实读 + 离线复现桩 + 三机型归一 `--check` 实跑；未跑真实 1 小时 `make`、未实机复刷观察运行期灯态。
 
@@ -488,7 +515,7 @@ uci 有地址但 netifd 没生效 / 无线不回灌 / 界面不通」无法在�
 （删 30 脚本 / 去可执行位 / 去 force / 软链指错 / 偷写 network）。
 
 **不变量**：build 仍 13 步、release 仍 4 步、三份 `.config`、6 份 BDF、3 份 DTS、
-13 满速件、两条接线、零运行期配置写入、产物命名与下载页一字未动；本仓不代改主题仓。
+13 满速件、两条接线、编译期按模式固化配置（运行期不切换、不回灌）、产物命名与下载页一字未动；本仓不代改主题仓。
 
 ## 🔵 R258：LED 恒绿契约唯一归属（主题仓不再管 LED，LED 全部由本仓解决）
 
@@ -509,7 +536,7 @@ R254（上电默认态 bias）/ R255（四别名全指绿）的 DTS 行级归一
   主题包零 `brightness` 写者这一状态由本仓在编译期强制核验，不靠对方自觉。
 - R248 / R250 / R253 / R255 章节里出现的「归主题仓 `diag.sh` / `/etc/config/system` LED 段」
   「主题仓修口径 + 实机定死」等表述，均属**历史归档口径**，R258 起作废，不作为归属依据。
-- 本仓零运行期配置写入的口径不变；LED 是**编译期 DTS 归一**，与运行期 uci 配置不是一回事，
+- 本仓编译期按模式固化配置（运行期不切换、不回灌）的口径不变；LED 是**编译期 DTS 归一**，与运行期 uci 配置不是一回事，
   所以「LED 全归本仓」不违反「配置全归主题包」。
 
 ### 本轮加固
@@ -570,7 +597,7 @@ R259 修复后预期：**#1 绿、#2 红、#3 黄(两颗全亮)、#4 灭、#5 �
   `ZTJM_BUILD_STAMP` / `ZTJM_BUILD_TIME=YYYY-MM-DD HH:MM CST` / `ZTJM_BUILD_EPOCH` / `ZTJM_BUILD_TZ=Asia/Shanghai`，
   并 `touch -d` 把该文件 **mtime 设成该时刻** → `S00sysfixtime` 开机必取到编译当天当时；
 - 编译步 `SOURCE_DATE_EPOCH=$(date -u +%s)` 仍是编译时刻，全树 mtime 归一作双保险，两者同属当天；
-- **不写 `date -s`、不写 uci、不新增任何 init.d/rc.d 写者**（R258 / 推倒后零运行期配置写入口径不破）；NTP 服务端 `172.10.10.254` 口径不动，时间基准与 NTP 同步各司其职。
+- **不写 `date -s`、不写 uci、不新增任何 init.d/rc.d 写者**（R258 / 推倒后编译期按模式固化配置（运行期不切换、不回灌）口径不破）；NTP 服务端 `172.10.10.254` 口径不动，时间基准与 NTP 同步各司其职。
 
 **验收（刷机后 TTL，只读）**：
 ```sh
@@ -594,8 +621,8 @@ date '+%Y-%m-%d %H:%M %Z'; date -u +%s
 
 - **编译期（本仓）**：三份 `.config` 把 `dnsmasq-full` / `dnsmasq_full_dhcp` / `dnsmasq_full_noid` / `iptables` / `iptables-mod-extra` / `iptables-mod-fullconenat` 六项 `=y` 改成 `is not set`；`firewall` 本就 not set 并由 BEST 升 MUST_OFF。`check-no-protocols.py` 的 KEEP 移除 `dnsmasq-full`、MUST_OFF 加七项，`make defconfig` 后 `--repair` 兜住 `CONFIG_DEFAULT_dnsmasq-full` / `CONFIG_DEFAULT_iptables` 派生拉回。=y 包基线由 R253 后的 239 降到 233（238 属 R244 历史归档口径，不锁死项数，以 `grep -c` 实跑为准）。
 - **全口 LAN**：`strip-upstream-basefiles.py` 的 R248 注入由 `ucidef_set_interface_lan "eth1"` 扩成 `"eth0 eth1"`，`config_generate` 按空格分词两口都进 `br-lan`、`wan_if` 为空、无 WAN 接口；不加 `ucidef_add_switch`，不写 `/etc/config/network`，build 仍 13 步。R248 桩、D28 文案与新增 D39 护栏同步。
-- **运行期（主题包）**：`firewall=0` / `dhcpd=0` 的 svc_off 与 shutdown-audit 真值链不变，本仓零运行期配置写入；包已不编时 init.d 不存在天然跳过。主题包仍按 `/releases/latest` 严格拉最新。
-- **不变量**：13 步 build、6 份专属 BDF、3 份 DTS/绿灯归一、13 满速件、R249/R250/R251 严格最新链、R260 编译当天时间、NTP `172.10.10.254`、两条接线、零运行期配置写入、产物命名与 6 直链 —— 一字未动。
+- **运行期（主题包）**：`firewall=0` / `dhcpd=0` 的 svc_off 与 shutdown-audit 真值链不变，本仓编译期按模式固化配置（运行期不切换、不回灌）；包已不编时 init.d 不存在天然跳过。主题包仍按 `/releases/latest` 严格拉最新。
+- **不变量**：13 步 build、6 份专属 BDF、3 份 DTS/绿灯归一、13 满速件、R249/R250/R251 严格最新链、R260 编译当天时间、NTP `172.10.10.254`、两条接线、编译期按模式固化配置（运行期不切换、不回灌）、产物命名与 6 直链 —— 一字未动。
 - **实机范围**：三份 `.config` 与网口注入覆盖三机型编译；口径变更以 VS010 实机验收为准（`br-lan` 两口、无 wan、DNS/DHCP/防火墙服务全无），3000Q / 3000D-CI 未实机验。
 
 ## 🔵 R262：根本不拉取 PPP/VPN + 文件传输插件 + 三机型全 LAN（用户拍板口径）
@@ -604,7 +631,7 @@ date '+%Y-%m-%d %H:%M %Z'; date -u +%s
 - **必须保留的 4 项满速内核硬依赖**：`kmod-ppp / kmod-pppoe / kmod-pppox / kmod-qca-nss-drv-pppoe` 是 `qca-nss-ecm` 与 NSS 驱动的编译期依赖（删任一项 defconfig 会取消 ECM、满速链断），只编入内核模块、绝不拨号；用户态 `ppp`/`pppd`/拨号协议页一个不装。
 - **文件传输插件**：`luci-app-filetransfer=y` + `luci-i18n-filetransfer-zh-cn=y`（LuCI 后台上传文件页，依赖已在位的 `luci-base`/`cgi-io`，体积极小），两件进 KEEP 缺一拒编；从 BEST 移出避免「被依赖拉回」误报。`block-mount`、FTP/rsync/SFTP 服务仍不编，维持低资源。
 - **所有机型都是 LAN 口、不要 WAN**：`strip-upstream-basefiles.py` 新增 `normalize_lan_only()`，把上游 `02_network` 里 `":wan"` 端口归一成 `":lan"`、`ucidef_set_interfaces_lan_wan "A" "B"` 归一成 `ucidef_set_interface_lan "A B"`；配合 R261 注入的 `ucidef_set_interface_lan "eth0 eth1"`，三机型（含 `cmcc,rax3000q`）都不产生 `wan_if`。不动 `ucidef_add_switch` 调用本身（交换口仍由 DTS ess-switch / ssdk 管），不写 `/etc/config/network`，build 仍 13 步。
-- **资源与速度口径**：除用户指明插件外一律不装，系统必要插件由 KEEP 37→39 项硬链保住；13 满速件、6 份机型专属 BDF、NSS/ECM、iperf3、zram-swap、IPv6 编译期关、R260 编译当天时间、NTP `172.10.10.254`、两条接线、零运行期配置写入、产物命名与 6 直链一字未动。**有线无线满速 / 信号满格 / UI 丝滑 / 长时间不卡不死机 / 桥接长稳属于实机运行期质量目标，编译期只能保证链路与包基线到位，不替实机签字**；刷机后用 iperf3 测桥接段、TTL 看灯与 uptime、长测再定。
+- **资源与速度口径**：除用户指明插件外一律不装，系统必要插件由 KEEP 37→39 项硬链保住；13 满速件、6 份机型专属 BDF、NSS/ECM、iperf3、zram-swap、IPv6 编译期关、R260 编译当天时间、NTP `172.10.10.254`、两条接线、编译期按模式固化配置（运行期不切换、不回灌）、产物命名与 6 直链一字未动。**有线无线满速 / 信号满格 / UI 丝滑 / 长时间不卡不死机 / 桥接长稳属于实机运行期质量目标，编译期只能保证链路与包基线到位，不替实机签字**；刷机后用 iperf3 测桥接段、TTL 看灯与 uptime、长测再定。
 - **护栏**：新增 `tools/test-package-policy.py`（35 项，含 --repair 拉回 PPP/VPN 负例与删文件传输 KEEP 判红），接进全仓核验 **27 自检桩** 与复核 D40；R248 桩同步三机型全 LAN 断言，四份文档与 CHECKSUMS 同步。
 - **实机范围**：三份 `.config` 与 `02_network` 归一覆盖三机型编译；口径变更以 VS010 实机验收为准，3000Q / 3000D-CI 未实机验。
 
@@ -661,7 +688,7 @@ date '+%Y-%m-%d %H:%M %Z'; date -u +%s
 - **唯一必要动作不适用**：主题仓 R384 清单「两仓各同步 1 个文件 `nwrt/scripts/ci/ztjm-install-suite.sh` 的 4 条 `grep -qF` 断言」针对的是**带 `nwrt/` 接入层的两仓**。本仓干净版自 R221 已推倒该留档层，`build.yml` 13 步对 `nwrt/scripts/ci/` **零引用**（复核 D9 硬断言）、真解包器是 `tools/fetch-ztjm-clean.sh`，因此**本仓没有这个文件、不需要补**；补进去只会制造留档层污染。
 - **本仓真正的编译门禁同步**：`tools/test-runtime-contract.py` 对装配树 `etc/config/ztjm` 的硬断言由 `option lan_proto 'dhcp_fallback'` 同步成 **`'static'`**（旧断言会把 v1.0.54 真包判红，接线步 `exit=1`）；桩内 `ZTJM_CFG` 形态一并同步。拉包 11 项关键件、严格最新链、包内 Version 交叉校验、B 三处防混存一律不动。
 - **文档/清单/日志/首页/下载页**：`README.md`（首页）、`RELEASE_NOTES.md`（下载页正文口径）、`配置与模式清单.md`（唯一权威清单）、`变更日志.md`（唯一日志）四处按本节真值就地更新并追加本节；`tools/make-download-page.py` 的标红必读 / 模式表 / Release 正文 / Summary 同步 R384；`tools/test-download-page.py`、`test-doc-consistency.py`、`test-brush-contract.py`、`test-firmware-version.py`、`check-theme-r322-align.sh` 的口径断言同步，新增 `tools/test-theme-baseline-align.py` 硬护栏并接进全仓核验（现行 **28 自检桩**，按 SELFTESTS 真值动态取）与接线步复核。
-- **不变量（一字未动）**：`build.yml` 13 步 / release 4 步、三份 `.config` 的 232 个 `=y`、6 份机型专属 BDF、3 份 DTS/绿灯归一、13 满速件、R262 包策略（不拉 PPP/VPN、文件传输插件、三机型全 LAN）、R260 编译当天系统时间、NTP `172.10.10.254`、两条接线、零运行期配置写入、产物命名与 6 直链。
+- **不变量（一字未动）**：`build.yml` 13 步 / release 4 步、三份 `.config` 的 232 个 `=y`、6 份机型专属 BDF、3 份 DTS/绿灯归一、13 满速件、R262 包策略（不拉 PPP/VPN、文件传输插件、三机型全 LAN）、R260 编译当天系统时间、NTP `172.10.10.254`、两条接线、编译期按模式固化配置（运行期不切换、不回灌）、产物命名与 6 直链。
 
 ### R263-5 刷机后一次定死（验收命令串，来自主题仓 R384 清单）
 
@@ -722,7 +749,7 @@ define KernelPackage/qca-nss-ecm/Default
 
 ### R265-4 不变量（一字未动）
 
-`build.yml` 13 步 / release 4 步、6 份机型专属 BDF、3 份 DTS/绿灯归一、**13 满速件**、R262 其余包策略（PPP/VPN 全清单 + 6 隧道内核模块 + 文件传输插件 + 三机型全 LAN）、R249~R251 严格最新链、R260 编译当天系统时间、NTP `172.10.10.254`、两条接线、零运行期配置写入、产物命名与 6 直链、**28 自检桩**（本轮只扩展既有桩的检查项，不新增桩/文件）。
+`build.yml` 13 步 / release 4 步、6 份机型专属 BDF、3 份 DTS/绿灯归一、**13 满速件**、R262 其余包策略（PPP/VPN 全清单 + 6 隧道内核模块 + 文件传输插件 + 三机型全 LAN）、R249~R251 严格最新链、R260 编译当天系统时间、NTP `172.10.10.254`、两条接线、编译期按模式固化配置（运行期不切换、不回灌）、产物命名与 6 直链、**28 自检桩**（本轮只扩展既有桩的检查项，不新增桩/文件）。
 
 ### R265-5 重编验收（看这几行就够）
 
@@ -837,7 +864,7 @@ iperf3 -c <同网段对端> -t 3 -P 1 -J      # 对端先 iperf3 -s，测桥接�
 - **用户拍板口径不变**：41 项用户态 PPP/VPN 插件、firewall / dnsmasq / DHCP 仍全 `not set`，这 6 项只是内核模块/编译期依赖，不启用任何拨号或 VPN 功能；
 - step12 失败时按官方提示 `make -j1 V=s` 重跑并 `tail -200`，**以后编译失败直接看见真实错误**，不再空跑一轮；build 仍 13 步。
 
-**不变量**：13 满速件 + R266 上游 Makefile 动态闭包、R265 ECM 依赖链 5 项、6 份机型专属 BDF、3 份 DTS/绿灯归一、R260 编译当天系统时间、NTP `172.10.10.254`、两条接线、零运行期配置写入、产物批次命名与 6 直链，一字未动。
+**不变量**：13 满速件 + R266 上游 Makefile 动态闭包、R265 ECM 依赖链 5 项、6 份机型专属 BDF、3 份 DTS/绿灯归一、R260 编译当天系统时间、NTP `172.10.10.254`、两条接线、编译期按模式固化配置（运行期不切换、不回灌）、产物批次命名与 6 直链，一字未动。
 
 ### R267-1 重编验收串
 
@@ -862,7 +889,7 @@ step13  两包改名出包（UBOOT + SYS）
 - **5.4 自己核验（线上 ca4c870）**：编译期 step9 `tools/fetch-ztjm-clean.sh` 把 ipk 全树解进 `openwrt/files/`（不走 opkg install），step10 `minimal-defaults.sh` 接 S96 + `test-runtime-contract.py --tree` 回读三触发点；三份 `.config` 的 `luci-app-opkg` / `luci-i18n-opkg-zh-cn` / `luci-app-filetransfer` / `cgi-io` / `uhttpd-mod-ubus` / `luci-base` / `luci-mod-*` / `luci-theme-bootstrap` 全 `=y` → **软件管理口与文件上传口本来就在**，且界面/主题/配置由编译期落地，不依赖用户手动安装，比 6.18 更稳。
 - **真缺口（本轮补齐）**：R247 的 11 项关键件断言只覆盖 CSS/JS、配置、CGI、引擎、开机链，**没覆盖三份独立界面 `.htm`、根入口 `www/index.html`、登录页、`themes/ztjm/header.htm`**；KEEP 也没锁 `luci-app-opkg` / `cgi-io` / `luci-compat`。装配树少一页照样编译绿，下次精简也可能把软件管理口砍掉 —— 6.18 的形态在 5.4 是「护栏没覆盖」而非「已经缺件」。
 - **R268 修法（只加护栏，不改包集合）**：① 接线步 `test-runtime-contract.py --tree` 的 ⑥ 段扩到与主题仓 34 项映射逐项对齐（47 条路径，S96 按软链判），缺一拒编（等效 6.18 接入主件 R347 门禁）；正例桩同步构造、新增「缺 AP 界面页」「缺根入口」两负例；解包器 11 项断言保持不变、老桩不退化；③ `check-no-protocols.py` 的 KEEP 补 5 项软件管理/上传/后台底座，锁死不许精简；④ 复核加 D45，四文档与 CHECKSUMS 同步。
-- **不变量**：build 仍 13 步、三份 `.config` 的 `=y` 包集合一字未动（KEEP 只加断言）、R265/R266/R267 满速与依赖闭包、R260 编译当天系统时间、R259 VS010 恒绿、R253 LuCI 主题兜底、拉包权威 latest + 版本交叉校验、B 三处、零运行期配置写入、产物命名与 6 直链全部不动。
+- **不变量**：build 仍 13 步、三份 `.config` 的 `=y` 包集合一字未动（KEEP 只加断言）、R265/R266/R267 满速与依赖闭包、R260 编译当天系统时间、R259 VS010 恒绿、R253 LuCI 主题兜底、拉包权威 latest + 版本交叉校验、B 三处、编译期按模式固化配置（运行期不切换、不回灌）、产物命名与 6 直链全部不动。
 - **刷机验收（VS010）**：裸输 `http://172.10.10.241` 出 AP 界面；`/cgi-bin/luci/` 有登录页且「系统 → 软件包」可上传；`ls /www/luci-static/ztjm/{ap,wds,admin}.htm`、`uci show ztjm`、`wifi status` 齐；`cat /etc/ztjm-pkgs-release` 的 `ZTJM_TAG` = 编译时最新 Release。
 - **边界如实**：三仓线上源码树 / v1.0.55 资产大小与 34 项映射逐行实读 + 离线桩核验；主题仓 ipk/apk 包体 CDN 在本环境 403，未逐字节下载；未跑真实 `make`、未实机复刷 6.18 与 R268 产物。
 
@@ -886,7 +913,7 @@ step13  两包改名出包（UBOOT + SYS）
   ② `check-no-protocols.py` 的 `UPSTREAM_OPTIONAL` 扩为 `{'luci-app-turboacc','kmod-iptunnel4'}` —— 这 2 项是 run37 实证的「上游无有效包定义、defconfig 必丢弃」形态，软放行；其余 KEEP 永远硬拦。
   ③ step8 在 `--repair` 之后**接一次无参数硬校验** `check-no-protocols.py .config`，对 defconfig 后的真 `.config` 核 MUST_OFF 与 KEEP，缺一当场 `exit 1` 打印包名。**build 仍 13 步、release 仍 4 步**，不新增 step。
 - **系统时间「同步浏览器后又变回」的归属（本仓，设计行为，不是主题仓）**：R260 落 `etc/ztjm-build-stamp`（mtime = 编译当天当时，精确到分），上游 `S00sysfixtime` **每次开机**取 `/etc` 下最新文件 mtime 落地；`SOURCE_DATE_EPOCH` 编译时刻双保险。本仓三份 `.config` **不含 `CONFIG_PACKAGE_sysntpd`**（无 NTP 客户端服务），主题仓 `plugin-policy-5.4.conf` 的 `never sysntpd` 只是服务白名单、不产生写者；两仓源码**均无 `date -s` / 浏览器时间同步写者**。所以「重启后回到编译当天」= 本仓 R260 的既定口径（用户明确要求「编译出来的固件系统时间是编译当天」），无需改链；若**不重启、运行期几分钟内**变回，贴 `date '+%F %T %Z'; cat /etc/ztjm-build-stamp; logread | grep -iE 'ntpd|date|time'` 再判，本轮不凭猜改。
-- **不变量**：13 满速件 + R266 上游 Makefile 动态闭包、R265 ECM 依赖链、6 份 BDF、3 份 DTS/绿灯、R260 编译当天时间、R269 镜像内 47 项回读、拉包权威 latest、批次命名、零运行期配置写入、三份 `.config` 的 MUST_OFF 口径，一字未动。
+- **不变量**：13 满速件 + R266 上游 Makefile 动态闭包、R265 ECM 依赖链、6 份 BDF、3 份 DTS/绿灯、R260 编译当天时间、R269 镜像内 47 项回读、拉包权威 latest、批次命名、编译期按模式固化配置（运行期不切换、不回灌）、三份 `.config` 的 MUST_OFF 口径，一字未动。
 - **验收**：step8 出现 `[check] ✅ MUST_OFF ... ｜MUST_KEEP ... 全在位` 且不再有 `KEEP 缺失 luci-app-filetransfer`；刷机后 `opkg list-installed | grep filebrowser` 有 `luci-app-filebrowser`、`ls /usr/share/luci/menu.d/` 有 `luci-app-filebrowser.json`，LuCI 后台出现文件浏览/上传页。
 - **边界如实**：三仓线上树、run37 annotation、官方 luci 四分支 Makefile 与 `.config`/护栏/桩逐行核验，离线桩全过；`luci-app-filebrowser` 的实际菜单路径与上传行为以 CI 真 `make` + 实机为准（`LUCI_DEPENDS:=+luci-base` 已实证，无常驻服务）。未跑真实 1 小时 `make`、未实机复刷 R270 产物。
 
@@ -929,7 +956,7 @@ grep -c 'data-tool="speed"' /www/luci-static/ztjm/admin.htm
 cat /etc/ztjm-pkgs-release | grep ZTJM_TAG
 ```
   对端先跑 `iperf3 -s`；返回 `{"ok":true,...,"mbps":...,"tool":"iperf3","secs":3}` 即整链打通。返回 `ok:false` 且提示对端未开 -s，是**设计内的明确报错**，不是固件缺陷。
-- **不变量**：237 个 `=y`、R270 step8 无参数硬校验、R271 入口页只补缺、R269 镜像内 47 项回读（断言不放宽）、R265/R266/R267 满速与依赖闭包、R260 编译当天时间、R259 VS010 恒绿、批次命名、零运行期配置写入，一字未动。
+- **不变量**：237 个 `=y`、R270 step8 无参数硬校验、R271 入口页只补缺、R269 镜像内 47 项回读（断言不放宽）、R265/R266/R267 满速与依赖闭包、R260 编译当天时间、R259 VS010 恒绿、批次命名、编译期按模式固化配置（运行期不切换、不回灌），一字未动。
 - **边界如实**：三仓源码树、主题仓 `ztjm.js` R300 段 / 引擎 `speed_once()` / rpcd / ACL / CGI / `admin.htm` 逐行核验 + 离线桩 827/0；未跑真实 1 小时 `make`、未实机复刷 R272 产物；「点啥都丝滑、长稳不卡」仍是实机运行期质量目标，编译期只保证包集合与链路到位。
 
 ## 🔴 R273 · WDS 主/客点测速用法 + 三仓互相核验（只修本仓，另两仓给意见）
@@ -962,7 +989,7 @@ ubus call ztjm speed '{"ip":"172.10.10.242"}'
 
 `test-runtime-contract.py` 的 `check_image()` 从 R272 的「只核 admin.htm 按钮」扩到 **admin/wds/ap 三页按钮 + `ztjm.js` 的 `speedOnce`/`wireTools`/`ubus ztjm.speed` 绑定 + 引擎 `speed_peer_ip()` 主/客双向**，新增「删 WDS 页按钮 → 判红」负例；`iperf3 -s` 服务端条件**只作只读诊断打印、不判红**（运行期服务/脚本归主题包，本仓不越界写 init.d）。step12 `--image` 输出改为「R269 镜像内 34 项装机映射 + 开机链 + R272/R273 测速链（三页按钮/主客双向）全过」。
 
-**不变量**：237 个 `=y`、R270 step8 无参数硬校验、R271 入口页只补缺、R269 镜像内 47 项回读（断言不放宽）、R265/R266/R267 满速与依赖闭包、R260 编译当天时间、R259 VS010 恒绿、build 13 步 / release 4 步、批次命名、零运行期配置写入，一字未动。
+**不变量**：237 个 `=y`、R270 step8 无参数硬校验、R271 入口页只补缺、R269 镜像内 47 项回读（断言不放宽）、R265/R266/R267 满速与依赖闭包、R260 编译当天时间、R259 VS010 恒绿、build 13 步 / release 4 步、批次命名、编译期按模式固化配置（运行期不切换、不回灌），一字未动。
 
 ### 三、三仓互相核验结论（2026-12-26 线上逐字节）
 
@@ -1017,7 +1044,7 @@ Error: [r29.5] 缺 kmod-iptunnel4：KEEP 基线包丢失
 - `check-no-protocols.py`：`UPSTREAM_OPTIONAL` 扩到 **3 项**（`luci-app-turboacc` / `kmod-iptunnel4` / `luci-app-filebrowser`），判定改 `if n in UPSTREAM_OPTIONAL and HAVE` —— **HAVE 非空仍硬性要求**（证明 defconfig 真跑过、离线单测不误放行），白名单仍显式列举、不放宽到任意 KEEP 项。放行 notice 改 `[r29.65ae/R274]` 明确「被上游 defconfig 自动收敛丢弃」；`[check]` 输出加 **「可选放行 N（上游 defconfig 自动收敛）」**，数值不歧义。
 - `test-package-policy.py` 41→**48 项**：新增「HAVE 非空 + 白名单项被收敛 → 软放行不判红」正例、「HAVE 非空但非白名单 KEEP 项（iperf3）缺失 → 仍判红」负例；原有「离线无 HAVE 删 filebrowser → 判红」负例零回归。
 - 复核 **D51**、四文档本节、CHECKSUMS 同步。
-- **不变量**：三份 `.config` 一字未动（237 个 `=y` 基线、`kmod-iptunnel4=y` 与 `luci-app-filebrowser=y` 声明保留，由 defconfig 自行收敛）、`KEEP` 54 项不删、`MUST_OFF` 60 项全关、R265/R266/R267 满速与依赖闭包、R270 step8 硬校验位置、R271 入口页补写、R272/R273 测速链、R260 编译当天时间、R259 VS010 恒绿、build 13 步 / release 4 步、零运行期配置写入，全部不动。
+- **不变量**：三份 `.config` 一字未动（237 个 `=y` 基线、`kmod-iptunnel4=y` 与 `luci-app-filebrowser=y` 声明保留，由 defconfig 自行收敛）、`KEEP` 54 项不删、`MUST_OFF` 60 项全关、R265/R266/R267 满速与依赖闭包、R270 step8 硬校验位置、R271 入口页补写、R272/R273 测速链、R260 编译当天时间、R259 VS010 恒绿、build 13 步 / release 4 步、编译期按模式固化配置（运行期不切换、不回灌），全部不动。
 
 ### 三、三仓互相核验（2026-12-27 线上逐字节）
 
@@ -1047,4 +1074,24 @@ Error: [r29.5] 缺 kmod-iptunnel4：KEEP 基线包丢失
 Run workflow 后盯 step8：`[check] ✅ MUST_OFF 60 全 not set｜MUST_KEEP 54 全在位｜可选放行 3（上游 defconfig 自动收敛）｜…`；step9 `装机主题包 = v1.0.60`、出现 `✅ R271 从随包模板补入口页`；step12 `[image] 回读编译产物 rootfs` + `R272/R273 测速链（三页按钮/主客双向）全过`。
 
 **边界如实**：三仓线上源码树、主题仓唯一日志 R396~R402 / `ztjm.js` 候选路径 / Makefile install 段、本仓 `check-no-protocols.py` 与 workflow step8 逐行核验 + 离线桩 48/0、908/0；v1.0.60 包体 CDN 在本环境 403 未逐字节下载，装机形态按主题仓源码与 R401 修复记录交叉核验；未跑真实 1 小时 `make`、未实机复刷 R274 产物。
+
+## 🟢 R406 · 六段式命名采纳（唯一现行命名）
+
+> 采纳 6.18 仓 `6.18固件仓-R406-六段式命名修复包.zip` 送来的命名部件；本仓为 5.4 侧同款落地。
+> 历轮 R237/R252 的 `<机型>+5.4+24.10+<批次>+<大小标识>-UBOOT.ubi / -SYS.ubi`、`<大小标识>.zip`、`-factory.ubi` 一律 **历史归档、非现行命名**，正文保留作证据链。
+
+`<机型>-5.4-<AP|W-Z|W-K>-5.4.213-<YYYYMMDDHHmm>-<UBOOT.ubi|SYS.bin>`
+
+| 段 | 5.4 侧现行真值 |
+| --- | --- |
+| ① 机型 | `vs010` / `rax3000q` / `mr3000d-ci` |
+| ② 内核系 | `5.4`（6.18 仓对应 `6.18`） |
+| ③ 模式 | `AP` / `W-Z`（WDS 主）/ `W-K`（WDS 客），由 `matrix.mode` 映射 |
+| ④ 版本号 | `5.4.213`（6.18 仓对应 `6.18.64`） |
+| ⑤ 时间 | `YYYYMMDDHHmm` 北京时间精确到分，meta 一次算好 9 套共用；**不标识大小** |
+| ⑥ 用途 | `UBOOT.ubi`（U-Boot 救援页首次刷，UBI 卷）/ `SYS.bin`（系统内升级） |
+
+例：`vs010-5.4-AP-5.4.213-202612280746-UBOOT.ubi` / `vs010-5.4-AP-5.4.213-202612280746-SYS.bin`。Release tag `24.10-5.4.213-<批次>` 只作下载直链与版本锚点，**不是文件名前缀**；发布 glob `out-all/out/*.ubi out-all/out/*-SYS.bin`，一条 `gh release create` 不变。下载页生成器 `parse()` 改 R406 正则，9 卡 / 18 直链 / sha 18 行；门禁 `test-firmware-version.py` 与 `test-download-page.py` 已换 R406 判据。
+
+实证（本仓离线实桩）：改名步 3 机型 × 3 模式 9 套实跑、18 名字符合六段式；生成器 18 份实桩 → 9 卡、三处各 18 直链、sha 18 行；旧 `+5.4+24.10+<大小>` 命名零直链。未跑真 `make world`、未实机刷新名产物，真 runner 产物名以重编结果为准。
 

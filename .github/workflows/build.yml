@@ -1,4 +1,4 @@
-name: 5.4 干净版（机型+5.4+版本+大小标识 · 一机型两包 UBOOT + SYS）
+name: 5.4 干净版（R406 六段式 · 机型-5.4-模式-版本号-时间-用途 · 三机型 × 三模式 × 双包）
 
 on:
   workflow_dispatch:
@@ -31,13 +31,14 @@ jobs:
     name: 编译条目清理（只留 5 条 · 6.18 仓同款自动执行）
     runs-on: ubuntu-22.04
     outputs:
+      stamp: ${{ steps.stamp.outputs.stamp }}
       build_stamp: ${{ steps.stamp.outputs.stamp }}
     steps:
-      # R252 · 构建批次（版本段）：北京时间 年月日-时分，整个 run 只生成一次，
-      #   build 三机型 + release 下载页共用同一个值，避免各自 date 漂移导致三套名字对不上。
-      - name: 生成构建批次时间戳（北京时间 · YYYYMMDD-HHMM）
+      # R406 · 时间（六段式第五段）：北京时间 YYYYMMDDHHmm，整个 run 只生成一次，
+      #   9 套（三机型 × 三模式）+ 下载页共用同一个值，避免各自 date 漂移导致名字对不上。
+      - name: 生成构建时间戳（北京时间 · YYYYMMDDHHmm）
         id: stamp
-        run: echo "stamp=$(TZ=Asia/Shanghai date '+%Y%m%d-%H%M')" >> "$GITHUB_OUTPUT"
+        run: echo "stamp=$(TZ=Asia/Shanghai date '+%Y%m%d%H%M')" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
       # ★ 参考 6.18 仓 R169/R205：清理放第一个 job（总在跑、continue-on-error），
       #   release 被 skipped 也照样清；仓库级 /actions/runs 全局统计，按 created_at
@@ -53,12 +54,13 @@ jobs:
 
   build:
     needs: meta
-    name: '${{ matrix.device }}（一套两包：UBOOT + SYS）'
+    name: '${{ matrix.device }} / ${{ matrix.mode }}（UBOOT + 系统升级专用包）'
     runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
       matrix:
         device: ['cmcc_rax3000q', 'cucc_vs010', 'cmcc_mr3000d-ci']
+        mode: ['AP', 'WDS-Z', 'WDS-K']
     steps:
       - name: 编译入口校验
         id: gate
@@ -67,7 +69,7 @@ jobs:
           GO=true
           [ "$D" = all ] || [ "$D" = '${{ matrix.device }}' ] || GO=false
           echo "go=$GO" >> $GITHUB_OUTPUT
-          echo "[gate] device=${{ matrix.device }} → $GO"
+          echo "[gate] device=${{ matrix.device }} mode=${{ matrix.mode }} → $GO"
 
       - name: 检出干净仓
         if: steps.gate.outputs.go == 'true'
@@ -156,27 +158,31 @@ jobs:
           python3 "$GITHUB_WORKSPACE/tools/check-no-protocols.py" .config
           echo "[cfg] 编译包基线: $(grep -c '^CONFIG_PACKAGE_.*=y' .config) 个 =y"
 
-      - name: 拉取主题仓最新安装包并装进固件（配置/界面/切换/取数唯一来源）
+      - name: 拉取主题仓最新安装包并装进固件（按模式拉对应主题包 · 配置由本仓固化）
         if: steps.gate.outputs.go == 'true'
         run: |
           set -eu
           mkdir -p openwrt/files
-          sh "$GITHUB_WORKSPACE/tools/fetch-ztjm-clean.sh"
+          sh "$GITHUB_WORKSPACE/tools/fetch-mode-theme.sh" '${{ matrix.mode }}'
+          sh "$GITHUB_WORKSPACE/tools/apply-mode-config.sh" '${{ matrix.mode }}'
           cat openwrt/files/etc/ztjm-pkgs-release
 
-      - name: 接线（S96 开机收敛链 + 根跳转入口；零配置写入）
+      - name: 接线（按模式固化配置 + 根入口定型；运行期不切换）
         if: steps.gate.outputs.go == 'true'
         env:
-          # R260 · 系统时间 = 编译当天（北京 YYYYMMDD-HHMM），与产物版本段同一个批次
+          # R260 · 系统时间 = 编译当天（北京 YYYYMMDDHHmm），与产物时间同一个批次
           ZTJM_BUILD_STAMP: ${{ needs.meta.outputs.build_stamp }}
         run: |
           set -eu
           sh "$GITHUB_WORKSPACE/tools/minimal-defaults.sh" --stamp "$ZTJM_BUILD_STAMP"
+          python3 "$GITHUB_WORKSPACE/tools/test-three-mode.py"
+          python3 "$GITHUB_WORKSPACE/tools/test-r405-mode.py"
+          python3 "$GITHUB_WORKSPACE/tools/test-runtime-contract.py"
           python3 "$GITHUB_WORKSPACE/tools/test-build-time.py" --tree "$GITHUB_WORKSPACE/openwrt/files"
           python3 "$GITHUB_WORKSPACE/tools/test-fetch-unpack.py"
           python3 "$GITHUB_WORKSPACE/tools/test-local-board-assets.py"
           sh "$GITHUB_WORKSPACE/tools/check-theme-r322-align.sh"
-          python3 "$GITHUB_WORKSPACE/tools/test-runtime-contract.py" --tree "$GITHUB_WORKSPACE/openwrt/files"
+          python3 "$GITHUB_WORKSPACE/tools/test-r405-mode.py" --tree "$GITHUB_WORKSPACE/openwrt/files"
           python3 "$GITHUB_WORKSPACE/tools/test-led-ownership.py" --tree "$GITHUB_WORKSPACE/openwrt/files"
           echo "[defaults] 固件 files/ 内容清单:"
           find openwrt/files -type f | sed "s#openwrt/files/##" | sort | awk 'NR<=60'
@@ -247,14 +253,14 @@ jobs:
           ROOTFS="$(find build_dir -maxdepth 3 -type d -name 'root-*' 2>/dev/null | head -1)"
           [ -n "$ROOTFS" ] && [ -d "$ROOTFS" ] || { echo "::error::[image] 编译成功但未找到 build_dir/target-*/root-*/，拒绝出包"; exit 1; }
           echo "[image] 回读编译产物 rootfs：$ROOTFS"
-          python3 "$GITHUB_WORKSPACE/tools/test-runtime-contract.py" --image "$ROOTFS"
+          python3 "$GITHUB_WORKSPACE/tools/test-r405-mode.py" --image "$ROOTFS"
 
-      - name: 定位产物并改名（机型+5.4+版本+大小标识；两包 + 下载页说明）
+      - name: 定位产物并改名（R406 六段式；两包 + 下载页说明）
         if: steps.gate.outputs.go == 'true'
         id: art
         run: |
           set -eu
-          sh "$GITHUB_WORKSPACE/tools/rename-uboot-sys.sh" '${{ matrix.device }}' '${{ needs.meta.outputs.build_stamp }}'
+          sh "$GITHUB_WORKSPACE/tools/rename-uboot-sys.sh" '${{ matrix.device }}' '${{ needs.meta.outputs.stamp }}' '${{ matrix.mode }}'
           cp "$GITHUB_WORKSPACE/openwrt/files/etc/ztjm-pkgs-release" "$GITHUB_WORKSPACE/ztjm-version.txt"
           ls -lh "$GITHUB_WORKSPACE/out"
           # 下载页说明：写进本次 run 的 Summary（下载 artifact 的页面直接可见）
@@ -263,14 +269,14 @@ jobs:
             echo ""
             echo "## 本次构建"
             echo "- 系统版本: 24.10（opkg/ipk/Lua LuCI 用户态口径） / 内核: 5.4 QSDK11.5（5.4.164 / QSDK 11.5.0.5）+ NSS 12.2-156"
-            echo "- 构建批次: ${{ needs.meta.outputs.build_stamp }}（北京时间 YYYYMMDD-HHMM，产物版本段 24.10+<批次>；旧定版号 R237 属历史归档）"
-            echo "- 产物 TAG: ${{ steps.art.outputs.tag }}"
-            echo "- UBOOT: ${{ steps.art.outputs.uboot }} / SYS: ${{ steps.art.outputs.sys }}"
+            echo "- 时间: ${{ needs.meta.outputs.stamp }}（北京时间 YYYYMMDDHHmm，R406 六段式第五段，9 套共用）"
+            echo "- 产物名前缀: ${{ steps.art.outputs.tag }}-<UBOOT.ubi|SYS.bin>（版本号 5.4.213；不带大小标识）"
+            echo "- 模式: ${{ matrix.mode }} / UBOOT: ${{ steps.art.outputs.uboot }} / SYS: ${{ steps.art.outputs.sys }}"
             echo "- 主题包版本戳:"
             sed 's/^/  /' openwrt/files/etc/ztjm-pkgs-release
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: 上传本套（UBOOT + SYS 两份）
+      - name: 上传本套（本模式 UBOOT + 系统升级专用包 两份）
         if: steps.gate.outputs.go == 'true'
         uses: actions/upload-artifact@v4
         with:
@@ -292,10 +298,10 @@ jobs:
       - name: 检出干净仓
         uses: actions/checkout@v4
 
-      - name: 合并三机型产物
+      - name: 合并三机型 × 三模式产物
         uses: actions/download-artifact@v4
         with:
-          pattern: '*+5.4+*'
+          pattern: '*-5.4-*'
           path: out-all
           merge-multiple: true
 
@@ -303,7 +309,7 @@ jobs:
         id: page
         run: |
           set -eu
-          TAG="fw-5.4-${{ github.run_id }}"
+          TAG="24.10-5.4.213-${{ needs.meta.outputs.stamp }}"
           STAMP='${{ needs.meta.outputs.build_stamp }}'
           ZTJM="$(grep '^ZTJM_TAG=' out-all/ztjm-version.txt 2>/dev/null | head -1 | cut -d= -f2 || true)"
           python3 tools/make-download-page.py \
@@ -323,7 +329,7 @@ jobs:
           set -eu
           TAG="${{ steps.page.outputs.tag }}"
           gh release create "$TAG" \
-            --title "5.4 干净版 · 各机型 UBOOT + SYS · Run ${{ github.run_id }}" \
+            --title "5.4 干净版 · 三机型 × 三模式 UBOOT + SYS · Run ${{ github.run_id }}" \
             --notes-file release/release-body.md \
-            out-all/out/*.ubi release/固件下载页.html release/sha256sums-all.txt
+            out-all/out/*.ubi out-all/out/*-SYS.bin release/固件下载页.html release/sha256sums-all.txt
           echo "[release] ✅ $TAG 介绍页与下载页直链已发布"

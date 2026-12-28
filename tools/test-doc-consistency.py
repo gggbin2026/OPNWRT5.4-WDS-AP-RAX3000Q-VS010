@@ -58,20 +58,20 @@ MARK = ('历史','虚假承诺','不再','不进文件名','统一','冲突','�
 for d in DOCS:
     bad=[l for l in txt(d).splitlines() if ('起随轮次走' in l or '，随轮次走' in l) and not any(k in l for k in MARK)]
     ck(not bad, '%s 无裸"随轮次走"虚假承诺（历史描述须带标注）'%d, bad[0][:120] if bad else '')
-ck('| **构建批次（版本段）** | **`YYYYMMDD-HHMM`**' in txt('README.md'), 'README 版本表为构建批次口径')
-ck('- **构建批次（版本段）**：**`YYYYMMDD-HHMM`**' in txt('配置与模式清单.md'), '配置清单 §十五为构建批次口径')
+ck('| **时间（六段式第五段）** | **`YYYYMMDDHHmm`**' in txt('README.md'), 'README 版本表为 R406 时间口径')
+ck('- **时间（六段式第五段）**：**`YYYYMMDDHHmm`**' in txt('配置与模式清单.md'), '配置清单 §十五为 R406 时间口径')
 rn=txt('tools/rename-uboot-sys.sh')
-ck('VER="${3:-$STAMP}"' in rn and 'SYSVER="${4:-24.10}"' in rn,
-     '改名脚本版本段取构建批次 STAMP，系统版本仍 24.10')
-ck('YYYYMMDD-HHMM' in rn and '[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9]' in rn,
+ck('MODE="${3:-AP}"' in rn and 'VER="${4:-5.4.213}"' in rn,
+     'R406 改名脚本第 3 参数 = matrix.mode、版本号段 5.4.213')
+ck('YYYYMMDDHHmm' in rn and '[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]' in rn,
    '改名脚本硬校验批次格式（传固定号 R237 判红）')
 wf = txt('.github/workflows/build.yml')
 ck('build_stamp: ${{ steps.stamp.outputs.stamp }}' in wf and 'needs.meta.outputs.build_stamp' in wf,
    'meta 一次生成批次并传给三机型 + release（同一 run 不漂移）')
-ck("'version': '24.10+'" in txt('tools/make-download-page.py'), '下载页 JSON 版本段随批次生成')
+ck("'version': '5.4.213'" in txt('tools/make-download-page.py'), '下载页 JSON 版本号段 = 5.4.213（R406）')
 for d in ('README.md','RELEASE_NOTES.md','配置与模式清单.md','变更日志.md'):
     ck('## 🔵 R252' in txt(d), '%s 有 R252 构建批次命名章节'%d)
-    ck('YYYYMMDD-HHMM' in txt(d), '%s 写明批次格式'%d)
+    ck('YYYYMMDDHHmm' in txt(d), '%s 写明 R406 时间格式'%d)
 ck('随轮次走' not in rn, '改名脚本注释无随轮次走')
 ck('随轮次走' not in txt('tools/test-firmware-version.py'), '版本报告模板无随轮次走')
 ck('随轮次走' not in txt('tools/make-download-page.py'), '下载页生成器无随轮次走')

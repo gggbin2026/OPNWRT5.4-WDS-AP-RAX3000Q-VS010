@@ -1,13 +1,14 @@
 #!/bin/sh
-# R252 · 产物命名定版：<机型>+5.4+<系统版本>+<构建批次>+<大小标识>-UBOOT.ubi / -SYS.ubi
-#   机型     rax3000q / vs010 / mr3000d-ci （放在内核段之前，用户 R222 口径）
-#   内核     5.4（本仓固定，不写 5.4.164 等细版本）
-#   系统版本 24.10（用户态口径：opkg + ipk + Lua LuCI，主题仓 R346 实证；不是官方 24.10 发行版内核）
-#   构建批次 YYYYMMDD-HHMM（北京时间 CST，年月日-时分；每次编译由 meta job 生成一次，三机型 + 下载页共用同一个值）
-#            旧口径 R237 / 版本段固定 24.10+R237 属【历史归档】，R252 起按用户要求换成生成时间，避免"老以为下错了"
-#            系统版本 24.10 与内核系 5.4 仍在文件名里（用户 R237 口径：要含版本号）；主题包版本不进文件名
-#   大小标识 UBOOT 刷机包实际字节换算 MB（一位小数，如 8.3MB）；SYS 共用同一 TAG
-# 一机型恰好两包 + SHA256SUMS；不分 AP/WDS 双固件（模式由主题包界面选）。
+# R406 · 唯一现行命名（六段式，采纳 6.18 仓同款口径；不带大小标识）
+#   <机型>-<5.4>-<AP|W-Z|W-K>-<版本号>-<YYYYMMDDHHmm>-<UBOOT.ubi|SYS.bin>
+#   机型    vs010 / rax3000q / mr3000d-ci （三机型真名）
+#   内核系  5.4（本仓固定；版本号段 5.4.213 来自 5.4.213 实机备份口径）
+#   模式    AP / W-Z（WDS 主）/ W-K（WDS 客），由 matrix.mode 映射
+#   时间    YYYYMMDDHHmm 北京时间精确到分，meta 一次算好 9 套共用；不标识大小
+#   用途    UBOOT = U-Boot 救援页首次刷（.ubi UBI 卷）；SYS = 系统内升级（.bin）
+#   例      vs010-5.4-AP-5.4.213-202612280746-UBOOT.ubi / -SYS.bin
+#   历史归档（非现行）：R252 <机型>+5.4+24.10+<批次>+<模式>+<大小标识>-UBOOT.ubi / -SYS.ubi
+# 每模式恰好两包 + SHA256SUMS；三机型 × 三模式 = 9 套共 18 包，刷机即定型。
 #
 # 🔴 R242 · 来源扩展名契约（按 6.18 仓 R213 同思路核验「刷入语义」）：
 #   上游 PIN ec46e0e 的 Device/UbiFit 是 KERNEL_IN_UBI := 1 / IMAGE/nand-factory.ubi := append-ubi
@@ -31,13 +32,20 @@
 #   config/.config.<机型> 的 CONFIG_TARGET_PROFILE），直接判红，绝不贴错名出货。
 set -eu
 WS="${GITHUB_WORKSPACE:-$(pwd)}"
-DEV="${1:-}"; STAMP="${2:-$(TZ=Asia/Shanghai date +%Y%m%d-%H%M)}"
-SYSVER="${4:-24.10}"   # 系统/用户态版本口径（5.4 QSDK 内核 + 24.10 opkg/ipk/Lua LuCI）
-VER="${3:-$STAMP}"   # 版本段 = 构建批次（北京时间 YYYYMMDD-HHMM）；旧定版号 R237 属历史归档
-# R252 硬校验：版本段必须是构建时间戳，传 R237 之类固定号一律拒编（防回到"分不清哪次编的"）
-case "$VER" in
-  [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9]) ;;
-  *) echo "::error::[art] 版本段必须是构建批次 YYYYMMDD-HHMM（北京时间），实得 '$VER'；由 meta job 统一生成，勿传 R237 固定号"; exit 1 ;;
+DEV="${1:-}"; STAMP="${2:-$(TZ=Asia/Shanghai date +%Y%m%d%H%M)}"
+MODE="${3:-AP}"      # matrix.mode：AP / WDS-Z / WDS-K
+VER="${4:-5.4.213}"  # 版本号段（5.4 实机内核口径）；不进文件的系统用户态 24.10 口径属历史归档
+# R406 硬校验：时间必须是 12 位北京时间戳（meta 一次算好 9 套共用），带横线旧批次一律拒编
+case "$STAMP" in
+  [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;;
+  *) echo "::error::[art] R406 时间必须是 YYYYMMDDHHmm（北京时间 12 位），实得 '$STAMP'；由 meta job 统一生成"; exit 1 ;;
+esac
+# R406 模式映射：AP / W-Z（WDS 主）/ W-K（WDS 客）
+case "$MODE" in
+  AP) MCODE=AP ;;
+  WDS-Z) MCODE=W-Z ;;
+  WDS-K) MCODE=W-K ;;
+  *) echo "::error::[art] R406 未知模式 '$MODE'（应 AP / WDS-Z / WDS-K）"; exit 1 ;;
 esac
 case "$DEV" in cucc_vs010) M=vs010; MODEL='CUCC VS010' ;;
              cmcc_mr3000d-ci) M=mr3000d-ci; MODEL='CMCC MR3000D-CI' ;;
@@ -101,32 +109,25 @@ SYS_HIT=""
 for x in $SYS; do case "$x" in *"$DEV"*|*"$M"*) SYS_HIT="$x"; break ;; esac; done
 if [ -z "$SYS_HIT" ] && [ "$(echo "$SYS" | wc -w)" = 1 ]; then SYS_HIT="$SYS"; fi
 SYS="$SYS_HIT"
-# 大小标识: UBOOT 产物字节 → MB 一位小数(>=0.1MB 一位小数, <0.1MB 两位小数)
+# R406 六段式：不带大小标识；大小只进日志，不进文件名
 SZ=$(wc -c < "$FAC" | tr -d ' ')
-SIZETAG=$(awk -v b="$SZ" 'BEGIN{m=b/1048576; if(m<0.1) printf "%.2fMB",m; else printf "%.1fMB",m}')
-TAG="${M}+5.4+${SYSVER}+${VER}+${SIZETAG}"
+TAG="${M}-5.4-${MCODE}-${VER}-${STAMP}"
 OUT="$WS/out"; rm -rf "$OUT"; mkdir -p "$OUT"
 UB="${TAG}-UBOOT.ubi"
 cp "$FAC" "$OUT/$UB"
-echo "[art] UBOOT 刷机包: $UB ($SZ B) · UBI 卷镜像，U-Boot 救援页写进不用的系统槽"
-if [ -n "$SYS" ]; then
-  # R242: 按来源扩展名原样输出，绝不把 sysupgrade-tar 容器贴成 .ubi
-  case "$SYS" in
-    *.ubi) EXT=ubi ;; *.bin) EXT=bin ;; *.tar) EXT=tar ;;
-    *) echo "::error::[art] SYS 来源扩展名不在契约内: $SYS"; exit 1 ;;
-  esac
-  SY="${TAG}-SYS.${EXT}"
-  cp "$SYS" "$OUT/$SY"
-  echo "[art] ✅ 来源扩展名契约: SYS 来源 $(basename "$SYS") → $SY（原样保留 .$EXT，不冒充 .ubi）"
-  echo "[art] SYS 升级包: $SY ($(wc -c < "$SYS" | tr -d ' ') B)"
-else
-  SY="${TAG}-SYS.ubi"
-  cp "$FAC" "$OUT/$SY"
-  echo "::warning::[art] 源码树无原生 sysupgrade, SYS 与 UBOOT 同镜像(仅用途/命令不同)"
-  echo "::warning::[art] 该 SYS 也是 UBI 卷镜像；系统内升级请勿按 raw .bin 整片写 mtd，首次刷请走 U-Boot 救援页写进不用的系统槽"
-fi
+echo "[art] UBOOT 刷机包: $UB ($SZ B · $(awk -v b="$SZ" 'BEGIN{printf "%.1fMB", b/1048576}')) · UBI 卷镜像"
+# R406 统一 SYS 出货名 -SYS.bin（字节不变）；来源是 .ubi/.tar 时留痕，绝不冒充 UBI 卷镜像
+case "$SYS" in
+  *.bin|"") : ;;
+  *.ubi|*.tar) echo "::warning::[art] R406 SYS 来源是 $(basename "$SYS")，按六段式统一出 -SYS.bin；系统内升级走 sysupgrade，勿按 UBI 卷整片写 mtd" ;;
+  *) echo "::error::[art] SYS 来源扩展名不在契约内: $SYS"; exit 1 ;;
+esac
+SY="${TAG}-SYS.bin"
+if [ -n "$SYS" ]; then cp "$SYS" "$OUT/$SY"; else cp "$FAC" "$OUT/$SY"; fi
+echo "[art] SYS 升级包: $SY ($(wc -c < "$OUT/$SY" | tr -d ' ') B)"
+[ -z "$SYS" ] && echo "::warning::[art] 源码树无原生 sysupgrade, SYS 与 UBOOT 同镜像(仅用途/命令不同)"
 N=0; for f in "$OUT"/*; do [ -f "$f" ] && N=$((N+1)); done
-[ "$N" = 2 ] || { echo "::error::本机型应恰好 2 包, 实得 $N"; exit 1; }
+[ "$N" = 2 ] || { echo "::error::本机型应每模式恰好 2 包, 实得 $N"; exit 1; }
 (cd "$OUT" && sha256sum * > SHA256SUMS)
 [ -n "${GITHUB_OUTPUT:-}" ] && { echo "tag=$TAG" >> "$GITHUB_OUTPUT"; echo "uboot=$UB" >> "$GITHUB_OUTPUT"; echo "sys=$SY" >> "$GITHUB_OUTPUT"; }
-echo "[art] ✅ $M 恰好 2 包: $UB + $SY (TAG=$TAG)"
+echo "[art] ✅ $M 每模式恰好 2 包: $UB + $SY (TAG=$TAG)"

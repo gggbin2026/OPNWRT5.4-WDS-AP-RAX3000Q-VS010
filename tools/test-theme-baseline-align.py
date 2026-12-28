@@ -82,15 +82,15 @@ ck("option lan_proto 'static'" in rt and "option lan_proto 'dhcp_fallback'" not 
    '运行期契约桩对装配树的 lan_proto 断言 = static（v1.0.54 真包不会被判红）')
 ck("option ntp '172.10.10.254'" in rt, '运行期契约桩 NTP .254 结案口径未动')
 dp = text('tools/test-download-page.py')
-ck("'lan_proto=static' in h" in dp and "'WDS-Z' in m" in dp and "'AP_WIFI' in m" in dp,
-   '下载页自检桩按 R384 真值断言')
+ck("R406.match" in dp and "18 个可点直链" in dp and "9 张卡" in dp,
+   '下载页自检桩按 R406 六段式 / 18 直链 / 9 卡断言')
 dc = text('tools/test-doc-consistency.py')
 ck("'v1.0.54' in s and 'R384' in s" in dc, '文档一致性桩现行口径 = v1.0.54/R384')
 al = text('tools/check-theme-r322-align.sh')
 ck('v1.0.54/R384 现行' in al, '复核脚本输出串/自指断言同步 R384')
 fv = text('tools/test-firmware-version.py')
-ck('现行 v1.0.54 / R384' in fv and "v1.0.38" in fv,
-   '版本桩：现行口径 v1.0.54/R384 + v1.0.38 仅作离线桩形态')
+ck('R406' in fv and '5.4.213' in fv and '9 套' in fv,
+   '命名桩换 R406 六段式判据（现行版本号 5.4.213 / 9 套共用时间）')
 
 print('--- 4. 本仓真实数值（不锁死桩数，按真源计算） ---', flush=True)
 counts = [len(re.findall(r'^CONFIG_PACKAGE_.*=y$', text(c), re.M)) for c in CFG]
@@ -114,7 +114,7 @@ for d in DOCS:
     ck(('%d 自检桩' % len(stubs)) in text(d) or ('%d 个自检桩' % len(stubs)) in text(d),
        '[%s] 现行自检桩 %d 个口径与 SELFTESTS 真值一致' % (d, len(stubs)))
 ck("'nwrt/scripts/ci/'" not in wf, '本仓 workflow 零引用 nwrt/ 接入层（R384「两仓各 1 文件」不适用）')
-ck("tools/fetch-ztjm-clean.sh" in wf, '真解包器仍是 fetch-ztjm-clean.sh')
+ck("tools/fetch-mode-theme.sh" in wf, 'R405 现行拉包链 = fetch-mode-theme.sh（按模式三包；旧解包器留档）')
 
 print('--- 5. 负例：旧口径文本必判红（临时字符串，零改仓） ---', flush=True)
 def truth_ok(s):

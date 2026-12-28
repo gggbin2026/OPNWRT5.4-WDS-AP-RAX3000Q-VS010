@@ -119,7 +119,7 @@ with tempfile.TemporaryDirectory(prefix='r236-wire-') as td:
     ck((f/'etc/banner').read_bytes()==BANNER.read_bytes(),'/etc/banner 逐字节来自本仓资产')
     ck((f/'etc/profile.d/10-ztjm-ttl-info.sh').read_bytes()==PROF.read_bytes(),'/etc/profile.d/10-ztjm-ttl-info.sh 逐字节来自本仓资产')
     ck((f/'etc/rc.d/S96ztjm-role').is_symlink() and (f/'www/index.html').is_file(),'原两条接线未动')
-    ck('零配置写入' in r.stdout and '显示层' in r.stdout,'零配置写入口径 + 显示层声明')
+    ck('按模式固化配置' in r.stdout and '显示层' in r.stdout,'按模式固化配置口径 + 显示层声明')
     tree=''.join(x.read_text('utf8','ignore') for x in f.rglob('*') if x.is_file())
     ck('admin' not in (f/'etc/banner').read_text('utf8','ignore') and
        'admin' not in (f/'www/index.html').read_text('utf8','ignore'),

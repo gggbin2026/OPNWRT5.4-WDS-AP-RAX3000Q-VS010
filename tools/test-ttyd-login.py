@@ -159,7 +159,7 @@ ck('uci -q get network.lan.ipaddr' in pr and 'ip -4 -o addr show dev br-lan' in 
    'IP 探测只读、有 2>/dev/null 兜底，命令不存在也不报错')
 ck('2>/dev/null' in pr and pr.count('2>/dev/null')>=3,'所有外部命令 stderr 兜底（TTYD 不见报错）')
 ck(len(pr.encode('utf8'))<4096 and len(bb)<4096,'显示层体积 < 4KB（256MB 内存档无 OOM 风险）')
-ck('零配置写入' in w and '只读显示层' in w,'接线步仍声明零配置写入 + 只读显示层')
+ck('按模式固化配置' in w and '只读显示层' in w,'接线步仍声明按模式固化配置 + 只读显示层')
 print('RESULT: %s (%d checks, %d failed)'%('PASS' if not fail else 'FAIL',total,len(fail)),flush=True)
 for x in fail: print('  FAIL: '+x)
 sys.exit(1 if fail else 0)

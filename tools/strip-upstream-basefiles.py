@@ -82,7 +82,7 @@ def main():
 #   实机 TTL：eth0 NO-CARRIER、eth1 UP LOWER_UP（网线在外挂 QCA8337 侧），
 #   本仓 DTS 注释「MAC1 ---SGMII---> QCA8337 SerDes」，主题仓老快照 D8「WAN+LAN 全进唯一 br-lan」。
 #   R261 设 lan_if="eth0 eth1"，不 ucidef_add_switch（交换口由 DTS ess-switch / ssdk 管理，避免双写者），
-#   不写 /etc/config/network（零运行期配置写入红线不变），幂等、结构漂移判红。
+#   不写 /etc/config/network（编译期按模式固化配置（运行期不切换、不回灌）红线不变），幂等、结构漂移判红。
 NET_CASES = ('cucc,vs010', 'cmcc,mr3000d-ci')
 NET_ANCHOR = '\t\tcmcc,rax3000q)'
 # R262 · 「所有机型都是 LAN 口，不要 WAN」：把上游 02_network 里所有 wan 声明归一成 lan。

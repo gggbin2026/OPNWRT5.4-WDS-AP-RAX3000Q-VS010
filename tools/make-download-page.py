@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""R222-2 · 下载页生成器（对齐 6.18 仓 make-download-page.py 的"介绍页可点直链"体验）
-本仓形态：3 机型 × 1 套 = 3 组，每组恰好 2 包（UBOOT 首次刷 / SYS 系统内升级）。
+"""R406 · 下载页生成器（六段式命名 · 9 卡 / 18 直链）
+本仓形态：3 机型 × 3 模式 = 9 组，每组恰好 2 包（UBOOT 首次刷 / SYS 系统内升级）→ 18 直链。
+parse() 认 R406 六段式：<机型>-5.4-<AP|W-Z|W-K>-<版本号>-<YYYYMMDDHHmm>-<UBOOT.ubi|SYS.bin>。
 产出（全部进 --release-dir）：
-  固件下载页.html      卡片页：每机型一张卡，每行一个 ⬇ 下载 按钮（releases/download 直链）
+  固件下载页.html      卡片页：每机型每模式一张卡，每卡两个 ⬇ 下载 按钮（releases/download 直链）
   release-body.md      GitHub Release 介绍页正文：表格里 [下载](直链) 可点
   step-summary.md      Actions 汇总页：表格里 [下载](直链) 可点
   sha256sums-all.txt   全部固件逐字节校验和
@@ -11,7 +12,7 @@
 铁律：只给【真实存在】的固件出直链；缺的如实标"本次未产出，不提供假链接"。
       固件仓只出固件，配置 100% 由主题包安装文件决定；页面里写清这一点。
 """
-import argparse, pathlib, html, hashlib, json, datetime
+import argparse, pathlib, html, hashlib, json, datetime, re
 from urllib.parse import quote
 
 DEVICES = {
@@ -20,15 +21,16 @@ DEVICES = {
     'mr3000d-ci':  ('中国移动 MR3000D-CI', 'ipq5018 / 256M · 5.4 QSDK（无实机验证）'),
 }
 ORDER = ['rax3000q', 'vs010', 'mr3000d-ci']
+MODES = ['AP', 'W-Z', 'W-K']   # R406 六段式模式段
 KINDS = [('UBOOT', 'UBOOT 首次刷机（UBI 卷）', 'U-Boot 救援页写进不用的系统槽（UBI 卷，不是 raw .bin）；别改扩展名、别整片写 mtd、别勾保留配置'),
          ('SYS',   'SYS 系统内升级',     '已进系统后 sysupgrade 升级用，可保留配置；按来源扩展名原样输出')]
 REPO_URL_TPL = 'https://github.com/{repo}/releases/download/{tag}/'
 
 CRITICAL = '''<div class="critical"><span class="big">🔴 刷机前必读：实际管理地址落地链（R384 现行出厂即静态，不是无条件 172.10.10.241）</span>
-本仓只出<b>精简固件</b>：关 IPv6、有线无线满速、无线满格、开机绿灯（本仓 DTS/BDF）；<b>不写任何运行期配置</b>。<br>
-管理 IP / 掩码 / NTP / SSID / 密码 / DHCP / 模式配置，<b>全部来自主题包 <code>ztjm-suite</code> 的 <code>/etc/config/ztjm</code></b>，由 <code>S96ztjm-role</code> 开机收敛写入。<br>
+本仓只出<b>精简固件</b>：关 IPv6、有线无线满速、无线满格、开机绿灯（本仓 DTS/BDF）；<b>编译期按模式固化配置</b>。<br>
+管理 IP / 掩码 / NTP / SSID / 密码 / DHCP / 模式配置，<b>全部由本仓编译期按模式写进 <code>/etc/config/</code></b>；<code>/etc/ztjm/user-config</code> 标记使开机不回灌，后台改完可保存。<br>
 🔴 <b>R384 现行</b>：出厂 <code>option lan_proto 'static'</code>（引擎 <code>D_LAN_PROTO=static</code>）、默认角色 <code>ap</code> → <code>network.lan.proto=static</code> 直接写 <code>ipaddr=172.10.10.241/22</code>；WDS 主 <code>.241</code>、WDS 客 <code>.242</code>（切角色 IP 随切、掩码 <code>/22</code> 恒定）。<br>🔴 <b>R383 前历史归档（已退役，不作验收口径）</b>：<code>dhcp_fallback</code> 下 AP 走 DHCP 客户端、不写 ipaddr，<code>lan_fallback_check()</code> 在上级无有效 IPv4 才<b>回落</b> <code>.241/22</code>；<b>上级无有效 IPv4 时 <code>lan_fallback_check()</code> 才回落 <code>172.10.10.241/22</code></b>；WDS 主/客强制 static（<code>.241</code> / <code>.242</code>）。<br>
-上电瞬间仍是上游默认（常见 <code>192.168.1.1</code>），收敛后才变；<b>停在 192.168.1.1 登录页 = 主题包注入/收敛链没跑</b>。本机不发 DHCP 服务端：电脑需手动设同段 <code>172.10.10.x / 255.255.252.0</code> 才 ping 得通。现行 SSID <code>AP_WIFI</code> / <code>WDS-Z</code>，主机名 <code>AP</code> / <code>WDS-Z</code> / <code>WDS-K</code>，加密 <code>psk2+ccmp</code>，NTP 服务端 <code>172.10.10.254</code>。<br>
+刷机后输入该模式 IP 即对应模式界面；<b>IP 与设备名在系统后台可改可保存</b>。本机不发 DHCP 服务端：电脑需手动设同段 <code>172.10.10.x / 255.255.252.0</code> 才 ping 得通。现行 SSID <code>AP_WIFI</code> / <code>WDS-Z</code>，主机名 <code>AP</code> / <code>WDS-Z</code> / <code>WDS-K</code>，加密 <code>psk2+ccmp</code>，NTP 服务端 <code>172.10.10.254</code>。<br>
 🔴 <b>UBOOT 包是 UBI 卷镜像</b>（上游 <code>nand-factory.ubi</code>，<code>KERNEL_IN_UBI=1</code>）：U-Boot 救援页<b>写进不用的系统槽（UBI 卷，不是 raw .bin）</b>，别改扩展名、别按 .bin 整片写 mtd；首次刷别勾「保留配置」。</div>'''
 
 CSS = '''
@@ -64,7 +66,7 @@ MODE_TABLE = '''| 模式 | 管理 IP | 5G SSID / 密码 | 2.4G | 本机 DHCP 服
 '''
 
 MODE_TABLE_HTML = '''<h2>🔴 选模式后哪些配置会变</h2>
-<p class="sub">模式由主题包界面三按钮切换，不是两套固件；三模式 DHCP 服务端恒定关闭、NTP 客户端 / 24h / IPv6 关 / 开机绿灯恒定。<b>R384 现行：出厂 <code>lan_proto=static</code>，三态静态落地，「管理 IP」列即真实出厂 IP（切角色随切）</b>；R383 前的 <code>dhcp_fallback</code> 回落链已退役。<b>不是无条件 172.10.10.241</b>：上电瞬间仍是上游默认。逐项见仓库 <code>配置与模式清单.md</code> §二十「实际管理地址落地链」。</p>
+<p class="sub">三模式各出一个包，刷机后输入 IP 即该模式界面；三模式 DHCP 服务端恒定关闭、NTP 客户端 / 24h / IPv6 关 / 开机绿灯恒定。<b>R384 现行：出厂 <code>lan_proto=static</code>，三态静态落地，「管理 IP」列即真实出厂 IP（切角色随切）</b>；R383 前的 <code>dhcp_fallback</code> 回落链已退役。<b>不是无条件 172.10.10.241</b>：上电瞬间仍是上游默认。逐项见仓库 <code>配置与模式清单.md</code> §二十「实际管理地址落地链」。</p>
 <table><tr><th>模式</th><th>管理 IP</th><th>5G SSID / 密码</th><th>2.4G</th><th>本机 DHCP 服务端</th></tr>
 <tr><td>WDS 主</td><td><code>172.10.10.241</code></td><td><code>WDS-Z</code> / <code>WDS123456</code></td><td>关</td><td>关</td></tr>
 <tr><td>WDS 客</td><td><code>172.10.10.242</code></td><td><code>WDS-Z</code> / <code>WDS123456</code></td><td>关</td><td>关</td></tr>
@@ -79,17 +81,22 @@ def sha(b):
     return hashlib.sha256(b).hexdigest()
 
 
-def dev_of(name):
-    """<机型>+5.4+<系统版本>+<定版号>+<大小>-UBOOT.ubi → 机型"""
-    head = name.split('+', 1)[0]
-    return head if head in DEVICES else None
+R406_RE = re.compile(
+    r'^(?P<dev>rax3000q|vs010|mr3000d-ci)-5\.4-(?P<mode>AP|W-Z|W-K)-'
+    r'(?P<ver>[0-9][0-9.]+)-(?P<stamp>[0-9]{12})-(?P<kind>UBOOT|SYS)\.(?P<ext>ubi|bin)$')
+
+
+def parse(name):
+    """R406 六段式 → dict；不是六段式返回 None（不猜、不造假链接）。"""
+    m = R406_RE.match(name)
+    if not m or m.group('dev') not in DEVICES: return None
+    if (m.group('kind'), m.group('ext')) not in (('UBOOT', 'ubi'), ('SYS', 'bin')): return None
+    return m.groupdict()
 
 
 def kind_of(name):
-    if name.endswith('-UBOOT.ubi'): return 'UBOOT'
-    # R242: SYS 按来源扩展名原样输出，不再一律 .ubi（防 sysupgrade-tar 冒充 UBI 卷）
-    if name.endswith(('-SYS.ubi', '-SYS.bin', '-SYS.tar')): return 'SYS'
-    return None
+    q = parse(name)
+    return q['kind'] if q else None
 
 
 def main():
@@ -111,13 +118,13 @@ def main():
     now = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 
     fw = []
-    cand = sorted(set(out.glob('*.ubi')) | set(out.glob('*.bin')) | set(out.glob('*.tar')))
+    cand = sorted(set(out.glob('*.ubi')) | set(out.glob('*.bin')))
     for p in cand:
-        d, k = dev_of(p.name), kind_of(p.name)
-        if not d or not k: continue
+        q = parse(p.name)
+        if not q: continue
         b = p.read_bytes()
-        fw.append({'dev': d, 'kind': k, 'name': p.name, 'size': len(b),
-                   'sha256': sha(b), 'url': base + quote(p.name, safe='+')})
+        fw.append({'dev': q['dev'], 'mode': q['mode'], 'kind': q['kind'], 'name': p.name,
+                   'size': len(b), 'sha256': sha(b), 'url': base + quote(p.name)})
     devs = [d for d in ORDER if any(f['dev'] == d for f in fw)]
     fw_count = len(fw)
 
@@ -138,18 +145,21 @@ def main():
          '<div class="kv"><span>系统版本 <b>24.10</b>（opkg / ipk / Lua LuCI 用户态口径）</span>'
          '<span>内核 <b>5.4 QSDK11.5（5.4.164）</b> + NSS 12.2-156</span><span>机型 <b>%d</b></span>'
          '<span>固件直链 <b>%d 个</b></span><span>Release <b>%s</b></span>'
-         '<span>版本段 <b>24.10+%s</b></span><span>主题包 <b>%s</b></span></div>'
+         '<span>R406 六段式 · 时间 <b>%s</b> · 版本号 <b>5.4.213</b></span><span>主题包 <b>%s</b></span></div>'
          % (len(devs), fw_count, html.escape(a.tag), html.escape(a.build_stamp or '—'),
             html.escape(a.ztjm_version or '见版本戳')),
-         '<h2>⬇ 按机型下载（每机型 UBOOT + SYS 两份）</h2>', '<div class="grid">']
+         '<h2>⬇ 按机型 × 模式下载（每组 UBOOT + 系统升级专用包 两份）</h2>', '<div class="grid">']
     if not fw:
         H.append('<div class="card"><div class="miss">⚠ 没有发现任何固件产物（如实提示，不提供假链接）</div></div>')
-    for d in ORDER:                      # 三张卡恒在，缺的机型/格式如实标注，不造假链接
+    for d in ORDER:                      # 三机型 × 三模式 = 9 张卡恒在，缺的如实标注
+      for mode in MODES:
         title, desc = DEVICES[d]
         badge = '' if d in devs else '<div class="miss">⚠ 本次 Run 未产出该机型</div>'
-        H.append('<div class="card"><h3>%s</h3><div class="desc">%s</div>%s' % (html.escape(title), html.escape(desc), badge))
+        H.append('<div class="card"><h3>%s · %s</h3><div class="desc">%s · %s · R406 %s</div>%s'
+                 % (html.escape(title), html.escape(mode), html.escape(d), html.escape(desc),
+                    html.escape(mode), badge))
         for kind, label, hint in KINDS:
-            one = [f for f in fw if f['dev'] == d and f['kind'] == kind]
+            one = [f for f in fw if f['dev'] == d and f['mode'] == mode and f['kind'] == kind]
             if not one:
                 H.append('<div class="row"><span class="tag t-%s">%s</span>'
                          '<div class="miss">⚠ 本次未产出该格式，不提供假链接</div></div>'
@@ -174,24 +184,25 @@ def main():
     (rel / '固件下载页.html').write_text('\n'.join(H) + '\n', encoding='utf-8')
 
     # ③ Release 介绍页正文（表格里 [下载](直链) 可点）
-    M = ['## 5.4 干净版 · 3 机型各 UBOOT + SYS 两包 · 本次产出 %d 份固件' % fw_count, '',
+    M = ['## 5.4 干净版 · 3 机型 × 3 模式各 UBOOT + SYS 两包 · 本次产出 %d 份固件' % fw_count, '',
          '> 🔴 **实际管理地址落地链**（R384 现行 `lan_proto=static`，不是无条件 `.241/22`）：'
          '出厂默认角色 `ap` → `network.lan.proto=static` 直接写 `ipaddr=172.10.10.241/22`；WDS 主 `.241`、WDS 客 `.242`（切角色 IP 随切）。'
          'R383 前历史归档（已退役）：`dhcp_fallback` 下 AP 走 DHCP 客户端、不写 ipaddr，`lan_fallback_check()` 在上级无有效 IPv4 才**回落** `.241/22`。'
-         '掩码 `255.255.252.0`，全部来自主题包 `/etc/config/ztjm`，本仓不写任何运行期配置。',
+         '掩码 `255.255.252.0`，全部来自主题包 `/etc/config/ztjm`，本仓编译期按模式固化配置。',
          '> 本机不发 DHCP 服务端：电脑手动设同段 `172.10.10.x/22` 才 ping 得通；上电瞬间仍是上游默认'
-         '（常见 `192.168.1.1`），`S96ztjm-role` 收敛后才变；停在 `192.168.1.1` 登录页 = 主题包注入/收敛链没跑。',
+         '刷机后直接输该模式 IP 即对应界面；IP 与设备名在系统后台改完可保存。',
          '> 🔴 **UBOOT 是 UBI 卷镜像**（`nand-factory.ubi` / `KERNEL_IN_UBI=1`）：U-Boot 救援页写进不用的系统槽'
          '（UBI 卷，不是 raw .bin），别改扩展名、别整片写 mtd；首次刷别勾「保留配置」。', '',
          '**怎么选**：先按机型，再按用途选 `UBOOT`（首次刷，别勾保留配置）或 `SYS`（系统内升级）。'
-         '机型不能混刷；**模式（WDS 主 / WDS 客 / AP）由主题包界面切换，不是两套固件**。', '',
-         '| 机型 | UBOOT 首次刷 | SYS 系统内升级 | 大小 | SHA256 |', '|---|---|---|---|---|']
+         '机型不能混刷；**三模式各出一个包，刷机后输入 IP 即该模式界面，无需切换**。', '',
+         '| 机型 | 模式 | UBOOT 首次刷 | SYS 系统内升级 | 大小 | SHA256 |', '|---|---|---|---|---|---|']
     for d in (devs or ORDER):
+      for mode in MODES:
         title = DEVICES[d][0]
-        ub = [f for f in fw if f['dev'] == d and f['kind'] == 'UBOOT']
-        sy = [f for f in fw if f['dev'] == d and f['kind'] == 'SYS']
-        M.append('| %s | %s | %s | %s | %s |' % (
-            title,
+        ub = [f for f in fw if f['dev'] == d and f['mode'] == mode and f['kind'] == 'UBOOT']
+        sy = [f for f in fw if f['dev'] == d and f['mode'] == mode and f['kind'] == 'SYS']
+        M.append('| %s | `%s` | %s | %s | %s | %s |' % (
+            title, mode,
             '[⬇ 下载](%s)' % ub[0]['url'] if ub else '⚠ 本次未产出',
             '[⬇ 下载](%s)' % sy[0]['url'] if sy else '⚠ 本次未产出',
             human(ub[0]['size']) if ub else '—',
@@ -215,12 +226,13 @@ def main():
          '- Release tag：`%s` · [下载页 HTML](%s) · [全量校验和](%s)'
          % (a.tag, base + quote('固件下载页.html'), base + quote('sha256sums-all.txt')),
          '- 主题包版本戳：`%s` · 构建批次 `%s`' % (a.ztjm_version or '见版本戳', a.build_stamp or '—'), '',
-         '| 机型 | UBOOT 首次刷 | SYS 系统内升级 |', '|---|---|---|']
+         '| 机型 | 模式 | UBOOT 首次刷 | SYS 系统内升级 |', '|---|---|---|---|']
     for d in (devs or ORDER):
+      for mode in MODES:
         def cell(k):
-            fs = [f for f in fw if f['dev'] == d and f['kind'] == k]
+            fs = [f for f in fw if f['dev'] == d and f['mode'] == mode and f['kind'] == k]
             return '[⬇ 下载](%s)' % fs[0]['url'] if fs else '⚠ 未产出'
-        S.append('| %s | %s | %s |' % (DEVICES[d][0], cell('UBOOT'), cell('SYS')))
+        S.append('| %s | `%s` | %s | %s |' % (DEVICES[d][0], mode, cell('UBOOT'), cell('SYS')))
     S += ['', '🔴 **实际管理地址落地链（R384 现行）**：出厂 `lan_proto=static`、默认 ap 直接落 `.241/22`；WDS 主 `.241`、WDS 客 `.242`（掩码 `/22`，切角色 IP 随切）。'
           'R383 前 `dhcp_fallback` 回落链已退役，不作验收口径；固件内 `/etc/ztjm-pkgs-release` 记录本次 `ZTJM_TAG`。'
           '本机不发 DHCP 服务端，电脑手动设同段 `172.10.10.x/22`；首次刷别勾保留配置。',
@@ -233,12 +245,13 @@ def main():
     (rel / 'download-summary.json').write_text(json.dumps({
         'repo': a.repo, 'run_id': a.run_id, 'tag': a.tag, 'kver': '5.4 QSDK11.5',
         'kver_full': '5.4.164 / QSDK 11.5.0.5', 'sys_version': '24.10',
-        'version_tag': '24.10+' + (a.build_stamp or '—'),
-        'version': '24.10+' + (a.build_stamp or '—'), 'generated_at': now, 'devices': devs,
+        'version_tag': '5.4.213', 'version': '5.4.213', 'build_stamp': a.build_stamp,
+        'name_scheme': '<机型>-5.4-<AP|W-Z|W-K>-5.4.213-<YYYYMMDDHHmm>-<UBOOT.ubi|SYS.bin>',
+        'generated_at': now, 'devices': devs, 'modes': MODES,
         'device_count': len(devs), 'firmware_count': fw_count,
         'build_stamp': a.build_stamp, 'build_time': a.build_time,
         'ztjm_version': a.ztjm_version,
-        'firmware': [{'device': f['dev'], 'kind': f['kind'], 'name': f['name'],
+        'firmware': [{'device': f['dev'], 'mode': f['mode'], 'kind': f['kind'], 'name': f['name'],
                       'size': f['size'], 'sha256': f['sha256'], 'url': f['url']} for f in fw],
     }, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     print('[page] ✅ %d 机型 / %d 直链 / 4 份页面产物 → %s' % (len(devs), fw_count, rel))

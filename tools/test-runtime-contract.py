@@ -162,7 +162,7 @@ def check(root):
     ck('uhttpd.main.index_page' in text(f('etc/uci-defaults/34_ztjm-entry-guard')), '34 单写根入口')
     ck(f('etc/hotplug.d/iface/99-ztjm-lan-fallback').is_file(),
        'R370 hotplug 第三触发点（LAN 晚起补跑）')
-    # ⑤ 固件仓零运行期配置写入（6.18 R215/R217 同款推倒口径）
+    # ⑤ 固件仓编译期按模式固化配置（运行期不切换、不回灌）（6.18 R215/R217 同款推倒口径）
     for p in ('etc/config/network', 'etc/config/system', 'etc/config/wireless'):
         ck(not f(p).exists(), '固件仓未写 %s（配置全归主题包）' % p)
     # ⑥ R268 装配树 34 项装机映射逐项回读（借鉴 6.18 接入主件 R347 清单，47 条路径）

@@ -1,0 +1,9 @@
+config system
+	option timezone 'CST-8'
+	option zonename 'Asia/Shanghai'
+	option conloglevel '8'
+	option hostname 'WDS-K'
+
+config timeserver 'ntp'
+	option enable_server '0'
+	list server '172.10.10.254'

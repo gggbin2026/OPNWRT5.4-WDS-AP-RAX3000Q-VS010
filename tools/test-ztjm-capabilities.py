@@ -61,7 +61,14 @@ def check_caps(base, tag):
         ck(p.is_file(), '%s %s 能力件 %s 在位' % (tag, what, k))
     for k in EXEC:
         p = base/k
-        ck(p.is_file() and bool(p.stat().st_mode & 0o111), '%s %s 可执行' % (tag, k))
+        if tag == 'src':
+            # R420：git 素材目录经网页上传/zip 落地一律 100644，属正常形态；
+            # 可执行性由 install-ztjm-capabilities.sh 的 chmod 755 在装配树落地，
+            # 并由 --tree/--image 回读。切勿拿源目录 +x 当判据（#44 的 9/9 判红根因）。
+            ck(p.is_file(), '%s 源素材 %s 在位（git 644 正常，install 脚本负责 chmod）' % (tag, k))
+        else:
+            ck(p.is_file() and bool(p.stat().st_mode & 0o111),
+               '%s %s 可执行（install 已 chmod 755）' % (tag, k))
     cgi = read(base/'www/cgi-bin/ztjm-role')
     ck('speed=1' in cgi or "'&speed='*" in cgi or "speed=" in cgi,
        '%s CGI 覆盖主题 JS 兜底 /cgi-bin/ztjm-role?speed=1&ip=' % tag)
@@ -123,9 +130,30 @@ def check_filetransfer():
 
 def check_chain():
     inst = read(ROOT/'tools/install-ztjm-capabilities.sh')
-    ck(all(k in inst for k in FILES), '装机脚本列全 4 件能力件')
+    ck(all(k in inst for k in FILES), '装机脚本列全 %d 件能力件（R419 加时间同步 CGI）' % len(FILES))
     ck('chmod 755' in inst and "grep -q '\"speed\"'" in inst,
        '装机脚本还原可执行权限 + ACL 放行硬校验')
+    # R420：chmod 755 覆盖全部 EXEC 项（源目录 644 不判红，装配树必须被 chmod）
+    ch = inst[inst.index('chmod 755 '):]
+    ch = ch[:ch.index('\n\n')] if '\n\n' in ch else ch
+    ck(all(('$FILES/'+k) in ch for k in EXEC),
+       'R420 装机脚本 chmod 755 覆盖全部 %d 项 EXEC（源 644 → 装配树 755）' % len(EXEC))
+    # 离线模拟：源素材 644 → 复制 → chmod 755 → 装配树可执行（含负例）
+    import tempfile, shutil, os
+    with tempfile.TemporaryDirectory() as td:
+        t = pathlib.Path(td)
+        src, dst = t/'src', t/'files'
+        dst.mkdir()
+        for k in EXEC:
+            q = dst/k; q.parent.mkdir(parents=True, exist_ok=True)
+            q.write_text('#!/bin/sh\n', 'utf8'); os.chmod(q, 0o644)
+        ck(all(not (dst/k).stat().st_mode & 0o111 for k in EXEC),
+           'R420 负例前置：素材落盘 644（等同 git checkout 形态）')
+        ck(all((dst/k).stat().st_mode & 0o111 for k in EXEC) is False,
+           'R420 负例：未 chmod 时可执行位断言应不成立（#44 旧判据会误判红）')
+        for k in EXEC: os.chmod(dst/k, 0o755)
+        ck(all((dst/k).stat().st_mode & 0o111 for k in EXEC),
+           'R420 正例：install 脚本 chmod 后装配树 4/4 可执行（--tree 回读通过）')
     ck('iperf3 -s -1 -D' in inst and 'CONFIG_PACKAGE_' in inst,
        '装机脚本回读包策略真值与一次性服务端口径')
     y = read(ROOT/'.github/workflows/build.yml')

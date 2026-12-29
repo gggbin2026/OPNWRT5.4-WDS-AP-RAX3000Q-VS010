@@ -1634,3 +1634,57 @@ mtime = **浏览器同步时刻**（通常晚于编译当天）→ 下次开机 
 
 **如实边界**：本仓提供设备侧能力件与持久化标记，前端实际请求路径/参数以主题仓实机为准；
 未跑真 `make`、未实机复刷。验收串见 §十七。
+
+## 🟢 R420 · #44 编译失败根修（git 素材 644 ≠ 装配树不可执行）
+
+### 一、失败实况（线上实证）
+Run `52495072195` / commit `72590a1`，**9 个 build job 全挂在 step10「接线（按模式固化配置 + 根入口定型）」**
+（09:55:06→09:55:06，1 秒内），11~14 步 skipped、release 未发版、Artifacts 空；
+9 条 error annotation 全是 `Process completed with exit code 1.`，**无 `::error::` 文本**；
+10 warnings 是 `actions/checkout@v4` 的 Node.js 20 弃用提示，99 notices 是 step8 的
+`[r29.24 repair]` / `[devices]` / `[purge]` 常规输出——都与失败无关。step9 拉主题包**成功**。
+
+### 二、根因（线上 clone 复现，非推测）
+把 `72590a1` 原样 clone 后跑接线步第一组桩：
+```
+$ python3 tools/test-ztjm-capabilities.py
+RESULT: FAIL (72 checks, 4 failed)
+  ❌ src www/cgi-bin/ztjm-role 可执行
+  ❌ src www/cgi-bin/ztjm-time-sync 可执行
+  ❌ src usr/libexec/rpcd/ztjm 可执行
+  ❌ src usr/lib/ztjm/ztjm-speed.sh 可执行
+```
+`git ls-tree` 实证 `tools/ztjm-capabilities/` 下**全部 100644**（连 R416 的旧 `ztjm-role` 也是），
+GitHub 上传/zip 落地不保留 +x；而本地 `mode3` 里这些件被 `chmod 755` 过、交付 zip 也存了 755
+→ **本地桩全绿、CI 一跑就挂**。`install-ztjm-capabilities.sh` 本来就在装配树 `chmod 755`，
+`test-ztjm-capabilities.py` 的 `check_caps(CAP,'src')` 却额外要求**源素材目录**也 +x，
+`check-theme-r322-align.sh` 还埋了同型第二道断言。桩失败走普通 `❌` + `RESULT: FAIL` + `exit 1`，
+不产生 `::error::` 注解——与 #44 的 annotation 形态逐项吻合。
+**#44 是 R416/R419 能力件链首次进 CI，旧护栏的源 +x 假设第一次暴露，不是主题仓/配置/包集合问题。**
+
+### 三、修法（判据归位，行为零改动）
+| 处 | R420 |
+| --- | --- |
+| `test-ztjm-capabilities.py` `check_caps()` | `tag=='src'` 只断言源素材**在位**（git 644 正常）；`--tree`/`--image` 仍严格回读装配树 `+x` |
+| `check_chain()` | 消歧「4 件」→ 按 `FILES` 实际件数；新增 `chmod 755` 覆盖全部 `EXEC` 项断言 + 源 644→装配树 755 离线正/负例 |
+| `check-theme-r322-align.sh` | 去掉 `[ -x 'tools/...' ]`，改 `[ -f ... ] && install 脚本含 chmod 755`；加 2 条不再要求素材 +x 的复核断言 |
+| 消歧护栏 | `test-no-ambiguity.py` +2，`CHECKSUMS` 同步 |
+
+**不变量**：装机脚本 `cp` 后 `chmod 755` 的落地链、`--tree` 装配树可执行硬回读、13 步 build /
+5 步 release、R406 六段式 18 包、R419 浏览器时间同步能力、R418 时区/24h、R416 测速与文件传输、
+R415 遥测真值链、R414 默认可覆盖、R413 安全 backport、R411/R412 两包语义与发布闸、R408 权威追新、
+AX-only 与频段开关、零运行期回灌，一字未动。**本轮不改编译行为，只把护栏判据从「素材目录」挪回「装配树」。**
+
+
+### 补记：同轮全仓复核扫出的另两条判红雷（一并修，不留下一轮）
+- `check-theme-r322-align.sh` 的 R418 断言 `grep -cF ... config/mode/*/ztjm` 对**多文件**会输出 3 行 `1`，
+  `[ 1 1 1 -eq 3 ]` 语法失败 → 用 `grep -hF ... | wc -l -eq 3`；
+- R420 新增的「不再要求素材 +x」断言用了 `grep -qF` 固定串，会**匹配到断言自己那一行**自指判红 →
+  改为按 `tag ==` 与 `git 644 正常` 检查能力桩判据归位。
+两条都在 step10 的 `sh check-theme-r322-align.sh` 链上，不修则 #44 即使能力桩过了仍会挂。
+
+### 四、验收与边界
+覆盖上传重编后，step10 应打印 `RESULT: PASS`（能力桩）、`[r416-cap] ... 已装进 files/ 且可执行`
+并继续跑完后续 11 个桩；9 个 job 全绿到 step14、release 出 18 包。
+如实：本轮用线上 `72590a1` clone 复现 + 修复后同树离线桩全过，**未跑 9 套真 `make world`**；
+真 runner 以推仓重跑结果为准。逐项实证见 `交付/最新配置清单与日志.md` §十八。

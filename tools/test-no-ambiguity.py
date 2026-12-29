@@ -96,6 +96,10 @@ def scan():
        'R419 浏览器时间同步现行口径（旧"无需改链"已归历史归档）')
     ck('历史归档·R270 当时口径' in (ROOT/'README.md').read_text('utf8'),
        'R419 旧"重启回编译当天=既定口径"标历史归档、不冒充现行')
+    ck('git 644 正常' in (ROOT/'tools/test-ztjm-capabilities.py').read_text('utf8'),
+       'R420 可执行位判据消歧：素材 644 正常、装配树才回读 +x')
+    ck('## 🟢 R420' in (ROOT/'README.md').read_text('utf8'),
+       'R420 #44 根修章节进 README（旧源目录 +x 判据归历史归档）')
     ck((ROOT/'tools/ztjm-capabilities/usr/lib/ztjm/ztjm-speed.sh').is_file(),
        'R416 测速能力件由本仓编译期落地（主题界面只显示）')
     ck('iperf3 -s -1 -D' in (ROOT/'tools/ztjm-capabilities/usr/lib/ztjm/ztjm-speed.sh').read_text('utf8'),

@@ -1,0 +1,29 @@
+{
+  "unauthenticated": {
+    "description": "R416 未登录只读 + 测速（主题仿 UBNT 界面点测速即出真值）",
+    "read": {
+      "ubus": { "ztjm": ["status"] }
+    },
+    "write": {
+      "ubus": { "ztjm": ["speed"] }
+    }
+  },
+  "luci-session": {
+    "description": "R416 LuCI 会话组测速放行",
+    "read": {
+      "ubus": { "ztjm": ["status"] }
+    },
+    "write": {
+      "ubus": { "ztjm": ["speed"] }
+    }
+  },
+  "ztjm-role": {
+    "description": "R416 独立组兜底",
+    "read": {
+      "ubus": { "ztjm": ["status"] }
+    },
+    "write": {
+      "ubus": { "ubus": ["call"], "ztjm": ["speed"] }
+    }
+  }
+}

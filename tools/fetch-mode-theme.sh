@@ -9,12 +9,14 @@
 #        重取后仍不符才判红——绝不装老包、也绝不因缓存停编；
 #     ④ 契约从清单动态读 tag / version / 精确资产名 / sha256 / size / url / latest_url，
 #        代码里不出现任何具体版本号，主题仓下次发版无需改本仓一行；
-#     ⑤ 下载优先 assets.url（具体 tag 直链），latest_url 仅失败兜底并留痕。
+#     ⑤ R416：下载候选链（具体 tag 直链 → latest_url 仅兜底 → 换 query key 破缓存）逐候选 sha 校验，
+#        全部带 no-cache + 唯一 ts；命中清单 sha 才采用，全不命中才判红并给交叉诊断。
 #   线上清单契约（schema 5 / R405 三模式）：mode_packages 三包名数组、single_package=false、
 #   assets.ipk.<pkg>、recommended.ipk.<pkg>、compat.ipk.MODE、formats.ipk(5.4/opkg/magic_actual)。
 #   5.4/24.10 只接 .ipk(opkg)；不再找 ztjm-suite、不按 v<VERSION> 拼固定名。
 #   主题包不下发任何配置：全部配置由本仓 apply-mode-config.sh 编译期固化。
-#   自检注入（仅离线桩用）：ZTJM_API_TAG=权威 tag、ZTJM_API_MANIFEST=该 tag 的清单文件；
+#   自检注入（仅离线桩用）：ZTJM_API_TAG=权威 tag、ZTJM_API_MANIFEST=该 tag 的清单文件、
+#        ZTJM_DL_FIXTURE_DIR=cand1..3 候选响应体（R416 缓存串档自愈桩）；
 #        非注入路径绝不联网猜测资产名，只从清单精确资产名取包。
 set -eu
 MODE="${1:-}"
@@ -186,30 +188,91 @@ if [ -n "$AUTH_TAG" ] && [ "$WANT_TAG" != "$AUTH_TAG" ]; then
 fi
 
 TMP="$(mktemp -d /tmp/r408.XXXXXX)"; trap 'rm -rf "$TMP"' EXIT
-# ---- ⑤ 下载：优先具体 tag 直链（绕 CDN 缓存），latest_url 仅兜底并留痕 ----
-DL="$WANT_URL"
-if [ -n "${ZTJM_LOCAL_PKG:-}" ]; then
-  cp "$ZTJM_LOCAL_PKG" "$TMP/pkg.ipk"
-  say "包体来源=本地同构桩（自检）"
-else
-  if ! curl -fsSL --retry 3 --max-time 300 "$DL" -o "$TMP/pkg.ipk"; then
-    say "⚠ 具体 tag 直链失败，退 latest_url（仅兜底）"
-    curl -fsSL --retry 3 --max-time 300 "$WANT_LATEST" -o "$TMP/pkg.ipk" || {
-      echo "::error::[r408] 下载失败: $WANT_URL / 兜底 $WANT_LATEST"; exit 1; }
+# ---- ⑤ 下载（R416 候选链逐候选 sha 校验；治主题仓发版瞬间资产缓存串档）----
+# 旧逻辑「具体 tag 直链 HTTP 200 即认定包体」在主题仓刚发版、CDN 边缘还是老内容时，
+# 会拿旧字节流去比新清单 sha → `[r408] 包体 sha256 与清单不符` 停编（#43 实证）。
+# 现行：每个候选都带 no-cache + 唯一 query key，下载后**立刻**与清单 sha 比对，
+# 命中才采用；全不命中才判红。sha 校验不放宽、版本不锁死、资产名仍全从清单动态读。
+TS="$(date +%s)$$"
+C1="$WANT_URL?ts=$TS"                 # ① 具体 tag 直链（权威优先）
+C2="$WANT_LATEST?ts=${TS}b"           # ② latest/download 兜底
+C3="$WANT_URL?nocache=${TS}c"         # ③ 换 query key 破 CDN 同 URL 缓存
+SRC_DL=''; SRC_URL=''; GOT=''; DIAG=''
+i=0
+for C in "$C1" "$C2" "$C3"; do
+  i=$((i+1))
+  case "$i" in 1) LBL='tag-direct' ;; 2) LBL='latest-url' ;; *) LBL='tag-direct-nocache' ;; esac
+  rm -f "$TMP/pkg.try"
+  if [ -n "${ZTJM_LOCAL_PKG:-}" ]; then
+    cp "$ZTJM_LOCAL_PKG" "$TMP/pkg.try"
+    [ "$i" -eq 1 ] && { SRC_DL='local-selftest'; SRC_URL="$WANT_URL"; }
+    OK=1
+  elif [ -n "${ZTJM_DL_FIXTURE_DIR:-}" ]; then
+    # 仅离线桩：按候选序号喂响应体，模拟「候选1 缓存旧包 / 候选2 正确包」
+    if [ -f "$ZTJM_DL_FIXTURE_DIR/cand$i" ]; then
+      cp "$ZTJM_DL_FIXTURE_DIR/cand$i" "$TMP/pkg.try"; OK=1
+    else
+      : > "$TMP/pkg.try"; OK=0
+    fi
+  else
+    if curl -fsSL --retry 3 --max-time 300 \
+         -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$C" -o "$TMP/pkg.try" 2>/dev/null; then
+      OK=1
+    else
+      OK=0
+    fi
   fi
+  if [ "$OK" = 1 ]; then
+    TRY_SHA="$(sha256sum "$TMP/pkg.try" | awk '{print $1}')"
+    TRY_SIZE="$(stat -c%s "$TMP/pkg.try")"
+    DIAG="$DIAG\n  · 候选$i($LBL): ${TRY_SIZE}B sha=$(printf '%.16s' "$TRY_SHA")…"
+    if [ "$TRY_SHA" = "$WANT_SHA" ]; then
+      mv "$TMP/pkg.try" "$TMP/pkg.ipk"
+      GOT="$TRY_SHA"; SRC_DL="$LBL"
+      case "$i" in 1) SRC_URL="$WANT_URL" ;; 2) SRC_URL="$WANT_LATEST" ;; *) SRC_URL="$WANT_URL" ;; esac
+      say "✅ 候选$i($LBL) sha 与清单一致，采用（tag=$WANT_TAG / 资产=$WANT_NAME）"
+      break
+    fi
+    say "⚠ 候选$i($LBL) sha 不符（疑似 CDN 缓存老包体），继续下一候选"
+    GOT="$TRY_SHA"
+  else
+    DIAG="$DIAG\n  · 候选$i($LBL): 下载失败"
+    say "⚠ 候选$i($LBL) 下载失败，继续下一候选"
+  fi
+done
+if [ -z "$SRC_DL" ] || [ "$GOT" != "$WANT_SHA" ]; then
+  echo "::error::[r408] 包体 sha256 与清单不符: 期望 $WANT_SHA 实得 ${GOT:-未取到}"
+  printf '[r408] 候选诊断:%b\n' "$DIAG"
+  echo "[r408] 清单 tag=$WANT_TAG / 权威=${AUTH_TAG:-不可用} / 清单来源=$SRC_MAN / 资产=$WANT_NAME"
+  # 交叉诊断（不判红、不改判定）：区分「主题仓清单/SUMS 串档」与「CDN 缓存老包体」
+  for S in "$REPO/releases/download/$WANT_TAG/SHA256SUMS.txt" \
+           "$REPO/releases/download/$WANT_TAG/$WANT_NAME.sha256"; do
+    if curl -fsSL --max-time 30 -H 'Cache-Control: no-cache' "$S" -o "$TMP/sums.txt" 2>/dev/null; then
+      SS="$(awk -v n="$WANT_NAME" '{gsub(/^\.\//,"",$2); if($2==n && $1 ~ /^[0-9a-fA-F]{64}$/){print $1; exit}
+            if(NR==1 && $1 ~ /^[0-9a-fA-F]{64}$/ && NF==1){print $1; exit}}' "$TMP/sums.txt")"
+      [ -z "$SS" ] && SS="$(grep -oE '[0-9a-f]{64}' "$TMP/sums.txt" | head -1)"
+      if [ -n "$SS" ]; then
+        if [ "$SS" = "$WANT_SHA" ]; then
+          echo "[r408] 交叉诊断: $(basename "$S") 与清单 sha 一致 → 清单没错，多为 CDN/下载路径缓存，请重跑 Run"
+        else
+          echo "::warning::[r408] 交叉诊断: $(basename "$S")=$SS != 清单 $WANT_SHA → 主题仓该 tag 资产与其校验文件串档，需主题仓重发/修清单"
+        fi
+      fi
+    fi
+  done
+  echo "::error::[r408] 全部候选均未命中清单 sha，拒绝用未核验包体继续编译（不静默降级/不放宽校验）"
+  exit 1
 fi
-GOT="$(sha256sum "$TMP/pkg.ipk" | awk '{print $1}')"
-[ "$GOT" = "$WANT_SHA" ] || { echo "::error::[r408] 包体 sha256 与清单不符: 期望 $WANT_SHA 实得 $GOT"; exit 1; }
 [ "$(stat -c%s "$TMP/pkg.ipk")" = "$WANT_SIZE" ] || { echo "::error::[r408] 包体 size 与清单不符: 期望 $WANT_SIZE"; exit 1; }
 case "$WANT_NAME" in *.apk) echo "::error::[r408] 5.4/24.10 只接 .ipk(opkg)，拉到 6.18 的 .apk"; exit 1 ;; esac
-say "✅ $MODE → $WANT_NAME ($WANT_SIZE B / sha $(printf '%.16s' "$GOT")… / tag $WANT_TAG / 权威 ${AUTH_TAG:-不可用})"
+say "✅ $MODE → $WANT_NAME ($WANT_SIZE B / sha $(printf '%.16s' "$GOT")… / tag $WANT_TAG / 命中 $SRC_DL / 权威 ${AUTH_TAG:-不可用})"
 
 # 解包前清空 files/（R249 防混存；apply-mode-config.sh 在其后写配置，顺序不变）
 rm -rf "$FILES"; mkdir -p "$FILES"
 # 解包：24.10 opkg ipk 双容器（gzip-tar 三件套 / ar）+ 通用 ar + 魔数自适应 + 清单 magic 对照
 if ! ZTJM_FILES="$FILES" ZTJM_MODE="$MODE" ZTJM_PKG="$WANT_PKG" ZTJM_TAG="$WANT_TAG" \
-     ZTJM_VER="$WANT_VER" ZTJM_ASSET="$WANT_NAME" ZTJM_SHA="$WANT_SHA" ZTJM_URL="$WANT_URL" \
-     ZTJM_AUTH_TAG="$AUTH_TAG" ZTJM_SOURCE_MANIFEST="$SRC_MAN" \
+     ZTJM_VER="$WANT_VER" ZTJM_ASSET="$WANT_NAME" ZTJM_SHA="$WANT_SHA" ZTJM_URL="$SRC_URL" \
+     ZTJM_AUTH_TAG="$AUTH_TAG" ZTJM_SOURCE_MANIFEST="$SRC_MAN" ZTJM_DL_SOURCE="$SRC_DL" \
      ZTJM_MAGIC="$(cat /tmp/ztjm-r408-magic)" ZTJM_PAGE="$WANT_PAGE" python3 - "$TMP/pkg.ipk" <<'PYUNPACK'
 import sys, io, os, tarfile, gzip, hashlib, lzma, subprocess
 pkg = sys.argv[1]
@@ -301,10 +364,10 @@ os.makedirs(os.path.join(files,'etc'), exist_ok=True)
 open(os.path.join(files,'etc','ztjm-pkgs-release'),'w').write(
  'ZTJM_TAG=%s\nZTJM_VERSION=%s\nZTJM_MODE=%s\nZTJM_PKG=%s\nZTJM_ASSET=%s\n'
  'ZTJM_SHA256=%s\nZTJM_URL=%s\nZTJM_SCHEMA=5\nZTJM_SINGLE_MODE_PACKAGE=1\n'
- 'ZTJM_AUTH_TAG=%s\nZTJM_SOURCE_MANIFEST=%s\n'
+ 'ZTJM_AUTH_TAG=%s\nZTJM_SOURCE_MANIFEST=%s\nZTJM_DL_SOURCE=%s\n'
  % (os.environ['ZTJM_TAG'],os.environ['ZTJM_VER'],os.environ['ZTJM_MODE'],
     os.environ['ZTJM_PKG'],os.environ['ZTJM_ASSET'],os.environ['ZTJM_SHA'],os.environ['ZTJM_URL'],
-    os.environ['ZTJM_AUTH_TAG'],os.environ['ZTJM_SOURCE_MANIFEST']))
+    os.environ['ZTJM_AUTH_TAG'],os.environ['ZTJM_SOURCE_MANIFEST'],os.environ.get('ZTJM_DL_SOURCE','unknown')))
 PYUNPACK
 then
   echo "::error::[r408] 解包失败（详见 [r408-unpack] 诊断）"; exit 1

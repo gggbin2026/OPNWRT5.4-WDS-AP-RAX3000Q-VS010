@@ -157,10 +157,11 @@ def check_docs():
         ck('13 段' in s or '遥测' in s, '%s 明确 13 段遥测真值链' % f)
     page = read(ROOT/'tools/make-download-page.py')
     ck('13 段' in page or '真值' in page, '下载页标注取数真值口径')
-    # 能力标注：R405 三模式包不含 ztjm-role 引擎 → 测速按钮两条路都不通，必须如实写
+    # R416 现行：所有配置/能力由本仓做，主题仓界面只显示；测速能力件本仓编译期落地
     log = read(ROOT/'交付/最新配置清单与日志.md')
-    ck('ztjm.speed' in log and '测速' in log and '主题仓' in log,
-       '交付清单如实标注测速能力依赖主题仓补齐（不谎称可用）')
+    ck('R416' in log and 'ztjm.speed' in log and 'iperf3 -s -1 -D' in log,
+       '交付清单记 R416 本仓补齐测速能力（不再写"待主题仓补齐"）')
+    ck('两端都能点' in log or '两端点测速' in log, '交付清单明确 WDS 主/客两端都能点测速')
 
 def check_tree(base, tag):
     for k in KEY11:
@@ -197,9 +198,8 @@ def main():
     ck(len(SEGMENTS) == 13, '13 段契约基线（主题仓 R405 总览表 §3）')
     if len(sys.argv) == 3 and sys.argv[1] in ('--tree','--image'):
         check_tree(pathlib.Path(sys.argv[2]), sys.argv[1])
-    print('[telemetry] 只读诊断：R405 三模式主题包 11 项装机映射不含 ztjm-role 引擎 / '
-          'www/cgi-bin/ztjm-role / usr/libexec/rpcd/ztjm → 点「测速」的 ubus ztjm.speed 与 '
-          'CGI 兜底当前均不可达；「两端实际速率」需主题仓补能力（已给意见，本仓不越界）。', flush=True)
+    print('[telemetry] R416 现行：主题包只给显示界面；ubus ztjm.speed 与 CGI 兜底由本仓 '
+          'install-ztjm-capabilities.sh 编译期落地，WDS 主/客两端点测速即出网桥真值。', flush=True)
     print('RESULT: %s (%d checks, %d failed)' % ('FAIL' if fail else 'PASS', total, len(fail)))
     return 1 if fail else 0
 

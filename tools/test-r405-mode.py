@@ -101,7 +101,9 @@ def run_fetch(mode, man, pkg, extra=None):
     ml, pl = td / 'man.json', td / 'pkg.ipk'
     ml.write_text(json.dumps(man, ensure_ascii=False), 'utf8'); pl.write_bytes(pkg)
     env = os.environ.copy()
-    env.update({'GITHUB_WORKSPACE': str(td), 'ZTJM_MANIFEST_LOCAL': str(ml), 'ZTJM_LOCAL_PKG': str(pl)})
+    # R416：离线桩显式锚定本桩清单 tag，绝不联网取权威 latest（防线上刚发版把桩带串档）
+    env.update({'GITHUB_WORKSPACE': str(td), 'ZTJM_MANIFEST_LOCAL': str(ml), 'ZTJM_LOCAL_PKG': str(pl),
+                'ZTJM_API_TAG': man['tag']})
     extra = extra or {}
     if 'api_manifest' in extra:
         am = td / 'auth-man.json'
@@ -244,6 +246,9 @@ def run_offline():
         ck("option country 'CN'" in w and "option encryption 'psk2+ccmp'" in w, mode+' 无线国家码/加密')
         ck("option ntp '172.10.10.254'" in z, mode+' NTP .254')
         ck("option timezone 'CST-8'" in s and "option zonename 'Asia/Shanghai'" in s, mode+' 时区')
+        ck("option timezone 'CST+8'" not in s, mode+' 时区禁 CST+8（POSIX 反向记号，改 +8 会变 UTC-8）')
+        ck("option time_format '24h'" in z, mode+' 24h 时间制编译期固化（出厂默认可覆盖）')
+        ck("option time_format '12h'" not in z, mode+' 禁 12h 出厂默认')
         if mode == 'AP':
             ck("option proto 'dhcp'" in net, 'AP 有 DHCP 服务端自动取址（proto=dhcp）')
             ck("option ipaddr '172.10.10.241'" not in net, 'AP 出厂不写死 .241（多 AP 不冲突）')

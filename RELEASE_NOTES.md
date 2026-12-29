@@ -17,6 +17,7 @@
 | 配置备份 | `5.4系统备份文件/编译固件用的备份文件/5.4内核备份文件/` 三份 5.4.213 实机备份（AP .241 / WDS-Z .241 / WDS-K .242）+ `备注.txt`（GBK）；逐键解析见交付文档 |
 | 产物矩阵 | **每机型 3 模式 × 2 包 = 6 包**，三机型共 **18 包**；每模式 = UBOOT 首次刷机包 + 系统升级专用包，刷机即定型、无需切换 |
 | 产物命名（R406 六段式） | `<机型>-5.4-<AP|W-Z|W-K>-5.4.213-<YYYYMMDDHHmm>-<UBOOT.ubi|SYS.bin>`；例 `vs010-5.4-AP-5.4.213-202612280746-UBOOT.ubi` / `vs010-5.4-AP-5.4.213-202612280746-SYS.bin`；时间 `YYYYMMDDHHmm` 北京时间精确到分、meta 一次算好 9 套共用；**不带大小标识**；Release tag `24.10-5.4.213-<批次>` 只作直链与版本锚点，不是文件名前缀 |
+| 交付包命名（R415 补记） | `<仓名>-R<号>-<部件名>+<大小标识>.zip`；大小标识 = 包实际字节换算 MB（一位小数），例 `5.4固件仓-R415-界面遥测真值链修复包+13.0MB.zip`；**只管交付的补丁包/全包，固件 18 份产物仍不带大小标识** |
 | 管理 IP | WDS 主 `172.10.10.241`、WDS 客 `172.10.10.242`、AP 默认 `172.10.10.241`，掩码 `/22` 恒定；**AP 有 DHCP 服务端 → 自动取址；无 DHCP → 回落 `.241/22`**，多个 AP 不抢地址；**IP 改完可保存** |
 | 设备名称 | AP = `AP-<本机 MAC>`（MAC 用设备自己的）、WDS 主 = `WDS-Z`、WDS 客 = `WDS-K` |
 | 配置归属 | **所有配置由固件仓编译期固化**：`config/mode/<模式>/` 写进 `openwrt/files/etc/config/` 与 `/etc/ztjm/role`；主题包不再下发任何配置 |
@@ -26,9 +27,9 @@
 | 系统后台 | 改 IP / 设备名可保存（`cfgsave` → `/etc/ztjm/user-config`），开机不回灌、不覆盖用户值、不推翻模式定型 |
 | 验收串 | `uci get uhttpd.main.index_page`、`grep '^root:' /etc/shadow`、`uci show wireless | grep '=wifi-device'`、`ls /www/luci-static/ztjm/`、`opkg list-installed | grep ztjm-theme`（详见交付文档 §八） |
 
-**防歧义**：旧 `<机型>+5.4+24.10+<批次>+<大小标识>-UBOOT.ubi / -SYS.ubi`、`<大小标识>.zip`、`-factory.ubi` 一律 **历史归档、非现行命名**；全仓不再出现「两包一机型」「双固件」「配置归主题仓」「界面切模式」「零写入」「6 份固件」这类旧版表述；历轮日志中类似字样只作历史归档。线上主题仓 HEAD `08edb8f`（2026-12-28 09:12 北京）已发布 **v1.0.62**：R405 三模式包 `ztjm-theme-ap` / `ztjm-theme-wds-master` / `ztjm-theme-wds-client`（3 `.ipk` + 3 `.apk`）；本仓 R407 已按线上真清单（schema 5 / `mode_packages` 数组 / `compat.ipk.MODE`）对接就绪，编译期按 `matrix.mode` 拉对应 `.ipk` 具体 tag 直链。
+**防歧义**：旧 `<机型>+5.4+24.10+<批次>+<大小标识>-UBOOT.ubi / -SYS.ubi`、独立 `<大小标识>.zip`、`-factory.ubi` 一律 **历史归档、非现行命名**；**交付包（补丁包/全包）自 R415 命名补记起现行 `<仓名>-R<号>-<部件名>+<大小标识>.zip`**（大小标识 = 包实际字节换算 MB、一位小数；例 `5.4固件仓-R415-界面遥测真值链修复包+13.0MB.zip`），交付包名与固件产物名**两个域、互不套用**；全仓不再出现「两包一机型」「双固件」「配置归主题仓」「界面切模式」「零写入」「6 份固件」这类旧版表述；历轮日志中类似字样只作历史归档。线上主题仓 HEAD `08edb8f`（2026-12-28 09:12 北京）已发布 **v1.0.62**：R405 三模式包 `ztjm-theme-ap` / `ztjm-theme-wds-master` / `ztjm-theme-wds-client`（3 `.ipk` + 3 `.apk`）；本仓 R407 已按线上真清单（schema 5 / `mode_packages` 数组 / `compat.ipk.MODE`）对接就绪，编译期按 `matrix.mode` 拉对应 `.ipk` 具体 tag 直链。
 
-**现行护栏**：全仓核验 **36 自检桩**（按 `tools/verify-full-repo.py` 的 SELFTESTS 真值动态取）；R410 新增 `tools/test-no-ambiguity.py`，R412 新增 `tools/test-sysupgrade-image.py` / `tools/test-release-bundle.py`；R413 新增 `tools/test-uhttpd-cve.py`，与 `tools/test-three-mode.py` / `tools/test-r405-mode.py` 一并接进接线步、出货步、发布步与全仓核验。
+**现行护栏**：全仓核验 **39 自检桩**（按 `tools/verify-full-repo.py` 的 SELFTESTS 真值动态取）；R410 新增 `tools/test-no-ambiguity.py`，R412 新增 `tools/test-sysupgrade-image.py` / `tools/test-release-bundle.py`；R413 新增 `tools/test-uhttpd-cve.py`，与 `tools/test-three-mode.py` / `tools/test-r405-mode.py` 一并接进接线步、出货步、发布步与全仓核验；R417 新增 `tools/test-fetch-sha-heal.py`（资产缓存串档自愈）接进全仓核验。
 
 
 
@@ -912,7 +913,7 @@ step13  两包改名出包（UBOOT + SYS）
   ① 三份 `.config` 把两个不存在的空声明改回 `is not set`，改编官方 feed **真实存在**的 `luci-app-filebrowser`（`openwrt-24.10` 的 `LUCI_DEPENDS:=+luci-base`，极轻、无常驻 Go 服务，与低资源口径一致）；KEEP 同步换名，BEST 不含它；不编不存在的 `luci-i18n-filebrowser-zh-cn`（po 404），避免再造空声明。
   ② `check-no-protocols.py` 的 `UPSTREAM_OPTIONAL` 扩为 `{'luci-app-turboacc','kmod-iptunnel4'}` —— 这 2 项是 run37 实证的「上游无有效包定义、defconfig 必丢弃」形态，软放行；其余 KEEP 永远硬拦。
   ③ step8 在 `--repair` 之后**接一次无参数硬校验** `check-no-protocols.py .config`，对 defconfig 后的真 `.config` 核 MUST_OFF 与 KEEP，缺一当场 `exit 1` 打印包名。**build 仍 13 步、release 仍 4 步**，不新增 step。
-- **系统时间「同步浏览器后又变回」的归属（本仓，设计行为，不是主题仓）**：R260 落 `etc/ztjm-build-stamp`（mtime = 编译当天当时，精确到分），上游 `S00sysfixtime` **每次开机**取 `/etc` 下最新文件 mtime 落地；`SOURCE_DATE_EPOCH` 编译时刻双保险。本仓三份 `.config` **不含 `CONFIG_PACKAGE_sysntpd`**（无 NTP 客户端服务），主题仓 `plugin-policy-5.4.conf` 的 `never sysntpd` 只是服务白名单、不产生写者；两仓源码**均无 `date -s` / 浏览器时间同步写者**。所以「重启后回到编译当天」= 本仓 R260 的既定口径（用户明确要求「编译出来的固件系统时间是编译当天」），无需改链；若**不重启、运行期几分钟内**变回，贴 `date '+%F %T %Z'; cat /etc/ztjm-build-stamp; logread | grep -iE 'ntpd|date|time'` 再判，本轮不凭猜改。
+- **系统时间「同步浏览器后又变回」的归属（本仓，设计行为，不是主题仓）**：R260 落 `etc/ztjm-build-stamp`（mtime = 编译当天当时，精确到分），上游 `S00sysfixtime` **每次开机**取 `/etc` 下最新文件 mtime 落地；`SOURCE_DATE_EPOCH` 编译时刻双保险。本仓三份 `.config` **不含 `CONFIG_PACKAGE_sysntpd`**（无 NTP 客户端服务），主题仓 `plugin-policy-5.4.conf` 的 `never sysntpd` 只是服务白名单、不产生写者；两仓源码**均无 `date -s` / 浏览器时间同步写者**。所以「重启后回到编译当天」= 本仓 R260 的既定口径（用户明确要求「编译出来的固件系统时间是编译当天」），无需改链（**历史归档·R270 当时口径，不是现行**；R419 起允许同步浏览器时间、同步后不回弹，见文末 R419 节）；若**不重启、运行期几分钟内**变回，贴 `date '+%F %T %Z'; cat /etc/ztjm-build-stamp; logread | grep -iE 'ntpd|date|time'` 再判，本轮不凭猜改。
 - **不变量**：13 满速件 + R266 上游 Makefile 动态闭包、R265 ECM 依赖链、6 份 BDF、3 份 DTS/绿灯、R260 编译当天时间、R269 镜像内 47 项回读、拉包权威 latest、批次命名、编译期按模式固化配置（运行期不切换、不回灌）、三份 `.config` 的 MUST_OFF 口径，一字未动。
 - **验收**：step8 出现 `[check] ✅ MUST_OFF ... ｜MUST_KEEP ... 全在位` 且不再有 `KEEP 缺失 luci-app-filetransfer`；刷机后 `opkg list-installed | grep filebrowser` 有 `luci-app-filebrowser`、`ls /usr/share/luci/menu.d/` 有 `luci-app-filebrowser.json`，LuCI 后台出现文件浏览/上传页。
 - **边界如实**：三仓线上树、run37 annotation、官方 luci 四分支 Makefile 与 `.config`/护栏/桩逐行核验，离线桩全过；`luci-app-filebrowser` 的实际菜单路径与上传行为以 CI 真 `make` + 实机为准（`LUCI_DEPENDS:=+luci-base` 已实证，无常驻服务）。未跑真实 1 小时 `make`、未实机复刷 R270 产物。
@@ -1399,3 +1400,237 @@ R405 三模式包（`ztjm-theme-ap/wds-master/wds-client` 的 Makefile）装机�
 **如实边界**：本轮未跑真 `make`、未实机复刷；匿名段/CGI 权限/依赖包三项为编译期静态真值 +
 离线桩实证，界面数值最终是否全部出真值仍以实机 `/cgi-bin/ztjm-data` 回包为准。
 逐项实证见 `交付/最新配置清单与日志.md` §十三。
+
+> **R416 口径覆盖（现行）**：本节「测速能力曾判归主题仓 / 给主题仓补 `ztjm.speed` 意见」
+> 已被 R416 取代——用户明确「所有配置都由咱做，主题界面只是显示界面」，
+> 本仓已在编译期落地 `iperf3` + 4 件测速能力件，WDS 主/客两端点测速即出网桥真值。
+
+## 🟢 R416 · 测速软件 / 文件传输插件 / 两端点测速（能力全由固件仓编译期固化）
+
+> 用户现行口径：① 测速软件装上；② 文件传输插件装上且**保证能正常使用**；
+> ③ WDS 网桥**两端界面都能点「测速」**，点一下就出「这一端到那一端」的连接速率；
+> ④ 主题仓仿 UBNT 界面**只是显示界面**，**所有配置与能力都由本仓（固件仓）做**。
+> 上一轮 R415 把测速能力缺口归给主题仓，本轮据此口径改为**本仓编译期自己补齐**。
+
+### 一、装了什么（编译期真值，不是让用户手动装）
+| 件 | 落位 | 状态 |
+| --- | --- | --- |
+| 测速软件 `iperf3` | 三份 `.config` `CONFIG_PACKAGE_iperf3=y`，进镜像 `/usr/bin/iperf3`，KEEP 锁死 | R244 起在位，本轮再回读 |
+| 文件传输插件 `luci-app-filebrowser` | 三份 `.config` `=y`，KEEP 锁死；R270 起改编官方 feed 真包 | 在位 |
+| 上传口底座 | `luci-app-opkg` `cgi-io` `luci-compat` `rpcd-mod-file` `luci-base` `luci-theme-bootstrap` `uhttpd-mod-ubus` 全 `=y`，KEEP 锁死 | 在位，LuCI 后台与上传页可正常打开 |
+| 测速 CGI | `www/cgi-bin/ztjm-role`（本仓新落，主题包不带） | 接线步装机 |
+| ubus 方法 | `usr/libexec/rpcd/ztjm` 的 `ztjm.speed` | 接线步装机 |
+| ACL | `usr/lib/rpcd/acl.d/ztjm.json` 三组放行 `speed` | 接线步装机 |
+| 共享测速实现 | `usr/lib/ztjm/ztjm-speed.sh` | 接线步装机 |
+
+`tools/install-ztjm-capabilities.sh` 在**既有接线步**把这 4 件能力件按相对路径落进
+`openwrt/files/`、还原 0755/0644、并硬回读「三份 .config 11 项包全 `=y` + 能力件可执行 +
+ACL 放行 + `-1` 一次性服务端口径」；**build 仍 13 步，零新增 step**。
+
+### 二、点一下测速怎么出真值（WDS 主 ↔ 客）
+1. 主题 `ztjm.js speedOnce()` 先 `POST /ubus` → `call ztjm speed {"ip":...}`；
+   1.2s 没回再走 `GET /cgi-bin/ztjm-role?speed=1&ip=...`。**两条路本仓都已铺好**。
+2. `ztjm-speed.sh client`：IP 留空时按 `/etc/ztjm/role` 取对端（主 `.241`→客 `.242`，
+   客 `.242`→主 `.241`）；严格 IPv4 校验；目录锁 `/tmp/ztjm-speed.lock` 串行，
+   防 ubus 与 CGI 兜底并发跑两次 iperf3。
+3. 本端 `curl http://<对端>/cgi-bin/ztjm-role?serve=1` 请对端起
+   **`iperf3 -s -1 -D`**（`-1` = 接一次连接后自动退出、`-D` 只把这一次放后台）→
+   **零常驻守护**，不破「零常驻 / 零 init.d / 零 reload / 零 uci 写」红线。
+4. 本端 `timeout 8 iperf3 -c <对端> -t 3 -P 1 -J`，`jsonfilter` 精确取
+   `@.end.sum_received/sum_sent.bits_per_second`，换算 Mbps，输出
+   `{"ok":true,"ip","tool":"iperf3","mbps","rx_mbps","tx_mbps","secs":3}` ——
+   字段与 `ztjm.js finish(d)` **逐项对齐**，界面直接显示「桥接链路测速：X Mbps · 接收 … · 发送 …」。
+5. 两端同刷本仓固件 → **WDS 主 / 客界面都能点**，任一端点都测本端↔那一端的无线网桥，
+   不是外网宽带速度；取不到明确报原因，绝不编造 Mbps。
+
+### 三、文件传输插件「能正常使用」的编译期条件
+`luci-app-filebrowser`（官方 feed 真包，`+luci-base`）与 `luci-app-opkg`（软件管理/上传软件包）
+都进镜像；`cgi-io` 提供上传 CGI 通道、`rpcd-mod-file` 提供 rpcd 文件能力、
+`luci-compat` 兼容旧 LuCI 视图、`luci-theme-bootstrap` 保证后台不 500 白屏；
+三模式 `uhttpd` 的 `cgi_prefix='/cgi-bin'` 与 `index_page='ztjm.html'` 不冲突（根入口进主题界面，
+LuCI 后台从界面侧栏进）。主题包 11 项装机映射**只带 `ztjm-zh-cn.json` 中文词表菜单**，
+不覆盖 `filebrowser` / `opkg` 菜单 → 插件页正常打开、上传可用。
+
+### 四、护栏与接入
+新增 `tools/test-ztjm-capabilities.py`（82 项）：14 项包三份 config 全 `=y` + KEEP 锁死、
+4 件能力件在位/可执行、CGI 覆盖 `speed=1&ip=` 与 `serve=1`、rpcd list/call 契约、
+ACL 三组放行、输出字段与 `finish(d)` 对齐、严格 IPv4、目录锁、`-1 -D` 一次性服务端、
+零常驻禁词、文件传输可用条件、接线步接入与 13 步不变量、四文档与下载页口径；
+`--tree` 回读装配树。接入 SELFTESTS 36→37、`build.yml` 接线步、
+`test-ui-telemetry.py` 旧「待主题仓侧能力」断言改现行口径、CHECKSUMS 同步。
+
+**不变量**：R415 三处修复、R414 默认可覆盖、R413 安全 backport、18 包六段式、
+R411 归一、R412 发布闸、权威追新、build 13 步 / release 5 步、配置只在编译期固化且运行期不回灌、
+三模式出厂默认真值、11 项装机映射、KEEP 旧全清单。
+
+**如实边界**：本轮未跑真 `make`、未实机复刷；能力件与包策略是编译期静态真值 + 离线桩实证，
+最终以实机点「测速」出值、LuCI 后台打开文件传输页为准。实机验收：
+`curl -s 'http://172.10.10.241/cgi-bin/ztjm-role?speed=1'` 应回 `ok:true` + `mbps` 数值；
+从 `.242` 端同样点一次应回真值；LuCI 后台打开「文件传输/软件管理」页上传一个文件验证上传口。
+
+> **口径覆盖提示**：R415 章节与 §十三「测速能力待主题仓侧能力 / 给主题仓补 `ztjm.speed` 意见」
+> 是 R416 之前的历史结论，**现由本仓编译期落地取代**；主题仓不需要为此改包。
+
+## 🟢 R415 命名补记 · 交付包恢复「+大小标识」（补丁包 / 全包）
+
+> 用户拍板格式：`5.4固件仓-R415-界面遥测真值链修复包+大小标识` → 现行落地
+> `5.4固件仓-R415-界面遥测真值链修复包+13.0MB.zip`（数值按每次实际包体算）。
+
+**现行口径**：交付 zip = `<仓名>-R<号>-<部件名>+<大小标识>.zip`；大小标识按**包自身实际字节数**
+换算 MB、一位小数（与本仓 `rename-uboot-sys.sh` 出货日志 `printf "%.1fMB"`、旧 R252 的 `16.0MB` 同款）。
+覆盖两类交付物：增量**补丁包**与清空重建用**全包**，以后每轮交包都带，不再出现"怎么没有大小标识了"。
+
+**两个命名域互不套用**（补记的核心）：
+
+| 域 | 现行命名 | 大小标识 |
+| --- | --- | --- |
+| 交付包（仓库文件 `.zip`：补丁包 / 全包） | `<仓名>-R<号>-<部件名>+<大小标识>.zip` | **带**，实算 |
+| 固件产物（CI 编出的 18 份） | `<机型>-5.4-<AP|W-Z|W-K>-5.4.213-<YYYYMMDDHHmm>-<UBOOT.ubi|SYS.bin>`（R406 六段式） | **不带**（`SIZETAG` 已退役） |
+
+R406 拍板去掉的是**固件产物名**里那个"其实是 UBOOT 大小、SYS 共用"的段；用户要回的是**交付 zip 名**
+里那个一眼看包多大的段。两者不是同一处，不推翻六段式：`TAG` / 下载页 `parse()` 正则 / 9 卡 /
+`test-firmware-version.py` 18 名断言 / `check-theme-r322-align.sh` 的 `SIZETAG` 退役断言 / `build.yml`
+发布 glob 全部不动；固件下载页每包 `human(size) + SHA256`、改名步 `[art] … ($SZ B · x.xMB)` 日志照旧。
+
+**护栏**：新增 `tools/test-delivery-zip-name.py`（交付包命名正则、3 正例 / 6 负例、一位小数换算、
+域隔离断言、四文档消歧、接入全仓核验；`--check <zip>` 实算比对文件名大小标识与包体字节，防贴假大小）。
+全仓核验 37→**38 自检桩**；`check-theme-r322-align.sh` / `test-no-ambiguity.py` 同步加断言；
+`CHECKSUMS.sha256` 同步。逐项实证见 `交付/最新配置清单与日志.md` §十四。
+
+**如实边界**：本补记只改交付包命名口径与护栏，**不改任何编译链 / 出厂默认 / 18 份固件产物名**；
+大小标识随每轮包体变化，以当轮实物 `%.1fMB` 为准，不写死历史值。
+
+## 🟢 R417 · #43 编译失败根修（主题仓发版瞬间资产缓存串档自愈）
+
+> Run `52320420047` / job `161813607633`（head `1f77d6b`，#43，3m6s failed）；
+> 报错 `[r408] 包体 sha256 与清单不符: 期望 4bf4504b86e32434… 实得 0eec796d4bbf2627d…`，
+> 挂在「接线」步的 annotation 上，实出自第 9 步拉包链 `tools/fetch-mode-theme.sh`。
+
+### 实证：不是清单说谎，是资产下载命中发版瞬间的 CDN 老内容
+| 项 | 线上真值 |
+| --- | --- |
+| 权威 tag | 主题仓 `releases.atom` 首条 = **v1.0.63**（2026-12-28 14:55 UTC 发布），R408 追新链已锚到它 |
+| 期望 sha | `4bf4504b86e32434…` = v1.0.63 的 `ztjm-theme-ap_1.0.63-r1_all.ipk` 在 Release 资产页的 `sha256:` digest（68.5 KB）→ **清单 sha 与该 tag 真实资产一致** |
+| 实得 sha | `0eec796d4bbf2627d…` = 另一份字节流；不是 v1.0.60/61/62 的任何 ipk digest，也不是 403 错误页 |
+| 旧链根因 | 资产下载 `curl -fsSL --retry 3 --max-time 300 "$DL"` **无 `Cache-Control: no-cache`、无唯一 ts**（清单下载有 `?ts=`），且「首个 HTTP 200 即认定包体」→ 发版瞬间 CDN 边缘还是老内容时，直接拿去比新清单 sha 而停编 |
+
+### 修法（R417 候选链，sha 校验不放宽、版本不锁死、命名域不动）
+1. 三个候选都带 `Cache-Control: no-cache` / `Pragma: no-cache` + 唯一 query key：
+   ① 具体 tag 直链 `?ts=` → ② `latest_url` 兜底 `?ts=` → ③ 具体 tag 直链 `?nocache=`（换 key 破同 URL 缓存）。
+2. **逐候选**下载后立刻算 `sha256` 与清单比对，命中才采用；全不命中才判红，
+   打印每个候选的 `size / sha 前16位`、清单 tag、权威 tag、清单来源，并交叉拉
+   `SHA256SUMS.txt` / `<asset>.sha256` 区分「主题仓发布串档」与「CDN 缓存老包体」。
+3. 版本戳留痕 `ZTJM_DL_SOURCE=<tag-direct|latest-url|tag-direct-nocache>` 与实际命中 `ZTJM_URL`；
+   仍按清单动态读 tag / 资产名 / sha / size，源码零具体版本字面量。
+4. 新增 `tools/test-fetch-sha-heal.py`（35 项）：fixture 注入 `cand1..3` 真跑拉包链，
+   覆盖「候选1 命中 / 候选1 旧→候选2 命中自愈 / 候选1·2 旧→候选3 破缓存 / 三候选全旧判红」，
+   并断言 11 项装机映射、R415 CGI 可执行链、版本戳 sha 仍等于清单 sha（**不放宽校验**）。
+5. `tools/test-r405-mode.py` 的离线桩显式注入 `ZTJM_API_TAG=本桩清单 tag`，避免线上刚发版把桩带串档。
+
+**不变量**：R406 六段式 18 包、R415 三处遥测真修复、R416 测速/文件传输能力、R414 默认可覆盖、
+R413 安全 backport、build 13 步 / release 5 步、零运行期回灌（配置由本仓编译期固化）、KEEP 全清单；
+`sha256` 仍是硬闸，绝不因「怕编译失败」改成警告放行。
+
+### 合并上一问：交付包「大小标识」口径回正（以此节为准）
+上一问「补丁包或全包怎么没有大小标识了」——仓内 **R415 命名补记** 已拍板现行口径：
+交付 zip（补丁包 / 全包）= `<仓名>-R<号>-<部件名>+<大小标识>.zip`，大小标识按**包自身实际字节**
+换算 MB 一位小数（`tools/test-delivery-zip-name.py` 护栏 + `--check <zip>` 实算比对）；
+固件产物名（R406 六段式 18 份）**不带**大小标识（`SIZETAG` 已退役）。两个域互不套用。
+本轮合并落实：本轮交付与历轮两包一律按现行口径补名、逐个 `--check` 实算；
+此前对话中"不带大小标识 / 历史归档"的说法以 R415 命名补记为准，**不再作为现行结论**。
+
+### 给主题仓的意见（零改动）
+发布流水线存在窗口期：资产上传/替换与 `latest-release.json` 标记 latest 之间，
+`releases/latest/download/<精确资产名>` 可能短暂返回旧字节流。建议「资产全部上传完 →
+生成清单并断言清单 sha 与资产 digest 一致 → 再标记 latest」，窗口期就归零；
+本仓 R417 候选链负责在窗口期仍能编过。**6.18 仓**按同口径自查拉包链，本轮零改动。
+
+**如实边界**：本轮只改拉包链与护栏/文档，**未跑真 `make`、未实机复刷**；
+线上窗口期不可在本地复现，改后是否一次编过以重跑 Run 为准。逐项实证见
+`交付/最新配置清单与日志.md` §十五。
+
+## 🟢 R418 · 时区消歧（CST-8 = UTC+8）与 24 小时制编译期固化
+
+### 一、时区：`CST-8` 就是中国 +8，别改成 `+8`
+
+三份 `config/mode/<模式>/system` 现行：
+```
+option timezone 'CST-8'
+option zonename 'Asia/Shanghai'
+```
+**`CST-8 = UTC+8`（中国标准时间 / 北京时间）**：POSIX TZ 字符串符号是**反向**的，
+`std offset` 的 offset 表示「为得到 UTC 需在本地时间上加多少」（格林威治以西为正），
+所以东八区写 `-8`。`zonename 'Asia/Shanghai'` 与 `build.yml` 的 `TZ: Asia/Shanghai`、
+`KBUILD_BUILD_TIMESTAMP` 的 `%Z`→`CST`、`minimal-defaults.sh` 的
+`ZTJM_BUILD_TIME=YYYY-MM-DD HH:MM CST`、下载页 `%Y-%m-%d %H:%M:%S CST` 五处互为佐证。
+**改成 `CST+8` 反而变 UTC-8（差 16 小时）**：`check-theme-r322-align.sh` 与
+`test-r405-mode.py` 已加禁止断言。用户看到的「CSD 杠 8」是 `CST-8` 的字形误读，仓里没有 CSD 时区。
+
+### 二、24 小时制：从「文档说法」落成编译期真值
+
+旧 `配置与模式清单.md` 权威清单写「24h 由前端显示层 / `set_ntp()`；`time_format=24h`」，
+那是主题包引擎运行期写入的历史口径；本仓按「所有配置由固件仓解决」原则，
+在三份 `config/mode/<模式>/ztjm` 的 `config ztjm 'global'` 固化
+**`option time_format '24h'`**，编译期进 `openwrt/files/etc/config/ztjm`，
+接线步 `--tree` / 出货步 `--image` 与 `test-r405-mode.py` 三模式逐项回读。
+
+**按 R414 原则：出厂默认值，不是只读锁**——后台可改 12h 等并保存，写 ubifs overlay、
+重启不回弹；本仓零 `uci set`、零运行期回灌。
+`make-download-page.py` 的 `%Y-%m-%d %H:%M:%S`、模式表与 Release 正文的「24h」、
+`minimal-defaults.sh` 编译当天时间标记，都是 24 小时制显示，无 AM/PM / 上午下午分支。
+
+**边界如实**：本仓固化的是 `/etc/config/ztjm` 的 `time_format=24h` 真值（供 ZTJM 界面 /
+主题包显示层读取）；LuCI 原生皮（R395 保留、不出模板）时间格式走浏览器 locale，
+不在本仓配置域。若主题包前端硬用 `toLocaleString()` 不读该键，需主题仓把显示格式改成读
+`ztjm.global.time_format`；本仓不造前端、不写假值。
+
+**接入**：`test-r405-mode.py` +9 条（3 模式 × 禁 `CST+8` / 24h 在位 / 禁 12h）；
+`check-theme-r322-align.sh` +3；`test-no-ambiguity.py` +2；
+权威清单 NTP/24h 行消歧；`CHECKSUMS.sha256` 同步。逐项实证见 `交付/最新配置清单与日志.md` §十六。
+
+## 🟢 R419 · 浏览器时间同步：能同步、不能关掉、同步后不回弹
+
+> 用户现行口径：「我这个时间还得同步啊，同步我浏览器的时间。你不能说直接就给关了」。
+> R270 曾把「重启后回到编译当天」判为既定口径、写「无需改链」——**该结论已历史归档**。
+
+### 一、归属与修法（本仓编译期自己补齐，不越界改主题仓前端）
+
+主题仓 R393 的前端把浏览器时间发到设备；本仓负责设备侧**落点**：
+`tools/ztjm-capabilities/www/cgi-bin/ztjm-time-sync`（R416 同款能力件链，接线步装进
+`openwrt/files/www/cgi-bin/`、755）。
+
+```
+/cgi-bin/ztjm-time-sync?t=<浏览器 epoch 秒>
+/cgi-bin/ztjm-time-sync?ts=YYYY-MM-DD%20HH:MM:SS   （北京时间本地串，兼容 + / %3A）
+```
+严格校验：`t` 纯数字 10~11 位、范围 2000~2100；`ts` 严格 19 字符格式；两者都不带注入字符空间。
+通过后 `date -s "<本地时间串>"`，再写 `/etc/ztjm-time-synced`（内容为诊断串）。
+
+### 二、同步后不回弹的关键（不动 sysfixtime 脚本）
+
+上游 `S00sysfixtime` 取 `/etc` 下**最新文件 mtime** 落地。R260 的 `/etc/ztjm-build-stamp`
+mtime = 编译当天当时，是**出厂默认基准**；用户同步后 `touch /etc/ztjm-time-synced` 的
+mtime = **浏览器同步时刻**（通常晚于编译当天）→ 下次开机 sysfixtime 取到的就是用户同步时刻，
+**不再被编译当天标记拉回**。全程不新增 `init.d`/`rc.d` 写者、不写 uci、零常驻、零开机回灌。
+
+- 出厂默认仍是编译当天（未同步过的机器开机 = 编译当天，用户早先口径不破）；
+- 浏览器时间若**早于**编译当天，标记更老、sysfixtime 仍取编译标记 → 重启后回到编译当天，属保护；
+- 本机无 RTC（TTL 实证 `hctosys: unable to open rtc device (rtc0)`），断电期间时钟不推进，
+  重启后从「上次同步时刻」起步而非「同步时刻 + 断电时长」，这是无 RTC 的固有限制，不是回灌 bug；
+- `date -s` 需 root：uhttpd 默认以 root 运行，CGI 继承该权限；若日后降权需同步给 CGI 授权。
+
+### 三、给主题仓的意见（本仓不造前端）
+
+前端「同步浏览器时间」请求请打到 `/cgi-bin/ztjm-time-sync?t=<Math.round(Date.now()/1000)>`
+（或 `ts` 本地串），按 `{"ok":true,"synced":true}` 判定成功；R393「时间同步只挂 DOMContentLoaded、
+零新增定时器/常驻」的口径不变。前端若已用别的 CGI/ubus 名，按本件路径对齐或加别名即可。
+
+### 四、接入与实证
+`install-ztjm-capabilities.sh` 的 KEY、chmod、装配树硬回读同步加件；
+`test-ztjm-capabilities.py` 每树加 7 条断言（JSON 输出 / 双入参 / epoch 范围 / ts 格式 /
+`date -s` / 同步标记 / sysfixtime 消费链 / 无新增 init.d）；
+`check-theme-r322-align.sh` +3、`test-no-ambiguity.py` +2、`CHECKSUMS.sha256` 同步。
+逐项实证见 `交付/最新配置清单与日志.md` §十七。
+
+**如实边界**：本仓提供设备侧能力件与持久化标记，前端实际请求路径/参数以主题仓实机为准；
+未跑真 `make`、未实机复刷。验收串见 §十七。

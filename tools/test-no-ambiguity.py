@@ -84,6 +84,22 @@ def scan():
     ck((ROOT/'tools/test-ui-telemetry.py').is_file(), 'R415 界面遥测真值链护栏在位')
     ck('13 段' in (ROOT/'tools/make-download-page.py').read_text('utf8'),
        'R415 下载页标注 13 段真值链与能力边界')
+    ck((ROOT/'tools/test-delivery-zip-name.py').is_file(),
+       'R415 交付包 +大小标识 命名护栏在位')
+    ck('+<大小标识>' in (ROOT/'README.md').read_text('utf8'),
+       'R415 交付包名现行口径消歧（固件 18 份产物仍不带大小标识）')
+    ck((ROOT/'README.md').read_text('utf8').count('CST-8 = UTC+8') >= 1,
+       'R418 时区消歧：CST-8 是 POSIX 反向记号 = 中国 UTC+8')
+    ck('非只读锁' in (ROOT/'配置与模式清单.md').read_text('utf8'),
+       'R416 24h 是出厂默认、后台可改可保存（R414 原则不退化）')
+    ck('允许同步浏览器时间' in (ROOT/'README.md').read_text('utf8'),
+       'R419 浏览器时间同步现行口径（旧"无需改链"已归历史归档）')
+    ck('历史归档·R270 当时口径' in (ROOT/'README.md').read_text('utf8'),
+       'R419 旧"重启回编译当天=既定口径"标历史归档、不冒充现行')
+    ck((ROOT/'tools/ztjm-capabilities/usr/lib/ztjm/ztjm-speed.sh').is_file(),
+       'R416 测速能力件由本仓编译期落地（主题界面只显示）')
+    ck('iperf3 -s -1 -D' in (ROOT/'tools/ztjm-capabilities/usr/lib/ztjm/ztjm-speed.sh').read_text('utf8'),
+       'R416 一次性服务端口径（零常驻）')
     rn = (ROOT/'tools/rename-uboot-sys.sh').read_text('utf8')
     ck('拒绝把 factory UBI 卷复制成 -SYS.bin' in rn and
        'else cp "$FAC" "$OUT/$SY"' not in rn,
@@ -104,6 +120,11 @@ def scan():
     ck('test-no-ambiguity.py' in (ROOT/'CHECKSUMS.sha256').read_text('utf8'), '本桩在核心交付清单内')
     ck('test-no-ambiguity.py' in (ROOT/'tools/verify-full-repo.py').read_text('utf8'),
        '本桩纳入全仓核验 SELFTESTS')
+    ck((ROOT/'tools/test-fetch-sha-heal.py').is_file() and
+       'ZTJM_DL_SOURCE' in (ROOT/'tools/fetch-mode-theme.sh').read_text('utf8'),
+       'R417 缓存串档自愈护栏与版本戳留痕在位')
+    ck('R417' in (ROOT/'README.md').read_text('utf8') and '+<大小标识>' in (ROOT/'README.md').read_text('utf8'),
+       'R417 章节合并 R415 命名补记的交付包 +大小标识 现行口径')
     print('--- 5. 正/负例自桩（判据不退化）---', flush=True)
     good = '现行验收只认文末 R410 节；v1.0.54 / R384 为历史时点锚点（非现行）。'
     bad1 = '现行主题仓口径 v1.0.54 / R384，验收只认本节。'

@@ -1,0 +1,20 @@
+#!/bin/sh
+# R416 · 固件仓编译期固化：ubus 对象 ztjm 的 speed 方法（主题界面主路径）。
+#   ztjm.js → POST /ubus → call ztjm speed {"ip":...} → 本脚本 → ztjm-speed.sh client。
+#   方法名 speed 必须与前端一字不差；只声明这一个方法，不碰 role/config 等旧引擎能力。
+case "$1" in
+  list)
+    printf '{"speed":{"params":{"ip":"string"}}}\n'
+    ;;
+  call)
+    read -r input
+    case "$2" in
+      speed)
+        ip="$(printf '%s' "$input" | jsonfilter -e '@.ip' 2>/dev/null)"
+        /usr/lib/ztjm/ztjm-speed.sh client "$ip" 2>/dev/null
+        ;;
+      *) printf '{"ok":false,"err":"unknown method"}' ;;
+    esac
+    ;;
+esac
+exit 0

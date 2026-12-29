@@ -179,6 +179,8 @@ jobs:
         run: |
           set -eu
           sh "$GITHUB_WORKSPACE/tools/minimal-defaults.sh" --stamp "$ZTJM_BUILD_STAMP"
+          sh "$GITHUB_WORKSPACE/tools/install-ztjm-capabilities.sh"
+          python3 "$GITHUB_WORKSPACE/tools/test-ztjm-capabilities.py" --tree "$GITHUB_WORKSPACE/openwrt/files"
           python3 "$GITHUB_WORKSPACE/tools/test-three-mode.py"
           python3 "$GITHUB_WORKSPACE/tools/test-no-ambiguity.py"
           python3 "$GITHUB_WORKSPACE/tools/test-ax-only.py"

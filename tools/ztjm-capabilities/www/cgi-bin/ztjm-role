@@ -1,0 +1,20 @@
+#!/bin/sh
+# R416 · 固件仓编译期固化：测速 CGI（主题仓 R405 三模式包不带，本仓补齐）。
+#   ztjm.js speedOnce() 的兜底路径 GET /cgi-bin/ztjm-role?speed=1&ip=...；
+#   本端收到 speed 后先请对端 ?serve=1 起一次性 iperf3 服务端，再跑 3 秒单流。
+#   严格 IPv4 校验由 ztjm-speed.sh 做；只输出 JSON，绝不返回 HTML 给 XHR。
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
+
+# 严格按 & 边界取值，避免 ip 与 serve/speed 顺序变化互相吃字符
+qsv() { printf '%s' "&${QUERY_STRING:-}" | sed -n "s/.*[&?]$1=\([^&]*\).*/\1/p"; }
+
+case "&${QUERY_STRING:-}" in
+  *'&serve='*|*'?serve='*)
+    exec /usr/lib/ztjm/ztjm-speed.sh serve ;;
+  *'&speed='*|*'?speed='*)
+    exec /usr/lib/ztjm/ztjm-speed.sh client "$(qsv ip)" ;;
+  *)
+    printf '{"ok":false,"err":"本 CGI 仅提供 speed / serve 只读测速能力"}'; exit 0 ;;
+esac

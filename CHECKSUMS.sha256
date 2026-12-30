@@ -1,6 +1,6 @@
 9ee772e5459c95578ab53bfb983322898127deb56db4bb91332109ccab5e44d2  ./.github/workflows/build.yml
-e6d7c3d5c8f3afb12783f6396ffe8fd77b2f7f84449db84a8f073e32dfde81b9  ./README.md
-7f76e51a726dd4b45f412dcd7937087fa803867106ad92fc260c0dd48c0a80fd  ./RELEASE_NOTES.md
+b7c298ddfa9afb283a5d9598061ef04e1826bb540d03e186d60f8d24e132cee5  ./README.md
+cb9c0a9d1cabbe1c3e7c6de59d4d5818450334aaa8adf3d68cc44a2dad083352  ./RELEASE_NOTES.md
 76194d62979742c20e4addcbcd0e90b51092e6a2ae0986f59ccb1e316e2cd240  ./assets/boards/cmcc_mr3000d-ci/5.4-line/IPQ5018/hw1.0/board-2.bin
 56ef3da4f28f94a6d77b5a037e09827c876a152f27ef14edbfd97abb9367ed6b  ./assets/boards/cmcc_mr3000d-ci/5.4-line/QCN6122/hw1.0/board-2.bin
 2022bd1fe583224b3872a3b6907ea36159e85df3cd909952c74e6d4590893a61  ./assets/boards/cmcc_mr3000d-ci/5.4-line/README.md
@@ -124,10 +124,11 @@ f94003d4baf3b6a4b9052af677a7deddd61cdab9a1185cb51e6cbd6a48eb92af  ./tools/test-t
 a8618f018dce6d340947b6405b42b735cbd859110de08d7d9632a4c449f3ef3f  ./tools/test-ttyd-login.py
 6389d0c7b482d609fab074e148da03f9cca5fe1ade26bb25217c439349011697  ./tools/test-uhttpd-cve.py
 85317ac88e57c6930fc4f339ac1fb269f756b2401554e6eeca1a0620f54419aa  ./tools/test-ui-telemetry.py
+d8602a5458ed0cca977e5532c4201239d3d7d96b084fb6849e15af8911c6d69e  ./tools/test-upstream-anchor.py
 5935fbaed1c668523bc3ae776d1f4789b69c5000300e2870ef26c6d9e121de9e  ./tools/test-wifi-bringup.py
 07be930e9cd0b6de931059c81e1d27818f8130a95fa92a9f480817eacdbdd55a  ./tools/test-ztjm-capabilities.py
 b3db444660ec018932ff8adc171286661cdb4688d7d95fea2e3a17a746416ab8  ./tools/upstream-first.py
-29af0c92a8e4f37abff611708ec1d953d5e3f4fbf21f6ee5801290b419aaa614  ./tools/verify-full-repo.py
+f42345f5930cf5a87e3386f6b8c5b38581406a8dfa7e64eb159be2345aad75e2  ./tools/verify-full-repo.py
 8700c599262e4eb34a431188a8a8c2fa0d4fdcb8ffb186b831654d806f52c863  ./tools/ztjm-capabilities/usr/lib/rpcd/acl.d/ztjm.json
 6b7db059112d4cab717962dae9bd80708d622b28bfeb16fc676486a7d4f17ee8  ./tools/ztjm-capabilities/usr/lib/ztjm/ztjm-speed.sh
 53a8e6e738c0b750757e6e4d195c6a8bacc240359c5baa810ff477a144194327  ./tools/ztjm-capabilities/usr/libexec/rpcd/ztjm
@@ -135,7 +136,7 @@ b3db444660ec018932ff8adc171286661cdb4688d7d95fea2e3a17a746416ab8  ./tools/upstre
 83b2dc790a6425d75311b7afcb3ce9b643925d5e1a5cc1998db4785dfe56b59d  ./tools/ztjm-capabilities/www/cgi-bin/ztjm-time-sync
 19cc291d452d3bf57e8fd97632b3debe99892218be996bc1f70b7624950e5b20  ./交付/R405分模式适配清单、配置与日志.md
 34808250ee88306cc903f9576729f06d722e9495fdbb8efcd6891cf58ec9d997  ./交付/R406六段式命名采纳说明.md
-90678fa123853fba44660aabd570dd37b74102f63f1d9e1bc017d41700176b45  ./交付/最新配置清单与日志.md
+a3ce3ee8a7018dbe98dc780b05fc7d712e4fa01805f68db693855f65bdfd3856  ./交付/最新配置清单与日志.md
 358b17f2f6562f76953987f7492c060b9bb31d039559dfa5ffb1b5fcef36db54  ./交付/适配清单-配置与日志.md
-244ed2824f034623daf63e0fada9ae4a99ddfe2bbaa60f630de73410b734abab  ./变更日志.md
-57a8853126816cb0b4e393c1109c4169fafa6494f25d336679f42469cd144b4a  ./配置与模式清单.md
+bdeaff47fae1bb5d92a3270a169849b0d2163b257f954ef922dc9306708cedfa  ./变更日志.md
+fcc10abd0202b691e0bc98cb4e0e5da77cafae7da1f163645e75670024488909  ./配置与模式清单.md

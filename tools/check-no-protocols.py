@@ -104,6 +104,12 @@ kmod-gre kmod-iptunnel kmod-iptunnel4 kmod-mppe kmod-pptp kmod-tun
 #   但不带二进制）。三份 .config 由 "# CONFIG_PACKAGE_iperf3 is not set" 改 =y；
 #   官方 packages feed 有 iperf3 包定义（原 not set 行即 defconfig 生成），defconfig 会保留，
 #   依赖由 defconfig 自动收敛。放进 KEEP = 缺一拒出包，防下次精简把它砍掉导致测速用不了。
+# R424 软精简（用户「精简优化包、丝滑不卡顿」）：6 项纯工具/跑分/诊断包
+#   coremark / lm-sensors / shellsync / sysfsutils / ubi-utils / etherwake
+#   在三份 .config 由 =y 改 is not set。故意【不进 MUST_OFF】（不硬写，避免 R265/R267
+#   型「强依赖被 repair 强关 → package/install 失败」），也【不进 KEEP】。
+#   defconfig 若因依赖闭包拉回其中任一项，属编译期依赖收敛：给 notice，不判红；
+#   仓内源形态由 tools/test-slim-profile.py 单独核验（只在接线步源核验跑）。
 KSLIM="IP_MROUTE IPV6_MROUTE IPV6_MULTIPLE_TABLES IPV6_SUBTREES IPV6_SEG6_LWTUNNEL NAMESPACES".split()
 
 def on(n): return bool(re.search(rf'^CONFIG_PACKAGE_{re.escape(n)}=y$',s,re.M))  # r29.26：DEFAULT_* 是派生标记，不参与判定

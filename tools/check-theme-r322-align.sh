@@ -212,6 +212,10 @@ ck "grep -q '/etc/ztjm-time-synced' tools/ztjm-capabilities/www/cgi-bin/ztjm-tim
 ck "grep -q '## 🟢 R419' README.md" "R419 时间同步口径进 README（旧'无需改链'归历史归档）"
 ck "grep -q 'tag ==' tools/test-ztjm-capabilities.py && grep -q 'git 644 正常' tools/test-ztjm-capabilities.py" "R420 能力桩按 tag 区分源素材与装配树（#44 根修，9 job 同挂形态消除）"
 ck "grep -q 'git 644 正常' tools/test-ztjm-capabilities.py" "R420 能力桩明确源素材 644 属正常形态"
+ck "grep -q 'wifi up' config/mode/WDS-Z/rc.local && grep -q 'rc.local' tools/apply-mode-config.sh" "R422 开机无线拉起由固件仓编译期固化（备份包同款）"
+ck "grep -q 'option enable' config/mode/AP/qcacfg80211 && grep -q 'qcacfg80211' tools/apply-mode-config.sh" "R422 qcacfg80211 使能配置由固件仓固化"
+ck "grep -q 'force_link' config/mode/AP/network && grep -q 'force_link' config/mode/WDS-Z/network && grep -q 'force_link' config/mode/WDS-K/network" "R423 三模式 network 补 5.4.213 备份 force_link=1（管理 IP/界面先起来）"
+ck "grep -q 'log_size' config/mode/AP/system && ! grep -q 'config led' config/mode/AP/system" "R423 取备份日志项、不照抄 LED 段（本仓绿灯链）"
 ck "grep -q 'steps.art.outputs.tag' '$B'" "artifact 名 = TAG"
 ck "grep -q 'GITHUB_STEP_SUMMARY' '$B'" "下载页说明写进 run Summary"
 ck "grep -q 'RELEASE_NOTES.md' '$B'" "下载页说明模板已接线"
@@ -749,7 +753,7 @@ ck "grep -q 'qcn6122/hw1.0' README.md && grep -q 'qcn6122/hw1.0' 配置与模式
   ck "grep -q 'test-fetch-sha-heal.py' tools/verify-full-repo.py" "R417 资产缓存串档自愈护栏接入全仓核验"
   ck "grep -q 'Cache-Control: no-cache' tools/fetch-mode-theme.sh && grep -q 'ZTJM_DL_SOURCE' tools/fetch-mode-theme.sh" "R417 资产下载 no-cache + 版本戳留痕命中来源"
   ck "grep -q 'normalize_native_sysupgrade' tools/stage-local-devices.py" "R411 上游原生 rax3000q 归一出 sysupgrade.bin（防 9 errors 复发）"
-  ck "[ \$(grep -c '^CONFIG_PACKAGE_.*=y' config/.config.vs010) -eq 237 ]" "现行 =y 包数 237（R270 改编官方 feed 真包后真实值，数字不锁死口径）"
+  ck "[ \$(grep -c '^CONFIG_PACKAGE_.*=y' config/.config.vs010) -eq 231 ]" "现行 =y 包数 231（R424 在 237 基线软精简 6 项纯工具包后真值）"
 
   # ---- D42. R265 ECM 编译期依赖链（修 run34 step11「缺 1 个满速件」三机型同挂）----
   for C in config/.config.vs010 config/.config.rax3000q config/.config.3000d-ci; do

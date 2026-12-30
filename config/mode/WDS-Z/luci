@@ -1,0 +1,5 @@
+# R424 · 只取 5.4.213 备份 /etc/config/luci 的 ccache 性能项（高级设置页响应）。
+# 不取 mediaurlbase=/luci-static/argon：R395 双零归一，LuCI 原生皮保持 bootstrap。
+
+config internal 'ccache'
+	option enable '1'

@@ -99,8 +99,12 @@ ck('R406' in fv and '5.4.213' in fv and '9 套' in fv,
 
 print('--- 4. 本仓真实数值（不锁死桩数，按真源计算） ---', flush=True)
 counts = [len(re.findall(r'^CONFIG_PACKAGE_.*=y$', text(c), re.M)) for c in CFG]
-ck(len(set(counts)) == 1 and counts[0] == 237,
-   '三份 .config 现行 =y 包数一致且为 237（R270 改编官方 feed 真包 luci-app-filebrowser）', counts)
+ck(len(set(counts)) == 1 and counts[0] == 231,
+   '三份 .config 现行 =y 包数一致且为 231（R424 在 237 基线上软精简 6 项纯工具包）', counts)
+for _c in CFG:
+    _s = (ROOT/_c).read_text('utf8','ignore')
+    for _p in ['coremark','lm-sensors','shellsync','sysfsutils','ubi-utils','etherwake']:
+        ck('# CONFIG_PACKAGE_%s is not set'%_p in _s, '%s R424 软精简 %s 在位'%(_c,_p))
 wf = text('.github/workflows/build.yml')
 ck(len(re.findall(r'^      - name:', wf[wf.find('  build:'):wf.find('  release:')], re.M)) == 13,
    'build 仍 13 步')

@@ -74,17 +74,29 @@ def manifest(tag='v1.0.48', name='ztjm-suite_1.0.48-r1_all.ipk', sha='', bad_sha
          'signing': {'algo':'RSA-SHA256','pubkey':'ztjm-release.pub'}}
     return d
 
-REQUESTS = []
+# R423 桩稳定性（实证）：fetch-ztjm-clean.sh 用固定 /tmp/ztjm-manifest.json 等
+#   作中间文件；同一机多轮复核若上一轮异常退出留下旧内容，下轮首个用例会串档
+#   （实测 10 次里 9~10 次假阳性 FAIL）。每个用例前清固定中间文件 + finally
+#   join 主服务线程，消除「偶发 1 项 FAIL / 复核级联判红」假阳性（清残留后 10/10 PASS）。
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
         REQUESTS.append((self.path, dict(self.headers)))
         return super().do_GET()
+REQUESTS = []
+
+TMP_MID = ['/tmp/ztjm-manifest.json', '/tmp/ztjm-api.json', '/tmp/ztjm-auth-tag',
+           '/tmp/ztjm-want-sha256', '/tmp/ztjm-landed-check.log']
+def clean_tmp():
+    for f in TMP_MID:
+        try: pathlib.Path(f).unlink()
+        except FileNotFoundError: pass
 
 def run_case(root, *, atom_tag=None, man=None, name=None, pkg=None, stale_files=(), bad_sha=False,
              api=None, allow=False, version='1.0.48'):
     """起本地主题仓桩，实跑 fetch-ztjm-clean.sh，返回 (workspace, returncode, log)。"""
     srv, out = root/'srv', root/'ws'
+    clean_tmp()
     REQUESTS.clear()
     tag = (man or manifest())['tag']
     nm = name or (man or manifest())['assets']['ipk']['ztjm-suite']['name']
@@ -123,7 +135,7 @@ def run_case(root, *, atom_tag=None, man=None, name=None, pkg=None, stale_files=
         r = subprocess.run(['sh',str(FETCH)], env=env,
             capture_output=True,text=True,timeout=120)
     finally:
-        httpd.shutdown(); httpd.server_close()
+        httpd.shutdown(); httpd.server_close(); th.join(timeout=5)
     (out/'http-requests.json').write_text(json.dumps(REQUESTS,ensure_ascii=False,indent=1),'utf8')
     return out, r.returncode, r.stdout+r.stderr
 

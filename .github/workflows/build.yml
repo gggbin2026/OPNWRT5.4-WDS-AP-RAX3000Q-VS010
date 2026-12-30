@@ -193,6 +193,11 @@ jobs:
           python3 "$GITHUB_WORKSPACE/tools/test-r405-mode.py" --tree "$GITHUB_WORKSPACE/openwrt/files"
           python3 "$GITHUB_WORKSPACE/tools/test-ax-only.py" --tree "$GITHUB_WORKSPACE/openwrt/files"
           python3 "$GITHUB_WORKSPACE/tools/test-led-ownership.py" --tree "$GITHUB_WORKSPACE/openwrt/files"
+          python3 "$GITHUB_WORKSPACE/tools/test-admin-tabs.py" --tree "$GITHUB_WORKSPACE/openwrt/files"
+          python3 "$GITHUB_WORKSPACE/tools/test-wifi-bringup.py" --tree "$GITHUB_WORKSPACE/openwrt/files"
+          python3 "$GITHUB_WORKSPACE/tools/test-led-traffic-blink.py" --tree "$GITHUB_WORKSPACE/openwrt/files"
+          python3 "$GITHUB_WORKSPACE/tools/test-backup-align.py" --tree "$GITHUB_WORKSPACE/openwrt/files"
+          python3 "$GITHUB_WORKSPACE/tools/test-slim-profile.py"
           echo "[defaults] 固件 files/ 内容清单:"
           find openwrt/files -type f | sed "s#openwrt/files/##" | sort | awk 'NR<=60'
           echo "[wire] 本仓定制层文件数(应为 0，主题包自带文件不计): $(find openwrt/files/usr/sbin openwrt/files/etc/init.d openwrt/files/etc/rc.d -type f 2>/dev/null | grep -v ztjm | wc -l)"

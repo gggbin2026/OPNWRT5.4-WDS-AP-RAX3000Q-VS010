@@ -12,10 +12,15 @@ esac
 CFG="$GITHUB_WORKSPACE/config/mode/$MODE"
 [ -d "$CFG" ] || { echo "::error::[mode3] 缺模式配置目录 $CFG"; exit 1; }
 mkdir -p "$FILES/etc/config" "$FILES/etc/ztjm" "$FILES/etc/uci-defaults" "$FILES/www"
-for f in network system wireless ztjm uhttpd; do
+for f in network system wireless ztjm uhttpd qcacfg80211 luci; do
   cp "$CFG/$f" "$FILES/etc/config/$f"
 done
 cp "$CFG/role" "$FILES/etc/ztjm/role"
+# R422：编译期固化「开机拉起无线」；上游 /etc/init.d/done(START=95) 会 sh /etc/rc.local。
+#   与用户 5.4.213 三模式备份包逐字同形态（sleep 10 + wifi up）；只拉起既有 wireless 配置，
+#   不写 uci、不改模式、不启常驻服务。R405 之前漏了这一步 → 无线 probe 成功但 VAP 全 DOWN。
+cp "$CFG/rc.local" "$FILES/etc/rc.local"
+chmod +x "$FILES/etc/rc.local"
 # R405：主题包不再下发任何配置；user-config 只由系统后台 cfgsave 写，编译期不预置
 # AP 出厂 proto=dhcp（有 DHCP 自动取址）；无 DHCP 由 91 首启一次性回落 .241/22
 # AP 主机名 = AP-<本机 MAC>（MAC 全用设备自己的，不写死备份里的 MAC）
@@ -32,3 +37,4 @@ fi
 IPX="$(grep -h "option ipaddr" "$CFG/network" | tail -1 | awk '{print $3}' || true)"
 [ -n "$IPX" ] || IPX="DHCP 自动取址（无 DHCP 回落 172.10.10.241/22）"
 echo "[mode3] ✅ $MODE 配置已固化: 地址=$IPX / role=$(cat "$CFG/role") / 入口=ztjm.html / 主题包=$MODE"
+echo "[mode3] ✅ R422 开机拉起无线已固化: etc/rc.local(wifi up) + etc/config/qcacfg80211(enable=1)"

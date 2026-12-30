@@ -29,7 +29,7 @@
 
 **防歧义**：旧 `<机型>+5.4+24.10+<批次>+<大小标识>-UBOOT.ubi / -SYS.ubi`、独立 `<大小标识>.zip`、`-factory.ubi` 一律 **历史归档、非现行命名**；**交付包（补丁包/全包）自 R415 命名补记起现行 `<仓名>-R<号>-<部件名>+<大小标识>.zip`**（大小标识 = 包实际字节换算 MB、一位小数；例 `5.4固件仓-R415-界面遥测真值链修复包+13.0MB.zip`），交付包名与固件产物名**两个域、互不套用**；全仓不再出现「两包一机型」「双固件」「配置归主题仓」「界面切模式」「零写入」「6 份固件」这类旧版表述；历轮日志中类似字样只作历史归档。线上主题仓 HEAD `08edb8f`（2026-12-28 09:12 北京）已发布 **v1.0.62**：R405 三模式包 `ztjm-theme-ap` / `ztjm-theme-wds-master` / `ztjm-theme-wds-client`（3 `.ipk` + 3 `.apk`）；本仓 R407 已按线上真清单（schema 5 / `mode_packages` 数组 / `compat.ipk.MODE`）对接就绪，编译期按 `matrix.mode` 拉对应 `.ipk` 具体 tag 直链。
 
-**现行护栏**：全仓核验 **39 自检桩**（按 `tools/verify-full-repo.py` 的 SELFTESTS 真值动态取）；R410 新增 `tools/test-no-ambiguity.py`，R412 新增 `tools/test-sysupgrade-image.py` / `tools/test-release-bundle.py`；R413 新增 `tools/test-uhttpd-cve.py`，与 `tools/test-three-mode.py` / `tools/test-r405-mode.py` 一并接进接线步、出货步、发布步与全仓核验；R417 新增 `tools/test-fetch-sha-heal.py`（资产缓存串档自愈）接进全仓核验。
+**现行护栏**：全仓核验 **44 自检桩**（按 `tools/verify-full-repo.py` 的 SELFTESTS 真值动态取）；R410 新增 `tools/test-no-ambiguity.py`，R412 新增 `tools/test-sysupgrade-image.py` / `tools/test-release-bundle.py`；R413 新增 `tools/test-uhttpd-cve.py`，与 `tools/test-three-mode.py` / `tools/test-r405-mode.py` 一并接进接线步、出货步、发布步与全仓核验；R417 新增 `tools/test-fetch-sha-heal.py`（资产缓存串档自愈）接进全仓核验；R421 新增 `tools/test-admin-tabs.py`（系统后台页签/高级设置入口防回归）接进接线步 `--tree` 与全仓核验；R422 新增 `tools/test-wifi-bringup.py`（无线开机拉起护栏）接进接线步 `--tree` 与全仓核验；R423 新增 `tools/test-backup-align.py`（5.4.213 三模式备份对照护栏）接进接线步 `--tree` 与全仓核验。
 
 
 
@@ -1796,3 +1796,380 @@ AX-only 与频段开关、零运行期回灌，一字未动。**本轮不改编�
 并继续跑完后续 11 个桩；9 个 job 全绿到 step14、release 出 18 包。
 如实：本轮用线上 `72590a1` clone 复现 + 修复后同树离线桩全过，**未跑 9 套真 `make world`**；
 真 runner 以推仓重跑结果为准。逐项实证见 `交付/最新配置清单与日志.md` §十八。
+
+## 🟢 R421 · 系统后台页签点不动 / 后台卡：归属判定与本仓防回归护栏
+
+> 用户实机（5.4 WDS-Z，刷 R412 成功版 / 主题包 v1.0.62）：进系统后台输完密码看到
+> 仿 UBNT 的 `admin.htm`，点「网络 / 无线 / 日志 / 高级设置」等页签**不切换**、后台有点卡；
+> 期望的 "OpenWrt 正常后台" 没有直接出现。
+
+### 一、归属：主题仓前端，不是固件仓编译链
+
+| 现象 | 归属 | 判定 |
+| --- | --- | --- |
+| 输完密码进的是仿 UBNT 的 `admin.htm`，不是 OpenWrt 原生皮 | **主题仓设计** | R402/R405 口径：系统后台 = admin.htm；「高级设置」页签里 `<a href="/cgi-bin/luci/">` 才进 LuCI 原生皮。不是缺件、不是装错包 |
+| 点页签不切 / 有点卡 | **主题仓前端** | `admin.htm` 内联 `DOMContentLoaded` 页签脚本 + `ztjm.js` 的 `wireTabsAndConfig()` / `safeStep` 是主题包资源；主题仓 R395 日志自己记过同型「按钮很多但点不开 / AP 界面很卡」并修过 boot 裸串行 |
+
+**本仓侧实证全绿（截图里的真值就是证据）**：主机名 `WDS-Z`、内核 `5.4.164`、板型 `cucc_vs010`、
+CPU 13% / 内存 64%、流量曲线在动、2 个射频 —— 说明 11 项装机映射、取数 CGI 可执行、
+配置固化、能力件、根入口 `index_page=ztjm.html` / `cgi_prefix=/cgi-bin` 全部到位；
+`luci-base` / `luci-theme-bootstrap` / `luci-mod-*` / `cgi-io` 全 `=y`，`/cgi-bin/luci/` 底座也在。
+主题仓 v1.0.62 与 v1.0.63 的 `admin.htm` **都含**六页签、`data-tab`/`data-pane` 配对、
+内联页签脚本、`/cgi-bin/luci/` 直链，`ztjm.js` **都含** `safeStep` 与 `wireTabsAndConfig`，
+`cascade.css` 有 `.uf-pane{display:none}` 规则 → **接线件在位，问题在 5.4 实机的运行期 JS**，
+需主题仓按 Console 报错定位，本仓不造前端、不写假修复。
+
+### 二、本仓这轮做什么（防回归，不改编译行为）
+
+新增 `tools/test-admin-tabs.py`，接线步 `--tree` 与出货 `--image` 回读装配树/镜像内：
+六页签 `data-tab`/`data-pane` 配对、内联页签脚本、`/cgi-bin/luci/` 直链、
+`ztjm.js` 的 `safeStep('tabs', wireTabsAndConfig)` 与通用接线、`cascade.css` 显隐规则；
+并核三份 `.config` 的 LuCI 底座、三模式 uhttpd 前缀、拉包链 11 项映射、根跳转页直链。
+离线负例：删掉内联页签脚本 / `wireTabsAndConfig` → 判红，让「拉到无接线旧包却编译绿」
+当场停编。**build 仍 13 步 / 5 步 release、18 包、R406 六段式、R420 判据归位等一字未动。**
+
+### 三、给主题仓的修复意见（本仓零越界）
+1. 5.4 WDS-Z 实机复现：admin.htm 点 `data-tab` 不切 `uf-pane`、后台卡。重点查
+   内联页签脚本与 `ztjm.js` `boot()` 的 DOMContentLoaded 竞争/异常、`applyMode` 是否覆写
+   `is-on`、后台「第二时钟镜像」的 1s `setInterval` 与唯一主心跳叠加、5s 链式 `pull` 在
+   5.4 uhttpd 下有无请求堆积；请贴 F12 Console（`[ZTJM] step … skipped:` / JS 报错）。
+2. v1.0.63 相对 v1.0.62 只改了「后台标题不被模式胶囊改写」，**无页签/卡顿修复** →
+   本仓 #45 拉 v1.0.63 重编后大概率同现象，别把重编当修复。
+3. 「高级设置」页签的 `/cgi-bin/luci/` 直链在本仓底座上可达；`bindFileTransfer()` 候选请继续
+   对齐 `/cgi-bin/luci/admin/system/package-manager`（本仓 `luci-app-opkg=y`）。
+
+### 四、实机定位串（TTL，贴回给主题仓）
+```sh
+curl -s http://127.0.0.1/luci-static/ztjm/js/ztjm.js | grep -c 'wireTabsAndConfig\|safeStep'
+curl -s http://127.0.0.1/luci-static/ztjm/admin.htm | grep -c 'data-tab\|data-pane\|/cgi-bin/luci/'
+curl -s http://127.0.0.1/luci-static/ztjm/css/cascade.css | grep -c 'uf-pane'
+curl -sI http://127.0.0.1/cgi-bin/luci/ | head -1
+```
+浏览器 F12 Console 的报错行是主题仓定位关键。**如实边界**：本护栏保证「接线件在位」，
+不能替代实机运行期排障；未跑 9 套真 `make world`、未实机复刷 R421 产物。
+
+## 🟢 R422 · 无线开机拉起由固件仓固化（修「probe 全成功但 VAP 全 DOWN」）
+
+> 用户实机（12-29 11:03:06 UTC 构建，WDS-Z）：TTL 显示 `ath11k c000000.wifi: ipq5018 hw1.0`、
+> `ath11k soc:wifi1@c000000: qcn6122`、Q6 remoteproc up、NSS core booted、ECM init、`nss init soc nss if_num 203/215`
+> 全成功；`ip a` 里 wlan0 / wlan1 存在但 `state DOWN`、`qdisc noop`、不属 br-lan，
+> 全程无 `br-lan: port N(wlanX)`、无 `bss color param ... set on vdev 0`、无 hostapd 动作，
+> 桥里只有 eth1 → **无线配置没被拉起（VAP 未创建）**，不是驱动/固件/BDF/校准问题。
+> 备份包对照：`caldata.bin` / `qdss_trace_config.bin` 加载失败与 `UBI error: cannot attach mtd15`
+> 在 12-27 成功开机日志里同款存在，是无害噪声。
+
+### 一、根因（本仓，逐行实证）
+5.4.213 三模式备份包的 `/etc/rc.local` 是：
+```
+sleep 10
+wifi up
+exit 0
+```
+上游 `ec46e0e` 的 `package/base-files/files/etc/init.d/done`（START=95）在 boot 时执行
+`sh /etc/rc.local`；上游 generic `package/base-files/files/etc/rc.local` 只有 `exit 0`。
+本仓 R405 起「所有配置由固件仓解决」，`apply-mode-config.sh` 只 cp 五个 config
+（network/system/wireless/ztjm/uhttpd），**没有落 rc.local、没有落 `/etc/config/qcacfg80211`**；
+`strip-upstream-basefiles.py` 又把上游 `etc/config/` 模板删净 → 开机没有任何 `wifi up` 触发者，
+`/sbin/reload_config` 的 netifd reload 链不保证 QSDK cfg80211 拉起 VAP。
+备份包另有 `config qcacfg80211 'config' / option enable '1'`，本仓同样缺失。
+**归属：固件仓（配置固化链漏件），不是主题仓、不是上游、不是编译失败。**
+
+### 二、修法（编译期固化，零运行期回灌）
+| 文件 | 动作 |
+| --- | --- |
+| `config/mode/{AP,WDS-Z,WDS-K}/rc.local` | 新增，逐字同备份包形态（sleep 10 + wifi up + exit 0） |
+| `config/mode/{AP,WDS-Z,WDS-K}/qcacfg80211` | 新增，`option enable '1'` |
+| `tools/apply-mode-config.sh` | 循环加 `qcacfg80211`；cp `rc.local` 到装配树并 `chmod +x` |
+| `tools/test-wifi-bringup.py` | 新增护栏：源/装配树/镜像逐项回读 + 离线负例（缺 wifi up / 缺 qcacfg80211 判红） |
+| build.yml 接线步 / SELFTESTS / 复核 / CHECKSUMS | 同步接入，仍 13 步 build、5 步 release |
+
+`wifi up` 只拉起**已在 squashfs 默认层的** `/etc/config/wireless`：不写 uci、不改模式、不启常驻服务、
+不新增定时器、不归一原生皮；用户后续后台改无线并保存仍走 overlay、重启不回弹（R414 原则不变）。
+AX-only（11axa/11axg）、AP 双频 / WDS 只 5G、HT160 默认可覆盖、R406 六段式 18 包、
+R421 页签护栏、R420 判据归位全部一字未动。
+
+### 三、验收（实机）
+刷机后 `ip a` 应见 5G VAP UP 且入 br-lan、`iwinfo` 能列出接口；TTL 可见 `bss color param ... set on vdev 0`；
+界面「无线」页的速率/信号/CCQ 非 `--`。定位串：
+```sh
+cat /etc/rc.local; cat /etc/config/qcacfg80211
+wifi up 2>&1 | head -20; wifi status; logread | grep -iE 'wifi|hostapd|cfg80211'
+iwinfo; brctl show; uci show wireless
+```
+若 `wifi up` 打印 `Interface type not supported`，那是 `/lib/netifd/wireless/qcawificfg80211.sh`
+（QSDK 包）不在镜像，属上游/feeds 层，贴日志本仓再按 KEEP 补件；本轮不臆造该脚本。
+
+### 四、如实边界
+本轮按用户 5.4.213 备份包与上游 `done`/`wifi`/`ifup` 源码逐行实证 + 离线桩全绿，
+**未跑 9 套真 `make world`、未实机复刷 R422 产物**；拉起后 VAP 是否 100% 起来以实机
+`wifi status` / `iwinfo` 为准。主题仓零改动、零意见。
+
+## 🟢 R423 · 5.4.213 三模式备份全量对照（无线启动 / 工作方式 / 界面正常）
+
+> 用户要求：检索仓内三份 5.4 内核模式备份，看备份里无线启动、工作方式怎么设，
+> 参考修复本仓三模式配置，保证能正常启动、界面正常；一次性核验后修复。
+
+### 一、备份实解（44 文件/份，三份仅 3 文件不同）
+`5.4系统备份文件/编译固件用的备份文件/5.4内核备份文件/` 下三份 `.tar.gz` 实解：
+- **共同 41 件**里与无线/启动/界面相关的真值：
+  `/etc/rc.local` = `sleep 10` → `wifi up` → `exit 0`；
+  `/etc/config/qcacfg80211` = `enable '1'`；
+  `/etc/config/network` = `config globals` + `force_link '1'` + `multicast_querier '0'` + `igmp_snooping '0'`；
+  `/etc/config/system` = `log_size '64'` / `log_proto 'udp'` / `cronloglevel '8'` / `ttylogin '0'` /
+  `urandom_seed '0'` / `CST-8` / `Asia/Shanghai`；
+  `/etc/config/uhttpd` = `cgi_prefix '/cgi-bin'` / `ubus_prefix '/ubus'` / `index_page 'cgi-bin/luci'`；
+  另有 `rpcd`(`$p$root`) / `luci`(argon 皮) / `dhcp` / `firewall` 与
+  QSDK 私有件 `nss` / `mcsd` / `wsplcd` / `cnss_diag` / `skb_recycler` / `thermal` / `rstp` / `ssid-steering`。
+- **不同 3 件**：
+  `wireless`（AP 双频 `ap`；WDS-Z 5G `ap`+`wds 1` SSID `WDS-Z`；WDS-K 5G **`sta`**+`wds 1`）、
+  `network`（AP/WDS-Z `.241`、WDS-K `.242`）、`system`（hostname `AP`/`WDS-Z`/`WDS-K`）。
+- `备注.txt`（GBK 实转码）：WDS 只开 5G / AX / 160MHZ / 28DB、**WDS 无线侧开 STP**；
+  AP 双频 / AX / 160MHZ / 28DB、**AP 无线侧开 DHCP SNOOPING**；WPA2-PSK 强制 CCMP；
+  设备名 `AP+MAC`；NTP `.254`；插件以固件仓为准、MAC 用设备自己的；
+  **「主题仓与备份不一致以备份为准，备份没有的以主题仓为准」**。
+
+### 二、本轮取用与不取用（备份为准，逐项判定）
+| 类别 | 处理 |
+| --- | --- |
+| `rc.local`(`wifi up`) / `qcacfg80211`(`enable 1`) | R422 已补，本轮保持（**无线 VAP 能被拉起的唯一动作**） |
+| `network`: `config globals` / `force_link '1'` / `multicast_querier '0'` / `igmp_snooping '0'` | **本轮补齐三模式**。`force_link 1` 让桥在无线 VAP 未起时管理 IP 仍 UP → 输 IP 能进界面；关组播查询器/snooping 少报文、贴合「资源占用低」 |
+| `system`: 五项日志项 | **本轮补齐三模式**（利于 `logread` 排障，无冲突） |
+| `wireless` 工作方式 | **本仓已一致，一字未动**：WDS-Z `ap`+`wds1` / WDS-K `sta`+`wds1` / AP 双 `ap`；本仓更严处（AX-only `hwmode`、WDS 2.4G radio 层 `disabled 1`、5G `txpower 28`）按备注 28DB/AX 口径保留 |
+| `uhttpd.index_page='cgi-bin/luci'` | **不取**：R405 现行根入口是 `ztjm.html` + `ztjm-entry` 分流，照抄会废掉 ZTJM 界面；`ubus_prefix` 由 `files/ubus.default` 开机写、`lua_prefix` 由 luci-base 提供 |
+| `luci.mediaurlbase=argon` / `config led`×4 / `NTP enabled 0` | **不取**：R395 双零归一不套皮、本仓绿灯链 `test-led-ownership.py` 明确判红 `config led`、R419 浏览器时间同步 |
+| `firewall` IPv6 规则 / `dhcp` dnsmasq 段 | **不取**：IPv6 红线 / dnsmasq 本仓不编 |
+| QSDK 私有件（nss/mcsd/wsplcd/… 共 10 项） | **不取**：本仓 `.config` 无对应包，照抄=死配置；其运行时能力由 `kmod-qca-nss-*` / `qca-nss-fw-ipq50xx-retail` 等已 `=y` 件承担 |
+| 备份 2.4G iface `ssid 'AP'` / 备份 5G 无 txpower | **不取**：本仓 `AP_WIFI` 口径、备注 28DB |
+
+保留本仓口径：`stp '1'`（WDS）/ `stp '0'`（AP）兑现备注「WDS 无线侧开 STP」；
+`ipv6 '0'` 红线；AP `proto dhcp`（有 DHCP 服务端自动取址）不退回备份 static `.241`；
+时区 `CST-8` / `Asia/Shanghai`；`time_format '24h'`；全部配置仍是**出厂默认、可改可保存**（R414）。
+
+### 三、护栏与接入
+新增 `tools/test-backup-align.py`：**实解三份备份包**逐项比对本仓三模式
+（备份原值断言 + 取用项 + 不取用项 + `--tree`/`--image` 回读 + 三条负例：
+删 `force_link` / 退回旧 LuCI 根入口 / 照抄 LED 段均判红）；接入 build.yml 接线步 `--tree`、
+SELFTESTS（42 桩）、定版复核 +2、四文档本章、交付清单 §二十一、CHECKSUMS。
+**build 仍 13 步 / release 5 步、R406 六段式 18 包、R422 拉起链、R421 页签护栏、
+AX-only / 频段开关 / HT160 默认可覆盖全部一字未动。**
+
+### 四、验收串（实机）
+```sh
+cat /etc/rc.local; cat /etc/config/qcacfg80211
+uci get network.lan.force_link; uci get network.lan.stp; uci get network.lan.ipaddr
+wifi status; iwinfo; brctl show; uci show wireless
+curl -sI http://172.10.10.241/ | head -1; curl -s http://172.10.10.241/cgi-bin/ztjm-data | head -c 200
+```
+期望：桥 UP、5G VAP 入桥（WDS 主/客各自工作方式）、输 IP 进 ZTJM 对应模式界面、13 段遥测有真值。
+
+### 五、如实边界
+本轮按三份备份实解 + 上游 `ec46e0e` 开机链 + 本仓全链桩一次性核验；
+**未跑 9 套真 `make world`、未实机复刷 R423 产物**。`wifi up` 若报
+`Interface type not supported`，属 QSDK `/lib/netifd/wireless/qcawificfg80211.sh`（feeds 层）缺件，
+贴日志再按 KEEP 补，本轮不臆造。主题仓零改动、零意见。
+
+## 🟢 R424 · 卡顿归因与精简优化（备份丝滑 / 编译固件慢）
+
+> 用户口径：5.4.213 三模式备份点什么都快、丝滑；现编译固件刷机后点什么反应慢、卡顿。
+> 要求判断主题仓还是固件仓问题，并精简优化包、有线无线能用、桥接稳定、无线满速。
+
+### 一、归属判定（逐层实证，不猜）
+| 层 | 备份系统 | 现编译固件 | 结论 |
+| --- | --- | --- | --- |
+| 根入口 | `uhttpd.index_page=cgi-bin/luci` + argon 皮 | `ztjm.html` + `ztjm-entry` 分流 + ZTJM 仿 UBNT 界面 | R405 现行口径，不改 |
+| 渲染 | 原生 LuCI 静态 dispatcher，`luci.ccache=1` 模板缓存 | 主题包 `admin.htm` 内联页签脚本 + `ztjm.js` | **前端运行期在主题仓** |
+| 定时器 | 无 1s/5s 轮询 | 全页唯一 `setInterval(beat,1000)` + 链式 `setTimeout(pull,5000)` + `inflight` 闸 | 主题包 R291/R395 设计，本仓不造前端 |
+| 常驻服务 | 备份 `plugin-policy` 同源 | `svc_off` 14 项停 cron/umdns/odhcpd/collectd 等；`iperf3` 仅点测速单次 3 秒 | 本仓侧**零新增常驻** |
+
+**「点什么反应慢」的直接层是主题包前端运行期**：R421 已判过同型症状（点网络/无线/日志/高级设置不显示、有点卡），
+根因是 `boot()` 串行异常导致页签接线断 / 取数降级。备份系统没有这条链，所以体感差异来自界面形态而非缺件。
+主题仓意见：按 F12 Console 定位 `[ZTJM] step … skipped` 与 JS 异常；核 `admin.htm` 内联脚本与
+`DOMContentLoaded` 竞争、`applyMode` 是否覆写 `is-on`、后台第二时钟镜像与 1s 主心跳叠加、5s `pull` 有无请求堆积。
+本仓不越界、不写假修复。
+
+### 二、本仓侧能实证的三件事（本轮落地）
+1. **软精简 6 项纯工具/跑分/诊断包**：`coremark` / `lm-sensors` / `shellsync` / `sysfsutils` /
+   `ubi-utils` / `etherwake` 三份 `.config` 由 `=y` 改 `is not set`（**237 → 231**）。
+   故意不进 `MUST_OFF`（不强写，避免 R265/R267 型「强依赖被 repair 强关 → package/install 失败」），
+   也不进 `KEEP`；defconfig 若因依赖闭包拉回，属编译期收敛，给 notice 不判红。
+2. **uhttpd 六项性能真值显式固化**（备份同款）：`max_requests '3'` / `max_connections '100'` /
+   `script_timeout '60'` / `network_timeout '30'` / `http_keepalive '20'` / `tcp_keepalive '1'`。
+   上游 uhttpd 默认本就同值，显式写死防上游默认漂移；**不取**备份的 https 监听与 `redirect_https`（本仓无证书）。
+3. **`/etc/config/luci` 只取 `ccache=1`**（备份里高级设置页响应真值），由 `apply-mode-config.sh` 落装配树。
+   **不取** `mediaurlbase=/luci-static/argon`、`config core 'main'` 等皮配置（R395 双零归一、LuCI 原生皮仍 bootstrap）。
+
+**不变量**：KEEP 全 `=y`；`ip-tiny`/`curl`/`libwebsockets-full`/`librrd1`/`ttyd` 等「看似可砍实为依赖链」全在位；
+R406 六段式 18 包、R422 无线开机拉起、R423 备份对照、AX-only 与频段开关、HT160 默认可覆盖、R414 全配置可改可保存、
+R419 时间同步、13 步 build / 5 步 release 一字未动；**零新增常驻服务、零新增定时器、零运行期回灌**。
+
+### 三、护栏
+新增 `tools/test-slim-profile.py`：三份 .config 的 6 项软精简 + KEEP 逐项 `=y` + 依赖链保护名单 +
+231 包数 + 三模式 uhttpd 六项 / 根入口不退 / luci 只取 ccache + `--tree`/`--image` 回读 +
+四条负例（coremark 回 `=y` / 删 max_requests / 照抄 argon 皮 / 误砍 ip-tiny 均判红）。
+接入接线步、SELFTESTS、定版复核、CHECKSUMS。
+
+### 四、实机定位与验收串
+```sh
+# 判定卡在哪一层（TTL）
+curl -s -o /dev/null -w 'uhttpd %{time_total}s\n' http://127.0.0.1/cgi-bin/ztjm-data
+curl -s -o /dev/null -w 'LuCI %{time_total}s\n' http://127.0.0.1/cgi-bin/luci/
+uci get uhttpd.main.max_requests; uci get luci.ccache.enable
+cat /etc/config/luci; cat /etc/config/uhttpd
+# 有线无线 / 桥接 / 满速
+wifi status; iwinfo; brctl show; ip a
+opkg list-installed | grep -E 'iperf3|cgi-io|luci-app-opkg'
+```
+浏览器侧 F12 → Network 看 `ztjm-data` 单次耗时与是否 5s 一轮堆积、Console 看 JS 异常行。
+若 `cgi-bin/ztjm-data` 与 `cgi-bin/luci/` 都快、只有页签点击慢 → 主题包前端；
+若 `ztjm-data` 本身慢 → 贴 `time_total` 与 `logread`，本仓按 KEEP/依赖链再核。
+
+### 五、如实边界
+本轮只改本仓配置层与护栏，未跑 9 套真 `make world`、未实机复刷 R424 产物；
+「点什么都快、丝滑」属实机运行期质量，编译期只保证包集合、并发/超时参数、缓存开关与链路到位。
+
+> 🔴 历史归档口径：本节 R425 的「绿灯 netdev 闪法」已被 R426 取代（现行要求闪红绿合成的黄灯），仅留作形态对照。
+
+## 🟢 R425 · 无线流量闪绿灯（参考 5.4.213 备份 LED 设置）
+
+> 用户口径：仓库里的 5.4 内核系统备份有 LED 设置，参考后让 LED 有无线流量数据后闪烁。
+
+### 一、备份 LED 设置逐行实证
+三份 5.4.213 备份 `/etc/config/system` 的 LED 段**完全相同**，共 4 段：
+
+| 段 | sysfs | trigger | dev | mode | default |
+| --- | --- | --- | --- | --- | --- |
+| `led_wan` | `pwr` | netdev | `eth0` | `link tx rx` | 1 |
+| LAN | `pwr` | netdev | `br-lan` | `link tx rx` | 1 |
+| WIFI0 | `pwr` | netdev | `wifi0` | `link tx rx` | 0 |
+| WIFI1 | `pwr` | netdev | `wifi1` | `link tx rx` | 0 |
+
+即内核 **netdev LED trigger**：`link` 分量让链路 up 时常亮，`tx rx` 分量让有收发包时闪烁。
+这正好是「平时绿灯、有无线流量就闪」的形态，与恒绿口径不冲突。
+
+### 二、为什么不能整段照抄（两处实证差异）
+1. **灯色归属相反**：备份 `sysfs 'pwr'` 在备份系统对应物理绿灯；但本仓 R259 已交换
+   两节点的 gpios 绑定，`mesh` = GPIO31 = 物理绿灯、`pwr` = GPIO33 = 物理红灯。
+   照抄 `pwr` 会让**红灯**随流量闪，绿灯链反而被搅乱。
+2. **开机点灯链会覆盖恒绿**：`/etc/config/system` 一旦出现 `config led` 段，
+   开机点灯链（S96led）就按 `default` 写亮度值，覆盖 DTS 的 `default-state="on"`。
+   R258 LED 归属桩与 R423 备份对照桩都把该段列为禁止项，不是风格问题。
+
+### 三、本仓修法（编译期固化，只在开机切一次触发源）
+三份 `config/mode/{AP,WDS-Z,WDS-K}/rc.local` 在 R422 的 `sleep 10` + `wifi up` 之后追加：
+
+```
+绿灯 label 白名单 = mesh / yellow:system          ← 三机型 DTS 真源，绝不含 pwr / blue:system
+device 候选 = wlan1 → ath1 → wlan0 → ath0 → br-lan ← 5G 优先、双频兜底、最后退桥
+仅当绿灯节点存在、netdev trigger 可用、device 存在时：
+    echo netdev      > /sys/class/leds/<绿灯>/trigger
+    echo <真实 netdev> > /sys/class/leds/<绿灯>/device
+    echo 'link tx rx' > /sys/class/leds/<绿灯>/mode
+```
+
+**只切绿灯的 trigger / device / mode**：不写亮度值、不动四别名、不动红灯、不写 uci、
+不引 reload、不新增常驻服务或定时器。绿灯 DTS 仍是 `default-state="on"` + `trigger=none`，
+上电与开机阶段恒绿；之后由内核 netdev trigger 接管「link 常亮 / tx rx 闪烁」。
+内核若不支持 netdev trigger，或无线接口尚未就绪，守卫直接跳过 → **安全降级为恒绿**，不会变红。
+无线接口名按运行时存在性探测（用户 TTL 实证 `wlan0`/`wlan1`，仓内无线配置 `ifname=ath0/ath1`），
+不写死单一名字，避免 WDS 只 5G / AP 双频两种形态任一侧落空。
+
+按 R414 原则，这只是**出厂默认行为、不是只读锁**：用户在系统后台改 LED 配置或
+写自己的 `config led` 段照样能保存生效，重启不回灌。
+
+### 四、护栏与不变量
+新增 `tools/test-led-traffic-blink.py`：备份 netdev 形态留痕、三模式 rc.local 段形态、
+绿灯 label 白名单只含绿灯、device 候选优先级、顺序（wifi up → 闪灯段 → exit 0）、
+零亮度写者 / 零 uci 回灌、`system` 仍无 `config led` 段、三份 DTS 恒绿真源不退，
+含四条负例（删闪灯段 / 写亮度值 / 白名单塞红灯 / 照抄 config led 段均判红），
+`--tree` / `--image` 回读装配树与镜像。
+
+**一字未动**：三份 DTS 与绿灯归一脚本、6 份机型专属 BDF、13 满速件与依赖闭包、
+`.config` 的 231 包、R422 拉起链、`qcacfg80211`、AX-only 与频段开关、HT160 默认可覆盖、
+R406 六段式 18 包、R424 软精简与 uhttpd 六项、`luci.ccache`、R419 时间同步、
+13 步 build / 5 步 release。
+
+### 五、实机验收串
+```sh
+cat /sys/class/leds/mesh/trigger          # 或 yellow:system（RAX3000Q）
+cat /sys/class/leds/mesh/device
+cat /sys/class/leds/mesh/mode
+cat /etc/rc.local | sed -n '/R425/,/exit 0/p'
+# 跑流量时看绿灯是否闪：另一台跑 iperf3 -s，本机 iperf3 -c <对端> -t 10
+wifi status; iwinfo; brctl show
+```
+`trigger` 含 `[netdev]`、`device` 是实际无线接口、`mode` 含 `link tx rx` → 链路 up 常亮、
+有收发包闪烁。想恢复纯恒绿：`echo none > /sys/class/leds/<绿灯>/trigger` 即可，
+重启后由本段重新切回（属出厂默认，可改可保存）。
+
+### 六、如实边界
+本轮只改本仓三份 rc.local 与护栏，未跑 9 套真 `make world`、未实机复刷 R425 产物。
+netdev trigger 由 5.4 QSDK 内核提供，本仓不新增内核模块；守卫保证不支持时退回恒绿。
+闪烁灵敏度取决于 netdev trigger 的 `interval` 默认值与实机流量强度，需实机看一眼再定要不要再调。
+
+## 🟢 R426 · 现行口径：无线流量闪黄灯（红绿同亮）
+
+> 用户口径修正：「无线闪的时候要闪红绿合成的黄灯，不是只闪绿灯」。
+> R425 的绿灯 netdev 闪法**已被本节取代**（仅留作形态对照，属历史归档口径）。
+
+### 一、灯色合成真值（三机型 DTS 注释逐行实证）
+
+| 态 | 顺序 (pwr,mesh) / (red,green) | 视觉 | 用途 |
+| --- | --- | --- | --- |
+| 绿 | `0.1` | 绿灯节点亮、红灯灭 | 开机与系统就绪，**恒绿** |
+| 红 | `1.0` | 红灯节点亮、绿灯灭 | failsafe / upgrade |
+| **黄** | `1.1` | **两颗同亮（红+绿合成）** | **WIFI/LAN 有数据** |
+
+- VS010 / MR3000D-CI：绿灯 label `mesh`（GPIO31），红灯 label `pwr`（GPIO33，R259 交换绑定后）
+- RAX3000Q：绿灯 label `yellow:system`（GPIO19），红灯 label `blue:system`（GPIO24）
+
+### 二、实现（编译期固化，开机一次性）
+
+三份 `config/mode/{AP,WDS-Z,WDS-K}/rc.local` 在 R422 的 `sleep 10` + `wifi up` 之后：
+
+```
+绿灯恒亮不动：DTS default-state="on" + trigger=none，本段零绿灯写操作
+红灯 label 白名单 = pwr / blue:system       ← 绝不含 mesh / yellow:system
+device 候选 = wlan1 → ath1 → wlan0 → ath0 → br-lan（存在性探测）
+仅当红灯节点存在、netdev trigger 可用、device 存在时：
+    echo netdev   > /sys/class/leds/<红灯>/trigger
+    echo <真实 netdev> > /sys/class/leds/<红灯>/device
+    echo 'tx rx'  > /sys/class/leds/<红灯>/mode
+```
+
+**绿灯恒亮 + 红灯随 tx/rx 亮灭 = (0,1)↔(1,1) = 平时绿灯、有无线流量闪黄灯。**
+
+🔴 `mode` 只取 `'tx rx'`、不取备份的 `'link tx rx'`：**含 link 会让红灯在链路 up 时常亮 → 黄常亮**，
+那不是"闪黄灯"。备份那套是给绿灯做"链路常亮+数据闪"，本仓红灯要平时灭，故去掉 link 分量。
+
+仍然：不写亮度值、不动四别名、不动绿灯 trigger、不动红灯 DTS 真值、零 uci、零 reload、
+零常驻服务、零定时器。内核不支持 netdev 或无线接口未就绪时守卫跳过 → **安全降级纯恒绿**。
+接口名按运行时存在性探测（TTL 实证 `wlan0`/`wlan1`，仓内 `ifname=ath0/ath1`），
+WDS 只 5G 与 AP 双频两种形态都不会落空。按 R414，这只是出厂默认，后台改 LED 配置可保存。
+
+### 三、护栏与不变量
+`tools/test-led-traffic-blink.py` 改为 R426 判据：红灯 label 白名单只含红灯、代码段零绿灯写操作、
+`mode='tx rx'` 且不含 link、trigger 只作用于 `$R_LED`、device 候选优先级、顺序、
+零亮度写者 / 零 uci 回灌、`system` 仍无 `config led` 段、三份 DTS 绿灯 on / 红灯 off 真源不退，
+含六条负例（删段 / 写亮度 / 白名单塞绿灯 / 切绿灯 / mode 含 link / 照抄 config led 段均判红），
+`--tree` / `--image` 回读装配树与镜像。
+
+**一字未动**：三份 DTS 与绿灯归一脚本、6 份机型专属 BDF、13 满速件与依赖闭包、
+`.config` 231 包、R422 拉起链、`qcacfg80211`、AX-only 与频段开关、HT160 默认可覆盖、
+R406 六段式 18 包、R424 软精简与 uhttpd 六项、`luci.ccache`、R419 时间同步、
+13 步 build / 5 步 release。
+
+### 四、实机验收串
+```sh
+cat /sys/class/leds/pwr/trigger        # RAX3000Q 用 blue:system
+cat /sys/class/leds/pwr/device
+cat /sys/class/leds/pwr/mode           # 应为 tx rx（不含 link）
+cat /sys/class/leds/mesh/trigger       # 绿灯应仍是 none，恒亮
+iperf3 -c <对端> -t 10                # 对端先 iperf3 -s，看绿↔黄闪
+wifi status; iwinfo; brctl show
+```
+想临时回纯恒绿：`echo none > /sys/class/leds/<红灯>/trigger`。
+
+### 五、如实边界
+本轮只改本仓三份 rc.local 与护栏口径，未跑 9 套真 `make world`、未实机复刷 R426 产物。
+netdev trigger 由 5.4 QSDK 内核提供，本仓不新增内核模块；守卫保证不支持时退回恒绿。
+闪烁灵敏度取决于 netdev trigger 默认 interval 与实机流量强度，刷完看一眼再定要不要微调。

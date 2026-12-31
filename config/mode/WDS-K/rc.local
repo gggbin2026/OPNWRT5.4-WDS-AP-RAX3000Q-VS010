@@ -4,6 +4,15 @@
 sleep 10
 wifi up
 
+# R433 · netifd 异步二次机会：VAP 还没 UP 时再重放一次既有 wireless 配置。
+#   只调 wifi up，不写 uci、不改模式、不启常驻、不新增定时器；取不到状态也只记一行日志。
+sleep 5
+case "$(cat /sys/class/net/wlan1/operstate 2>/dev/null)" in
+	up) : ;;
+	*)  logger -t ztjm-wifi 'R433 二次拉起无线（wifi up）'
+	    wifi up ;;
+esac
+
 # R426 · 无线流量闪黄灯（用户口径：红绿同亮=黄，有无线流量时闪黄灯）
 #   参考 5.4.213 备份 config led netdev 形态（trigger netdev / tx rx 闪），按本仓灯色合成适配：
 #     绿灯 label = mesh / yellow:system  → DTS default-state=on，恒亮（本段不切它）

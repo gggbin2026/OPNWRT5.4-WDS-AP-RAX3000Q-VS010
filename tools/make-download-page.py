@@ -29,6 +29,7 @@ REPO_URL_TPL = 'https://github.com/{repo}/releases/download/{tag}/'
 CRITICAL = '''<div class="critical"><span class="big">🔴 刷机前必读：实际管理地址落地链（现行 = 编译期按模式固化，不是无条件 172.10.10.241）</span>
 本仓只出<b>精简固件</b>：关 IPv6、有线无线满速、无线满格、开机绿灯（本仓 DTS/BDF）；<b>配置与根入口全部由本仓编译期按模式固化</b>（<code>config/mode/&lt;模式&gt;</code>），主题包只给该模式的界面 / 系统后台 / 只读取数 CGI。<br>
 🔴 <b>现行管理地址</b>：AP 默认 <code>172.10.10.241/22</code>；上级有 DHCP 服务端时自动取址（多个 AP 不抢 .241），无有效 DHCP 才回落 <code>.241/22</code>（<code>dhcp_fallback</code> 三态）。WDS 主 <code>.241</code>、WDS 客 <code>.242</code> 静态（<code>option lan_proto 'static'</code> / <code>lan_proto=static</code>），掩码 <code>/22</code> 恒定。<b>刷机即定型，无需切换、不做模式切换</b>；IP、设备名、5G 频宽（出厂默认 160MHz，可改 80/40MHz）、信道、功率、SSID、密钥等<b>所有配置</b>均为出厂默认值、不是只读锁；系统后台改完 <code>cfgsave</code> 写 overlay、重启不回弹，<code>/etc/ztjm/user-config</code> 标记使开机不回灌。<b>系统时间可同步浏览器时间</b>（<code>/cgi-bin/ztjm-time-sync</code>，同步后写 <code>/etc/ztjm-time-synced</code> 标记，开机取最新 mtime、<b>不回弹编译当天</b>；出厂默认仍是编译当天、未同步过的机器不受影响）；界面 13 段遥测（协商/匹配速率、频宽/频段信号、两端身份、实时流量等）走 <code>/cgi-bin/ztjm-data</code> 只读取数，取不到显示 <code>--</code>、绝不编造；两端距离需在系统后台填 <code>ztjm.location.*</code> 坐标才有真值；「测速」按钮由<b>本仓编译期固化能力</b>：<code>iperf3</code> + <code>/cgi-bin/ztjm-role</code> + <code>ubus ztjm.speed</code> + ACL + 一次性服务端，WDS 网桥<b>主/客两端都能点</b>，点一下即出「这一端到那一端」的 3 秒单流桥接链路真值；文件传输插件 <code>luci-app-filebrowser</code> 与 <code>luci-app-opkg</code> 上传口已装进镜像、可正常使用。<br>
+🔴 <b>出厂登录</b>：账号 <code>root</code>、口令 <code>admin</code>（<code>admin</code> 是密码、不是账号）；系统后台登录页账号栏默认已填 <code>root</code>。TTL 紫色框会显示「默认口令 admin（出厂，尚未修改）」，也可用 <code>awk -F: '$1=="root"{print $2}' /etc/shadow</code> 只读自查（与出厂真值 hash 相同即未改）；<code>passwd</code> 改过后写 overlay、重启不回弹，登录画面不再显示任何口令。<br>
 🔴 <b>R384 为历史时点锚点（非现行版本）；R383 前历史归档（已退役，不作验收口径）</b>：由主题包 <code>ztjm-role</code> 引擎（<code>D_LAN_PROTO=static</code> / <code>lan_fallback_check()</code>）运行期回灌配置、按角色切 IP；R405 起主题包不下发配置、不装切换引擎、不写 uci。<br>
 刷机后输入该模式 IP 即对应模式界面；本机不发 DHCP 服务端：电脑需手动设同段 <code>172.10.10.x / 255.255.252.0</code> 才 ping 得通。现行 SSID <code>AP_WIFI</code> / <code>WDS-Z</code>，主机名 <code>AP</code> / <code>WDS-Z</code> / <code>WDS-K</code>，加密 <code>psk2+ccmp</code>，NTP 客户端 <code>172.10.10.254</code>。<br>
 🔴 <b>UBOOT 包是 UBI 卷镜像</b>（上游 <code>nand-factory.ubi</code>，<code>KERNEL_IN_UBI=1</code>）：U-Boot 救援页<b>写进不用的系统槽</b>，别改扩展名、别按 .bin 整片写 mtd；首次刷别勾「保留配置」。<b>SYS 包是 sysupgrade 容器</b>（<code>sysupgrade-tar | append-metadata</code>）：在系统内 <code>sysupgrade</code> 升级用，不是 UBI 卷镜像。</div>'''
@@ -138,6 +139,7 @@ def main():
          '<title>5.4 干净版 · 固件下载页 · %s</title>' % html.escape(a.build_stamp or a.run_id),
          '<style>%s</style></head><body><div class="wrap">' % CSS,
          '<h1>5.4 干净版 · 固件下载页</h1>',
+         '<div class="kv"><b>🟢 现行速览（R433）</b>：现行速览：管理 172.10.10.241/22（客 .242）· 登录 root / admin（admin 是密码）· 无线 mac80211 AX，5G HE160 · UBOOT 首次刷、SYS 升级，首次刷别勾保留配置。</div>',
          '<div class="sub">一次编译、三台机器、<b>一个 Release 全找齐</b> · 仓库 <code>%s</code> · '
          'Run <code>%s</code> · <b>构建批次 <code>%s</code></b> · %s · 页面生成 %s</div>'
          % (html.escape(a.repo), html.escape(a.run_id), html.escape(a.build_stamp or '—'),
@@ -185,6 +187,7 @@ def main():
 
     # ③ Release 介绍页正文（表格里 [下载](直链) 可点）
     M = ['## 5.4 干净版 · 3 机型 × 3 模式各 UBOOT + SYS 两包 · 本次产出 %d 份固件' % fw_count, '',
+         '> 🟢 **现行速览（R433）**：现行速览：管理 172.10.10.241/22（客 .242）· 登录 root / admin（admin 是密码）· 无线 mac80211 AX，5G HE160 · UBOOT 首次刷、SYS 升级，首次刷别勾保留配置。', '',
          '> 🔴 **实际管理地址落地链**（现行 = 本仓编译期按模式固化，不是无条件 `.241/22`）：'
          'AP 默认 `.241/22`；上级有 DHCP 服务端时自动取址（多 AP 不冲突），无有效 DHCP 才回落 `.241/22`（`dhcp_fallback` 三态）。'
          'WDS 主 `.241`、WDS 客 `.242` 静态（`lan_proto=static`）；掩码 `255.255.252.0` 恒定。**刷机即定型，无需切换，不做模式切换**。'
@@ -194,6 +197,7 @@ def main():
          '> 🔴 **UBOOT 是 UBI 卷镜像**（`nand-factory.ubi` / `KERNEL_IN_UBI=1`）：U-Boot 救援页写进不用的系统槽'
          '（UBI 卷，不是 raw .bin），别改扩展名、别整片写 mtd；首次刷别勾「保留配置」。'
          '**SYS 是 sysupgrade 容器**（`sysupgrade-tar | append-metadata`），系统内 `sysupgrade` 升级用，不是 UBI 卷镜像。', '',
+         "> **出厂登录**：账号 `root`、口令 `admin`（`admin` 是密码、不是账号，别填进账号栏）。TTL 紫色框或 `awk -F: '$1==\"root\"{print $2}' /etc/shadow` 可查是否仍为出厂默认；`passwd` 改过后写 overlay、重启不回弹，登录画面不再显示口令。", '',
          '**怎么选**：先按机型，再按用途选 `UBOOT`（首次刷，别勾保留配置）或 `SYS`（系统内升级）。'
          '机型不能混刷；**三模式各出一个包，刷机后输入 IP 即该模式界面，无需切换**。', '',
          '| 机型 | 模式 | UBOOT 首次刷 | SYS 系统内升级 | 大小 | SHA256 |', '|---|---|---|---|---|---|']
@@ -228,6 +232,7 @@ def main():
 
     # ④ Actions 汇总页（表格里 [下载](直链) 可点）
     S = ['## ✅ 固件下载页已生成（一个 Release · %d 个机型 / %d 个直链）' % (len(devs), fw_count), '',
+         '🟢 **现行速览（R433）**：现行速览：管理 172.10.10.241/22（客 .242）· 登录 root / admin（admin 是密码）· 无线 mac80211 AX，5G HE160 · UBOOT 首次刷、SYS 升级，首次刷别勾保留配置。', '',
          '- Release tag：`%s` · [下载页 HTML](%s) · [全量校验和](%s)'
          % (a.tag, base + quote('固件下载页.html'), base + quote('sha256sums-all.txt')),
          '- 主题包版本戳：`%s` · 构建批次 `%s`' % (a.ztjm_version or '见版本戳', a.build_stamp or '—'), '',
@@ -242,6 +247,7 @@ def main():
           'WDS 主 `.241`、WDS 客 `.242` 静态（`lan_proto=static`），掩码 `/22` 恒定。刷机即定型、无需切换；'
           'R383 前由主题包引擎运行期回灌的收敛链已退役，不作验收口径；固件内 `/etc/ztjm-pkgs-release` 记录本次 `ZTJM_TAG`。'
           '本机不发 DHCP 服务端，电脑手动设同段 `172.10.10.x/22`；首次刷别勾保留配置。',
+          '🔴 **出厂登录**：账号 `root`、口令 `admin`（`admin` 是密码、不是账号）；TTL 紫色框与 `/etc/shadow` 只读自查，改密后写 overlay、重启不回弹。',
           '🔴 **UBOOT 是 UBI 卷镜像**：U-Boot 救援页写进不用的系统槽（UBI 卷，不是 raw .bin），别改扩展名、别整片写 mtd。', '',
           '选模式后 SSID（`AP_WIFI` / `WDS-Z`）/ 密码 / 2.4G / WDS / IP（仅 WDS 客 `.242`）会变，**本机 DHCP 服务端三模式恒关**。'
           '逐项与历史口径对照见仓库 `配置与模式清单.md` 的 R263 现行口径节。']

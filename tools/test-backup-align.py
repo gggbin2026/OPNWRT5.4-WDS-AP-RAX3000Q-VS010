@@ -20,7 +20,8 @@
 
 本仓按「备份为准、备份没有的以主题仓/本仓口径为准」取用：
   ✅ 取：rc.local / qcacfg80211（R422 已补）；network 四件；system 五件日志项；
-        wireless 工作方式（已一致）
+        wireless 工作方式（已一致）。R433：备份 QSDK 私有无线栈只取语义，现行配置
+        改 mac80211 + HE*（编译树只有 mac80211.sh），不照抄私有项
   ❌ 不取：uhttpd.index_page=cgi-bin/luci（会废掉 R405 ZTJM 根入口）、
         luci argon 皮（R395 双零归一）、config led×4（本仓绿灯链判红）、
         NTP enabled 0（R419 浏览器时间同步）、firewall IPv6 规则 / dhcp dnsmasq（红线/不编）、
@@ -105,15 +106,17 @@ def check_pair(m, src, tag):
     devs=[x for x in seg if x['head'].startswith('config wifi-device')]
     ifs=[x for x in seg if x['head'].startswith('config wifi-iface')]
     ck(len(devs)==2 and len(ifs)==2, '%s %s wireless 双 radio / 双 iface'%(tag,m))
-    ck(all(d['opts'].get('hwmode',[''])[0] in ('11axa','11axg') for d in devs),
-       '%s %s 两 radio 均显式 AX（11axa/11axg）'%(tag,m))
+    ck(all(d['opts'].get('type',[''])[0]=='mac80211' and d['opts'].get('htmode',[''])[0] in ('HE20','HE40','HE80','HE160') for d in devs),
+       '%s %s 两 radio 均为现行 mac80211 + AX(HE*) 形态（R433）'%(tag,m))
+    ck(all(d['opts'].get('band',[''])[0] in ('2g','5g') for d in devs),
+       '%s %s 两 radio 均显式 band（w5_iface 先读 band 5g）'%(tag,m))
     if m=='AP':
         ck(all(i['opts'].get('mode',[''])[0]=='ap' for i in ifs), '%s AP 双频均 ap（备份真值）'%tag)
         ck(all(d['opts'].get('disabled',['0'])[0]=='0' for d in devs), '%s AP 双频全开'%tag)
     else:
         ck(devs[0]['opts'].get('disabled',[''])[0]=='1', '%s %s 2.4G radio 关（用户口径）'%(tag,m))
         ck(ifs[0]['opts'].get('disabled',[''])[0]=='1', '%s %s 2.4G iface 关（备份真值）'%(tag,m))
-        ck(devs[1]['opts'].get('htmode',[''])[0]=='HT160', '%s %s 5G HT160（备注 160MHZ）'%(tag,m))
+        ck(devs[1]['opts'].get('htmode',[''])[0]=='HE160', '%s %s 5G HE160（备注 160MHZ，R433 现行标识）'%(tag,m))
         ck(devs[1]['opts'].get('txpower',[''])[0]=='28', '%s %s 5G 28DB（备注，备份未写）'%(tag,m))
         ck(ifs[1]['opts'].get('wds',[''])[0]=='1', '%s %s 5G iface wds=1（备份真值）'%(tag,m))
         ck(ifs[1]['opts'].get('ssid',[''])[0]=='WDS-Z' and ifs[1]['opts'].get('key',[''])[0]=='WDS123456',
@@ -165,7 +168,7 @@ def main():
             if not role.is_file() or read(role).strip()!= {'AP':'ap','WDS-Z':'wds-master','WDS-K':'wds-client'}[m]:
                 continue
             check_pair(m,src,tag); break
-    print('[backup-align] 备份为准取 9 类真值；不照抄 uhttpd/luci/LED/NTP/IPv6/QSDK 私有件。',flush=True)
+    print('[backup-align] 备份为准取 9 类真值；不照抄 uhttpd/luci/LED/NTP/IPv6/QSDK 私有件（R433 无线栈同理）。',flush=True)
     print('RESULT: %s (%d checks, %d failed)'%('FAIL' if fail else 'PASS',total,len(fail)))
     return 1 if fail else 0
 

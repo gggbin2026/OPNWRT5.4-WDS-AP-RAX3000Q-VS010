@@ -28,8 +28,8 @@ for tag, (role, ip, page) in MODES.items():
     chk("option country 'CN'" in w, f'{tag} 国家码 CN')
     if tag == 'AP':
         chk("option ssid 'AP_WIFI'" in w, 'AP 双频 AP_WIFI')
-        chk("option htmode 'HT40'" in w and "option htmode 'HT160'" in w,
-            'AP 出厂默认频宽 HT40/HT160（仅默认，运行期可 uci 覆盖为 80/40MHz）')
+        chk("option htmode 'HE40'" in w and "option htmode 'HE160'" in w,
+            'AP 出厂默认频宽 HE40/HE160（仅默认，运行期可 uci 覆盖为 HE80/HE40）')
         chk("option disabled '1'" not in w, 'AP 双频全开')
         chk("option disabled '0'" in w and "config wifi-device 'wifi0'" in w, 'AP 2.4G radio 显式开')
     else:

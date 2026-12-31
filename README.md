@@ -1,6 +1,7 @@
 # 5.4 干净版 · 三机型 × 三模式固件编译仓（MODE3）
 
 > 本仓只出**精简固件**；刷机后的实际 IP、掩码、NTP、SSID、密码、DHCP、模式配置，**全部由本仓编译期按模式固化**。配置在本仓 config/mode/ 按模式改，编译期自动固化，刷机即定型。
+> 🟢 **现行速览（R433）**：现行速览：管理 172.10.10.241/22（客 .242）· 登录 root / admin（admin 是密码）· 无线 mac80211 AX，5G HE160 · UBOOT 首次刷、SYS 升级，首次刷别勾保留配置。 历轮条目均为历史归档，冲突以本行为准。
 > 命名 `<机型>-5.4-<AP|W-Z|W-K>-5.4.213-<YYYYMMDDHHmm>-<UBOOT.ubi|SYS.bin>`（R406 六段式，采纳 6.18 仓同款口径），**时间 = 北京时间 `YYYYMMDDHHmm` 精确到分、9 套共用**；与 6.18 仓 `<机型>-6.18-<AP|W-Z|W-K>-6.18.64-<时间>-*` 区分；不带大小标识。旧 `+5.4+24.10+<大小标识>` 与定版号 R237 属历史归档。
 
 ## 编译出来的系统版本 / 内核（先看这里）
@@ -2204,7 +2205,7 @@ LuCI 底座 8 项 `=y`、根跳转页直链。只有那两条旧实现细节被�
 历史内联形态 PASS；六页签缺一判红；css 显隐规则删判红。负例组静音输出，日志只留结论。
 
 ### 三、不变量
-`build.yml` 13 步 / release 5 步、SELFTESTS **当时 44 桩**（R429 起 45 桩、R430 起 46 桩、R431 起 47 桩）、三份 `.config` 231 包、
+`build.yml` 13 步 / release 5 步、SELFTESTS **当时 44 桩**（R429 起 45 桩、R430 起 46 桩、R431 起 47 桩、R433 起 48 桩）（历史归档）、三份 `.config` 231 包、
 6 份 BDF / 3 份 DTS / 13 满速件、R406 六段式 18 包、R411 归一、R412 两包语义与发布闸、
 R413 backport、R414 默认可覆盖、R415 遥测、R419 时间同步、R422 无线拉起、
 R423 备份对照、R424 精简、R426 闪黄灯，**一字未动**；只改 `tools/test-admin-tabs.py` 的判据。
@@ -2461,3 +2462,70 @@ R431 B04 → exit=0 / ::warning::[B04] 检出树含误传 openwrt/ 装配残留�
 
 **如实边界**：本轮线上根因核验 + 旧/新 B04 逐字实跑 + 仓内全链护栏复验，
 未跑 9 套真 `make world`、未实机复刷；9 个 job 的完整编译仍以真 runner 为准。
+
+## 🟢 R432 · 出厂登录口径消歧（root 是账号、admin 是密码）
+
+> 实机反馈：刷 12-31 13:15 批次后「登录系统后台，输入 admin 密码错误」。
+> TTL 三条只读自查（WDS-Z 实机，逐字贴回）：
+> ```
+> root@WDS-Z:/# awk -F: '$1=="root"{print $2}' /etc/shadow
+> $1$nwrt2026$yJQ9zGnXogHBr0F0UY/db.
+> root@WDS-Z:/# ls -l /etc/shadow
+> -rw-------    1 root     root           214 Dec 31 13:19 /etc/shadow
+> root@WDS-Z:/# uci get uhttpd.main.index_page
+> ztjm.html
+> ```
+
+### 一、判定：固件侧全绿，不是编译坏、不是口令被改
+| 证据 | 结论 |
+| --- | --- |
+| root hash = `$1$nwrt2026$yJQ9zGnXogHBr0F0UY/db.` | 与 `assets/ttl-banner/shadow` 首行逐字节一致 = `openssl passwd -1 -salt nwrt2026 admin` → **出厂默认口令就是 admin** |
+| `-rw------- root root` | 接线步第 ④ 条 `chmod 600` 落地，权限/归属正确 |
+| `index_page=ztjm.html` | 根入口链正确，输 IP 进 ZTJM 界面 |
+| 214 B vs 仓内 149 B（5 行） | 构建期各包追加系统账户行（正常），**root 行未被覆盖** |
+
+`/etc/shadow` 存的是单向 hash，**明文查不出来**；能查的只是"是否仍为出厂默认"，命令就是上面那条 `awk`。TTL 紫色框的「默认口令 admin（出厂，尚未修改）」是固件内置的只读显示层，改密后自动不再显示。
+
+### 二、真因：两处面向用户的页面都不写出厂口令
+- 主题仓 v1.0.69 `login.htm` 自 R379 起 hint 改为「口令由固件系统管理（出厂口径见固件仓说明），请及时修改；本页不保存任何口令」，**删掉了老版「默认账号为 root，密码为 admin」**；账号框虽默认 `value="root"`，但 `admin` 字样只出现在失败提示「账号或密码错误，请重试」附近。
+- 本仓 `tools/make-download-page.py` 的 `CRITICAL` 块 / `release-body.md` / `step-summary.md` 讲了 IP、频宽、UBOOT/SYS、13 段遥测，**唯独没写登录账号口令**。
+
+→ 容易把 `admin` 填进账号栏（账号应为 `root`），或浏览器 `autocomplete="current-password"` 自动填了旧密码覆盖。**不是仓内代码/配置/满速件的问题，不需要重编固件。**
+
+### 三、本轮修法（只改本仓页面消歧，零编译行为变更）
+`tools/make-download-page.py` 三处同步加「出厂登录」段：
+```
+账号 root、口令 admin（明确 admin 是密码、不是账号；账号栏默认已填 root）
+TTL 紫色框或 awk -F: '$1=="root"{print $2}' /etc/shadow 可只读自查
+passwd 改过后写 overlay、重启不回弹，登录画面不再显示任何口令
+```
+`tools/test-download-page.py` 加 7 条断言（三处页面一致 + 自查命令在位），27 → 34 项。
+13 步 build / 5 步 release、当时 47 个 SELFTESTS、当时 144 条 CHECKSUMS 条目数、`assets/ttl-banner/shadow`、三份 `.config`、DTS/BDF/满速件、R406 18 包六段式、R411~R431 全部真值**一字未动**。
+
+### 四、临时用法 / TTL 一键判定
+1. 浏览器**无痕窗口**（避开自动填充），账号 `root`、密码 `admin`；TTL 下 `passwd` 可随时重设成自己记得的密码（写 overlay、重启不回弹）。
+2. TTL 下不必进后台也能改配置（`uci` 命令直接改 `/etc/config/*` 并 `uci commit`）。
+3. 把"填反"与"登录链"分开的一键判定：
+   ```sh
+   curl -s -i -X POST http://127.0.0.1/cgi-bin/luci \
+     -d 'luci_username=root&luci_password=admin' | head -20
+   ```
+   `302 + Set-Cookie` → 凭据正确、密码没坏，问题在浏览器填充或前端跳转；`200` 且返回登录页 → 凭据被拒，贴输出再深挖。
+
+### 五、给主题仓的意见（本仓零越界）
+`login.htm` 的 hint 建议补回一句「账号 root；出厂口令见固件仓 TTL 紫色框 / 下载页」，或在账号框旁标「用户名 root」；`fetch(redirect:'manual')` 的 opaqueredirect 与 `R413 authGate` 的 `system.authed` 判定若导致 302 后仍弹回登录页，按 Console 定位。本仓不造前端、不写假值。
+
+**如实边界**：本轮线上实机三条输出核验 + 仓内真值链比对 + 页面消歧与护栏，**未跑 9 套真 `make world`、未实机复刷**；页面改动在下次 Run workflow 的 release 步生效，已出货的 `default.html` 不会自动变。
+
+## 🟢 R433 · 现行速览（登录 500 与无线 DOWN 一并根修）
+
+> **'+TLDR+'**
+
+实机两条证据：`POST /cgi-bin/luci` 返回 `500 /etc/config/luci seems to be corrupt, unable to find section 'main'`；`ip a` 显示 `wlan0/wlan1 DOWN`、不入 br-lan。账号 `root` / 口令 `admin` 一直是对的（TTL 紫色框与 `/etc/shadow` 真值哈希为证）。
+
+- **登录**：R424 把 `/etc/config/luci` 削成只有 `ccache` 一段，覆盖 luci-base 主配置；Lua dispatcher 读 `core main` / `sauth` / `themes` / `languages` 四处，缺一即 500。现补全完整主配置，`mediaurlbase=/luci-static/bootstrap`（不取备份 argon 皮）。
+- **无线**：R422 照搬 5.4.213 备份的 QSDK 私有形态（`qcawificfg80211` / `11axa` / `ath0` / `HT160`），而现行树只有 `/lib/netifd/wireless/mac80211.sh` → `wifi up` 不识别、VAP 全 DOWN。现改 `mac80211` + `band 2g/5g` + `HE40/HE160`（HE=AX，主题仓 `ht_mhz()` 可回读频宽），`rc.local` 加一次异步二次拉起；`qcacfg80211` 仅留兼容占位、不参与判据。
+- **现行数字**：13 步 build / 5 步 release、**48 个自检桩**、**146 条 CHECKSUMS**、新增 `test-boot-login-chain.py` 护栏（接线步 `--tree` 回读）；历轮「当时 44/45/46/47 桩、144 条」均为历史归档。
+- **验收串**：`curl -i -X POST http://127.0.0.1/cgi-bin/luci -d 'luci_username=root&luci_password=admin'` 应得 `302 + Set-Cookie`；`wifi status` 与 `ip a` 应见 `wlan0/wlan1` UP 并入 br-lan；`uci show wireless | grep htmode` 为 `HE40/HE160`，可后台改 `HE80/HE40` 写 overlay、重启不回弹。
+
+**不动**：出厂 shadow 真值、三份 `.config` 231 包、DTS/BDF/满速件、R406 18 包六段式、R411~R432 全部真值。详见交付清单 §二十八。

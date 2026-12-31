@@ -212,6 +212,7 @@ jobs:
           python3 "$GITHUB_WORKSPACE/tools/test-led-ownership.py" --tree "$GITHUB_WORKSPACE/openwrt/files"
           python3 "$GITHUB_WORKSPACE/tools/test-admin-tabs.py" --tree "$GITHUB_WORKSPACE/openwrt/files"
           python3 "$GITHUB_WORKSPACE/tools/test-wifi-bringup.py" --tree "$GITHUB_WORKSPACE/openwrt/files"
+          python3 "$GITHUB_WORKSPACE/tools/test-boot-login-chain.py" --tree "$GITHUB_WORKSPACE/openwrt/files"
           python3 "$GITHUB_WORKSPACE/tools/test-led-traffic-blink.py" --tree "$GITHUB_WORKSPACE/openwrt/files"
           python3 "$GITHUB_WORKSPACE/tools/test-backup-align.py" --tree "$GITHUB_WORKSPACE/openwrt/files"
           python3 "$GITHUB_WORKSPACE/tools/test-slim-profile.py"

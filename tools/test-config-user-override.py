@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """R414 · 「默认值可覆盖」硬护栏：所有配置出厂有默认，运行期全部可改可保存、开机不回灌。
 
-用户现行口径：5G 出厂 HT160（160MHz），但允许手动调到 80 / 40MHz；
+用户现行口径：5G 出厂 HE160（160MHz，R433 现行 mac80211 标识），允许手动调到 80 / 40MHz；
 推广为原则——**编译期给的是出厂默认值，不是只读锁**；所有配置项在系统后台
 改完 cfgsave 写 overlay（ubifs rootfs_data），重启不回弹、开机不 force 回灌。
 
@@ -12,7 +12,7 @@
   · 全仓零运行期回灌：uci set / wifi reload / S96 / hotplug 写 wireless
   · tools/strip-upstream-basefiles.py 删净上游 uci-defaults / hotplug / 私有库
   · 91-ap-lan-fallback 的 user-config + MARK 双保护
-  · 离线模拟 UCI 覆盖：把 htmode 改成 HT80 / HT40 后回读，证明文本可覆盖且无锁
+  · 离线模拟 UCI 覆盖：把 htmode 改成 HE80 / HE40 后回读，证明文本可覆盖且无锁
   · --tree <装配树> 可选：回读编译期装配树的同样形态
 """
 import sys, re, pathlib, subprocess
@@ -25,12 +25,12 @@ def ck(c, m, extra=''):
     print(('  ✅ ' if c else '  ❌ ') + m + ((' | ' + str(extra)[:260]) if (extra and not c) else ''), flush=True)
 
 MODES = ['AP', 'WDS-Z', 'WDS-K']
-# QSDK 5.4 的频宽标识：出厂默认 HT160(5G) / HT40(2.4G)；运行期可覆盖为任意 radio 支持值。
-# 这里不把 HT160 判成「唯一合法值」——那正与用户原则冲突。上游 mac80211.sh/hostapd.sh 实证
-# 合法集合含 VHT80/HE80/VHT160/HE160/HT40* 等，QSDK 侧用 HT160/HT80/HT40 系列标识。
-DEFAULT_HT = {'AP': {'wifi0': 'HT40', 'wifi1': 'HT160'},
-              'WDS-Z': {'wifi1': 'HT160'}, 'WDS-K': {'wifi1': 'HT160'}}
-OVERRIDES = ['HT80', 'HT40', 'HT20']
+# R433 现行 mac80211 频宽标识：出厂默认 HE160(5G) / HE40(2.4G)，HE=802.11ax；
+# 运行期可覆盖为 HE80 / HE40 / HE20，主题仓 ht_mhz() 读 *160*/*80*/*40* 回读真值。
+# 不把 HE160 判成「唯一合法值」——那正与用户原则冲突。
+DEFAULT_HT = {'AP': {'wifi0': 'HE40', 'wifi1': 'HE160'},
+              'WDS-Z': {'wifi1': 'HE160'}, 'WDS-K': {'wifi1': 'HE160'}}
+OVERRIDES = ['HE80', 'HE40', 'HE20']
 
 def read(p): return p.read_text('utf8', 'ignore')
 
@@ -64,15 +64,15 @@ def check_tree(base, tag):
             ck(bool(mt) and mt.group(1) == ht,
                '%s %s %s 出厂默认 %s（仅默认，运行期可覆盖）' % (tag, m, radio, ht),
                mt.group(1) if mt else '未匹配')
-        # 离线模拟 UCI 覆盖：uci set wireless.<radio>.htmode=HT80/HT40 后回读
+        # 离线模拟 UCI 覆盖：uci set wireless.<radio>.htmode=HE80/HE40 后回读
         for ov in OVERRIDES:
             new, n = re.subn(r"(option\s+htmode\s+')[^']+(')", r"\g<1>%s\g<2>" % ov, s, count=1)
             ck(n == 1 and ("option htmode '%s'" % ov) in new,
                '%s %s 可 uci 覆盖为 %s（文本层无锁）' % (tag, m, ov))
-            ck('config wifi-device' in new and 'option hwmode' in new,
-               '%s %s 覆盖 %s 后配置结构不损坏' % (tag, m, ov))
-        # hwmode 仍 AX-only（覆盖频宽不得顺带改协议模式）
-        ck(set(re.findall(r"^\s*option\s+hwmode\s+'([^']+)'", s, re.M)) <= {'11axa', '11axg'},
+            ck('config wifi-device' in new and "option type 'mac80211'" in new,
+               '%s %s 覆盖 %s 后配置结构不损坏（mac80211 栈不变）' % (tag, m, ov))
+        # htmode 仍 AX-only（覆盖频宽不得顺带改协议模式）
+        ck(set(re.findall(r"^\s*option\s+htmode\s+'([^']+)'", s, re.M)) <= {'HE20','HE40','HE80','HE160'},
            '%s %s 覆盖频宽不影响 AX-only' % (tag, m))
     # 所有 conffile 都是普通文本
     for f in ['network', 'system', 'wireless', 'ztjm', 'uhttpd']:
@@ -151,8 +151,8 @@ def main():
     ck('出厂默认' in t3 and '运行期可' in t3,
        '三模式桩明确「出厂默认 / 运行期可覆盖」，不写成锁死值')
     ax = read(ROOT/'tools/test-ax-only.py')
-    ck('不在此护栏范围' in ax and '不是协议模式' in ax,
-       'AX-only 护栏明确只管 hwmode，不管频宽 htmode')
+    ck('AX-only 集' in ax and 'mac80211' in ax and 'R414' in ax,
+       'AX-only 护栏按现行 mac80211/HE* 口径，且明确只是出厂默认（R414）')
 
     # 可选：编译期装配树回读
     if len(sys.argv) == 3 and sys.argv[1] == '--tree':

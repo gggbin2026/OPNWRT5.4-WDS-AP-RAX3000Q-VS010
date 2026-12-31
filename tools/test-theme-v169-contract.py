@@ -92,7 +92,7 @@ def check_repo(root=ROOT):
            '%s uhttpd 根入口/CGI 前缀（R405 验收串）' % m)
         ck("config wifi-iface" in w and "config wifi-device" in w,
            '%s 匿名 wifi-iface 段（主题 CGI @wifi-iface[N] 枚举生效）' % m)
-        ck('11axa' in w or '11axg' in w, '%s AX-only 显式 hwmode' % m)
+        ck('mac80211' in w and ('HE160' in w or 'HE40' in w), '%s R433 AX-only 显式 mac80211/HE* 形态' % m)
         rc = read(root/'config/mode'/m/'rc.local')
         ck('wifi up' in rc and 'uci ' not in '\n'.join(l for l in rc.splitlines() if not l.lstrip().startswith('#')),
            '%s rc.local 只拉起无线（零开机 uci 回灌）' % m)

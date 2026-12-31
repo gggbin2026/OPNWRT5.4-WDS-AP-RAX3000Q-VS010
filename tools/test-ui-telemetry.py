@@ -71,12 +71,12 @@ def check_wireless(mode, w, tag):
        [s['name'] for s in ifaces])
     ck(all(s['name'] in ('wifi0','wifi1') for s in devs),
        '%s %s wifi-device 具名 wifi0/wifi1（与 5.4.213 备份包一致）' % (tag, mode))
-    # 主题仓 w5_iface() 的 5G 判据：band 5g > hwmode 11axa > iwinfo 频点 > htmode+信道
-    d5 = [s for s in devs if s['opts'].get('hwmode') == '11axa'
-          or s['opts'].get('wband') == '5g']
+    # R433 主题仓 w5_iface() 的 5G 判据：band 5g（现行首选）> hwmode 11axa > iwinfo > htmode+信道
+    d5 = [s for s in devs if s['opts'].get('band') == '5g'
+          or s['opts'].get('hwmode') == '11axa' or s['opts'].get('wband') == '5g']
     e5 = [s for s in ifaces if s['opts'].get('device') == (d5[0]['name'] if d5 else 'wifi1')]
     ck(len(d5) == 1 and len(e5) == 1,
-       '%s %s 5G radio 可由 hwmode/wband 真值唯一确定' % (tag, mode))
+       '%s %s 5G radio 可由 band 5g 真值唯一确定（R433）' % (tag, mode))
     # 主题仓 w5_iface() 的 sed 判据（'s/^wireless\\.@wifi-iface\\[\\([0-9]*\\)\\].*/\\1/p'）
     # 离线等价：把本仓 wireless 转成 uci -q show 的匿名段输出，再按同表达式枚举。
     show=[]; k=0
@@ -91,9 +91,9 @@ def check_wireless(mode, w, tag):
     txt='\n'.join(show)
     idxs = sorted(set(re.findall(r'^wireless\.@wifi-iface\[([0-9]*)\].*', txt, re.M)))
     ck(len(idxs) == 2, '%s %s 主题 CGI 的 @wifi-iface[N] 枚举得到 2 段（具名段时为 0）' % (tag, mode), idxs)
-    hw5 = re.search(r'^wireless\.wifi1\.hwmode=(.*)$', txt, re.M)
-    ck(bool(hw5) and hw5.group(1).strip("'\"") in ('11axa','11a','11ac','a'),
-       '%s %s w5_iface 的 hwmode 判据命中 5G 段 wifi1' % (tag, mode))
+    bd5 = re.search(r'^wireless\.wifi1\.band=(.*)$', txt, re.M)
+    ck(bool(bd5) and bd5.group(1).strip("'\"") == '5g',
+       '%s %s w5_iface 的 band 5g 判据命中 5G 段 wifi1（R433）' % (tag, mode))
     if e5:
         # @wifi-iface[N] 索引：匿名段按出现顺序
         idx = [s for s in segs if s['type'] == 'wifi-iface'].index(e5[0])
@@ -104,13 +104,13 @@ def check_wireless(mode, w, tag):
            '%s %s WDS 主/客 5G wds=1' % (tag, mode))
     # 出厂默认频宽（R408/R414：默认可覆盖，不是只读锁）
     hts = [s['opts'].get('htmode') for s in devs]
-    ck('HT160' in hts, '%s %s 5G 出厂默认 HT160（160MHz，可改 80/40）' % (tag, mode))
-    ck(set(re.findall(r"^\s*option\s+hwmode\s+'([^']+)'", w, re.M)) <= {'11axa','11axg'},
-       '%s %s 只 AX' % (tag, mode))
-    # 调节后回读：ht_mhz() 读 uci wireless.<radio>.htmode，改成 HT80 后字段可变
-    new, n = re.subn(r"(option\s+htmode\s+')HT160(')", r"\g<1>HT80\g<2>", w, count=1)
-    ck(n == 1 and "option htmode 'HT80'" in new,
-       '%s %s 改频宽为 HT80 后 uci 可回读（匹配速率随调节刷新）' % (tag, mode))
+    ck('HE160' in hts, '%s %s 5G 出厂默认 HE160（160MHz，可改 HE80/HE40）' % (tag, mode))
+    ck(set(re.findall(r"^\s*option\s+htmode\s+'([^']+)'", w, re.M)) <= {'HE20','HE40','HE80','HE160'},
+       '%s %s 只 AX（HE*）' % (tag, mode))
+    # 调节后回读：ht_mhz() 读 uci wireless.<radio>.htmode 的 *160*/*80*/*40*，改成 HE80 后字段可变
+    new, n = re.subn(r"(option\s+htmode\s+')HE160(')", r"\g<1>HE80\g<2>", w, count=1)
+    ck(n == 1 and "option htmode 'HE80'" in new,
+       '%s %s 改频宽为 HE80 后 uci 可回读（匹配速率随调节刷新）' % (tag, mode))
 
 def check_cfg():
     keep = read(ROOT/'tools/check-no-protocols.py')

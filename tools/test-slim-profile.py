@@ -63,13 +63,14 @@ def check_mode(m, get, tag):
     ck("config internal 'ccache'" in l and "option enable '1'" in l,
        '%s %s LuCI ccache=1（备份响应真值）'%(tag,m))
     code = '\n'.join(x for x in l.splitlines() if not x.lstrip().startswith('#'))
-    ck("option mediaurlbase" not in code and "config core 'main'" not in code and 'argon' not in code,
-       '%s %s 不取备份 argon 皮 / mediaurlbase（R395 双零归一）'%(tag,m))
+    ck("config core 'main'" in code and "option mediaurlbase '/luci-static/bootstrap'" in code
+       and 'argon' not in code and "config internal 'sauth'" in code,
+       '%s %s R433 LuCI 主配置完整（bootstrap，不取 argon 皮；R395 双零归一）'%(tag,m))
     n = get('network'); w = get('wireless')
     ck("option force_link '1'" in n and "option multicast_querier '0'" in n,
        '%s %s 桥/组播真值不退（R423）'%(tag,m))
-    ck("option hwmode '11axa'" in w and "option hwmode '11axg'" in w,
-       '%s %s AX-only 双 radio 仍在'%(tag,m))
+    ck("option type 'mac80211'" in w and "option htmode 'HE160'" in w and "option htmode 'HE40'" in w,
+       '%s %s R433 AX-only 双 radio（mac80211 + HE160/HE40）仍在'%(tag,m))
     ck('wifi up' in get('rc.local') and "option enable '1'" in get('qcacfg80211'),
        '%s %s 开机拉起无线链仍在（R422）'%(tag,m))
 

@@ -1,14 +1,23 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""R408 · 无线硬护栏：AX-only(11axa/11axg) + 频段开关(AP 双频全开 / WDS 只 5G)。
-  无参数                  核验仓内三模式 wireless 源 + 全仓 option hwmode 赋值 + 接线/workflow/文档
+"""R408/R433 · 无线硬护栏：AX-only + 频段开关(AP 双频全开 / WDS 只 5G)。
+  无参数                  核验仓内三模式 wireless 源 + 全仓无线栈赋值 + 接线/workflow/文档
   --tree / --image <dir>  回读固件装配树 / 编译产物 rootfs 的 etc/config/wireless
-QSDK 11.5 下 11axa / 11axg 是 AX-only；htmode(HT160/HT40) 是频宽标识不是协议模式，不在此护栏范围。
+
+R433 实证：现行编译树 ec46e0e 的 /lib/netifd/wireless/ 只有 mac80211.sh；
+R422 照搬的 5.4.213 备份 QSDK 私有形态（type qcawificfg80211 / hwmode 11axa /
+ifname ath0 / htmode HT160）会让 wifi up 报 "Interface type not supported"，
+wlan0/wlan1 DOWN、不入 br-lan。现行 AX-only = type mac80211 + band 2g/5g +
+htmode HE40/HE160（HE = 802.11ax），主题仓 ht_mhz() 读 *160*/*80*/*40*。
+R414：htmode 只是出厂默认，后台改 HE80/HE40 写 overlay、重启不回弹。
 R415：wifi-iface 匿名段口径（按 option device 归属判 2.4G/5G 开关）。
 """
 import sys, re, pathlib
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-AX = {'11axa', '11axg'}
+AX_HT = {'HE20', 'HE40', 'HE80', 'HE160'}
+TYP = re.compile(r"^\s*option\s+type\s+'([^']+)'\s*$", re.M)
+BAND = re.compile(r"^\s*option\s+band\s+'([^']+)'\s*$", re.M)
+HT = re.compile(r"^\s*option\s+htmode\s+'([^']+)'\s*$", re.M)
 HW = re.compile(r"^\s*option\s+hwmode\s+'([^']+)'\s*$", re.M)
 DEV = re.compile(r"^\s*config\s+wifi-device\b", re.M)
 SEG = re.compile(r"^\s*config\s+(wifi-device|wifi-iface)(?:\s+'([^']+)')?", re.M)
@@ -24,22 +33,26 @@ def ck(c, m, extra=''):
 
 def check_wireless(text, label):
     devs = len(DEV.findall(text))
-    vals = HW.findall(text)
+    typ, band, hts = TYP.findall(text), BAND.findall(text), HT.findall(text)
     ck(devs >= 1, label + '：有 config wifi-device radio 段', 'devs=%d' % devs)
-    ck(len(vals) == devs, label + '：每个 radio 段都显式写 hwmode（不许靠默认值回落）',
-       '段=%d 赋值=%d %s' % (devs, len(vals), vals))
-    bad = [v for v in vals if v not in AX]
-    ck(not bad, label + '：全部 hwmode 属于 AX-only 集 {11axa,11axg}', '非AX=' + str(bad))
-    # 非 AX 赋值显式点名（便于日志定位）
-    for legacy in ('11a','11g','11b','11n','11ac','11ng','11na','11ax','auto','0'):
-        ck("option hwmode '%s'" % legacy not in text, label + '：不出现旧模式 hwmode ' + legacy)
-    return devs, vals
+    ck(len(typ) == devs, label + '：每个 radio 段都显式写 type（不许靠默认值回落）', str(typ))
+    ck(all(v == 'mac80211' for v in typ), label + '：全部 type=mac80211（现行树唯一 netifd 无线栈）', str(typ))
+    ck(len(band) == devs, label + '：每个 radio 段都显式写 band', str(band))
+    ck(all(v in ('2g','5g') for v in band), label + '：band 只取 2g/5g', str(band))
+    ck(len(hts) == devs, label + '：每个 radio 段都显式写 htmode', str(hts))
+    ck(all(v in AX_HT for v in hts), label + '：全部 htmode 属于 AX-only 集 HE20/HE40/HE80/HE160', str(hts))
+    # 旧 QSDK 私有形态不得回到现行配置（逐字点名便于日志定位）
+    ck("option type 'qcawificfg80211'" not in text, label + '：不出现 QSDK 私有 type qcawificfg80211')
+    ck(not HW.findall(text), label + '：不出现 QSDK hwmode 赋值（11axa/11axg 等）', str(HW.findall(text)))
+    ck(not re.search(r"^\s*option\s+ifname\s+'ath", text, re.M), label + '：不写 QSDK ifname ath0/ath1')
+    ck(not re.search(r"^\s*option\s+wband\s", text, re.M), label + '：不写 QSDK wband 项')
+    for legacy in ('VHT20','VHT40','VHT80','VHT160','HT20','HT40','HT80','HT160','NOHT'):
+        ck("option htmode '%s'" % legacy not in text, label + '：不出现非 AX 频宽标识 ' + legacy)
+    return devs, hts
 
 def segments(text):
     """按 UCI 段切分，取每段的 disabled 值（None=未写，靠默认不靠谱）。"""
     ms = list(SEG.finditer(text)); out = {}
-    # R415：wifi-iface 为匿名段（备份包/主题 CGI 口径），按 option device 归属回映射
-    # 到逻辑键 w24/w50，check_band_switch 的四个段断言保持不变。
     iface_n = 0
     for i, m in enumerate(ms):
         body = text[m.end():ms[i+1].start() if i+1 < len(ms) else len(text)]
@@ -61,10 +74,8 @@ def check_band_switch(text, mode, label):
     ck(all(k in seg for k in need), label + '：四个 UCI 段齐（2 radio + 2 iface）', str(seg))
     if not all(k in seg for k in need): return
     d0, d1, i24, i50 = (seg[k] for k in need)
-    # 5G 任何模式都必须开
     ck(d1 != '1' and i50 != '1', label + '：5G radio/iface 恒开（disabled 不为 1）',
        'wifi1=%s w50=%s' % (d1, i50))
-    # radio 与 iface 开关不许错配
     ck(d0 != '1' or i24 == '1', label + '：2.4G radio 关时 w24 iface 也必须关（防半开半关）',
        'wifi0=%s w24=%s' % (d0, i24))
     if mode == 'AP':
@@ -82,12 +93,11 @@ def check_tree(root):
     if not p.is_file(): return
     t = p.read_text('utf8', 'ignore')
     check_wireless(t, '装配树/镜像 ' + str(root))
-    # 从装配树自带的 role / 版本戳推断模式，不猜
     mode = ''
     rp = root / 'etc/ztjm/role'
     if rp.is_file():
         r = rp.read_text('utf8', 'ignore').strip()
-        mode = 'AP' if r == 'ap' else ('WDS' if r in ('master', 'client') else '')
+        mode = 'AP' if r == 'ap' else ('WDS' if r in ('master', 'client', 'wds-master', 'wds-client') else '')
     sp = root / 'etc/ztjm-pkgs-release'
     if not mode and sp.is_file():
         m = re.search(r'^ZTJM_MODE=(\S+)', sp.read_text('utf8', 'ignore'), re.M)
@@ -112,19 +122,18 @@ def main():
         ck(p.is_file(), m + ' wireless 在位')
         if p.is_file():
             t = p.read_text('utf8')
-            devs, vals = check_wireless(t, m)
-            ck(vals == ['11axg', '11axa'], m + ' 2.4G=11axg / 5G=11axa 顺序与值固定', str(vals))
+            devs, hts = check_wireless(t, m)
+            ck(hts == ['HE40', 'HE160'], m + ' 2.4G=HE40 / 5G=HE160 顺序与值固定', str(hts))
             check_band_switch(t, 'AP' if m == 'AP' else 'WDS', m + ' 频段开关')
-    print('--- 2. 全仓 option hwmode 赋值扫描（不许有非 AX 漏网）---', flush=True)
+    print('--- 2. 全仓无线栈赋值扫描（不许有非 AX / QSDK 私有形态漏网）---', flush=True)
     hits = []
-    for p in ROOT.rglob('*'):
-        if not p.is_file() or '.git' in p.parts or p.name == 'CHECKSUMS.sha256': continue
-        try: t = p.read_text('utf8')
-        except (UnicodeDecodeError, OSError): continue
-        for v in HW.findall(t): hits.append((str(p.relative_to(ROOT)), v))
-    ck(all(v in AX for _, v in hits), '全仓所有 option hwmode 赋值均为 AX（共 %d 处）' % len(hits),
-       str([h for h in hits if h[1] not in AX]))
-    ck(len(hits) >= 6, '三模式各 2 段共 6 处 hwmode 赋值在位', str(hits))
+    for p in (ROOT / 'config/mode').rglob('wireless'):
+        for v in HT.findall(p.read_text('utf8')): hits.append((str(p.relative_to(ROOT)), v))
+    ck(all(v in AX_HT for _, v in hits), '全仓三模式 htmode 均为 AX（HE*，共 %d 处）' % len(hits),
+       str([h for h in hits if h[1] not in AX_HT]))
+    ck(len(hits) >= 6, '三模式各 2 段共 6 处 htmode 赋值在位', str(hits))
+    ck(not any("option type 'qcawificfg80211'" in (ROOT/'config/mode'/m/'wireless').read_text('utf8')
+               for m in MODES), '三模式 wireless 无 QSDK 私有 type（wifi up 才能识别）')
     print('--- 2b. 频段开关口径落到文档 / 工作台 ---', flush=True)
     doc = (ROOT / '交付/最新配置清单与日志.md').read_text('utf8')
     for k in ('WDS 2.4G 关闭', 'AP 双频全开', "option disabled '1'", '频段开关'):
@@ -132,7 +141,8 @@ def main():
     print('--- 3. 接线层不代改 / 不归一 无线模式 ---', flush=True)
     a = (ROOT / 'tools/apply-mode-config.sh').read_text('utf8')
     ck('wireless' in a, 'apply-mode-config.sh 整体落 wireless（编译期固化）')
-    ck('hwmode' not in a and '11ax' not in a, '注入步不代改 hwmode、不按驱动归一（AX 由 config 真值唯一决定）')
+    ck('hwmode' not in a and 'qcawificfg80211' not in a and '11ax' not in a,
+       '注入步不代改 hwmode / 不按驱动归一（AX 由 config 真值唯一决定）')
     ck('strip-upstream-basefiles.py' not in a, '注入步不引入上游 basefiles 改无线')
     print('--- 4. workflow 接线 + 文档 / 校验和口径 ---', flush=True)
     b = (ROOT / '.github/workflows/build.yml').read_text('utf8')
@@ -140,7 +150,7 @@ def main():
     ck('--tree' in b and '--image' in b, '装配树 / 镜像两处回读护栏齐')
     ck('test-ax-only.py' in (ROOT / 'CHECKSUMS.sha256').read_text('utf8'), 'CHECKSUMS 收录 AX-only 护栏')
     doc = (ROOT / '交付/最新配置清单与日志.md').read_text('utf8')
-    for k in ('AX-only', '11axg', '11axa', 'test-ax-only.py'):
+    for k in ('AX-only', 'HE160', 'HE40', 'test-ax-only.py', 'mac80211'):
         ck(k in doc, '最新配置清单与日志含 AX 硬约束：' + k)
     print('RESULT: %s (%d checks, %d failed)' % ('FAIL' if fail else 'PASS', total, len(fail)))
     sys.exit(1 if fail else 0)

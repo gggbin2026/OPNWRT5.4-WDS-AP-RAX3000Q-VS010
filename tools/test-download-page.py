@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """R406 · 下载页生成器自检：18 份实桩 / 9 卡 / 三处各 18 直链 / 单机型 / 缺 SYS / 空目录 / 两批戳。
-采纳 6.18 仓 R406 六段式命名口径，与 make-download-page.py 的 parse() 判据同款。"""
+采纳 6.18 仓 R406 六段式命名口径，与 make-download-page.py 的 parse() 判据同款。
+R432：三处页面出厂登录口径一致（root=账号 / admin=密码）护栏。"""
 import pathlib, subprocess, tempfile, json, sys, hashlib, re
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -114,6 +115,22 @@ with tempfile.TemporaryDirectory(prefix='r406-dp-') as td:
     ck('202612201430' in h5 and '202612201130' not in h5, '批次 B 页面只显示自己的戳')
     ck(json.loads((rel5 / 'download-summary.json').read_text(encoding='utf-8'))['tag'] == TAG2,
        'JSON tag 随批次变')
+
+    # ⑧ R432 出厂登录口径消歧（root=账号 / admin=密码，三处页面一致）
+    print('--- 场景 8：出厂登录口径三处一致 ---', flush=True)
+    for _nm, _t in [('固件下载页.html', h), ('release-body.md', m), ('step-summary.md', s)]:
+        ck('出厂登录' in _t and 'root' in _t and 'admin' in _t, '%s 写出厂登录账号/口令' % _nm)
+        ck('不是账号' in _t, '%s 明确 admin 不是账号（防填反）' % _nm)
+    ck('awk -F:' in h and '/etc/shadow' in h, '下载页留 TTL 只读自查命令')
+
+    # ⑨ R433 现行速览：三处同文且言简意赅（主页/下载页两显示不堆长文）
+    print('--- 场景 9：R433 现行速览三处一致且短 ---', flush=True)
+    for _nm, _t in [('固件下载页.html', h), ('release-body.md', m), ('step-summary.md', s)]:
+        ck('现行速览（R433）' in _t, '%s 含 R433 现行速览' % _nm)
+        _line = [x for x in _t.splitlines() if '现行速览（R433）' in x]
+        ck(bool(_line) and len(_line[0]) < 200, '%s 速览单行言简意赅' % _nm,
+           str(len(_line[0]) if _line else -1))
+    ck('root / admin' in h and 'mac80211 AX' in h and 'HE160' in h, '下载页速览含登录/无线现行真值')
 
     # ⑥ 旧 R252 命名不得冒充现行（parse 判据负例）
     print('--- 场景 6：旧命名负例 ---', flush=True)

@@ -62,6 +62,11 @@ def scan():
     print('--- 2. 现行口径锚点 R410 在四份文档 ---', flush=True)
     for d in DOCS[:4]:
         ck('## 🟢 R410' in (ROOT/d).read_text('utf8'), d + ' 含 R410 现行口径章节')
+    print('--- 2b. R433 现行速览在四份文档（整合消歧锚点）---', flush=True)
+    for d in DOCS[:4]:
+        ck('## 🟢 R433' in (ROOT/d).read_text('utf8'), d + ' 有 R433 现行速览章节')
+        ck('现行速览（R433）' in (ROOT/d).read_text('utf8') or '现行速览' in (ROOT/d).read_text('utf8'),
+           d + ' 现行速览口径在位')
     print('--- 3. 编译期真值不退化（防假包 / 防旧链）---', flush=True)
     sd = (ROOT/'tools/stage-local-devices.py').read_text('utf8')
     ck('IMAGES := nand-factory.ubi sysupgrade.bin' in sd and
@@ -116,8 +121,8 @@ def scan():
        'R408 拉包链 0 版本字面量 + 权威追新（永远拉最新）')
     for m in ('AP','WDS-Z','WDS-K'):
         w = (ROOT/'config/mode'/m/'wireless').read_text('utf8')
-        ck("option hwmode '11axg'" in w and "option hwmode '11axa'" in w,
-           m + ' 无线 AX-only 两段 hwmode 在位')
+        ck("option type 'mac80211'" in w and "option htmode 'HE40'" in w and "option htmode 'HE160'" in w,
+           m + ' R433 无线 AX-only 两段 mac80211/HE* 在位')
     print('--- 4. workflow / 核验链接进本护栏 ---', flush=True)
     wf = (ROOT/'.github/workflows/build.yml').read_text('utf8')
     ck('test-no-ambiguity.py' in wf, 'workflow 接线步实跑歧义护栏')

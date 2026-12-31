@@ -89,16 +89,33 @@ jobs:
         if: steps.gate.outputs.go == 'true'
         run: |
           set -eu
-          git clone --depth 1 "$REPO_URL" -b "$REPO_BRANCH" openwrt
+          # ---- R431 自愈：检出树里若带 openwrt/ 真目录（本地 openwrt/files 装配树误传），
+          #      git clone 目标已存在 → fatal: destination path 'openwrt' already exists → exit 128。
+          #      CI 正常形态下 openwrt 由本步 clone 创建；末尾 ln -sf 建的是其内部符号链接。
+          if [ -d openwrt ] && [ ! -L openwrt ]; then
+            echo "::warning::[B04] 检出树含误传 openwrt/ 装配残留（非 CI 产物），清理后 clone"
+            rm -rf openwrt
+          fi
+          # ---- R431：9 job 并发 shallow clone，瞬时网络抖动重试 3 次（不改 13 步结构）----
+          ok=0
+          for i in 1 2 3; do
+            rm -rf openwrt
+            if git clone --depth 1 "$REPO_URL" -b "$REPO_BRANCH" openwrt; then ok=1; break; fi
+            echo "::warning::[B04] 第 $i 次 clone 失败，重试"; sleep 10
+          done
+          [ "$ok" = 1 ] || { echo "::error::[B04] git clone 三次均失败"; exit 1; }
           cd openwrt
           if [ "$(git rev-parse HEAD)" != "$REPO_REF" ]; then
             git fetch --depth 1 origin "$REPO_REF" || true
+            [ -s .git/FETCH_HEAD ] || { echo "::error::[B04] 取不回 PIN $REPO_REF（FETCH_HEAD 缺失）"; exit 1; }
             git checkout -q FETCH_HEAD
+            [ "$(git rev-parse HEAD)" = "$REPO_REF" ] || { echo "::error::[B04] checkout 后 HEAD != PIN $REPO_REF"; exit 1; }
           fi
           if ! python3 "$GITHUB_WORKSPACE/tools/upstream-first.py" --check .; then
             echo "::warning::[upstream] 预检不通过 → 回退 kkstone 基线"
             git remote set-url origin "$FALLBACK_URL"
             git fetch --depth 1 origin "$FALLBACK_REF" || true
+            [ -s .git/FETCH_HEAD ] || { echo "::error::[B04] kkstone 回退基线也取不回（FETCH_HEAD 缺失）"; exit 1; }
             git checkout -q FETCH_HEAD
           fi
           git rev-parse HEAD | tee "$GITHUB_WORKSPACE/source-commit.txt"

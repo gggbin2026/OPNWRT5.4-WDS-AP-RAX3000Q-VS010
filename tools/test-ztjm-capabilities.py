@@ -8,7 +8,7 @@
 
 核验（离线静态，零联网、零改仓、不跑 make）：
   · 三份 .config 的 iperf3 / luci-app-filebrowser 与上传口依赖全 =y，KEEP 锁死
-  · 本仓编译期落地的 4 件能力件（CGI / rpcd 方法 / ACL / 共享测速脚本）
+  · 本仓编译期落地的 6 件能力件（CGI / rpcd 方法 / ACL / 共享测速与网桥能力脚本）
   · 输出字段与主题 ztjm.js finish(d) 契约对齐（mbps/rx_mbps/tx_mbps/tool/secs/ip）
   · 严格 IPv4、目录锁串行、iperf3 -s -1 -D 一次性服务端（零常驻）
   · 文件传输插件可用条件（LuCI 底座 + cgi-io + rpcd-mod-file + 菜单不被主题包覆盖）
@@ -36,8 +36,13 @@ FILES = {'www/cgi-bin/ztjm-role':'CGI',
          'usr/libexec/rpcd/ztjm':'rpcd',
          'usr/lib/rpcd/acl.d/ztjm.json':'ACL',
          'usr/lib/ztjm/ztjm-speed.sh':'测速实现',
-         'www/cgi-bin/ztjm-time-sync':'浏览器时间同步'}
-EXEC = ['www/cgi-bin/ztjm-role','www/cgi-bin/ztjm-time-sync','usr/libexec/rpcd/ztjm','usr/lib/ztjm/ztjm-speed.sh']
+         'www/cgi-bin/ztjm-time-sync':'浏览器时间同步',
+         'usr/lib/ztjm/ztjm-net-tools.sh':'R430 共享 Ping/踢除/时间同步'}
+EXEC = ['www/cgi-bin/ztjm-role','www/cgi-bin/ztjm-time-sync','usr/libexec/rpcd/ztjm',
+        'usr/lib/ztjm/ztjm-speed.sh','usr/lib/ztjm/ztjm-net-tools.sh']
+# R430：主题仓 v1.0.69 ztjm.js 真按钮 → 本仓能力面（CGI 兜底 + ubus 主路径）
+ENDPOINTS = ['speed','serve','ping','kick','timesync']
+UBUS_METHODS = ['speed','ping','kick']
 # 主题 ztjm.js finish(d) 读取的字段
 JS_FIELDS = ['mbps','rx_mbps','tx_mbps','tool','secs','ip','ok','err']
 
@@ -74,17 +79,29 @@ def check_caps(base, tag):
        '%s CGI 覆盖主题 JS 兜底 /cgi-bin/ztjm-role?speed=1&ip=' % tag)
     ck('serve' in cgi and 'qsv ip' in cgi,
        '%s CGI 有对端一次性服务端入口 serve=1 与 ip 严格取值' % tag)
+    ck(all(("&%s=" % e) in cgi or ("?%s=" % e) in cgi for e in ENDPOINTS),
+       '%s CGI 覆盖主题 v1.0.69 五条真按钮兜底路径（%s）' % (tag, '/'.join(ENDPOINTS)))
+    ck('ztjm-net-tools.sh timesync' in cgi and 'ztjm-net-tools.sh ping' in cgi
+       and 'ztjm-net-tools.sh kick' in cgi,
+       '%s CGI 把 Ping/踢除/时间同步转给共享能力脚本（零运行期回灌）' % tag)
+    ck("'&cfgget='" in cgi and '只读展示' in cgi,
+       '%s CGI 对无落点旧动作回明确 JSON 拒绝（不返回 HTML 给 XHR）' % tag)
     ck('Content-Type: application/json' in cgi and 'HTML' not in cgi.split('\n')[0],
        '%s CGI 只输出 JSON（XHR 可解析）' % tag)
     rpc = read(base/'usr/libexec/rpcd/ztjm')
     ck('"speed"' in rpc and '"params"' in rpc and "'speed')" in rpc or ('"speed"' in rpc and 'ztjm-speed.sh client' in rpc),
        '%s rpcd 声明并转调 ztjm.speed（ubus 主路径）' % tag)
     ck('jsonfilter -e' in rpc, '%s rpcd 用 jsonfilter 取 ip 参数' % tag)
+    ck(all(('"%s"' % m) in rpc and ("%s)" % m) in rpc for m in UBUS_METHODS),
+       '%s rpcd 声明并转调 ztjm.speed/ping/kick（主题 v1.0.69 三条 ubus 主路径）' % tag)
     acl = read(base/'usr/lib/rpcd/acl.d/ztjm.json')
     try:
         obj = json.loads(acl)
         ck(any('speed' in (g.get('write',{}).get('ubus',{}).get('ztjm') or []) for g in obj.values()),
            '%s ACL 至少一组放行 ztjm.speed' % tag)
+        ck(all(m in (g.get('write',{}).get('ubus',{}).get('ztjm') or [])
+               for g in obj.values() for m in UBUS_METHODS),
+           '%s ACL 每组放行 speed/ping/kick 三方法' % tag)
         ck('unauthenticated' in obj, '%s ACL 有未登录组（界面未登录也能点测速）' % tag)
     except Exception as e:
         ck(False, '%s ACL 是合法 JSON' % tag, str(e))
@@ -105,6 +122,18 @@ def check_caps(base, tag):
     ck('/etc/ztjm-time-synced' in ts and 'touch /etc/ztjm-time-synced' in ts,
        '%s 同步后写标记，mtime=浏览器时刻（sysfixtime 取最新 mtime → 不回弹编译当天）' % tag)
     ck('S00sysfixtime' in ts or 'sysfixtime' in ts, '%s 注明 sysfixtime 消费链' % tag)
+    # ---- R430 共享网桥能力脚本（Ping 窗口 / 客户端退出 / 后台时间同步） ----
+    nt = read(base/'usr/lib/ztjm/ztjm-net-tools.sh')
+    ck('ping)' in nt and 'ping -c 1 -W 1 -q' in nt and 'rtt_ms' in nt,
+       '%s Ping 真值：单次 ping + rtt_ms（对齐 ztjm.js fin(d)）' % tag)
+    ck('ok4' in nt and 'okmac' in nt, '%s 严格 IPv4 / MAC 校验（防注入）' % tag)
+    ck('iw dev' in nt and 'station del' in nt and 'wlan_if' in nt,
+       '%s 踢除走 iw station del + 运行时 VAP 探测（不写 uci）' % tag)
+    ck('timesync)' in nt and 'date -s' in nt and '/etc/ztjm-time-synced' in nt,
+       '%s 时间同步写标记 mtime=浏览器时刻（与 R419 同款不回弹）' % tag)
+    code = '\n'.join(l for l in nt.splitlines() if not l.lstrip().startswith('#'))
+    ck('setInterval' not in code and 'uci ' not in code and 'wifi reload' not in code,
+       '%s 零定时器 / 零 uci 写入 / 零 wifi reload（只用户主动点击触发）' % tag)
     ck('init.d' not in ts.split('#')[1].split('PATH=')[0] or '不新增 init.d' in ts,
        '%s 不新增 init.d/rc.d 写者（零开机回灌）' % tag)
     return sh
@@ -130,14 +159,14 @@ def check_filetransfer():
 
 def check_chain():
     inst = read(ROOT/'tools/install-ztjm-capabilities.sh')
-    ck(all(k in inst for k in FILES), '装机脚本列全 %d 件能力件（R419 加时间同步 CGI）' % len(FILES))
+    ck(all(k in inst for k in FILES), '装机脚本列全 %d 件能力件（R430 加共享网桥能力脚本）' % len(FILES))
     ck('chmod 755' in inst and "grep -q '\"speed\"'" in inst,
        '装机脚本还原可执行权限 + ACL 放行硬校验')
     # R420：chmod 755 覆盖全部 EXEC 项（源目录 644 不判红，装配树必须被 chmod）
     ch = inst[inst.index('chmod 755 '):]
     ch = ch[:ch.index('\n\n')] if '\n\n' in ch else ch
     ck(all(('$FILES/'+k) in ch for k in EXEC),
-       'R420 装机脚本 chmod 755 覆盖全部 %d 项 EXEC（源 644 → 装配树 755）' % len(EXEC))
+       'R430 装机脚本 chmod 755 覆盖全部 %d 项 EXEC（源 644 → 装配树 755）' % len(EXEC))
     # 离线模拟：源素材 644 → 复制 → chmod 755 → 装配树可执行（含负例）
     import tempfile, shutil, os
     with tempfile.TemporaryDirectory() as td:
@@ -153,7 +182,7 @@ def check_chain():
            'R420 负例：未 chmod 时可执行位断言应不成立（#44 旧判据会误判红）')
         for k in EXEC: os.chmod(dst/k, 0o755)
         ck(all((dst/k).stat().st_mode & 0o111 for k in EXEC),
-           'R420 正例：install 脚本 chmod 后装配树 4/4 可执行（--tree 回读通过）')
+           'R430 正例：install 脚本 chmod 后装配树 %d/%d 可执行（--tree 回读通过）' % (len(EXEC), len(EXEC)))
     ck('iperf3 -s -1 -D' in inst and 'CONFIG_PACKAGE_' in inst,
        '装机脚本回读包策略真值与一次性服务端口径')
     y = read(ROOT/'.github/workflows/build.yml')

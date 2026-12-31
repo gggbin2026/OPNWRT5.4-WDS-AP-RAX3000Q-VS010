@@ -1,20 +1,36 @@
 #!/bin/sh
-# R416 · 固件仓编译期固化：测速 CGI（主题仓 R405 三模式包不带，本仓补齐）。
-#   ztjm.js speedOnce() 的兜底路径 GET /cgi-bin/ztjm-role?speed=1&ip=...；
-#   本端收到 speed 后先请对端 ?serve=1 起一次性 iperf3 服务端，再跑 3 秒单流。
-#   严格 IPv4 校验由 ztjm-speed.sh 做；只输出 JSON，绝不返回 HTML 给 XHR。
+# R416 起 · 固件仓编译期固化：主题包能力 CGI（主题仓 R405 三模式包不带，本仓补齐）。
+#   R430 对齐主题仓 v1.0.69 ztjm.js 的全部真按钮路径（ubus 主路径见 usr/libexec/rpcd/ztjm）：
+#     ?serve=1                  对端一次性 iperf3 服务端（ztjm-speed.sh serve）
+#     ?speed=1&ip=...           测速 CGI 兜底（speedOnce 1.2s 后走这条）
+#     ?ping=1&ip=...            Ping 窗口 CGI 兜底（三页 data-tool="ping"）
+#     ?kick=1&mac=...           客户端表「退出」CGI 兜底
+#     ?timesync=1&epoch=...     系统后台「同步浏览器时间」(btnSyncBrowserTime)
+#   未落点的历史 action（cfgget/cfgsave/passwd/reboot）统一回 JSON 明确拒绝，
+#   绝不返回 HTML 给 XHR、绝不假装有能力；现行主题包后台是只读展示 + 能力入口。
+#   严格参数校验由 ztjm-speed.sh / ztjm-net-tools.sh 做；只输出 JSON。
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
 printf 'Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\n\r\n'
 
-# 严格按 & 边界取值，避免 ip 与 serve/speed 顺序变化互相吃字符
+# 严格按 & 边界取值，避免 ip / mac / epoch 与动作参数顺序变化互相吃字符
 qsv() { printf '%s' "&${QUERY_STRING:-}" | sed -n "s/.*[&?]$1=\([^&]*\).*/\1/p"; }
+# 能力件缺失时仍回 JSON（不把 shell 的 "not found" 当 HTML/XHR 响应吐给前端）
+run() { [ -x "$1" ] || { printf '{"ok":false,"err":"能力件 %s 未装进镜像（检查 install-ztjm-capabilities.sh）"}' "$1"; exit 0; }; exec "$@"; }
 
 case "&${QUERY_STRING:-}" in
   *'&serve='*|*'?serve='*)
-    exec /usr/lib/ztjm/ztjm-speed.sh serve ;;
+    run /usr/lib/ztjm/ztjm-speed.sh serve ;;
   *'&speed='*|*'?speed='*)
-    exec /usr/lib/ztjm/ztjm-speed.sh client "$(qsv ip)" ;;
+    run /usr/lib/ztjm/ztjm-speed.sh client "$(qsv ip)" ;;
+  *'&timesync='*|*'?timesync='*)
+    run /usr/lib/ztjm/ztjm-net-tools.sh timesync "$(qsv epoch)" ;;
+  *'&ping='*|*'?ping='*)
+    run /usr/lib/ztjm/ztjm-net-tools.sh ping "$(qsv ip)" ;;
+  *'&kick='*|*'?kick='*)
+    run /usr/lib/ztjm/ztjm-net-tools.sh kick "$(qsv mac)" ;;
+  *'&cfgget='*|*'&cfgsave='*|*'&passwd='*|*'&reboot='*)
+    printf '{"ok":false,"need_admin_login":false,"err":"现行主题包后台为只读展示；配置由固件仓编译期固化，本 CGI 不提供旧引擎动作"}'; exit 0 ;;
   *)
-    printf '{"ok":false,"err":"本 CGI 仅提供 speed / serve 只读测速能力"}'; exit 0 ;;
+    printf '{"ok":false,"err":"本 CGI 提供 speed / serve / ping / kick / timesync 主动能力"}'; exit 0 ;;
 esac

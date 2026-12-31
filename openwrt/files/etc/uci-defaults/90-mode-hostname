@@ -1,0 +1,8 @@
+#!/bin/sh
+# 只首次开机执行：AP 主机名按本机 LAN MAC 生成（MAC 用设备自己的）
+mac=$(cat /sys/class/net/eth1/address 2>/dev/null | tr -d ':' | tr 'a-f' 'A-F')
+[ -n "$mac" ] || mac=$(cat /sys/class/net/eth0/address 2>/dev/null | tr -d ':' | tr 'a-f' 'A-F')
+[ -n "$mac" ] || exit 0
+hn="AP-$mac"
+sed -i "s/^[[:space:]]*option hostname .*/\toption hostname '$hn'/" /etc/config/system
+hostname "$hn"

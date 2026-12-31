@@ -1,0 +1,30 @@
+# Put your custom commands here that should be executed once
+# the system init finished. By default this file does nothing.
+
+sleep 10
+wifi up
+
+# R426 · 无线流量闪黄灯（用户口径：红绿同亮=黄，有无线流量时闪黄灯）
+#   参考 5.4.213 备份 config led netdev 形态（trigger netdev / tx rx 闪），按本仓灯色合成适配：
+#     绿灯 label = mesh / yellow:system  → DTS default-state=on，恒亮（本段不切它）
+#     红灯 label = pwr / blue:system     → DTS default-state=off，由本段切 netdev trigger
+#     三机型 DTS 语义：绿(0,1) / 红(1,0) / 黄(1,1)（顺序 pwr,mesh 或 red,green）
+#     → 绿灯恒亮时红灯随 tx/rx 亮灭，合成「平时绿灯 · 有收发包闪黄灯」。
+#   mode 只取 'tx rx' 不取 link：备份 'link tx rx' 会让红灯链路 up 时常亮成黄常亮；
+#     这里红灯只在有收发包时亮、平时灭，才是「闪黄灯」而非「黄常亮」。
+#   R425 的绿灯 netdev 闪法已被本节取代；不写亮度值、不动四别名、
+#   不动绿灯 trigger、零 uci、零 reload、非常驻。
+R_LED=''
+for L in pwr 'blue:system'; do
+	[ -e "/sys/class/leds/$L/trigger" ] && R_LED="$L" && break
+done
+DEV=''
+for D in wlan1 ath1 wlan0 ath0 br-lan; do
+	[ -d "/sys/class/net/$D" ] && DEV="$D" && break
+done
+if [ -n "$R_LED" ] && [ -n "$DEV" ] && grep -qw netdev "/sys/class/leds/$R_LED/trigger"; then
+	echo netdev > "/sys/class/leds/$R_LED/trigger"
+	echo "$DEV" > "/sys/class/leds/$R_LED/device"
+	echo 'tx rx' > "/sys/class/leds/$R_LED/mode"
+fi
+exit 0

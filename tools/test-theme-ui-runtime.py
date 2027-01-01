@@ -71,6 +71,35 @@ printf '%s'  '"_if":"'"$(jstr "$V24_if")"'"'
 '''
 
 
+# R438 · 主题仓后续版本自己修好三处、且变量名换成 radio_dev 映射后的真 netdev
+#   （与线上主题仓现行取数 CGI 逐字同构：R24_DEV / =wifi-device$ / iw dev "$R24_DEV"）
+DATA_NEW = '''#!/bin/sh
+W24_IF="$(w24_iface)"
+W24_DEV="$(uciget "$W24_IF.device")"
+R24_DEV="$(radio_dev "$W24_DEV")"
+radio_count() {
+\tucishow | awk '
+\t\t/=wifi-device$/ { n++ } END { print n+0 }'
+}
+w24_assoc() { iw dev "$R24_DEV" station dump 2>/dev/null | grep -c '^Station'; }
+w24_snr() {
+\tdump="$(iw dev "$R24_DEV" station dump 2>/dev/null)"
+}
+V24_if="$R24_DEV"; V24_ht="$(ht_mhz "$W24_DEV")"; V24_snr="$(w24_snr)"
+printf '%s'  '"_if":"'"$(jstr "$V24_if")"'"'
+'''
+LOGIN_NEW = '''<div class="ztjm-login-wrap">
+<form class="ztjm-login" id="ztjm-login-form" method="post" action="/cgi-bin/luci">
+  <input name="luci_username" value="root">
+  <input name="luci_password" type="password" data-lg-pwd>
+  <button class="btn primary lg-submit" type="submit">登录</button>
+</form>
+<script>
+(function(){var f=document.getElementById('ztjm-login-form');})();
+</script>
+'''
+
+
 def tree(td, login=LOGIN, data=DATA):
     p = pathlib.Path(td) / 'tree'
     (p / 'www/luci-static/ztjm').mkdir(parents=True, exist_ok=True)
@@ -91,18 +120,23 @@ def sha(p):
 def check_tree(p, tag):
     L = (p / 'www/luci-static/ztjm/login.htm').read_text('utf8')
     D = (p / 'www/cgi-bin/ztjm-data').read_text('utf8')
-    ck(L.count('<form') == 1 and L.count('</form>') == 1, '%s 登录页 form 恰好一对' % tag)
-    ck('action="/cgi-bin/luci"' in L and 'method="post"' in L, '%s 登录 POST 到 /cgi-bin/luci' % tag)
+    forms = [x for x in re.findall(r'<form\b[^>]*>', L) if 'action=' in x]
+    ck(len(forms) == 1 and L.count('</form>') == 1, '%s 登录页可提交 form 恰好一对（注释字面量不计）' % tag)
+    ck('action="/cgi-bin/luci"' in forms[0] and 'method="post"' in forms[0],
+       '%s 登录 POST 到 /cgi-bin/luci' % tag)
     ck('name="luci_username"' in L and 'name="luci_password"' in L, '%s LuCI sysauth 字段名正名' % tag)
     ck(L.index('<form') < L.index('type="submit"') < L.index('</form>'), '%s 登录按钮在 form 内（点了会发请求）' % tag)
     ck('<%#' not in L and 'data-lg-eye' in L and 'data-lg-pwd' in L, '%s 模板注释清除 / 显示密码功能保留' % tag)
     ck('setInterval' not in L and 'setTimeout' not in L and 'http://' not in L,
        '%s 零定时器/零外链（低占用口径）' % tag)
-    ck('V24_if="$W24_DEV"' in D and 'V24_if="$W24_IF"' not in D,
+    # R438：认口径不认变量名（主题仓后续版本换 R24_DEV 等真名变量仍为真值）
+    m = re.search(r'^V24_if="\$([A-Za-z0-9_]+)"', D, re.M)
+    ck(bool(m) and m.group(1) != 'W24_IF' and 'DEV' in m.group(1),
        '%s 2.4G 射频接口回真实 device 名（与 5G 同口径）' % tag)
     ck('/=wifi-device$/ { n++ }' in D and '/^wireless\\.radio[0-9]+=/ { n++ }' not in D,
        '%s 射频数量按 wifi-device 段类型数（不认 radioN 段名）' % tag)
-    ck('iw dev "$W24_DEV" station dump' in D and 'iw dev radio0 station dump' not in D,
+    ck(bool(re.search(r'iw dev "\$[A-Za-z0-9_]*DEV[A-Za-z0-9_]*" station dump', D))
+       and 'iw dev radio0 station dump' not in D,
        '%s 2.4G SNR 不写死 radio0' % tag)
     ck((p / 'www/cgi-bin/ztjm-data').stat().st_mode & 0o111, '%s 取数 CGI 可执行' % tag)
 
@@ -121,6 +155,8 @@ def main():
     for bad in ('uci set', 'uci commit', 'wifi up', 'init.d', 'rc.d', 'curl ', 'wget ', 'systemctl',
                 'v1.0.69', 'zv1.'):
         ck(bad not in s, '落地脚本零运行期写者/零联网/零版本字面量: %s' % bad)
+    ck('def ok(' in s and '语义回读' in s and 'R438' in s,
+       'R438 取数口径为语义判据（主题仓换变量名不再误判形态未知）')
     for m in ('AP', 'WDS-Z', 'WDS-K'):
         w = (ROOT / 'config/mode' / m / 'wireless').read_text('utf8')
         ck("config wifi-device 'wifi0'" in w and "config wifi-device 'wifi1'" in w,
@@ -154,6 +190,18 @@ def main():
         ck(r3.returncode == 0, '主题仓已自带修法：幂等跳过不判红', r3.stdout + r3.stderr)
         ck(p2.joinpath('www/luci-static/ztjm/login.htm').read_text('utf8').count('<form') == 1,
            '主题仓已修：不重复包 form')
+
+        # 3b. R438 主题仓新形态（自带 form + R24_DEV 真 netdev）：幂等跳过、逐字节不变、不判红
+        p4 = tree(td, login=LOGIN_NEW, data=DATA_NEW)
+        h4 = (sha(p4 / 'www/luci-static/ztjm/login.htm'), sha(p4 / 'www/cgi-bin/ztjm-data'))
+        r4 = run(p4)
+        ck(r4.returncode == 0, 'R438 主题仓新形态：接线步不再判红（旧字面量锚点同型回归）',
+           r4.stdout + r4.stderr)
+        ck('主题仓已自带三处口径' in r4.stdout, 'R438 语义判据命中并显式跳过')
+        ck(h4 == (sha(p4 / 'www/luci-static/ztjm/login.htm'), sha(p4 / 'www/cgi-bin/ztjm-data')),
+           'R438 主题仓新形态逐字节不改（不覆盖上游修法）')
+        ck((p4 / 'www/cgi-bin/ztjm-data').stat().st_mode & 0o111,
+           'R438 跳过分支仍保证取数 CGI 可执行')
 
         # 4. 负例：形态异常一律判红，绝不静默装
         neg = [

@@ -1,5 +1,5 @@
 6ec39c7ca18b79b80c42ee92a3d2bf99309dadd62ad713e09de8de638c6769cd  ./.github/workflows/build.yml
-8273ecb33740aaf2cfb2e2781f72c42f207159ec3cedbf7c88ee924fbd5e0394  ./README.md
+07fd7deaee05cb999e3ee20979485fc7b05254319f20998937ad292ad489f117  ./README.md
 0ea96fe9d5a5157adc4ac1ce16202489dbc826db521527ee7c7ef24ca07d0dae  ./RELEASE_NOTES.md
 76194d62979742c20e4addcbcd0e90b51092e6a2ae0986f59ccb1e316e2cd240  ./assets/boards/cmcc_mr3000d-ci/5.4-line/IPQ5018/hw1.0/board-2.bin
 56ef3da4f28f94a6d77b5a037e09827c876a152f27ef14edbfd97abb9367ed6b  ./assets/boards/cmcc_mr3000d-ci/5.4-line/QCN6122/hw1.0/board-2.bin
@@ -68,7 +68,7 @@ db953535e6043ffd1263cab607becbc2d71729bc9ae0f3b5960908fb2b193e52  ./tools/ensure
 894a01951e7250a12919103706a5d55442aa5edf8170b5f0d6884bc7f21db366  ./tools/ensure-fullspeed.sh
 2d0c0d539d40f3e7f40969afa50b6efa415861f5732cc1d4f482768dbbafe376  ./tools/fetch-mode-theme.sh
 c54e83ec90fafd908849b742a3ea5146648e3dc9b17f378f568e9fb72aa422a1  ./tools/fetch-ztjm-clean.sh
-288377101c388c4e6f8133395941e28818ca612771dbc77e258a94b90bab7fb7  ./tools/fix-theme-ui-runtime.sh
+b2d4757bed68cb99bee6a9e65d7647876b9f9a194cd4e8f244b166d0d2990fc8  ./tools/fix-theme-ui-runtime.sh
 c2f1bad7ecf69385432854bcd6e0fd1516a184180a5d06d3a4f051d4d33c903c  ./tools/install-ztjm-capabilities.sh
 f17df6a93b96653914d401e7661f89cc670d31b154201fa0fd7f91b1d16c080b  ./tools/keep-five-runs.py
 12ffa92dfd7a6d2dd7570ef2d1608aac7225f75aee309303eb8961f1725647b8  ./tools/make-download-page.py
@@ -125,7 +125,7 @@ c19dd7cb9ab0f56640000f75f4aae409ce97698681bd7f9562d32f9a777ec627  ./tools/test-r
 035670eec9c928d658bdd9bddb019981efd6b052788dabf0717996b68090aa2e  ./tools/test-slim-profile.py
 046ed7612a3e43852098dc3dad7d73e83e5eadb1b9363c3bd5c1d13e680371c5  ./tools/test-sysupgrade-image.py
 f02fa3eb05ea2d635380cb584df1511c4f348a9dd4824ae6f0ea529af10353dc  ./tools/test-theme-baseline-align.py
-890a5022f545d19fa78bd45f5a909659a44c5a38970b4b03f63916aaf3d503ae  ./tools/test-theme-ui-runtime.py
+7fef0ddecdf3436f31952051fa89e384deb983057ec7daf009ae067feee35d39  ./tools/test-theme-ui-runtime.py
 04fc3dabb96142c545505a29b06c18e1e0af6dbb0fab95fdcdbf330bcd1efeeb  ./tools/test-theme-v169-contract.py
 27bef224f0fb1e1604dc9fefcc124e37767447769f159107e742f95a1d2700b1  ./tools/test-three-mode.py
 f94003d4baf3b6a4b9052af677a7deddd61cdab9a1185cb51e6cbd6a48eb92af  ./tools/test-ttl-banner.py
@@ -148,5 +148,5 @@ e58aa8db5152d07b8932a035501838b98a409ca957eaaf1bd853540eb936e5fc  ./交付/最�
 358b17f2f6562f76953987f7492c060b9bb31d039559dfa5ffb1b5fcef36db54  ./交付/适配清单-配置与日志.md
 323be4c3d67b45d123801cac2d5f29e452432e040407925bb46cef46c3f79128  ./变更日志.md
 a61a04517e5d3d5dae69a97da21881b730d93a8dee3206e7f7363023f9826de5  ./配置与模式清单.md
-a2ab11a6b010a8285d0f841f8b77bf5901c7e9b6098dffec0d09a1eb8ac8904e  ./交付/更新速览.md
-838f671a60f1d56a1cc6ece91082ec4f95af6ca3f8077e3d989a84bd5ae2871a  ./tools/roll-update-log.py
+b95060fbcefa1cf787093680f598ffb389b541d0cbca5ab321219316df456ba9  ./交付/更新速览.md
+3bc45cab3bd87047c815422794ee37322ce3304e346345b522121dd8a381917f  ./tools/roll-update-log.py

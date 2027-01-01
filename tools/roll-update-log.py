@@ -79,8 +79,8 @@ def selfcheck():
     cases = [
         ('少一段', p.read_text('utf8').split('## 上一次更新')[0]),
         ('本次超 4 条', p.read_text('utf8').replace('## 上一次更新', '- 多出来的第四条\n- 多出来的第五条\n\n## 上一次更新', 1)),
-        ('条目超长', p.read_text('utf8').replace('- 修复：配置注入日志把回环地址 127.0.0.1 当成 AP 管理地址，改为 lan 段真值',
-                                          '- ' + '长' * 130, 1)),
+        # 动态替换「本次」段第一条，避免速览滚动后固定文案失配导致负例假绿
+        ('条目超长', re.sub(r'(?m)^- .+$', '- ' + '长' * 130, p.read_text('utf8'), count=1)),
     ]
     for name, bad in cases:
         try:

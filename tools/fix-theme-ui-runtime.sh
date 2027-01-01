@@ -72,12 +72,29 @@ then
   echo "::error::[r436] 登录页可提交化失败（详见 [r436-login] 诊断）"; exit 1
 fi
 
-# ---- ② 取数 CGI：三处名称口径修补（已修幂等跳过 / 形态未知拒编）----
+# ---- ② 取数 CGI：三处名称口径（语义判据；主题仓已修幂等跳过 / 老形态精确补 / 真未知拒编）----
+#   R438：主题仓后续版本自己修好了三处，且变量名换成了 radio_dev 映射后的真 netdev
+#   （V24_if="$R24_DEV" / iw dev "$R24_DEV"）。旧脚本按旧包字面量硬锚点，
+#   源锚点不在、目标字面量也不同 → 误判「形态未知」拒编，把 9 个 job 全挡在接线步。
+#   现改为认口径不认变量名：三处语义达成即幂等跳过，老形态仍精确补，真缺件才拒编。
 if ! python3 - "$DATA" <<'PYDATA'
-import sys, pathlib
+import sys, pathlib, re
 p = pathlib.Path(sys.argv[1]); s = p.read_text('utf8')
-def die(m): raise SystemExit('::error::[r436-data] ' + m)
-# (说明, 源锚点, 目标)
+def die(m): raise SystemExit('::error::[r438-data] ' + m)
+def ok(t):
+    # ① 2.4G 射频接口绑真实 device/VAP 变量，不能是 UCI 段名变量 W24_IF
+    m = re.search(r'^V24_if="\$([A-Za-z0-9_]+)"', t, re.M)
+    c1 = bool(m) and m.group(1) != 'W24_IF' and 'DEV' in m.group(1)
+    # ② 射频数量按 wifi-device 段类型真值数，且无旧 radioN 段名判据
+    c2 = '/=wifi-device$/ { n++ }' in t and '/^wireless\\.radio[0-9]+=/ { n++ }' not in t
+    # ③ 2.4G SNR 用设备真值变量，不写死 radio0
+    c3 = bool(re.search(r'iw dev "\$[A-Za-z0-9_]*DEV[A-Za-z0-9_]*" station dump', t)) \
+         and 'iw dev radio0 station dump' not in t
+    return c1 and c2 and c3
+if ok(s):
+    print('[r438-data] 主题仓已自带三处口径（语义判据命中），幂等跳过，不改包内一个字')
+    sys.exit(0)
+# (说明, 老形态源锚点, 目标)
 PATCH = [
     ('2.4G 射频接口回真实 device 名（与 5G 同口径）',
      'V24_if="$W24_IF"', 'V24_if="$W24_DEV"'),
@@ -87,35 +104,46 @@ PATCH = [
      'iw dev radio0 station dump', 'iw dev "$W24_DEV" station dump'),
 ]
 for name, src, dst in PATCH:
-    # 先清源残留（同一目标可能在别处天然存在，不能因 dst 已出现就跳过残留），
-    # 源不在且目标也不在才是「主题仓形态未知」，拒编不静默装。
     if src in s:
         s = s.replace(src, dst)
-        print('[r436-data] ✅ 修补：' + name)
+        print('[r438-data] ✅ 修补老形态：' + name)
     elif dst in s:
-        print('[r436-data] 已修/主题仓自带：' + name + '（幂等跳过）')
+        print('[r438-data] 该项已达标：' + name + '（幂等跳过）')
     else:
-        die('形态未知：%s 缺源锚点 %s 也无目标 %s（拒绝静默装）' % (name, src, dst))
+        die('真形态未知：%s 缺源锚点 %s 也无目标 %s（拒绝静默装）' % (name, src, dst))
+if not ok(s):
+    die('三处口径语义回读未全达成（拒绝静默装）')
 p.write_text(s, 'utf8')
 t = p.read_text('utf8')
-for _, src, dst in PATCH:
-    if dst not in t or src in t: die('落地回读失败：%s（源残留或目标缺失）' % dst)
-print('[r436-data] ✅ 三处口径回读通过；取数 CGI 仍只读 uci/iwinfo/iw，零新增请求/进程/定时器')
+if not ok(t):
+    die('落地后语义回读失败')
+print('[r438-data] ✅ 三处口径语义回读通过；取数 CGI 仍只读 uci/iwinfo/iw，零新增请求/进程/定时器')
 PYDATA
 then
-  echo "::error::[r436] 取数 CGI 名称口径修补失败（详见 [r436-data] 诊断）"; exit 1
+  echo "::error::[r438] 取数 CGI 名称口径修补失败（详见 [r438-data] 诊断）"; exit 1
 fi
 chmod 755 "$DATA"
 
 # ---- ③ 装配树硬回读：登录页可提交 + 取数三口径 + CGI 可执行 + 零运行期写者 ----
 # 不锁 form 的 class：主题仓若已自带可提交登录页（幂等跳过分支），同样要过这条回读
-[ "$(grep -c '<form' "$LOGIN")" = "1" ] && grep -q 'action="/cgi-bin/luci"' "$LOGIN" || {
-  echo "::error::[r436] 登录页缺唯一 form 或 POST 目标不对（点登录仍会没反应）"; exit 1; }
-grep -q 'name="luci_username"' "$LOGIN" && grep -q 'name="luci_password"' "$LOGIN" || {
-  echo "::error::[r436] 登录页缺 LuCI sysauth 字段名（POST 会被当未登录）"; exit 1; }
-grep -q 'V24_if="\$W24_DEV"' "$DATA" || { echo "::error::[r436] 2.4G 射频接口口径未回正"; exit 1; }
-grep -q '/=wifi-device\$/ { n++ }' "$DATA" || { echo "::error::[r436] 射频数量口径未回正"; exit 1; }
-grep -q 'iw dev "\$W24_DEV" station dump' "$DATA" || { echo "::error::[r436] 2.4G SNR 仍写死 radio0"; exit 1; }
+# R438：只数带 action 的真实 form 开标签——主题仓新登录页的 JS 注释里也写了
+#   「<form method=post>」两处，旧 grep -c '<form' 会数成 3 而误判红。
+if ! python3 - "$LOGIN" <<'PYFORM'
+import sys, pathlib, re
+s = pathlib.Path(sys.argv[1]).read_text('utf8')
+forms = [x for x in re.findall(r'<form\b[^>]*>', s) if 'action=' in x]
+if len(forms) != 1 or 'action="/cgi-bin/luci"' not in forms[0] or 'method="post"' not in forms[0]:
+    raise SystemExit('::error::[r438-form] 缺唯一可提交 form 或 POST 目标不对')
+if 'name="luci_username"' not in s or 'name="luci_password"' not in s:
+    raise SystemExit('::error::[r438-form] 缺 LuCI sysauth 字段名')
+print('[r438-form] ✅ 唯一 form POST /cgi-bin/luci + 两字段名（注释里的字面量不计入）')
+PYFORM
+then exit 1; fi
+# R438：语义回读，不锁死某个版本的变量名（主题仓 W24_DEV / R24_DEV 等真名变量都认）
+grep -Eq '^V24_if="\$[A-Za-z0-9_]*DEV[A-Za-z0-9_]*"' "$DATA" || { echo "::error::[r438] 2.4G 射频接口口径未回正"; exit 1; }
+grep -Fq '/=wifi-device$/ { n++ }' "$DATA" || { echo "::error::[r438] 射频数量口径未回正"; exit 1; }
+grep -Eq 'iw dev "\$[A-Za-z0-9_]*DEV[A-Za-z0-9_]*" station dump' "$DATA" \
+  && ! grep -Fq 'iw dev radio0 station dump' "$DATA" || { echo "::error::[r438] 2.4G SNR 仍写死 radio0"; exit 1; }
 [ -x "$DATA" ] || { echo "::error::[r436] 取数 CGI 不可执行（界面数值会全 --）"; exit 1; }
 say "✅ 编译期两件落地完成：登录页可提交 + 取数名称口径回正；主题包仍为当次权威最新版"
 say "   不动三模式无线真值 / SSID / wifi0-wifi1 段名 / LED 绿灯 DTS / 包集 / uhttpd-luci 真值"

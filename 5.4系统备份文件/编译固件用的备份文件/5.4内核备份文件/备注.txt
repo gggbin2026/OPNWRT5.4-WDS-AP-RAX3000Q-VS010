@@ -1,0 +1,17 @@
+WDS-Z：172.10.10.241  SSID:WDS-Z  PASSWORD:WDS123456  root  密码：admin NTP:172.10.10.254 设备名为：WDS-Z
+
+WDS-K：172.10.10.242  SSID:WDS-Z  PASSWORD:WDS123456  root  密码：admin NTP:172.10.10.254
+设备名为：WDS-K
+
+以上是WDS桥接模式，只开启5G 、AX 、160MHZ、28DB，WDS模式下要无线侧开启STP；
+
+
+以下是AP模式：
+
+AP：172.10.10.241  SSID:AP_WIFI  PASSWORD:12345678  root  密码：admin NTP:172.10.10.254
+
+开启2.4G和5G 、AX 、160MHZ、28DB,设备名称：AP+设备MAC，无线侧要开启DHCP SNOOPING；
+
+无线是:WPA2-PSK   强制CCMP(AES);插件以我固件仓为准，MAC地址都是设备自己的，不要用备份文件的。要求大致如上，其它没列出来的以备份文件及主题仓库的要求为准（主题仓库与备份文件不一致的以备份文件为准，备份文件没有的以主题仓库为准）；
+
+完事出一个人你适配的清单、配置、日志。

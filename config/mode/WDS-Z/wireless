@@ -1,0 +1,49 @@
+# R433 · 无线配置改用现行编译树（ec46e0e）真正的 netifd 无线栈 mac80211。
+#   R422 把 5.4.213 备份包的 QSDK 私有形态（type qcawificfg80211 / hwmode 11axa /
+#   ifname ath0 / htmode HT160）照搬进本仓，而现行树 /lib/netifd/wireless/ 只有
+#   mac80211.sh（package/kernel/mac80211/files/lib/netifd/wireless/mac80211.sh 实证），
+#   wifi up → "Interface type not supported" → wlan0/wlan1 DOWN、不入 br-lan。
+#   现行 AX-only 表达：type mac80211 + band 2g/5g + htmode HE40/HE160（HE=802.11ax，
+#   主题仓 ztjm-data 的 ht_mhz() 读 *160*/*80*/*40*，改 HE80/HE40 后可回读频宽真值）。
+#   频宽只是出厂默认值，后台改 HE80/HE40 写 overlay、重启不回弹（R414 原则）。
+#   wifi-iface 仍匿名段（R415 主题仓 @wifi-iface[N] 枚举口径）；device 名 wifi0/wifi1 不变，
+#   w5_iface() 先读 band 5g 命中 5G 段；不写 ifname，由 mac80211.sh 生成 wlan0/wlan1。
+#   频段开关：AP 2.4G+5G 双频全开；WDS 主/客 2.4G radio 与 iface 均显式 disabled=1，只开 5G。
+config wifi-device 'wifi0'
+	option type 'mac80211'
+	option path 'platform/soc/c000000.wifi'
+	option band '2g'
+	option country 'CN'
+	option channel 'auto'
+	option htmode 'HE40'
+	option txpower '28'
+	option disabled '1'
+
+config wifi-iface
+	option device 'wifi0'
+	option network 'lan'
+	option mode 'ap'
+	option ssid 'AP_WIFI'
+	option encryption 'psk2+ccmp'
+	option key '12345678'
+	option disabled '1'
+
+config wifi-device 'wifi1'
+	option type 'mac80211'
+	option path 'platform/soc/soc:wifi1@c000000'
+	option band '5g'
+	option country 'CN'
+	option channel 'auto'
+	option htmode 'HE160'
+	option txpower '28'
+	option disabled '0'
+
+config wifi-iface
+	option device 'wifi1'
+	option network 'lan'
+	option mode 'ap'
+	option ssid 'WDS-Z'
+	option encryption 'psk2+ccmp'
+	option key 'WDS123456'
+	option wds '1'
+	option disabled '0'

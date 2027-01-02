@@ -191,8 +191,8 @@ def check_chain():
     ck(len(re.findall(r'^      - name:', y[y.find('  build:'):y.find('  release:')], re.M)) == 13,
        'build 仍 13 步（能力件在既有接线步落地）')
     t3 = read(ROOT/'tools/test-r405-mode.py')
-    ck('key_paths' in t3 and 'R405 11 项装机映射' in t3,
-       '11 项装机映射桩零回归（能力件是额外补件，不改主题包）')
+    ck('key_paths' in t3 and 'R441 10 项装机映射' in t3 and 'backend_ok' in t3,
+       'R441 10 项装机映射 + 后台入口语义桩零回归（能力件是额外补件，不改主题包）')
 
 def check_docs():
     for f in ['README.md','RELEASE_NOTES.md','配置与模式清单.md','变更日志.md']:

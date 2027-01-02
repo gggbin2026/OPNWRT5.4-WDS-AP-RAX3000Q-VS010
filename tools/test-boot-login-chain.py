@@ -49,7 +49,8 @@ def check_tree(base, tag):
     if R.is_file():
         t = read(R)
         ck(re.search(r'^\s*wifi up\s*$', t, re.M) is not None, '%s rc.local 拉起无线' % tag)
-        ck('R433 二次拉起无线' in t, '%s rc.local 带 netifd 异步二次机会' % tag)
+        ck('R439' in t and 'R433 二次拉起无线' not in t and 'VAP 始终未出现' in t,
+           '%s rc.local 单次 wifi up + 晚到兜底（无二次打断 vdev）' % tag)
         ck(not re.search(r'^\s*uci\s+(set|commit|batch|delete)\b', t, re.M), '%s rc.local 零 uci 写入' % tag)
     if (base / 'etc/shadow').is_file():
         ck(DEFAULT_HASH in read(base / 'etc/shadow'), '%s 出厂 shadow root=admin 真值哈希' % tag)
@@ -70,8 +71,9 @@ def check_mode(m):
        '%s wireless=mac80211（现行编译树）' % tag)
     ck("option htmode 'HE160'" in W and "option htmode 'HE40'" in W,
        '%s 出厂 HE160/HE40（AX-only，可覆盖）' % tag)
-    ck(re.search(r'^\s*wifi up\s*$', R, re.M) is not None and 'R433 二次拉起无线' in R,
-       '%s rc.local 拉起无线 + 二次机会' % tag)
+    ck(re.search(r'^\s*wifi up\s*$', R, re.M) is not None and 'R439' in R
+       and 'R433 二次拉起无线' not in R,
+       '%s rc.local 单次拉起 + 晚到兜底（无二次机会）' % tag)
 
 def check_repo():
     for m in MODES: check_mode(m)

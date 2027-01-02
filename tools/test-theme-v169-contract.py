@@ -32,10 +32,10 @@ def ck(c, m, extra=''):
         print(('  ✅ ' if c else '  ❌ ') + m + ((' | ' + str(extra)[:260]) if (extra and not c) else ''), flush=True)
 def read(p): return pathlib.Path(p).read_text('utf8','ignore') if pathlib.Path(p).is_file() else ''
 
-# 主题仓 v1.0.69 三模式包的 11 件装机映射（Makefile install 段逐行实证）
-KEY11 = ['www/ztjm.html','www/luci-static/ztjm/css/cascade.css',
+# R441：主题仓现行分模式包 10 项装机映射（admin.htm 已按 R434 退役，后台走真 LuCI）
+KEY10 = ['www/ztjm.html','www/luci-static/ztjm/css/cascade.css',
          'www/luci-static/ztjm/js/ztjm.js','www/luci-static/ztjm/login.htm',
-         'www/luci-static/ztjm/ap.htm','www/luci-static/ztjm/admin.htm',
+         'www/luci-static/ztjm/ap.htm',
          'www/cgi-bin/ztjm-data','www/cgi-bin/ztjm-entry',
          'usr/lib/ztjm/ztjm-entry-index.html','etc/ztjm/i18n/zh-cn.json',
          'usr/share/luci/menu.d/ztjm-zh-cn.json']
@@ -69,8 +69,10 @@ def check_repo(root=ROOT):
     ck('24*1024' in body, 'R430 包体 24KiB 下限与主题仓 MIN_PKG 一致')
     ck("'/releases/download/'+tag+'/' not in url" in body,
        'R430 优先具体 tag 直链（防 CDN 老清单）')
-    ck(all(("'%s'" % k) in ft or ('"%s"' % k) in ft for k in KEY11[:4] + KEY11[6:8]),
-       'R430 拉包解包 KEY 覆盖主题包 11 件装机映射核心项')
+    ck(all(("'%s'" % k) in ft or ('"%s"' % k) in ft for k in KEY10[:4] + KEY10[5:7]),
+       'R441 拉包解包 KEY 覆盖主题包 10 项装机映射核心项')
+    ck('R441 系统后台入口' in ft and '真LuCI后台' in ft and 'legacy_panel' in ft,
+       'R441 拉包解包以「后台入口可达」语义判据替代 admin.htm 硬字面（不锁主题仓实现）')
     ck('os.chmod(dst, m.mode' in ft and 'R415 CGI 不可执行' in ft,
        'R415 解包还原 tar 权限位（两个 CGI 必 755，否则 13 段全 --）')
     ck('rm -rf "$FILES"; mkdir -p "$FILES"' in ft and '防混存' in ft,

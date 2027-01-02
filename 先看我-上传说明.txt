@@ -1,0 +1,47 @@
+5.4 固件仓 · R441 累计补丁包（一次传完这一个 zip）
+生成时间：2027-01-02
+
+【这是什么】
+相对线上 main 最新 HEAD 的累计补丁，共 20 个仓库文件，按相对路径覆盖即可。
+包含两批线上还没有的改动：
+
+  ① R439 遗留 7 件（线上只上了 R440，这批没跟上）
+     config/mode/{AP,WDS-Z,WDS-K}/rc.local        单次 wifi up + 晚到兜底（不再打断 ath11k vdev 初始化）
+     tools/check-theme-r322-align.sh
+     tools/test-boot-login-chain.py
+     tools/test-session-wireless-chain.py
+     tools/test-wifi-bringup.py                      上述 4 件是无线启动链护栏，与 rc.local 同批
+     ※ 不带上这批，刷出来仍会有「VAP 反复拆建 / 5G 拖到 151s 才起」的旧问题。
+
+  ② R441 主题仓 v1.0.72(R437) 适配 13 件
+     tools/fetch-mode-theme.sh                      解包 KEY 11→10 项，新增「系统后台入口」语义判据
+     tools/test-r405-mode.py                       抽 backend_ok()，--tree/--image 回读语义化 + 正负例
+     tools/test-ztjm-capabilities.py
+     tools/test-ui-telemetry.py
+     tools/test-theme-v169-contract.py
+     tools/test-theme-ui-runtime.py                 4 个护栏同步 R441 口径
+     CHECKSUMS.sha256                              153 条重算
+     README.md / RELEASE_NOTES.md / 变更日志.md / 配置与模式清单.md
+     交付/更新速览.md / 交付/最新配置清单与日志.md  主页两次更新滚动为 R441 / R440，新增 §三十四
+
+【怎么传】
+1. 解压到固件仓根目录，按相对路径覆盖（20 个文件，无嵌套 zip、无目录文件）
+   unzip -o <本包名>.zip -d <仓根>
+2. git add -A && git commit && git push
+3. Actions → 「5.4 干净版」→ Run workflow
+
+【传完怎么验】
+- 覆盖后先在本地跑：sha256sum -c CHECKSUMS.sha256 → 应 153/153 OK（已在本包做过模拟覆盖验证）
+- 编译日志里拉包步出现 [r441-unpack] ✅ 系统后台入口=真LuCI后台，且 9 个 job 不再报「缺装机件」
+- 出货后 uci show wireless | grep channel → 6 / 36（R440 已在线上）
+- 三模式 rc.local 为「单次 wifi up + 晚到兜底」形态（R439 补上）
+
+【明确不进本包 / 不要动】
+- 最新UBOOT-RAX3000Q-VS010X64/ 下任何 .mbn / .uimg：线上是清理后的新版 v0.4.1，
+  本地工作树那份是旧版，覆盖会把 UBOOT 倒退；PZ-L8 / UIMG 目录线上已就位，别动。
+- tools/__pycache__/ 与任何 .pyc：本地编译产物，仓库不需要。
+- 不删任何文件；本包 20 个文件全是覆盖/补齐。
+
+【边界】
+仓内逐文件核验 + 按主题仓 v1.0.72 三个 Makefile install 块构造的三模式接线模拟；
+未跑 9 套真 make world、未实机复刷、未改主题仓。改动随下次 Run workflow 出货生效。

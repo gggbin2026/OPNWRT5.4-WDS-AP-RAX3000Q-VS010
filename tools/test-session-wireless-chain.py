@@ -125,7 +125,10 @@ def check_wireless(w, z, tag, mode=None):
 
 def check_rc(r, tag):
     ck(re.search(r'^\s*wifi up\s*$', r, re.M) is not None, '%s rc.local 开机 wifi up' % tag)
-    ck('R433 二次拉起无线' in r, '%s rc.local netifd 异步二次机会' % tag)
+    ck('R439' in r and 'R433 二次拉起无线' not in r and 'VAP 始终未出现' in r,
+       '%s rc.local 单次 wifi up + 晚到兜底（不再打断 vdev 初始化）' % tag)
+    ck(len(re.findall(r'^\s*wifi up\s*$', r, re.M)) == 2,
+       '%s rc.local 恰好主调用 1 次 + 兜底 1 次（无中途二次）' % tag)
     ck(not re.search(r'^\s*uci\s+(set|commit|batch|delete)\b', r, re.M), '%s rc.local 零 uci 写入' % tag)
 
 

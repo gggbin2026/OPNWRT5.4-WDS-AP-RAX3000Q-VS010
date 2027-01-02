@@ -344,15 +344,28 @@ for m in data.getmembers():
     os.chmod(dst, m.mode & 0o777)
     n+=1
 print('[r408-unpack] ✅ 解出 %d 文件进 %s（R415 已还原包内权限位；不改包内任何配置）' % (n,files))
-# R405 模式包 11 项装机映射逐项回读（缺一拒编，防编译绿/刷机无界面）
+# R441 · 模式包 10 项装机映射逐项回读（缺一拒编，防编译绿/刷机无界面）
+#   主题仓 R437 版起按 R434 口径不再装独立 admin.htm 面板，
+#   ztjm-entry 的 ADMIN 改指 /cgi-bin/luci/ 真 LuCI 后台；
+#   旧 KEY 硬要 admin.htm 会把新版主题包判成缺件、9 个 job 全挂在拉包步（与 #51 同型）。
 KEY=['www/ztjm.html','www/luci-static/ztjm/css/cascade.css','www/luci-static/ztjm/js/ztjm.js',
      'www/luci-static/ztjm/login.htm','www/luci-static/ztjm/'+os.environ['ZTJM_PAGE'],
-     'www/luci-static/ztjm/admin.htm','www/cgi-bin/ztjm-data','www/cgi-bin/ztjm-entry',
+     'www/cgi-bin/ztjm-data','www/cgi-bin/ztjm-entry',
      'usr/lib/ztjm/ztjm-entry-index.html','etc/ztjm/i18n/zh-cn.json',
      'usr/share/luci/menu.d/ztjm-zh-cn.json']
 miss=[k for k in KEY if not os.path.isfile(os.path.join(files,k))]
-if miss: raise SystemExit('R405 模式包缺装机件(%d/11): %s' % (len(miss), ', '.join(miss)))
-print('[r408-unpack] ✅ R405 11 项装机映射齐全（含模式页 %s / 只读取数 / 中文词表 / 包固化入口）' % os.environ['ZTJM_PAGE'])
+if miss: raise SystemExit('R441 模式包缺装机件(%d/10): %s' % (len(miss), ', '.join(miss)))
+# 系统后台入口能力：认"后台可达"不认具体文件名（新/老形态二选一，真缺件才拒编）
+entry=open(os.path.join(files,'www/cgi-bin/ztjm-entry'),'r',encoding='utf8',errors='ignore').read()
+login=open(os.path.join(files,'www/luci-static/ztjm/login.htm'),'r',encoding='utf8',errors='ignore').read()
+new_backend = '/cgi-bin/luci/' in entry and '<form' in login \
+              and 'luci_username' in login and 'luci_password' in login
+legacy_panel = os.path.isfile(os.path.join(files,'www/luci-static/ztjm/admin.htm'))
+if not (new_backend or legacy_panel):
+    raise SystemExit('R441 系统后台入口不可达：ztjm-entry 无 /cgi-bin/luci/ 真后台 + 登录页不可提交，且无 admin.htm 老面板')
+print('[r441-unpack] ✅ 系统后台入口=%s（真 LuCI 后台 + 可提交登录页 / 老静态面板）'
+      % ('真LuCI后台' if new_backend else '老admin.htm面板'))
+print('[r408-unpack] ✅ R441 10 项装机映射齐全（含模式页 %s / 只读取数 / 中文词表 / 包固化入口）' % os.environ['ZTJM_PAGE'])
 # R415：取数/分流 CGI 必须可执行（uhttpd cgi_prefix=/cgi-bin 直接 exec）
 CGI=['www/cgi-bin/ztjm-data','www/cgi-bin/ztjm-entry']
 for k in CGI:

@@ -41,9 +41,10 @@ DEPS = ['iw','iwinfo','rpcd-mod-iwinfo','libiwinfo','libiwinfo-lua','jshn',
         'lua','jsonfilter','ubus','rpcd','uhttpd-mod-ubus','iperf3','ethtool',
         'libuci','libubox','luci-base','luci-mod-status','luci-mod-network']
 CFG = ['config/.config.vs010','config/.config.rax3000q','config/.config.3000d-ci']
-KEY11 = ['www/ztjm.html','www/luci-static/ztjm/css/cascade.css',
+# R441：主题仓 R437 版起不装独立 admin.htm，后台走 /cgi-bin/luci/ 真 LuCI（语义判据另见 check_tree）
+KEY10 = ['www/ztjm.html','www/luci-static/ztjm/css/cascade.css',
          'www/luci-static/ztjm/js/ztjm.js','www/luci-static/ztjm/login.htm',
-         'www/luci-static/ztjm/admin.htm','www/cgi-bin/ztjm-data','www/cgi-bin/ztjm-entry',
+         'www/cgi-bin/ztjm-data','www/cgi-bin/ztjm-entry',
          'usr/lib/ztjm/ztjm-entry-index.html','etc/ztjm/i18n/zh-cn.json',
          'usr/share/luci/menu.d/ztjm-zh-cn.json']
 
@@ -164,9 +165,13 @@ def check_docs():
     ck('两端都能点' in log or '两端点测速' in log, '交付清单明确 WDS 主/客两端都能点测速')
 
 def check_tree(base, tag):
-    for k in KEY11:
+    for k in KEY10:
         p = base/k
         ck(p.is_file(), '%s 装机映射 %s 在位' % (tag, k))
+    e = read(base/'www/cgi-bin/ztjm-entry'); l = read(base/'www/luci-static/ztjm/login.htm')
+    new_backend = '/cgi-bin/luci/' in e and '<form' in l and 'luci_username' in l and 'luci_password' in l
+    ck(new_backend or (base/'www/luci-static/ztjm/admin.htm').is_file(),
+       '%s R441 系统后台入口可达（真 LuCI 后台+可提交登录页 / 老 admin.htm 面板）' % tag)
     for k in ('www/cgi-bin/ztjm-data','www/cgi-bin/ztjm-entry'):
         p = base/k
         ck(p.is_file() and bool(p.stat().st_mode & 0o111),

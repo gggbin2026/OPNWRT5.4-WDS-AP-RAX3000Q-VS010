@@ -26,6 +26,15 @@ def check_tree(base, tag):
         t = read(rc)
         ck(re.search(r'^\s*wifi up\s*$', t, re.M) is not None, '%s rc.local 含 wifi up（备份包同款）' % tag)
         ck('sleep 10' in t and 'exit 0' in t, '%s rc.local 延后 10s 后正常退出' % tag)
+        # R439：ath11k vdev 起得慢（2.4G +30s / 5G +90s），中途再 wifi up 会拆掉重建；
+        # 只允许「主调用 1 次 + VAP 始终未出现时的晚到兜底 1 次」。
+        ck('R439' in t and 'R433 二次拉起无线' not in t and 'VAP 始终未出现' in t,
+           '%s rc.local 单次拉起 + 晚到兜底（无中途二次打断 vdev）' % tag)
+        ck(len(re.findall(r'^\s*wifi up\s*$', t, re.M)) == 2,
+           '%s rc.local 恰好主调用 1 次 + 兜底 1 次' % tag)
+        code = '\n'.join(l for l in t.splitlines() if not l.lstrip().startswith('#'))
+        ck('sleep 5' not in code and 'operstate' not in code,
+           '%s rc.local 无短 sleep 探测 operstate 的旧二次形态（注释历史口径不计）' % tag)
         ck(not [b for b in BAD if b in t],
            '%s rc.local 零配置写入/零模式切换/零 reload（只拉起既有 wireless）' % tag,
            str([b for b in BAD if b in t]))
@@ -81,10 +90,17 @@ def check_negative():
         check_tree(b, '负例A')
         (b/'etc/rc.local').write_text('sleep 10\nwifi up\nexit 0\n', 'utf8')
         check_tree(b, '负例B')
+        (b/'etc/rc.local').write_text('# R433 · netifd 异步二次机会\nsleep 10\nwifi up\nsleep 5\n'
+                                      "case \"$(cat /sys/class/net/wlan1/operstate 2>/dev/null)\" in\n"
+                                      "\tup) : ;;\n\t*)  logger -t ztjm-wifi 'R433 二次拉起无线（wifi up）'\n"
+                                      '\t    wifi up ;;\nesac\nexit 0\n', 'utf8')
+        check_tree(b, '负例C')
     added = fail[before:]
     ck(any('wifi up' in x for x in added), '负例：rc.local 无 wifi up → 判红（正是本次实机形态）')
     ck(any('qcacfg80211' in x for x in added), '负例：缺 qcacfg80211 使能配置 → 判红')
-    globals()['total'] = t0 + 2
+    ck(any('无中途二次打断' in x or '旧二次形态' in x or '恰好主调用' in x for x in added),
+       '负例：R433 旧二次拉起形态 → 判红（防 #52 实机震荡回归）')
+    globals()['total'] = t0 + 3
     globals()['fail'] = fail[:before]
 
 def main():

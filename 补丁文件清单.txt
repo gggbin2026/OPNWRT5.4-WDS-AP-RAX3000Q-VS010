@@ -1,0 +1,24 @@
+# R441 累计补丁包 · 文件清单（20 个仓库文件 + 本说明 + 上传说明）
+
+9d3d667fda58fd6bfb0b0717fb7a9eddb30e34d6a46f44aebd27980d18378cb5      2722  config/mode/AP/rc.local
+9d3d667fda58fd6bfb0b0717fb7a9eddb30e34d6a46f44aebd27980d18378cb5      2722  config/mode/WDS-Z/rc.local
+9d3d667fda58fd6bfb0b0717fb7a9eddb30e34d6a46f44aebd27980d18378cb5      2722  config/mode/WDS-K/rc.local
+f9c5515a507a52e6c1e71d49c7cdf5e23a54987b9cff1f7059647ddb3508109e    110047  tools/check-theme-r322-align.sh
+fcba574a661de33e8bc518d2d574354a63790aa7c2ed04f9187531f694d747c4      8736  tools/test-boot-login-chain.py
+ffab5532d29c9dbbe01380712cca6110239b59eae20f37f9a889fbc71a49bdce     14923  tools/test-session-wireless-chain.py
+92fc01fe9802ae78faa5aa9f55dcd3b03b4c256af816d0878e39d2231c99281d      7113  tools/test-wifi-bringup.py
+6ebabe64feaccc42e49df40e456fe5f4ccccfdb750865b8c82202d47768e234d     23655  tools/fetch-mode-theme.sh
+d8c241d0a9a8721bc8a97ed93bb081d22b26e761fa56a3b1e852b8dbe863f287     22908  tools/test-r405-mode.py
+0b0a8a5217c6d9f1199e75ae73e8a7580fb32300674838c95fc60fc2403b63d2     12952  tools/test-theme-ui-runtime.py
+a0b95941eec3946c8da9e0f1d57574f11d1646f3964c67aebb81df484e9fac16     13300  tools/test-theme-v169-contract.py
+917b51d5c5866df390ecde544358c33680fd43737b5a417cf9c7d7221d85a3e8     12787  tools/test-ui-telemetry.py
+664700332b723eb2a84f359dac506fbff9fcf868878c978283532c6f7bf7c61c     14657  tools/test-ztjm-capabilities.py
+d1c7de62e517d1ec0a9e180aa0ede820c421082b8edc1c987a74cb54728948bb     15553  CHECKSUMS.sha256
+5e7358b3eb0803ffe205cbcb6b071aadbc441bc3ab1f711d131ead6beda44072    291765  README.md
+a4e07dd87f5ddaa6c88af6afcb0dd6e5df59dfd215ccd6987b61a86a16b1d388    273491  RELEASE_NOTES.md
+b61aff86cdd109533a901b003c71717d453c196a7ee449256d3e675ca2fdc9d8      1090  交付/更新速览.md
+6b61c5006721b061e7bde125d8581320e721562b1b89f01581dfcc12942a27e2    157057  交付/最新配置清单与日志.md
+008eea3a2c53082200e7bdb7ce50a324bec535675b405181a4e5c6afcbc12046    341196  变更日志.md
+efa5e6122521deca7071490f1088e795d1c08ef02c3b2ec5a8e69dbc2221baf7    307615  配置与模式清单.md
+
+# 覆盖后校验：sha256sum -c CHECKSUMS.sha256 → 153/153 OK

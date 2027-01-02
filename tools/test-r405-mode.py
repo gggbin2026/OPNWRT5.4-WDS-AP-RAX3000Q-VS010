@@ -36,7 +36,7 @@ def key_paths(mode):
     _, page = MODES[mode]
     return ['www/ztjm.html','www/luci-static/ztjm/css/cascade.css','www/luci-static/ztjm/js/ztjm.js',
             'www/luci-static/ztjm/login.htm','www/luci-static/ztjm/'+page,
-            'www/luci-static/ztjm/admin.htm','www/cgi-bin/ztjm-data','www/cgi-bin/ztjm-entry',
+            'www/cgi-bin/ztjm-data','www/cgi-bin/ztjm-entry',
             'usr/lib/ztjm/ztjm-entry-index.html','etc/ztjm/i18n/zh-cn.json',
             'usr/share/luci/menu.d/ztjm-zh-cn.json']
 
@@ -46,7 +46,9 @@ def build_pkg(mode, drop=None, ver=VER, MODE_OK=True):
     for k in key_paths(mode):
         if drop and k == drop: continue
         if k == 'www/ztjm.html': v = b'<html><meta http-equiv="refresh" content="0;url=/cgi-bin/ztjm-entry"></html>'
-        elif k == 'www/cgi-bin/ztjm-entry': v = b'#!/bin/sh\nTGT=/luci-static/ztjm/' + page.encode() + b'\n'
+        elif k == 'www/cgi-bin/ztjm-entry': v = (b'#!/bin/sh\nADMIN=/cgi-bin/luci/\nTGT=/luci-static/ztjm/' + page.encode() + b'\n')
+        elif k == 'www/luci-static/ztjm/login.htm': v = (b'<html><form method="post" action="/cgi-bin/luci">'
+             b'<input name="luci_username"><input name="luci_password"></form></html>')
         elif k == 'www/cgi-bin/ztjm-data': v = b'#!/bin/sh\n# R408 fill (MIN_PKG 24KiB)\n' + os.urandom(40960)
         elif k.endswith('.htm'): v = ('<html>' + mode + '</html>').encode()
         else: v = ('/* ztjm ' + mode + ' */\n').encode()
@@ -114,6 +116,15 @@ def run_fetch(mode, man, pkg, extra=None):
     r = subprocess.run(['sh', str(FETCH), mode], capture_output=True, text=True, env=env, timeout=90)
     return r, td / 'openwrt/files'
 
+def backend_ok(root):
+    """R441：系统后台入口能力 = 真 LuCI 后台+可提交登录页 / 老 admin.htm 面板（二选一）。"""
+    def t(p):
+        q = root / p
+        return q.read_text('utf8', 'ignore') if q.is_file() else ''
+    e, l = t('www/cgi-bin/ztjm-entry'), t('www/luci-static/ztjm/login.htm')
+    new_backend = '/cgi-bin/luci/' in e and '<form' in l and 'luci_username' in l and 'luci_password' in l
+    return new_backend or (root / 'www/luci-static/ztjm/admin.htm').is_file()
+
 def read_tree_checks(root):
     def t(p):
         q = root / p
@@ -123,7 +134,7 @@ def read_tree_checks(root):
     ck('ztjm-entry' in t('www/ztjm.html'), 'R405 验收串：ztjm.html 跳 /cgi-bin/ztjm-entry')
     ck('root:' in t('etc/shadow'), 'R405 验收串：固件仓 /etc/shadow 口令 hash')
     ck("config wifi-device" in t('etc/config/wireless'), 'R405 验收串：编译期 radio 段')
-    ck((root / 'www/luci-static/ztjm/admin.htm').is_file(), 'R405 验收串：admin.htm 在位')
+    ck(backend_ok(root), 'R441 验收串：系统后台入口可达（真 LuCI 后台+可提交登录页 / 老 admin.htm 面板）')
 
 def run_offline():
     pkgs = {m: build_pkg(m) for m in MODES}
@@ -146,7 +157,7 @@ def run_offline():
             stamp=(tree/'etc/ztjm-pkgs-release').read_text('utf8','ignore')
             ck('ZTJM_TAG='+TAG in stamp and 'ZTJM_PKG='+pkg in stamp, mode+' 版本戳含主题仓 tag 与模式包名')
             ck('ZTJM_SCHEMA=5' in stamp and 'ZTJM_SINGLE_MODE_PACKAGE=1' in stamp, mode+' 版本戳含 schema / 单模式标记')
-            ck(all((tree/k).is_file() for k in key_paths(mode)), mode+' R405 11 项装机映射齐全')
+            ck(all((tree/k).is_file() for k in key_paths(mode)), mode+' R441 10 项装机映射齐全')
             ck(all((tree/k).stat().st_mode & 0o111 for k in ('www/cgi-bin/ztjm-data','www/cgi-bin/ztjm-entry')),
                mode+' R415 取数/分流 CGI 可执行（13 段遥测链不落 --')
             ck('ztjm-entry' in (tree/'www/ztjm.html').read_text('utf8','ignore'), mode+' ztjm.html 跳分流 CGI')
@@ -220,6 +231,20 @@ def run_offline():
     r, tree = run_fetch('AP', m_bad, p_bad)
     ck(r.returncode != 0 and '缺装机件' in r.stdout+r.stderr, '模式包缺 login.htm 当场判红（防刷机白屏）', r.stdout[-240:])
     shutil.rmtree(str(tree.parent.parent), ignore_errors=True)
+    # R441 语义负/正例：后台入口认能力不认文件名，两形态皆可、皆无则判红
+    with tempfile.TemporaryDirectory() as _td:
+        _r = pathlib.Path(_td)
+        (_r/'www/cgi-bin').mkdir(parents=True); (_r/'www/luci-static/ztjm').mkdir(parents=True)
+        (_r/'www/cgi-bin/ztjm-entry').write_text('#!/bin/sh\nTGT=/luci-static/ztjm/ap.htm\n','utf8')
+        (_r/'www/luci-static/ztjm/login.htm').write_text('<html>plain login</html>','utf8')
+        ck(not backend_ok(_r), 'R441 负例：无真 LuCI 后台 + 登录页不可提交 + 无 admin.htm → 判红')
+        (_r/'www/cgi-bin/ztjm-entry').write_text('#!/bin/sh\nADMIN=/cgi-bin/luci/\n','utf8')
+        (_r/'www/luci-static/ztjm/login.htm').write_text(
+            '<form action="/cgi-bin/luci"><input name="luci_username"><input name="luci_password"></form>','utf8')
+        ck(backend_ok(_r), 'R441 正例：真 LuCI 后台 + 可提交登录页 → 放行')
+        (_r/'www/cgi-bin/ztjm-entry').write_text('#!/bin/sh\nTGT=/luci-static/ztjm/ap.htm\n','utf8')
+        (_r/'www/luci-static/ztjm/admin.htm').write_text('<html>old panel</html>','utf8')
+        ck(backend_ok(_r), 'R441 正例：老 admin.htm 面板 → 放行（向后兼容）')
     m_apk = manifest(pkgs)
     m_apk['assets']['ipk']['ztjm-theme-ap']['name']='ztjm-theme-ap-1.0.62-r1.apk'
     r, tree = run_fetch('AP', m_apk, pkgs['AP'])
@@ -229,8 +254,8 @@ def run_offline():
     print('--- 5. 拉包链源码契约（绝不锁版本）---', flush=True)
     fs = (ROOT/'tools/fetch-mode-theme.sh').read_text('utf8')
     for k in ('single_package', 'mode_packages', 'compat', 'MODE', 'recommended', 'formats',
-              'magic_actual', '具体 tag 直链', '11 项装机映射', 'ZTJM_TAG=', '防混存', 'latest_url 仅兜底',
-              '权威 latest', '自动追新', 'ZTJM_SOURCE_MANIFEST', 'ZTJM_AUTH_TAG'):
+              'magic_actual', '具体 tag 直链', '10 项装机映射', 'ZTJM_TAG=', '防混存', 'latest_url 仅兜底',
+              'R441 系统后台入口', '真LuCI后台', '权威 latest', '自动追新', 'ZTJM_SOURCE_MANIFEST', 'ZTJM_AUTH_TAG'):
         ck(k in fs, '拉包链含线上真契约：'+k)
     ck('os.chmod(dst, m.mode' in fs and 'R415 CGI 不可执行' in fs,
        'R415 解包还原权限位 + CGI 可执行硬校验在拉包链')

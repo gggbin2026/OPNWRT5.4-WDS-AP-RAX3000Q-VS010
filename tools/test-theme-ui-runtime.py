@@ -222,9 +222,12 @@ def main():
             r = run(p)
             ck(r.returncode != 0, '负例判红：' + name, r.stdout[-400:] + r.stderr[-400:])
 
-        # 5. 清空后重建：接线步真链顺序（拉包解包 11 件 → 落地 → 3 回读）不受影响
-        ck((ROOT / 'tools/fetch-mode-theme.sh').read_text('utf8').count("'www/luci-static/ztjm/login.htm'") == 1,
-           '拉包链 11 项映射仍含 login.htm（R436 在其后落地，不改包内一个字）')
+        # 5. 清空后重建：接线步真链顺序（拉包解包 10 件 → 落地 → 3 回读）不受影响
+        fetch = (ROOT / 'tools/fetch-mode-theme.sh').read_text('utf8')
+        ck("'www/luci-static/ztjm/login.htm'" in fetch and 'R441 10 项装机映射' in fetch,
+           'R441 拉包链 10 项映射仍含 login.htm（R436 在其后落地，不改包内一个字）')
+        ck('R441 系统后台入口' in fetch and 'legacy_panel' in fetch,
+           'R441 拉包链后台入口为语义判据（不锁 admin.htm 面板实现）')
 
     print('RESULT: %s (%d checks, %d failed)' % ('FAIL' if fail else 'PASS', total, len(fail)))
     return 1 if fail else 0

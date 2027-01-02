@@ -215,7 +215,7 @@ ck "grep -q 'git 644 正常' tools/test-ztjm-capabilities.py" "R420 能力桩明
 ck "grep -q 'wifi up' config/mode/WDS-Z/rc.local && grep -q 'rc.local' tools/apply-mode-config.sh" "R422 开机无线拉起由固件仓编译期固化（备份包同款）"
 ck "grep -q 'config core' config/mode/WDS-Z/luci && grep -q '/luci-static/bootstrap' config/mode/WDS-Z/luci" "R433 LuCI 主配置 core main + bootstrap（修 dispatcher.lua:427 500）"
 ck "grep -v '^#' config/mode/WDS-Z/wireless | grep -q 'mac80211' && ! grep -v '^#' config/mode/WDS-Z/wireless | grep -q qcawificfg80211" "R433 无线走现行 mac80211 栈（修 wlan0/wlan1 DOWN）"
-ck "grep -q 'HE160' config/mode/WDS-Z/wireless && grep -q 'R433 二次拉起无线' config/mode/WDS-Z/rc.local" "R433 HE160 AX-only 与 rc.local 二次拉起在位"
+ck "grep -q 'HE160' config/mode/WDS-Z/wireless && grep -q 'R439' config/mode/WDS-Z/rc.local && ! grep -q 'R433 二次拉起无线' config/mode/WDS-Z/rc.local" "R439 HE160 AX-only 与 rc.local 单次拉起+晚到兜底（旧二次打断已退役）"
 ck "test -f tools/test-boot-login-chain.py && grep -q 'test-boot-login-chain.py' tools/verify-full-repo.py" "R433 登录链/无线启动链护栏纳入全仓核验（R435）"
 ck "grep -q 'test-session-wireless-chain.py' tools/verify-full-repo.py" "R434 会话链/无线关联护栏纳入 SELFTESTS"
 ck "grep -q 'test-ci-critical-path.py' tools/verify-full-repo.py" "R435 编译关键路径精简护栏纳入 SELFTESTS"

@@ -6,8 +6,8 @@
 
 ## 🟢 最近两次更新
 
-**本次（R440 · 2027-01-02）**：修复手机/笔记本搜不到无线信号——旧 `channel auto` 换栈后变成 hostapd ACS，vdev 起了却不发 beacon；三模式固定信道 6/36；新增 3 项编译期静态内核参数压内存占用，零运行期写者、不砍 zram 与满速件。
-**上一次（R439 · 2027-01-01）**：修复 AP 双频 / WDS 只 5G 无线「起不来」——旧二次 `wifi up` 落在 ath11k vdev 初始化窗口，反复拆掉重建 VAP；`rc.local` 改单次拉起 + 晚到兜底，正常零阻塞。
+**本次（R441 · 2027-01-02）**：核验主题仓 v1.0.72（R437）更新——模式包不再装独立 `admin.htm`；修本仓拉包解包与回读的旧硬断言，后台入口改语义判据，避免下次编译九个 job 全挂。
+**上一次（R440 · 2027-01-02）**：修复手机/笔记本搜不到无线信号——旧 `channel auto` 换栈后变成 hostapd ACS，vdev 起了却不发 beacon；三模式固定信道 6/36；新增 3 项编译期静态内核参数压内存占用。
 
 > 完整更新历史单独放 `完整更新历史.md` 随 Release 包发布、每次更新；本页与下载页不再堆历轮日志。数据源 `交付/更新速览.md`。
 
@@ -2682,3 +2682,13 @@ wifi status ; iwinfo wlan1 info ; uci show wireless | grep -E 'type|band|htmode|
   R439 rc.local 单次拉起 + 晚到兜底、R434 uhttpd 两项、R433 luci 五段、18 包六段式与下载页。
 - **边界**：40% 是调优目标不是硬承诺（约需释放 19MB 量级）；未跑真 `make world`、未实机复刷。
   详见交付清单 §三十三。
+
+
+## 🟢 R441 主题仓 R437 版适配（后台入口语义化）
+
+- **主题仓更新**：`AP-WDS-ZTJM` 推 `v1.0.72`（HEAD `d914060`「完善 R437 升级入口与彩色菜单」）。三模式包改动：新增 `ztjm-mode-link.json` / `mode.js` / `upgrade.js` / `ztjm-menu-icons.css` 四件；`ztjm-entry` 的 `ADMIN` 由静态 `admin.htm` 改指 `/cgi-bin/luci/` 真 LuCI 后台；**Makefile 不再装 `admin.htm`**（R434 口径：无独立面板）。
+- **本仓必修**：`fetch-mode-theme.sh` 的解包 KEY 与 `test-r405-mode.py` 的 `--tree`/`--image` 回读仍硬要 `admin.htm` → 下次 Run 九个 job 会全挂在拉包步（与 #51 同型）。现把「系统后台入口」改为语义判据：**真 LuCI 后台 + 可提交登录页** 或 **老 admin.htm 面板**，二选一，真缺件才拒编；装机映射 11 → 10 项。
+- **同步**：`test-ztjm-capabilities.py` / `test-ui-telemetry.py` / `test-theme-v169-contract.py` / `test-theme-ui-runtime.py` 四处 R405 旧 11 件口径改 R441 语义判据；`test-r405-mode.py` 新增后台入口语义正/负例（新形态、老形态、皆无）。
+- **不动**：接线步 6 行、13 步 build、主题包权威追新与清单 schema5 契约、三模式全部配置真值（含 R440 固定信道 6/36 与低内存 sysctl）、R434 uhttpd 两项、R436/R438 登录链与取数语义判据、18 包六段式与下载页、51 个自检桩 / 153 条 CHECKSUMS。
+- **可选未接**：主题仓 R437 的 UBNT 皮菜单彩色图标覆盖层要求追加到 `www/luci-static/ubnt/cascade.css`，本仓用 bootstrap 皮、无该文件，主题仓主件自身「跳过不拦编译」；R428 网口 `switch-ports.status` 真值源同样按用户「不编假数」口径留待实机真值，本轮不硬做。
+- **边界**：仓内逐文件核验 + v1.0.72 源码树按 Makefile install 块构造的三模式接线模拟；未跑真 `make world`、未实机复刷。详见交付清单 §三十四。

@@ -1,372 +1,1133 @@
-name: 5.4 干净版（R406 六段式 · 机型-5.4-模式-版本号-时间-用途 · 三机型 × 三模式 × 双包）
+# R194 用户定调 | R211：关键管道开 pipefail | R221-E | R221-K：主件已同步主题仓 R384 | R410 全仓排查修复 | SYS.bin | UBOOT.ubi | merge-multiple: true | mode_packages | 不带大小标识 | 不读 overlay、不进固件运行期 | 不进任何 actions/cache | 后台可改 HE80/HE40 等并保存 | 
+# 🔴 R222-A · 现行架构覆盖声明（本文件下方 R1~R221 各段复盘若与此处冲突，一律以本段为准）
+#   3 机型 × 3 模式（ap / wds-master / wds-client）= 9 套编译，每套出
+#   factory.ubi(UBOOT 刷机包) + sysupgrade.bin(系统升级包) = 18 份固件。
+#   /etc/ztjm/mode-locked、nwrt/config/ztjm-mode-profiles/<mode>.conf 出厂 conffile，
+#   真值源：主题仓 firmware-integration/最新配置与设置清单-R386.md（含 R387~R403 补编）
+#   + 5.4.213 三份备份语义真值；🔴 R405 主题仓建议：每内核出三个模式主题包，
+#   🔴 R411 全仓消歧：轨由【本轮权威清单 schema】判定——含 mode_packages → mode 轨按模式拉
+#   对应主题包；仍是合包 schema → suite 轨 9 套各拉同一权威包（不是三份不同的主题包）。
+#   轨判定与任何具体版本号无关；每轮都拉 /releases/latest 最新包（R408 永不锁版本），编译链不挂。
+#   「以后配置只改主题仓一个仓」均为旧单包切换架构口径，已作废、仅作修复记录保留。
+# ★ R212：全仓逐行逐句复核，统一现行清单 / 主日志速查 / 本文件头 / README 现行段四处口径
+#   🔴 R411 全仓消歧：现行覆盖声明、step07/09/10、汇总、生成器、TTL 框、ttyd 注释中残留的
+#     「线上 v1.0.61 / 尚未发版 / 100% 由主题包决定 / ztjm-role boot」时点或 suite 轨口径
+#     R444 清仓：历史章节/历史清单全部删除，唯一现行说明 = 清仓核验报告.md。
+#     门禁防回归键，并清掉 step10 残留的「尚未发版 / 线上 v1.0.61」时点口径。
+#   编译链无错（装配树 50 文件 / R348 主件 34 项映射 / S96 软链 / CGI chmod 全过），
+#   根在主题包运行期：S96ztjm-role → ztjm-role boot 未把 network.lan 从上游默认改到主题包
+#   三处页面诊断/自救口径，**不写 /etc/config/network、不改主题仓、不调 ZTJM_STRICT**。
+#   现新增 publish job：build 成功后把 9 套 artifact 的 18 份固件发成一个 Release。
+#   🔴 R222-A 现行架构覆盖声明：本仓现行是 3 机型 × 3 模式 = 9 套 / 18 份固件、
+#     「不分 WDS/AP 模式」「切换与配置全由主题仓」均为旧单包切换架构口径，已作废。
+#     逐项真值与核验结果见 清仓核验报告.md。
+#   🔴 R408 用户定调：①每次编译都拉主题仓 /releases/latest 的最新安装包，**永不锁版本**
+#     R415：出厂默认仅 HE160(5G)/HE40(2.4G)；编译期只验默认值，运行期不归一、不锁死，
+#   🔴 R407 实证：主题仓 v1.0.62 已发三模式包；本仓按 compat.apk.MODE 具体 tag 直链拉对应包，
+#     mode 轨真包 14 文件树（v1.0.72 · R449） / apply 自建 conffile / 产物 rootfs 分轨，逐项见 §3.37 ⑤-septies。
+#   🔴 R406 命名：产物 <机型>-6.18-<AP|W-Z|W-K>-6.18.64-<YYYYMMDDHHmm>-{UBOOT.ubi,SYS.bin}；
+#   🔴 R405 主题仓建议：每内核出三个模式主题包、按模式拉对应包、主题包零配置下发；
+#     R411 消歧：清单 schema 决定轨、不认版本号；R407 起 mode 轨已生效，逐项见 §3.37 ⑤-quinquies。
+#   🔴 R222-C 现行口径：WDS 主 .241 / WDS 客 .242 / AP .241；IP 后台改可保存；
+#     设备名 AP=AP-<本机 MAC>、WDS 主=WDS-Z、WDS 客=WDS-K；所有配置由固件仓解决。
+# ★ R213 / 刷机后无法开机复盘：上游三机型全是 Device/UbiFit，IMAGE/factory.ubi := append-ubi
+#   （UBI 卷镜像，KERNEL_IN_UBI=1）；R204 曾把 factory.ubi 改名 factory.bin 并写
+#   「U-Boot web 首次刷」→ 救援页按 UBI 卷写入的语义被破坏，按 raw .bin 刷会开不了机。
+#   现按来源扩展名原样输出 .ubi，页面/清单统一「U-Boot 救援页写进不用的系统槽」。
+#   .241/22；WDS 主/客才固定 .241/.242。固件仓不写 /etc/config/network，仍由主题仓解决。
+#   （34 项映射 R348 主件、例外一/例外二、R211 顺序修复、R406 六段式命名），
+#   固件侧【只写 files/etc/sysctl.conf 关 IPv6 网络层】，不写 network/system 等 UCI 配置；
+#   🔴 R212 消歧：仅两处例外——例外一 files/etc/config/ttyd（只含 TTYD 服务项）、
+#      例外二 files/etc/shadow（出厂 root 密码 hash，不是 UCI 配置）；二者都不碰 IP/掩码/NTP/24h/主题/界面。
+#   主题仓单包 ztjm-suite 的 /etc/config/ztjm + uci-defaults + S96 开机收敛解决。
+# ★ 生成时间命名轮（用户本轮口径）：固件版本号不再用 R2xx 迭代号（看不出新旧、老以为下错），
+#   与 stamp=YYYYMMDDHHmm（产物名时间，精确到分），经 outputs 传给三套 build / publish / summary；
+#   产物 <机型>-6.18-<AP|W-Z|W-K>-6.18.64-<YYYYMMDDHHmm>-{UBOOT.ubi,SYS.bin}：
+#   每机型 3 模式 × 2 用途(UBOOT=U-Boot 救援页首次刷 / SYS=系统内升级) = 6 包，共 18 份；
+#   R197 / #40：shim 由 zip/网页上传易丢可执行位（git mode 100644），主题仓 R347 主件
+#     用 os.access(X_OK) 选 exe → build.yml 显式 chmod +x + 显式前缀传 ZTJM_APK_BIN；
+#     且真实 v1.0.37 包是 'ADBd' + raw deflate 压缩完整 ADB 文件（adb_comp.c 实证），
+#     shim v2 按官方 adb_decompress 口径先解压再读 8 字节 header + 块序列。
+#   R196 / #39：主题仓 v1.0.37 的 25.12 apk 是 apk-tools v3 ADB 容器（ADBd），
+#     R339 主件只认 gzip-tar v2 必拒编；主件同步主题仓 6.18 R348 版（认 ADBd + apk extract），
+#   ZTJM 接入加 GH_TOKEN 走 API 资产端点预下载（只换下载通道，不动主题仓接线补丁）。
+#   每个模式包出厂 SSID / IP / STP / DHCP 真值，逐项见现行配置清单 §3.37 与最新配置清单。
+# ★ 参考 5.4 仓 r29.31/r29.64：一次 make 天然同时出 factory 与 sysupgrade；
+name: Build WDS / AP 分固件（本仓定制 · 6.18NSS）
 
 on:
   workflow_dispatch:
     inputs:
-      device:
-        description: '机型（默认三机型各出一套）'
+      mode:
+        description: '模式包（both=一次出 9 套 / 单值=只编该模式的 3 个机型）'
         required: true
-        default: 'all'
+        default: 'both'
         type: choice
-        options: ['cmcc_rax3000q', 'cucc_vs010', 'cmcc_mr3000d-ci', 'all']
+        options: [both, ap, wds-master, wds-client]
+      device:
+        description: '机型'
+        required: true
+        default: 'both'
+        type: choice
+        options: [both, vs010, rax3000q, mr3000d-ci]
+      source_ref:
+        description: '上游 commit（留空=本仓已验证 PIN 1ccf836，不跟进滚动分支）'
+        required: false
+        default: ''
+      strict_theme:
+        description: 'R411 消歧：仅打印展示、不参与编译判定；主题包缺失一律拒编（R408 永不锁版本口径）'
+        required: true
+        default: 'false'
+        type: choice
+        options: ['false', 'true']
 
-# R238 · 编译条目自动清理（移植 6.18 仓 meta job 模式）：CI 自带 GITHUB_TOKEN 需要
-#   actions: write 才能删历史 run；清理放第一个 job、continue-on-error，永不阻断编译。
 permissions:
   contents: write
   actions: write
 
-env:
-  REPO_URL: https://github.com/FlyFish-go/H3C-RT3000-Product-R1
-  REPO_BRANCH: main
-  REPO_REF: ec46e0e179bc1f8577c77cf311365f46aabe810f
-  FALLBACK_URL: https://github.com/kkstone/immortalwrt-ipq50xx
-  FALLBACK_BRANCH: openwrt-21.02
-  FALLBACK_REF: e1ea5628d486979252a5dd7e507f335381b3ed59
-  TZ: Asia/Shanghai
-  ZTJM_REPO: https://github.com/gggbin2026/AP-WDS-ZTJM
+concurrency:
+  group: vs010-build-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   meta:
-    name: 编译条目清理（只留 5 条 · 6.18 仓同款自动执行）
-    runs-on: ubuntu-22.04
+    name: 批次与编译条目清理（只留5条 · 5.4 运行方式）
+    runs-on: ubuntu-latest
+    #    避免三套 build / publish / summary 各自 date 导致名字差一分钟。
     outputs:
-      stamp: ${{ steps.stamp.outputs.stamp }}
-      build_stamp: ${{ steps.stamp.outputs.stamp }}
+      batch: ${{ steps.batch.outputs.batch }}
+      build_min: ${{ steps.batch.outputs.build_min }}
+      build_epoch: ${{ steps.batch.outputs.build_epoch }}
+      build_disp: ${{ steps.batch.outputs.build_disp }}
+      stamp: ${{ steps.batch.outputs.stamp }}
     steps:
-      # R406 · 时间（六段式第五段）：北京时间 YYYYMMDDHHmm，整个 run 只生成一次，
-      #   9 套（三机型 × 三模式）+ 下载页共用同一个值，避免各自 date 漂移导致名字对不上。
-      - name: 生成构建时间戳（北京时间 · YYYYMMDDHHmm）
-        id: stamp
-        run: echo "stamp=$(TZ=Asia/Shanghai date '+%Y%m%d%H%M')" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
-      # ★ 参考 6.18 仓 R169/R205：清理放第一个 job（总在跑、continue-on-error），
-      #   release 被 skipped 也照样清；仓库级 /actions/runs 全局统计，按 created_at
-      #   只留最新 KEEP 条（含当前 run），其余 completed 且非当前的一律删除。
-      - name: 编译时只留 5 条编译条目
+      - name: 生成本轮批次时间（北京时间 年月日-几点 用于固件命名与系统时间）
+        id: batch
+        run: |
+          set -eu
+          BATCH="$(TZ=Asia/Shanghai date '+%Y%m%d-%H%M')"
+          STAMP="$(TZ=Asia/Shanghai date '+%Y%m%d%H%M')"
+          BUILD_MIN="$(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M:00')"
+          BUILD_EPOCH="$(TZ=Asia/Shanghai date -d "$BUILD_MIN" +%s)"
+          BUILD_DISP="$(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M') CST"
+          echo "batch=$BATCH" >> "$GITHUB_OUTPUT"
+          echo "stamp=$STAMP" >> "$GITHUB_OUTPUT"
+          echo "build_min=$BUILD_MIN" >> "$GITHUB_OUTPUT"
+          echo "build_epoch=$BUILD_EPOCH" >> "$GITHUB_OUTPUT"
+          echo "build_disp=$BUILD_DISP" >> "$GITHUB_OUTPUT"
+          echo "[meta] 本轮批次时间（Asia/Shanghai 年月日-几点）= $BATCH"
+          echo "[meta] 产物名时间（精确到分 YYYYMMDDHHmm）= $STAMP"
+          echo "[meta] 本轮系统时间（Asia/Shanghai 精确到分）= $BUILD_DISP / epoch=$BUILD_EPOCH"
+          echo "### 本轮固件命名批次" >> "$GITHUB_STEP_SUMMARY"
+          echo "\`<机型>-6.18-<AP|W-Z|W-K>-6.18.64-$STAMP-{UBOOT.ubi,SYS.bin}\`（每机型 3 模式 × 2 用途 = 6 包，共 18 份），一眼看出模式/时间/刷入用途。" >> "$GITHUB_STEP_SUMMARY"
+          echo "本轮编译系统时间：\`$BUILD_DISP\`（精确到年月日时分，Asia/Shanghai）；开机墙钟由本仓 \`S01nwrt-buildtime\` 固化。" >> "$GITHUB_STEP_SUMMARY"
+
+      #   publish/keep-five 失败被 skipped 也照样清理；KEEP-1 历史 + 当前 run = 页面共 5 条。
+      - name: 编译时只留5条编译条目
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          KEEP_RUNS: ${{ vars.KEEP_RUNS || 5 }}
+          KEEP: ${{ vars.KEEP_RUNS || 5 }}
         run: |
           set -u
-          python3 "$GITHUB_WORKSPACE/tools/keep-five-runs.py"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs?per_page=100" > /tmp/runs.json || exit 0
+          python3 - <<'PY'
+          import json, os, subprocess
+          KEEP = int(os.environ.get('KEEP', '5'))
+          cur = int(os.environ['GITHUB_RUN_ID'])
+          d = json.load(open('/tmp/runs.json'))
+          rs = [r for r in d.get('workflow_runs', [])
+                if r.get('status') == 'completed' and r['id'] != cur]
+          rs.sort(key=lambda r: r.get('created_at', ''), reverse=True)
+          keep_history = max(0, KEEP - 1)
+          drop = rs[keep_history:]
+          for r in drop:
+              print('[meta] 删除旧 run #%s (%s)' % (r['run_number'], r['id']))
+              subprocess.run(['gh', 'api', '--method', 'DELETE',
+                              'repos/' + os.environ['GITHUB_REPOSITORY'] + '/actions/runs/' + str(r['id'])],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+          print('[meta] 全局口径（含其他来源条目）：页面共保留 %d 条（含当前 run）：历史留 %d 条，删除 %d 条'
+                % (min(KEEP, keep_history + 1), min(keep_history, len(rs)), len(drop)))
+          PY
 
   build:
     needs: meta
-    name: '${{ matrix.device }} / ${{ matrix.mode }}（UBOOT + 系统升级专用包）'
-    runs-on: ubuntu-22.04
+    name: ${{ matrix.device }} / ${{ matrix.mode }}（UBOOT+SYS 一套两包）
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
     strategy:
       fail-fast: false
+      #   9 套 = 3 机型 × 3 模式，全部同时起；墙钟≈单套时间，不再分 5 批。
+      max-parallel: 9
+      # 🔴 R222-A / 现行架构：3 机型 × 3 模式 = 9 套编译，每套一次 make 出
+      #   factory.ubi(=UBOOT 刷机包) + sysupgrade.bin(=系统升级包) = 18 份固件。
       matrix:
-        device: ['cmcc_rax3000q', 'cucc_vs010', 'cmcc_mr3000d-ci']
-        mode: ['AP', 'WDS-Z', 'WDS-K']
+        device: [vs010, rax3000q, mr3000d-ci]
+        mode: [ap, wds-master, wds-client]
+    defaults:
+      run:
+        shell: bash
+        working-directory: openwrt
     steps:
-      - name: 编译入口校验
+      - name: Gate（按 Run 表单过滤 · 5.4 运行方式）
         id: gate
+        working-directory: ${{ github.workspace }}
+        env:
+          DEV_IN: ${{ inputs.device }}
+          MODE_IN: ${{ inputs.mode }}
         run: |
-          D='${{ github.event.inputs.device }}'
+          set -eu
           GO=true
-          [ "$D" = all ] || [ "$D" = '${{ matrix.device }}' ] || GO=false
-          echo "go=$GO" >> $GITHUB_OUTPUT
-          echo "[gate] device=${{ matrix.device }} mode=${{ matrix.mode }} → $GO"
-
-      - name: 检出干净仓
+          [ "$DEV_IN" = both ] || [ "$DEV_IN" = '${{ matrix.device }}' ] || GO=false
+          [ "$MODE_IN" = both ] || [ "$MODE_IN" = '${{ matrix.mode }}' ] || GO=false
+          printf 'go=%s\n' "$GO" >> "$GITHUB_OUTPUT"
+          echo "[gate] ${{ matrix.device }} / ${{ matrix.mode }} → $GO（一套出 UBOOT+SYS）"
+      - name: Checkout 本仓定制层（nwrt/）
         if: steps.gate.outputs.go == 'true'
         uses: actions/checkout@v4
+        with:
+          path: nwrt-src
+          fetch-depth: 1
 
-      - name: 初始化编译环境
+      - name: 摆放定制层
         if: steps.gate.outputs.go == 'true'
+        working-directory: ${{ github.workspace }}
         run: |
-          sudo apt-get -qq update
-          sudo apt-get -qq install -y build-essential clang flex bison g++ gawk gcc-multilib \
-            g++-multilib gettext git libncurses5-dev libssl-dev python3 python3-distutils \
-            rsync unzip zlib1g-dev file wget cpio bc squashfs-tools device-tree-compiler zstd
-          sudo timedatectl set-timezone "$TZ" || true
-          sudo mkdir -p /workdir && sudo chown $USER:$GROUPS /workdir
-
-      - name: 拉取上游源码树
-        if: steps.gate.outputs.go == 'true'
-        run: |
-          set -eu
-          # ---- R431 自愈：检出树里若带 openwrt/ 真目录（本地 openwrt/files 装配树误传），
-          #      git clone 目标已存在 → fatal: destination path 'openwrt' already exists → exit 128。
-          #      CI 正常形态下 openwrt 由本步 clone 创建；末尾 ln -sf 建的是其内部符号链接。
-          if [ -d openwrt ] && [ ! -L openwrt ]; then
-            echo "::warning::[B04] 检出树含误传 openwrt/ 装配残留（非 CI 产物），清理后 clone"
-            rm -rf openwrt
+          set -e
+          if [ -d nwrt-src/nwrt ]; then
+            ln -sfn "$(pwd)/nwrt-src/nwrt" nwrt
+          else
+            ln -sfn "$(pwd)/nwrt-src" nwrt
           fi
-          # ---- R431：9 job 并发 shallow clone，瞬时网络抖动重试 3 次（不改 13 步结构）----
-          ok=0
-          for i in 1 2 3; do
-            rm -rf openwrt
-            if git clone --depth 1 "$REPO_URL" -b "$REPO_BRANCH" openwrt; then ok=1; break; fi
-            echo "::warning::[B04] 第 $i 次 clone 失败，重试"; sleep 10
+          echo "[layout] nwrt -> $(readlink -f nwrt)"
+          for f in nwrt/scripts/ci/ztjm-install-suite.sh nwrt/scripts/ci/ztjm-fetch-apk.sh nwrt/scripts/ci/ztjm-apk-extract-shim.py; do
+            [ -f "$f" ] || { echo "::error::缺 $f（主题仓接线补丁未上传）"; exit 1; }
           done
-          [ "$ok" = 1 ] || { echo "::error::[B04] git clone 三次均失败"; exit 1; }
-          cd openwrt
-          if [ "$(git rev-parse HEAD)" != "$REPO_REF" ]; then
-            git fetch --depth 1 origin "$REPO_REF" || true
-            [ -s .git/FETCH_HEAD ] || { echo "::error::[B04] 取不回 PIN $REPO_REF（FETCH_HEAD 缺失）"; exit 1; }
-            git checkout -q FETCH_HEAD
-            [ "$(git rev-parse HEAD)" = "$REPO_REF" ] || { echo "::error::[B04] checkout 后 HEAD != PIN $REPO_REF"; exit 1; }
-          fi
-          if ! python3 "$GITHUB_WORKSPACE/tools/upstream-first.py" --check .; then
-            echo "::warning::[upstream] 预检不通过 → 回退 kkstone 基线"
-            git remote set-url origin "$FALLBACK_URL"
-            git fetch --depth 1 origin "$FALLBACK_REF" || true
-            [ -s .git/FETCH_HEAD ] || { echo "::error::[B04] kkstone 回退基线也取不回（FETCH_HEAD 缺失）"; exit 1; }
-            git checkout -q FETCH_HEAD
-          fi
-          git rev-parse HEAD | tee "$GITHUB_WORKSPACE/source-commit.txt"
-          ln -sf /workdir/openwrt "$GITHUB_WORKSPACE/openwrt"
+          echo "[layout] ZTJM 单包接入三件 OK（主件/转发版/ADB解包shim，不注入任何界面/配置）"
 
-      - name: 净化上游板级 base-files
+      - name: Checkout 上游源码树
+        if: steps.gate.outputs.go == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: FlyFish-go/H3C-Magic-NSS
+          ref: ${{ inputs.source_ref || '1ccf836b4a649ea1170a9b492a5170d3b3cd4561' }}
+          path: openwrt
+          fetch-depth: 1
+
+      - name: 环境信息
         if: steps.gate.outputs.go == 'true'
         run: |
-          cd openwrt
-          python3 "$GITHUB_WORKSPACE/tools/strip-upstream-basefiles.py" --apply target/linux/ipq50xx/base-files || true
-          # R413 · GHSA-788h-w5m4-j5xv（CVSS 9.8，未认证 /ubus list 堆破坏 root RCE）backport：
-          #   本树 uhttpd 源码是 2021-03-21/15346de8，官方 25.12.7 才修、24.10 及更早无修复版。
-          #   编译期落补丁到上游包 patches/（构建系统自动应用），版本锚失配即判红，不静默编译。
-          python3 "$GITHUB_WORKSPACE/tools/patch-uhttpd-ubus-cve.py" .
+          echo "matrix: ${{ matrix.device }} (UBOOT+SYS 一套两包)"
+          echo "strict_theme: ${{ inputs.strict_theme }}（R411：仅展示；主题包缺失一律拒编，ZTJM_STRICT 恒为 1）"
+          df -h . | tail -2
 
-      - name: Feeds（仅 4 个官方源）
-        if: steps.gate.outputs.go == 'true'
-        run: |
-          set -eu
-          cd openwrt
-          python3 - <<'PYFEEDS'
-          from pathlib import Path
-          src=Path('feeds.conf.default').read_text().splitlines()
-          keep=[l for l in src if l.strip() and not l.lstrip().startswith('#')
-                and not any(k in l for k in ('passwall','openclash'))]
-          if len(keep)==4 and len(src)>=7:
-              Path('feeds.conf').write_text('\n'.join(keep)+'\n')
-              print('[feeds] 仅保留 4 个官方 feed')
-          else:
-              print('::warning::[feeds] 结构非预期，沿用默认清单')
-          PYFEEDS
-          ok=0
-          for i in 1 2 3; do
-            if timeout 900 ./scripts/feeds update -a; then ok=1; break; fi
-            echo "::warning::[feeds] 第 $i 次失败，重试"; sleep 10
-          done
-          [ "$ok" = 1 ] || { echo "::error::feeds update 三次均失败"; exit 1; }
-          ./scripts/feeds install -a
-
-      - name: 装配精简 .config（关 IPv6 / 少插件）
-        if: steps.gate.outputs.go == 'true'
-        run: |
-          set -eu
-          D='${{ matrix.device }}'
-          case "$D" in cucc_vs010) CFG="$GITHUB_WORKSPACE/config/.config.vs010" ;;
-                       cmcc_mr3000d-ci) CFG="$GITHUB_WORKSPACE/config/.config.3000d-ci" ;;
-                       *) CFG="$GITHUB_WORKSPACE/config/.config.rax3000q" ;; esac
-          # R231: 上游 R1 树无 cucc_vs010 / cmcc_mr3000d-ci 的 device 定义，
-          # defconfig 前按本仓口径幂等注入，否则 profile 会回落到 cmcc_rax3000q（#18 串包根因）
-          python3 "$GITHUB_WORKSPACE/tools/stage-local-devices.py" openwrt
-          cp "$CFG" openwrt/.config
-          sh "$GITHUB_WORKSPACE/tools/slim-config.sh" openwrt/.config
-          cd openwrt
-          sh "$GITHUB_WORKSPACE/tools/ensure-deps.sh" .config
-          make defconfig
-          python3 "$GITHUB_WORKSPACE/tools/pin-target-profile.py" --device "$D" .config
-          python3 "$GITHUB_WORKSPACE/tools/check-no-protocols.py" --repair .config
-          # R270：--repair 对 KEEP 缺失只给 notice、且后面已无第二次 defconfig；
-          #   这里对 defconfig 后的真 .config 做一次无参数硬校验，KEEP 缺失当场判红，
-          #   不再让空声明静默出包（run37 的 luci-app-filetransfer 即此形态）。
-          python3 "$GITHUB_WORKSPACE/tools/check-no-protocols.py" .config
-          echo "[cfg] 编译包基线: $(grep -c '^CONFIG_PACKAGE_.*=y' .config) 个 =y"
-
-      - name: 拉取主题仓最新安装包并装进固件（按模式拉对应主题包 · 配置由本仓固化）
-        if: steps.gate.outputs.go == 'true'
-        run: |
-          set -eu
-          mkdir -p openwrt/files
-          sh "$GITHUB_WORKSPACE/tools/fetch-mode-theme.sh" '${{ matrix.mode }}'
-          sh "$GITHUB_WORKSPACE/tools/apply-mode-config.sh" '${{ matrix.mode }}'
-          cat openwrt/files/etc/ztjm-pkgs-release
-
-      - name: 接线（按模式固化配置 + 根入口定型；运行期不切换）
+      - name: 本仓已验证快照强制写回（Feeds 之前 · 25 份 + 6 份 BDF）
         if: steps.gate.outputs.go == 'true'
         env:
-          # R260 · 系统时间 = 编译当天（北京 YYYYMMDDHHmm），与产物时间同一个批次
-          ZTJM_BUILD_STAMP: ${{ needs.meta.outputs.build_stamp }}
+          GITHUB_WORKSPACE: ${{ github.workspace }}
         run: |
-          set -eu
-          # R435/R436 · 编译关键路径只留「3 个落地 + 3 个装配树只读回读」：
-          #   落地① 根入口/时间基准/出厂账号/TTL 显示层；落地② 测速/同步/ubus 能力件；
-          #   落地③ 主题包登录页可提交化 + 取数名称口径回正（R436，仍拉当次权威最新版）。
-          #   回读① 能力件与版本戳；回读② 三模式配置固化；回读③ 会话链+无线关联+启动链。
-          #   其余 47 个离线护栏降为本地全仓核验素材（verify-full-repo.py），不占 9 个并发 job 的关键路径；
-          #   出货步另有 2 个 --image 镜像级回读。任一过时桩不再让整批编译挂掉，编译逻辑回归简单。
-          sh "$GITHUB_WORKSPACE/tools/minimal-defaults.sh" --stamp "$ZTJM_BUILD_STAMP"
-          sh "$GITHUB_WORKSPACE/tools/install-ztjm-capabilities.sh"
-          sh "$GITHUB_WORKSPACE/tools/fix-theme-ui-runtime.sh"
-          python3 "$GITHUB_WORKSPACE/tools/test-ztjm-capabilities.py" --tree "$GITHUB_WORKSPACE/openwrt/files"
-          python3 "$GITHUB_WORKSPACE/tools/test-r405-mode.py" --tree "$GITHUB_WORKSPACE/openwrt/files"
-          python3 "$GITHUB_WORKSPACE/tools/test-session-wireless-chain.py" --tree "$GITHUB_WORKSPACE/openwrt/files"
-          echo "[wire] 固件 files/ 内容清单:"
-          find openwrt/files -type f | sed "s#openwrt/files/##" | sort | awk 'NR<=60'
+          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-pinned-upstream.sh" "$GITHUB_WORKSPACE"
+          #   93b05e0b（2026.11.05~93b05e0b，修 GHSA-788h-w5m4-j5xv CVSS 9.8 未认证 root RCE）。
+          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/check-uhttpd-security.sh" "$GITHUB_WORKSPACE"
 
-      - name: 编译依赖预置 + 满速/满格底线硬链（拒编掉档）
+      - name: Feeds（上游 feeds，失败仅警告）
+        if: steps.gate.outputs.go == 'true'
+        continue-on-error: true
+        run: |
+          ./scripts/feeds update -a 2>&1 | tail -30 || echo "::warning::feeds update 报错，继续"
+          ./scripts/feeds install -a 2>&1 | tail -20 || echo "::warning::feeds install 报错，继续"
+
+      - name: 仅关 IPv6 网络层（LED 绿灯本仓自管 · 其余配置由主题包 ztjm-suite 解决）
         if: steps.gate.outputs.go == 'true'
         run: |
-          set -eu
-          cd openwrt
-          mkdir -p dl
-          sh "$GITHUB_WORKSPACE/tools/stage-vendor-dl.sh" . "$GITHUB_WORKSPACE/assets/dl" || true
-          python3 "$GITHUB_WORKSPACE/tools/pin-backports-offline.py" . || true
-          for u in \
-            "https://www.dropbox.com/scl/fi/gu7ge6jmefn72ttuop1zs/linux-5.4-qsdk-11.5.0.5.tar.xz?rlkey=tdpq0ye35x290frbh7i8uqrm8&st=jjvegqrr&dl=1|linux-5.4-qsdk-11.5.0.5.tar.xz" \
-            "https://www.dropbox.com/scl/fi/9ts30p2csnlb9imaf8k68/backports-20210222-5.4-qsdk-11.5.0.5.tar.xz?rlkey=sntbyfjgg86gu2uoocgb9ggp1&st=7w81hl56&dl=1|backports-20210222-5.4-qsdk-11.5.0.5.tar.xz" ; do
-            url=${u%%|*}; name=${u##*|}
-            [ -s "dl/$name" ] || curl -fsSL --max-time 180 "$url" -o "dl/$name" || echo "[dl] $name 预置失败，交给 make download 兜底"
-          done
-          # 🔴 R224 板级资产本仓兜底：三机型 DTS + 满格 BDF 真值全部取自本仓 assets，
-          #    上游树缺 DTS / 改了目录也不停编；DTS 主体不整份替换（R213 实证）。
-          python3 "$GITHUB_WORKSPACE/tools/stage-local-board-assets.py" \
-            --tree "$GITHUB_WORKSPACE/openwrt" \
-            --assets "$GITHUB_WORKSPACE/assets/dts" \
-            --boards "$GITHUB_WORKSPACE/assets/boards" \
-            --report "$GITHUB_WORKSPACE/local-assets-report.json" | tee /tmp/local-assets.log
-          DTS_DIR="$(grep '^DTS_DIR=' /tmp/local-assets.log | tail -1 | cut -d= -f2-)"
-          # 🔴 满速/满格底线：满格 BDF 真值逐字节注入 + 13 个满速编译件硬校验
-          #    任一缺失/掉档直接判红, 绝不回退 stable、绝不 || true 放过
-          #    BDF 真源 = 本仓 assets/boards 满格档, 不去上游取任何 BDF
-          sh "$GITHUB_WORKSPACE/tools/ensure-fullspeed.sh" '${{ matrix.device }}'
-          # 🔴 开机绿灯 + WIFI 数据黄闪: 用本仓 assets/dts 实机 DTS 作真源,
-          #    把 LED 模式归一进编译树 DTS(只改 LED 相关行, 不整份替换)。
-          #    编译产物 DTB 自带该模式, 开机即绿, 不靠运行期点灯。
-          python3 "$GITHUB_WORKSPACE/tools/apply-led-dts-mode.py" \
-            --device '${{ matrix.device }}' \
-            --tree "$GITHUB_WORKSPACE/openwrt" \
-            --assets "$GITHUB_WORKSPACE/assets/dts" \
-            --dts-dir "$DTS_DIR"
+          set -e
+          mkdir -p files/etc
+          printf '%s\n' 'net.ipv6.conf.all.disable_ipv6=1' 'net.ipv6.conf.default.disable_ipv6=1' > files/etc/sysctl.conf
+          mkdir -p files/etc/sysctl.d
+          cp files/etc/sysctl.conf files/etc/sysctl.d/10-ztjm-disable-ipv6.conf
+          # 🔴 R448 · 长时间内存不涨：只调内核回收口径，零新增常驻进程。
+          #   zram swap 已在（86MB 压缩交换），swappiness 高让匿名页优先压到 zram；
+          #   vfs_cache_pressure 高让 dentry/inode/page cache 及时回收，free 的 used 不随时间爬；
+          #   min_free_kbytes 给内核留低水位，避免 256MB 板在 NSS 卸载 + hostapd 峰值时 OOM。
+          printf '%s\n' \
+            '# R448 · 内存回收（配合 zram 压缩交换，长时间使用不爬升、不 OOM）' \
+            'vm.swappiness=100' \
+            'vm.vfs_cache_pressure=200' \
+            'vm.min_free_kbytes=4096' \
+            'vm.overcommit_memory=0' > files/etc/sysctl.d/20-ztjm-memory.conf
+          cat files/etc/sysctl.d/20-ztjm-memory.conf >> files/etc/sysctl.conf
+          echo "[mem] R448 内存回收口径已固化：swappiness=100 / vfs_cache_pressure=200 / min_free_kbytes=4096（零新增常驻）"
+          # 🔴 R205：TTL 串口登录后能正常显示、能正常操作。
+          #   现由本仓【只读显示片段】nwrt/config/ttl-login.sh cp 落地：不写 /etc/config、
+          #   不 uci set/commit、不启服务、零常驻，只在 TTL/SSH 登录时 printf 一次实际
+          #   管理地址与可操作命令；🔴 R411 消歧：配置真值由本仓编译期固化（R222-B），
+          mkdir -p files/etc/profile.d
+          cp ../nwrt/config/ttl-login.sh files/etc/profile.d/10-ztjm-ttl-ip.sh
+          # 🔴 R207：TTYD 网页终端一定要能正常登录/使用/显示、零报错。
+          #   官方 ttyd.config 默认绑 @lan + /bin/login，官方 issue #18525 实证
+          #   现固化【不绑 interface】的服务配置：ttyd 默认监听 0.0.0.0:7681，IP 怎么变都稳；
+          #   固化 admin hash，/bin/login 用 admin 登录，改密后用真值新密码登录。
+          #   这是用户 R207 授权下「不写 /etc/config」口径的唯一例外，且只写 TTYD 服务项，
+          #   不碰 network/system/IP/掩码/NTP/24h/主题/界面；🔴 R411：这里只写 TTYD 服务项，
+          mkdir -p files/etc/config
+          cp ../nwrt/config/ttyd.config files/etc/config/ttyd
+          # 🔴 R209 用户点名：TTL 下告诉他「默认密码 admin」，没改之前老提示改密；
+          #   改完以后不许再显示密码。要显示 admin 是真值而不是编造 → 出厂 /etc/shadow
+          #   必须真的固化 admin hash（与 ttl-login.sh 的 DEFHASH 同一个值）。
+          #   只换 root 第二字段，其余 4 行逐字节取自上游 base-files；用 grep -v '^#'
+          #   与 files/etc/config/ttyd 并列为「唯一例外」之二，但【不写任何 UCI 配置】。
+          grep -v '^#' ../nwrt/config/shadow.default > files/etc/shadow
+          echo "[base] R209 出厂默认密码 admin 已固化（files/etc/shadow，非 UCI 配置）"
+          #   （NTP/24h）、任何 uci-defaults / 界面 / 切换 / 开机配置脚本。
+          #   刷机后这些全部来自主题仓单包的 /etc/config/ztjm 与 uci-defaults，
+          echo "[base] 仅关 IPv6 网络层 + TTL 紫色框 + TTYD 服务配置；IP/掩码/NTP/24h/主题/界面/切换全由主题包提供"
 
-      - name: 编译固件
+      - name: 固化本轮编译系统时间（北京时间 · 精确到分 · 本仓 S01 一次性）
         if: steps.gate.outputs.go == 'true'
+        env:
+          BUILD_MIN: ${{ needs.meta.outputs.build_min }}
+          BUILD_EPOCH: ${{ needs.meta.outputs.build_epoch }}
+          BUILD_DISP: ${{ needs.meta.outputs.build_disp }}
         run: |
           set -eu
-          cd openwrt
-          sh "$GITHUB_WORKSPACE/tools/stage-vendor-dl.sh" . "$GITHUB_WORKSPACE/assets/dl" || true
-          python3 "$GITHUB_WORKSPACE/tools/pin-backports-offline.py" . || true
-          BUILD_EPOCH=$(date -u +%s)
-          export SOURCE_DATE_EPOCH="$BUILD_EPOCH"
-          export KBUILD_BUILD_TIMESTAMP="$(TZ=Asia/Shanghai date '+%a %b %e %H:%M:%S %Z %Y')"
-          if [ -f scripts/get_source_date_epoch.sh ]; then
-            printf '#!/bin/sh\necho %s\n' "$BUILD_EPOCH" > scripts/get_source_date_epoch.sh
-            chmod +x scripts/get_source_date_epoch.sh
-          fi
-          echo "[compile] $(nproc) 线程, SOURCE_DATE_EPOCH=$BUILD_EPOCH"
-          # R267：上游 include/toplevel.mk:216 + rules.mk:54 在 -j + 静默下吞掉真实错误，
-          #   只留 "make -r world: build failed"；失败时按官方提示 -j1 V=s 打出来再退出。
-          if ! make -j$(nproc); then
-            echo "::error::[compile] 并行静默构建吞掉真实错误，按上游提示重跑 -j1 V=s 打印"
-            make -j1 V=s 2>&1 | tail -200
+          #   S02 时间兜底一并清掉，编译期再无时间固化，设备墙钟退回上游文件 mtime 老日期。
+          [ -n "$BUILD_EPOCH" ] && [ -n "$BUILD_DISP" ] || { echo "::error::R221-G meta 编译时间输出为空"; exit 1; }
+          case "$BUILD_EPOCH" in ''|*[!0-9]*) echo "::error::R221-G build_epoch 非纯数字"; exit 1;; esac
+          mkdir -p files/etc/init.d files/etc/rc.d
+          # 🔴 R448 · 编译期把 epoch 同时换算成【北京时间 ISO 串】，运行期不再赌 busybox 是否认 @epoch。
+          BUILD_ISO="$(TZ=Asia/Shanghai date -d "@$BUILD_EPOCH" '+%Y-%m-%d %H:%M:%S')"
+          BUILD_UTC="$(date -u -d "@$BUILD_EPOCH" '+%Y-%m-%d %H:%M:%S')"
+          printf '%s\n' "$BUILD_DISP" "epoch=$BUILD_EPOCH" "minute=$BUILD_MIN" \
+                 "iso=$BUILD_ISO" "utc=$BUILD_UTC" > files/etc/nwrt-build-time
+          # 🔴 R448 真因：旧 heredoc 带 10 空格缩进、首行是注释 → 生成物【无 shebang】，
+          #   procd 跑 /etc/rc.d/S01... boot 时 ENOEXEC → /bin/sh 只定义函数不调 boot()，墙钟永不设。
+          #   现用 printf 顶格生成，首行必须是 rc.common shebang；date -s 用 busybox 确定的 ISO 格式。
+          printf '%s\n' \
+            '#!/bin/sh /etc/rc.common' \
+            '# R221-G/R448 · 一次性把开机墙钟设成本轮编译的北京时间（精确到分），跑完即退' \
+            'START=01' 'USE_PROCD=0' 'BT=/etc/nwrt-build-time' \
+            'boot() {' \
+            '  [ -s "$BT" ] || return 0' \
+            '  [ -f /etc/ztjm/time-browser-synced ] && {' \
+            '    echo "[buildtime] R420 已同步浏览器时间，跳过编译墙钟回灌"' \
+            '    return 0' \
+            '  }' \
+            '  ISO="$(sed -n "s/^iso=//p" "$BT" | head -1)" || true' \
+            '  UTC="$(sed -n "s/^utc=//p" "$BT" | head -1)" || true' \
+            '  [ -n "$ISO" ] || return 0' \
+            '  date -s "$ISO" >/dev/null 2>&1 || date -u -s "$UTC" >/dev/null 2>&1 || true' \
+            '  [ -e /dev/rtc0 ] && hwclock -w >/dev/null 2>&1 || true' \
+            '  echo "[buildtime] R448 墙钟已设为本轮编译时间：$ISO CST（精确到分、24 小时制）"' \
+            '}' \
+            'start() { boot; }' > files/etc/init.d/nwrt-buildtime
+          chmod 755 files/etc/init.d/nwrt-buildtime
+          ln -sfn ../init.d/nwrt-buildtime files/etc/rc.d/S01nwrt-buildtime
+          echo "[buildtime] R448 本轮编译系统时间已固化：$BUILD_ISO CST（epoch=$BUILD_EPOCH），S01 有 shebang + ISO 串、一次性设墙钟、零常驻"
+          # ── R221-Q · 根入口开机自愈（本仓 S02，每次 boot 都跑，不依赖 uci-defaults 只跑一次）──
+          cp ../nwrt/scripts/ci/nwrt-entry-heal.initd files/etc/init.d/nwrt-entry-heal
+          chmod 755 files/etc/init.d/nwrt-entry-heal
+          ln -sfn ../init.d/nwrt-entry-heal files/etc/rc.d/S02nwrt-entry-heal
+          echo "[entry-heal] R221-Q S02 开机自愈已固化：模板来自主题包 /usr/lib/ztjm/ztjm-entry-index.html，每次 boot 幂等回正"
+          # 🔴 R421 · apk 镜像不跑包 postinst → uhttpd 无 /etc/rc.d/S* 软链 → 80 端口无服务。
+          #   编译期显式建 S50uhttpd（上游 uhttpd.init START=50），S02 另有幂等 enable 兜底。
+          ln -sfn ../init.d/uhttpd files/etc/rc.d/S50uhttpd
+          echo "[entry-heal] R421 uhttpd 开机自启软链已固化（S50uhttpd），网页界面/CGI 链不再断"
+          # 🔴 R422 / R442 · 5.4.213 三份备份包 /etc/rc.local 真值：延时 + wifi up（开机显式起无线）。
+          #   R442 真因：照抄 5.4 的裸 sleep 10 在 6.18 完全无效——实机 #1436 串口实证
+          #   wifi up 只读 UCI 起 VAP、不改任何配置，不违反 R415「可改可保存、不锁死」。
+          mkdir -p files/etc
+          # 🔴 R448 · 单链收敛：rc.local 只做「后台等 phy → 等 S97 回填完 → wifi up」，
+          #   不再阻塞 S95done（旧形态把 S97/S99 推后 60s+），也不自己写 uci 与 S97 打架。
+          #   wifi detect 回填 path 与 VAP 落地【唯一】由 S97 负责，锁只用于排序。
+          #   保留 5.4.213 备份形态的有限等 phy / sleep 10 / wifi up / exit 0 四件真值。
+          printf '%s\n' \
+            '# R422/R442/R448 · 开机等射频就绪后显式起无线（后台、不阻塞 S97/S99）' \
+            '( ' \
+            'i=0' \
+            'while [ "$i" -lt 30 ]; do' \
+            '  ls -d /sys/class/ieee80211/phy* >/dev/null 2>&1 && break' \
+            '  i=$((i + 1)); sleep 2' \
+            'done' \
+            'while [ -d /tmp/nwrt-wifi-bringup.lock ]; do sleep 1; done' \
+            'sleep 10' \
+            'wifi up' \
+            'exit 0' \
+            ') >/dev/null 2>&1 &' \
+            'exit 0' > files/etc/rc.local
+          chmod 755 files/etc/rc.local
+          echo "[wifi] R422/R448 单链收敛 rc.local：后台不阻塞 + 等 S97 回填锁 + sleep 10 + wifi up（不改配置）"
+          # ── R221-X · 无线开机自愈（S97，有限后台重试等 ath11k 射频可见）──
+          # 实体脚本在 nwrt/scripts/ci/nwrt-wifi-heal.initd；#1436 串口实证 procd init ~11s、
+          # 🔴 R411 消歧：不写 SSID/密码/加密/模式；业务真值由本仓模式 conffile 编译期固化，
+          cp ../nwrt/scripts/ci/nwrt-wifi-heal.initd files/etc/init.d/nwrt-wifi-heal
+          chmod 755 files/etc/init.d/nwrt-wifi-heal
+          ln -sfn ../init.d/nwrt-wifi-heal files/etc/rc.d/S97nwrt-wifi-heal
+          echo "[wifi-heal] R221-X S97 无线自愈已固化：等 ieee80211 射频就绪后补 radio 段 + 无 VAP 时 wifi reload（60s 上限、不常驻）"
+          # ── R221-U · 桥接测速服务端（S99，procd 托管 iperf3 -s，主/客点测速即可对打）──
+          # 实体脚本在 nwrt/scripts/ci/nwrt-iperf3-server.initd；主题仓 R394 speed_once()
+          # 只做 iperf3 -c，对端服务端归固件仓。单进程 idle 0% CPU，不写 UCI/不写 /www。
+          cp ../nwrt/scripts/ci/nwrt-iperf3-server.initd files/etc/init.d/nwrt-iperf3-server
+          chmod 755 files/etc/init.d/nwrt-iperf3-server
+          ln -sfn ../init.d/nwrt-iperf3-server files/etc/rc.d/S99nwrt-iperf3-server
+          echo "[iperf3-server] R221-U S99 测速服务端已固化：两端刷同款，主/客界面点测速即出桥接速度"
+
+
+
+
+      - name: 板级注入（DTS 绿灯 / BDF · 全用本仓存档覆盖上游）
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GITHUB_WORKSPACE: ${{ github.workspace }}
+          NWRT_DEVICE: ${{ matrix.device }}
+        run: |
+          #   上游删不删、改不改跟这没关系（当初存这批就为防上游老改动）。
+          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-dts.sh"
+          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-bdf.sh"
+          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/inject-led-wifi.sh" "$GITHUB_WORKSPACE"
+
+      - name: ZTJM 单包接入（现行 R348 · 主题仓接线补丁）
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ZTJM_STRICT: '1'
+          NWRT_MODE: '${{ matrix.mode }}'
+        run: |
+          # ── R193 / #38 拉包通道 + R196 / #39 + R197 / #40 + R198 / #41(主题仓 R347 口径) ──
+          # ztjm-prefetch-api.py 用 GITHUB_TOKEN 走 API /releases/latest 拿 asset id，
+          # ZTJM_LOCAL_PKG（跳过 CDN）。〔R221-C 收敛口径〕旧注释"失败则 unset 回退三路链"已作废：
+          # 🔴 R196：主题仓 v1.0.37 起 25.12 SDK 出的 .apk 是 apk-tools v3 ADB 容器（ADBd），
+          #   （认 ADBd + 调 apk-tools 3 的 apk extract）。GitHub Ubuntu runner 无该工具，
+          #   val/块布局解包，落地与 apk extract 等价的文件树；不联网、不装包、不写 uci。
+          DEST="$GITHUB_WORKSPACE/openwrt/ztjm-latest"
+          mkdir -p "$DEST"
+          if python3 "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-prefetch-api.py" "$DEST"; then
+            STAMP="$DEST/release-stamp.txt"
+            PKG_NAME="$(sed -n 's/^ZTJM_PKG_NAME=//p' "$STAMP" | head -1)" || true
+            PKG_SHA="$(sed -n 's/^ZTJM_PKG_SHA256=//p' "$STAMP" | head -1 | cut -c1-12)" || true
+            PKG_TAG="$(sed -n 's/^ZTJM_PKG_TAG=//p' "$STAMP" | head -1)" || true
+            PKG_SRC="$(sed -n 's/^ZTJM_SOURCE=//p' "$STAMP" | head -1)" || true
+            PKG_TRACK="$(sed -n 's/^ZTJM_PACKAGE_TRACK=//p' "$STAMP" | head -1)" || true
+            MODE_PKG="$(sed -n 's/^ZTJM_MODE_PACKAGE=//p' "$STAMP" | head -1)" || true
+            LATEST_URL="$(sed -n 's/^ZTJM_LATEST_URL=//p' "$STAMP" | head -1)" || true
+            [ -n "$PKG_TAG" ] || { echo "::error::R411 stamp 缺 ZTJM_PKG_TAG（版本戳无法逐字核对）"; exit 1; }
+            [ -n "$MODE_PKG" ] || { echo "::error::R411 stamp 缺 ZTJM_MODE_PACKAGE（模式包名无法核对）"; exit 1; }
+            [ -n "$PKG_TRACK" ] || { echo "::error::R405 stamp 缺 ZTJM_PACKAGE_TRACK（无法判定模式包轨）"; exit 1; }
+            [ -n "$PKG_NAME" ] && [ -s "$DEST/$PKG_NAME" ] || { echo "::error::R220 stamp 缺精确资产名或包不在 DEST"; exit 1; }
+            [ "$(find "$DEST" -maxdepth 1 \( -name 'ztjm-suite*.apk' -o -name 'ztjm-theme-*.apk' \) | wc -l)" = 1 ] || { echo "::error::R405 DEST 混入多个主题 apk（混存老包/跨模式串包）"; exit 1; }
+            # 🔴 R221-C 收敛（采纳主题仓 #55 定位建议：别去关这个门禁，修 curl 就自动走权威路径）：
+            #   唯一可信来源 = latest-release.json+api-assets。主题仓 R373 契约「tag+包名+包体
+            [ "$PKG_SRC" = "latest-release.json+api-assets" ] || { echo "::error::R221-C 主题包来源=$PKG_SRC 不是权威清单（拒绝降级/混存老包）；请核主题仓 latest-release.json 可达性后重编"; exit 1; }
+            AUTH="$(sed -n 's/^ZTJM_AUTH_SOURCE=//p' "$STAMP" | head -1)" || true
+            [ -n "$AUTH" ] || { echo "::error::R221-C stamp 缺 ZTJM_AUTH_SOURCE（无法证明是最新 Release）"; exit 1; }
+            echo "[ztjm-pre] 权威 latest 交叉校验通过：来源=$PKG_SRC / 权威通道=$AUTH"
+            export ZTJM_LOCAL_PKG="$DEST/$PKG_NAME"
+            echo "[ztjm-pre] 离线桩接入：$ZTJM_LOCAL_PKG（主件跳过 CDN，直接解包 + R405 模式包装机树核验）"
+            echo "[ztjm-pre] 锁定主题仓最新：$PKG_TAG / $PKG_NAME / sha256=$PKG_SHA / 来源=$PKG_SRC"
+            echo "[ztjm-pre] R405 轨=$PKG_TRACK / 本次模式=${{ matrix.mode }} / 包名=$MODE_PKG / latest_url=${LATEST_URL:-清单未给}"
+            [ "$PKG_TRACK" = mode ] || { echo "::error::R445 单轨收敛：本轮主题包轨=$PKG_TRACK 不是 mode（拒编，绝不回退合包轨装老包）"; exit 1; }
+            echo "[ztjm-pre] R445 单轨 mode：按模式拉对应包，界面只读取数；配置全由固件仓编译期固化"
+            { echo "### ZTJM 主题包（R221-C 权威清单唯一真值 + 权威 latest 交叉校验 · 每次编译强制最新）";
+              grep -E '^ZTJM_TAG=|^ZTJM_PKG_TAG=|^ZTJM_PKG_NAME=|^ZTJM_PKG_SHA256=|^ZTJM_SOURCE=|^ZTJM_AUTH_SOURCE=|^ZTJM_AUTH_TAG=' "$STAMP"; } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::R221 主题仓权威清单/API 预下载失败：拒绝回退旧三路链（会拿 main/VERSION=1.0.1 拼老包名）；核网络与主题仓 latest-release.json 后重编"
             exit 1
           fi
-          # R269：验收从「装配树 files/」挪到「编译产物 rootfs 镜像内」。
-          #   主题包编译期解包进 files/ 不走 postinst（IPKG_INSTROOT 非空即退出），
-          #   以前只查 files/ 齐 / 编译绿，刷机后才发现界面/主题/配置全无。
-          #   这里在出包前逐项回读 34 项装机映射 + 开机链可执行位 + 根入口真值，
-          #   缺一当场停编并打印具体路径，不再把问题留到实机。
-          ROOTFS="$(find build_dir -maxdepth 3 -type d -name 'root-*' 2>/dev/null | head -1)"
-          [ -n "$ROOTFS" ] && [ -d "$ROOTFS" ] || { echo "::error::[image] 编译成功但未找到 build_dir/target-*/root-*/，拒绝出包"; exit 1; }
-          echo "[image] 回读编译产物 rootfs：$ROOTFS"
-          python3 "$GITHUB_WORKSPACE/tools/test-r405-mode.py" --image "$ROOTFS"
-          python3 "$GITHUB_WORKSPACE/tools/test-ax-only.py" --image "$ROOTFS"
+          # R203 / #47 复盘：R202 后第一次真 make world，挂在 target/linux/install：
+          #   IMG_PREFIX 含 "wds/ap（仿ubnt）" 的斜杠 → .../tmp/wds/ 目录不存在 →
+          #   已删整行 + gen-config/R181 契约各加 IMG_PREFIX 安全硬校验。
+          # R201 / #44 复盘：R200 修好 seed 路径后，defconfig 全过、R49 分级校验 PASS，
+          #   参考 5.4 好仓 r29.26 根治：不编 luci 元包，只编模块 + uhttpd-mod-ubus；
+          # R198 / #41 复盘：主题仓 R347 把 6.18 主件断言从 .ut 口径对齐合包真值
+          #   结构与 34 项映射不变、sha 由 9f937a9f… → 28e2f720…；转发版/shim 未动。
+          #   🔴 R221-V：主题仓 main 的 6.18 主件已进 R393/R396（sha 95d4673f…），
+          #   只补缺并前移到 34 项映射之前；R393 主机名断言回 AP-$mid。本仓同步这 1 个文件，
+          #   门禁 sha 锚点同步，转发版/shim/编译链零改动。
+          #   shim v2、chmod +x、显式双传 ZTJM_APK_BIN、ZTJM_STRICT=1 全部保持。
+          # 🔴 R405 主题仓建议（现行对接口径）：每内核出三个模式主题包，本仓按 matrix.mode
+          #   🔴 R445 单轨收敛：主题仓现行 latest-release.json 必带 mode_packages，固件仓只走 mode 轨；
+          #   清单缺 mode_packages / 轨非 mode 一律拒编，绝不回退合包轨装老包（R408 每轮拉最新、永不锁版本）。
+          # 6.18 矩阵现行 = device[3] × mode[3]，MODE=$NWRT_MODE 供转发版版本戳与模式包轨共用；
+          # 🔴 R197 / #40 实锤：shim 经 zip/网页上传落进 git 是 git mode 100644（无 x 位），
+          #   主件 R347 用 os.access(c, os.X_OK) 选 exe → 报「需 apk-tools 3 的 apk extract」。
+          SHIM="$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-apk-extract-shim.py"
+          chmod +x "$SHIM"
+          export ZTJM_APK_BIN="$SHIM"
+          # 靠 ZTJM_FILES 环境变量把解包目标指到【本轮独占的干净目录】：
+          # 解前 rm -rf 清空 → R405 模式包装机树断言全在干净树上做 → 再同步进 openwrt/files。
+          UNPACK="$DEST/unpack"
+          rm -rf "$UNPACK"; mkdir -p "$UNPACK"
+          printf '%s  %s\n' "$(sed -n 's/^ZTJM_PKG_SHA256=//p' "$STAMP" | head -1)" "$ZTJM_LOCAL_PKG" > "$DEST/pkg.sha256"
+          sha256sum -c "$DEST/pkg.sha256" || { echo "::error::B③ 解包前 sha256sum -c 不过，拒解包（防坏包/串包）"; exit 1; }
+          export ZTJM_FILES="$UNPACK"
+          MODE="$NWRT_MODE" \
+          ZTJM_APK_BIN="$SHIM" \
+          ZTJM_FIRMWARE_MODE="$NWRT_MODE" \
+          ZTJM_PACKAGE_TRACK="$PKG_TRACK" \
+          ZTJM_MODE_PACKAGE="$MODE_PKG" \
+            sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-fetch-apk.sh"
+          sha256sum -c "$DEST/pkg.sha256" || { echo "::error::B③ 解包后 sha256sum -c 不过，拒落地"; exit 1; }
+          mkdir -p "$GITHUB_WORKSPACE/openwrt/files/"
+          cp -a "$UNPACK/." "$GITHUB_WORKSPACE/openwrt/files/"
+          echo "[ztjm-pre] B③ 解包前已清空 $UNPACK；解前后 sha256sum -c 双过；干净树已同步进 files/ 编译目录"
+          #   publish job 的 --ztjm-version 也从 out/ztjm-version.txt 读真 tag，不再恒为空。
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          {
+            echo "ZTJM_PKG_TAG=$PKG_TAG"
+            echo "ZTJM_PKG_NAME=$PKG_NAME"
+            echo "ZTJM_PKG_SHA256=$(sed -n 's/^ZTJM_PKG_SHA256=//p' "$STAMP" | head -1)"
+            echo "ZTJM_PKG_SOURCE=$PKG_SRC"
+            echo "ZTJM_PACKAGE_TRACK=$PKG_TRACK"
+            echo "ZTJM_FIRMWARE_MODE=${{ matrix.mode }}"
+            echo "ZTJM_MODE_PACKAGE=$MODE_PKG"
+          } >> "$GITHUB_WORKSPACE/openwrt/files/etc/ztjm-release"
+          cp "$STAMP" "$GITHUB_WORKSPACE/out/ztjm-version.txt"
+          echo "[ztjm-pre] 版本真值已写进 files/etc/ztjm-release 与 out/ztjm-version.txt：$PKG_TAG"
 
-      - name: 定位产物并改名（R406 六段式；两包 + 下载页说明）
+      - name: 固化本模式出厂真值（R222-A · 配置由固件仓自己解决 · 无需切换）
+        if: steps.gate.outputs.go == 'true'
+        env:
+          NWRT_MODE: ${{ matrix.mode }}
+        run: |
+          set -e
+          # 🔴 R405 主题仓建议：三模式主题包按模式拉；主题包不再下发任何配置，全部由固件仓固化。
+          # 🔴 R410：轨判定与具体版本号无关，每轮清单都是当轮 /releases/latest 的最新版。
+          PKG_TRACK="$(sed -n 's/^ZTJM_PACKAGE_TRACK=//p' "$GITHUB_WORKSPACE/openwrt/ztjm-latest/release-stamp.txt" | head -1)" || true
+          [ -n "$PKG_TRACK" ] || { echo "::error::R405 缺模式包轨标记，无法按轨固化配置"; exit 1; }
+          sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/apply-mode-profile.sh" \
+             "$NWRT_MODE" "$GITHUB_WORKSPACE/openwrt/files" "$PKG_TRACK"
+          echo "[mode] R405 本套锁定 $NWRT_MODE / 轨=$PKG_TRACK；主题包 tag 仍取 /releases/latest 权威清单"
+          [ "$PKG_TRACK" = mode ] && echo "[mode] R405 配置全归固件仓：uhttpd=ztjm.html / wireless radio 段 / shadow / 网络 / 主机名 / NTP 已固化" \
+            || echo "[mode] R405 合包轨：沿用 R222-C 出厂配置链，三模式包发版后自动切 mode 轨"
+
+      - name: 关 IPv6 与 LED 回读（LED 绿灯本仓自管 · 配置真值由本仓模式 profile 落地）
+        if: steps.gate.outputs.go == 'true'
+        env:
+          NWRT_DEVICE: ${{ matrix.device }}
+          NWRT_MODE: ${{ matrix.mode }}
+        run: |
+          set -e
+          # 🔴 R443 · 3000Q 实机 green:wan [none] 0：出厂 uci-defaults 必须是 default-on + 无抢灯段
+          grep -qF "uci -q delete system.led_wan" files/etc/uci-defaults/99-nwrt-mode-profile \
+            || { echo "::error::R443 缺开机绿灯真值键（未删 led_wan 抢灯段）"; exit 1; }
+          grep -qF "uci -q set system.nwrt_green.trigger='default-on'" files/etc/uci-defaults/99-nwrt-mode-profile \
+            || { echo "::error::R443 缺开机绿灯真值键（绿灯不是 default-on）"; exit 1; }
+          echo "[readback] R443 LED 实证：default-on 常亮 + 删 led_wan 抢灯段 + 老写者退役 ✅"
+          PKG_TRACK="$(sed -n 's/^ZTJM_PACKAGE_TRACK=//p' "$GITHUB_WORKSPACE/openwrt/ztjm-latest/release-stamp.txt" | head -1)" || true
+          [ -n "$PKG_TRACK" ] || { echo "::error::R409 缺模式包轨标记，无法按轨回读"; exit 1; }
+          [ -s files/etc/ztjm/role ] || { echo "::error::R222-A 模式 role 未固化"; exit 1; }
+          [ -s files/etc/ztjm/mode-locked ] || { echo "::error::R222-A mode-locked 未固化"; exit 1; }
+          [ "$(cat files/etc/ztjm/mode-locked)" = "$NWRT_MODE" ] || { echo "::error::R222-A 模式与矩阵不符"; exit 1; }
+          grep -Fq 'disable_ipv6=1' files/etc/sysctl.conf || { echo "::error::关 IPv6 丢失"; exit 1; }
+          for q in 'vm.swappiness=100' 'vm.vfs_cache_pressure=200' 'vm.min_free_kbytes=4096'; do
+            grep -qxF "$q" files/etc/sysctl.conf || { echo "::error::R448 内存回收口径 $q 丢失"; exit 1; }
+          done
+          [ -s files/etc/sysctl.d/20-ztjm-memory.conf ] || { echo "::error::R448 内存 sysctl.d 片段丢失"; exit 1; }
+          for f in files/etc/init.d/nwrt-led-wifi files/etc/hotplug.d/net/90-nwrt-led-wifi files/etc/rc.d/S98nwrt-led-wifi; do
+            [ -e "$f" ] || { echo "::error::R186 LED 策略被覆盖/丢失：$f"; exit 1; }
+          done
+          # 主题包已落地（34 项映射由 R348 主件 STRICT=1 保证，这里只确认版本戳与出厂配置在）
+          [ -s files/etc/ztjm-release ] || { echo "::error::主题包版本戳缺失（单包接入未生效）"; exit 1; }
+          [ -s files/etc/config/ztjm ] || { echo "::error::主题包出厂配置 /etc/config/ztjm 缺失"; exit 1; }
+          for q in files/etc/rc.d/S96ztjm-role files/etc/init.d/ztjm-role \
+                   files/usr/sbin/ztjm-role files/etc/uci-defaults/30_ztjm-role; do
+            [ ! -e "$q" ] || { echo "::error::R409 mode 轨混入 suite 开机收敛链 $q（R405 零配置/无切换引擎）"; exit 1; }
+          done
+          echo "[readback] R409 mode 轨：无 S96 开机链（配置全由固件仓编译期固化），符合 R405/R407 ✅"
+          [ -s files/etc/profile.d/10-ztjm-ttl-ip.sh ] || { echo "::error::R205 TTL 登录显示片段丢失"; exit 1; }
+          grep -q 'uci show ztjm' files/etc/profile.d/10-ztjm-ttl-ip.sh || { echo "::error::R205 TTL 操作提示缺失"; exit 1; }
+          # R207：TTYD 服务配置落地且零报错口径（真实认证 / 不绑 interface 规避 #18525）
+          [ -s files/etc/config/ttyd ] || { echo "::error::R207 TTYD 服务配置丢失（:7681 会登不进）"; exit 1; }
+          grep -v '^#' files/etc/config/ttyd | grep -q "option command '/bin/login'" || { echo "::error::R207 TTYD 真实认证 /bin/login 丢失"; exit 1; }
+          grep -v '^#' files/etc/config/ttyd | grep -q "option port '7681'" || { echo "::error::R207 TTYD 端口 7681 丢失"; exit 1; }
+          grep -v '^#' files/etc/config/ttyd | grep -q "option enable '1'" || { echo "::error::R207 TTYD 未启用"; exit 1; }
+          ! grep -v '^#' files/etc/config/ttyd | grep -q 'option interface' || { echo "::error::R207 TTYD 绑了 interface（#18525 IP 变化后服务不可用）"; exit 1; }
+          ! grep -v '^#' files/etc/config/ttyd | grep -qE '\-f root|login.sh|option credential|option ssl ' || { echo "::error::R207 TTYD 免密后门/额外鉴权参数（会报错或失真）"; exit 1; }
+          # R209：出厂默认密码 admin 真值固化（落地文件不含仓内注释）+ TTL 三态显示口径
+          [ -s files/etc/shadow ] || { echo "::error::R209 出厂 /etc/shadow 丢失（默认密码 admin 无法登录）"; exit 1; }
+          ! grep -q '^#' files/etc/shadow || { echo "::error::R209 files/etc/shadow 混入了仓内注释行"; exit 1; }
+          grep -qF 'root:$1$nwrt2026$yJQ9zGnXogHBr0F0UY/db.:0:0:99999:7:::' files/etc/shadow \
+            || { echo "::error::R209 出厂 root 密码 hash 不是 admin 真值（TTL 会编造默认密码）"; exit 1; }
+          grep -qF 'uci show ztjm' files/etc/profile.d/10-ztjm-ttl-ip.sh || { echo "::error::R209 TTL 操作提示缺失"; exit 1; }
+          grep -qF "grep '^root:' /etc/shadow" files/etc/profile.d/10-ztjm-ttl-ip.sh \
+            || { echo "::error::R209 密码状态查询命令缺失"; exit 1; }
+          grep -qF '"$DEFHASH")' files/etc/profile.d/10-ztjm-ttl-ip.sh \
+            || { echo "::error::R209 TTL 出厂态判定分支缺失"; exit 1; }
+          #      现改由 env NWRT_DEVICE（matrix.device）映射，全程不读 .config。
+          case "$NWRT_DEVICE" in
+            vs010) BD=cucc_vs010 ;; rax3000q) BD=cmcc_rax3000q ;;
+            mr3000d-ci) BD=cmcc_mr3000d-ci ;;
+            *) echo "::error::R211 未知机型 $NWRT_DEVICE（满格 BDF 归属无法核验）"; exit 1 ;;
+          esac
+          for pair in 'IPQ5018/hw1.0:ipq5018' 'QCN6122/hw1.0:qcn6122'; do
+            bus=${pair%%:*}; ext=${pair##*:}
+            f="files/lib/firmware/ath11k/$bus/board-2.bin"
+            [ -s "$f" ] || { echo "::error::R209 缺 $bus/board-2.bin（无线信号满格失守）"; exit 1; }
+            head -c16 "$f" | grep -qF 'QCA-ATH11K-BOARD' || { echo "::error::R209 $bus 不是合法 BDF 魔数"; exit 1; }
+            b="../nwrt/board/$BD/bdf/board-$BD.$ext"
+            [ -s "$b" ] || { echo "::error::R209 本机型专属 BDF 存档缺失 $b"; exit 1; }
+            [ "$(sha256sum "$f" | awk '{print $1}')" = "$(sha256sum "$b" | awk '{print $1}')" ] \
+              || { echo "::error::R209 $bus/board-2.bin 不是 $BD 专属 BDF（串用别机型板级数据，会死机/开不了机）"; exit 1; }
+          done
+          echo "[readback] R209 满格：本机型 $BD 两份 BDF 逐字节归属正确 ✅"
+          #   R407 产物 rootfs 断言 + R408 AX-only / 双频开闭校验器负责。
+          echo "[readback] R409 mode 轨跳过 suite 运行期契约回读（零配置下发，无 ztjm-role 引擎）"
+
+          # R221-U 开机测速服务端三件（init.d + S99 软链 + procd 口径）
+          [ -x files/etc/init.d/nwrt-iperf3-server ] || { echo "::error::R221-U S99 测速服务端 init.d 缺失/不可执行"; exit 1; }
+          [ "$(readlink files/etc/rc.d/S99nwrt-iperf3-server)" = '../init.d/nwrt-iperf3-server' ] \
+            || { echo "::error::R221-U S99 软链目标错误"; exit 1; }
+          grep -qF 'procd_set_param command /usr/bin/iperf3 -s' files/etc/init.d/nwrt-iperf3-server \
+            || { echo "::error::R221-U 服务端未用 procd 托管 iperf3 -s"; exit 1; }
+
+          for f in files/etc/nwrt-build-time files/etc/init.d/nwrt-buildtime files/etc/rc.d/S01nwrt-buildtime; do
+            [ -e "$f" ] || { echo "::error::R221-G 编译时间固化件被覆盖/丢失：$f"; exit 1; }
+          done
+          grep -q '^epoch=[0-9]' files/etc/nwrt-build-time || { echo "::error::R221-G 编译时间版本戳缺 epoch"; exit 1; }
+          grep -q '^iso=20[0-9][0-9]-' files/etc/nwrt-build-time || { echo "::error::R448 缺北京时间 ISO 串（busybox date 不认 @epoch）"; exit 1; }
+          head -1 files/etc/init.d/nwrt-buildtime | grep -qxF '#!/bin/sh /etc/rc.common' \
+            || { echo "::error::R448 S01 无 rc.common shebang（procd 不会调用 boot()，墙钟永不设）"; exit 1; }
+          grep -qF 'date -s "$ISO"' files/etc/init.d/nwrt-buildtime \
+            || { echo "::error::R448 S01 未用 busybox 确定的 ISO 格式设墙钟"; exit 1; }
+          grep -q 'USE_PROCD=0' files/etc/init.d/nwrt-buildtime || { echo "::error::R221-G S01 不是一次性"; exit 1; }
+          echo "[readback] R221-G 编译时间 3 件 OK（本轮编译当天 Asia/Shanghai 精确到分）"
+          echo "[readback] PASS（R409 mode 轨）：关 IPv6 / LED 绿灯 / 主题包版本戳+出厂配置 / TTL / TTYD / 出厂 admin / 本机型 BDF 满格齐；S96 开机链不适用，配置真值由固件仓编译期固化"
+
+      - name: R417 · mode 轨测速链补链（分轨注入 · WDS 两端点一下即出桥接速率）
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          set -e
+          PKG_TRACK="$(sed -n 's/^ZTJM_PACKAGE_TRACK=//p' "$GITHUB_WORKSPACE/openwrt/ztjm-latest/release-stamp.txt" | head -1)" || true
+          [ -n "$PKG_TRACK" ] || { echo "::error::R417 缺模式包轨标记，无法按轨注入补链"; exit 1; }
+          # ── R417 · mode 轨测速链补链（用户定调：WDS 两端点一下测速就出桥接速率）──
+          #     /usr/sbin/nwrt-speed（单次 3s 单流真值）· /usr/libexec/rpcd/ztjm（ubus 对象）
+          #     /www/cgi-bin/ztjm-role（R417 speed + R420 timesync 兜底，24 小时制浏览器对时）
+          if [ "$PKG_TRACK" = "mode" ]; then
+            mkdir -p files/usr/sbin files/usr/libexec/rpcd files/usr/share/rpcd/acl.d files/www/cgi-bin
+            cp "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-speed.sh" files/usr/sbin/nwrt-speed
+            cp "$GITHUB_WORKSPACE/nwrt/scripts/ci/rpcd-ztjm" files/usr/libexec/rpcd/ztjm
+            cp "$GITHUB_WORKSPACE/nwrt/scripts/ci/rpcd-acl-ztjm.json" files/usr/share/rpcd/acl.d/ztjm-speed.json
+            cp "$GITHUB_WORKSPACE/nwrt/scripts/ci/ztjm-speed.cgi" files/www/cgi-bin/ztjm-role
+            chmod 755 files/usr/sbin/nwrt-speed files/usr/libexec/rpcd/ztjm files/www/cgi-bin/ztjm-role
+            for q in usr/sbin/nwrt-speed usr/libexec/rpcd/ztjm usr/share/rpcd/acl.d/ztjm-speed.json www/cgi-bin/ztjm-role; do
+              [ -s "files/$q" ] || { echo "::error::R417 测速补链缺 files/$q"; exit 1; }
+            done
+            grep -qF '"speed":' files/usr/libexec/rpcd/ztjm || { echo "::error::R417 ubus 对象未声明 speed 方法"; exit 1; }
+            grep -qF '/usr/sbin/nwrt-speed' files/usr/libexec/rpcd/ztjm || { echo "::error::R417 rpcd 插件未接测速执行器"; exit 1; }
+            grep -qF '"unauthenticated"' files/usr/share/rpcd/acl.d/ztjm-speed.json || { echo "::error::R417 ACL 未放行未登录 session"; exit 1; }
+            grep -qF 'iperf3 -c' files/usr/sbin/nwrt-speed || { echo "::error::R417 执行器缺 iperf3 -c 真值采集"; exit 1; }
+            grep -qF 'timesync' files/www/cgi-bin/ztjm-role || { echo "::error::R420 CGI 兜底缺 timesync 分支（同步浏览器时间按钮点了必失败）"; exit 1; }
+            grep -qF 'time-browser-synced' files/www/cgi-bin/ztjm-role || { echo "::error::R420 CGI 兜底缺浏览器时间标记（重启会被 S01 拉回编译日）"; exit 1; }
+            grep -qF 'time-browser-synced' files/etc/init.d/nwrt-buildtime || { echo "::error::R420 S01 缺标记守卫（同步过浏览器时间重启会回滚）"; exit 1; }
+            echo "[speed] R417 mode 轨测速补链已固化：ubus ztjm.speed + ACL + CGI 兜底 + nwrt-speed 四件齐"
+            echo "[time] R420 24 小时制 + 同步浏览器时间链已固化：CGI timesync + 标记 + sysntpd + S01 守卫"
+          else
+            echo "[speed] R417 suite 轨跳过（主题包自带 ztjm-role 全套，本仓不覆盖同名文件）"
+          fi
+      - name: Assemble .config
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          set -o pipefail
+          ASSEM="$GITHUB_WORKSPACE/nwrt/scripts/ci/assemble-config.sh"
+          if [ ! -f "$ASSEM" ]; then
+            echo "::error::缺 assemble-config.sh（适配层），无法组装 .config"
+            echo "Repo 应有 nwrt/scripts/ci/assemble-config.sh → 桥接到 config/gen-config.sh"
+            ls -la "$GITHUB_WORKSPACE/nwrt/scripts/ci/" || true
+            exit 1
+          fi
+          bash "$ASSEM" \
+            --device "${{ matrix.device }}" 2>&1 | tee /tmp/nwrt-assemble.log | tail -120
+          set +o pipefail
+          echo "--- .config 关键核验 ---"
+          grep -E '^CONFIG_TARGET_DEVICE_qualcommax_ipq50xx_DEVICE_.*=y$' .config | head || true
+          grep -n 'luci-theme' .config | head -10 || true
+          for k in CONFIG_PACKAGE_nss-tools-dwmac=y CONFIG_PACKAGE_nss-firmware=y \
+                   CONFIG_PACKAGE_ath11k-firmware-ipq5018-qcn6122=y CONFIG_PACKAGE_kmod-ath11k-ahb=y; do
+            grep -qxF "$k" .config || { echo "::error::R211 满速件 $k 丢失（有线/无线速率会掉档）"; exit 1; }
+          done
+          if grep -qE '^CONFIG_NSS_FIRMWARE_VERSION_12_5=y|^CONFIG_NSS_MEM_PROFILE_MEDIUM=y|^CONFIG_NSS_MEM_PROFILE_HIGH=y' .config; then
+            echo "::error::R211 NSS 12.5/MEDIUM 被选中（256MB 会 OOM，稳定红线失守）"; exit 1
+          fi
+          echo "[assemble] R211 满速：NSS 元包/固件/ath11k 双件在 + 12.2/LOW 红线未破 ✅"
+          # 🔴 R221-O：整条 ECM→PPPoE 依赖链一次列全（#62 annotation 实证）：
+          #   kmod-pppoe → +kmod-pppox +kmod-ppp；ppp-mod-pppoe → ppp +kmod-pppoe。
+          #   内核件 kmod-ppp|kmod-pppoe|kmod-pppox 放行 =y/=m（linux 树内、不拉外部源码）；
+          #   用户态 ppp|ppp-mod-pppoe 只放行 =m（不进镜像、不启 pppd、不生成 WAN）；=y 仍停编。
+          BADVPN=$(grep -E '^CONFIG_PACKAGE_(ppp|ppp-|pppossh|rp-pppoe|pptpd|xl2tpd|luci-proto-ppp|luci-proto-pppossh|luci-app-rp-pppoe-server|kmod-ppp|kmod-pptp|kmod-pppol2tp|kmod-l2tp|wireguard-tools|kmod-wireguard|luci-app-wireguard|luci-proto-wireguard|openvpn-|luci-app-openvpn|strongswan|vpnc|luci-proto-vpnc|openfortivpn|luci-proto-openfortivpn|softethervpn|tailscale|zerotier|chaosvpn|stunnel|tunneldigger|uanytun|hev-socks5-tunnel|kmod-tun|kmod-gre|kmod-vxlan|kmod-ipip|kmod-ip6-tunnel|luci-proto-gre|luci-proto-ipip|luci-proto-vxlan)[a-z0-9-]*=[ym]$' .config 2>/dev/null \
+                   | grep -vE '^CONFIG_PACKAGE_(kmod-ppp|kmod-pppoe|kmod-pppox)=[ym]$|^CONFIG_PACKAGE_(ppp|ppp-mod-pppoe)=m$' || true)
+          [ -z "$BADVPN" ] || { echo "::error::R221-J PPP/VPN/隧道类包仍被选中（会拉源码/进镜像）："; echo "$BADVPN"; echo "::error::R221-N 实际命中项：$(printf '%s' "$BADVPN" | tr '\n' ' ')"; exit 1; }
+          grep -qxF 'CONFIG_PACKAGE_luci-app-filebrowser=y' .config || { echo "::error::R221-J 文件传输插件 luci-app-filebrowser 未进 .config"; exit 1; }
+          grep -qxF 'CONFIG_PACKAGE_openssl-util=y' .config || { echo "::error::R221-R openssl-util 未进 .config（主题仓 check_syspass 依赖 openssl passwd，会提示密码错误）"; exit 1; }
+          # 🔴 R440 · check_syspass 同口径实跑：主题仓用 openssl passwd -1 -stdin -salt 重算 /etc/shadow
+          if command -v openssl >/dev/null 2>&1; then
+            _R440H=$(printf '%s' admin | openssl passwd -1 -stdin -salt nwrt2026 2>/dev/null) || true
+            [ "$_R440H" = '$1$nwrt2026$yJQ9zGnXogHBr0F0UY/db.' ] \
+              || { echo "::error::R440 openssl passwd -1 口径与出厂 admin hash 不符（后台密码校验会报错）"; exit 1; }
+            echo "[assemble] R440 check_syspass 同口径实跑 PASS：openssl passwd -1 -stdin -salt 逐字吻合"
+          else
+            echo "::warning::R440 runner 无 openssl，跳过口径实跑（产物层 usr/bin/openssl 断言仍硬验）"
+          fi
+          # 🔴 R221-T 测速能力闭环（主题仓归仓意见：插件策略只读声明，选包归固件仓 .config）
+          #   主题包 ztjm.js speedOnce() → ubus ztjm.speed → ztjm-role speed_once()：
+          #   `command -v iperf3` + `timeout 8 iperf3 -c <对端> -t 3 -P 1 -J` + `jsonfilter` 取 Mbps。
+          #   三源 iperf3=y / wds-ap.fragment jsonfilter=y 已有，这里在二次 defconfig 后钉死。
+          grep -qxF 'CONFIG_PACKAGE_iperf3=y' .config || { echo "::error::R221-T iperf3 未进 .config（主题包测速会报「固件未安装 iperf3」）"; exit 1; }
+          grep -qxF 'CONFIG_PACKAGE_jsonfilter=y' .config || { echo "::error::R221-T jsonfilter 未进 .config（iperf3 -J 的 Mbps 无法精确解析）"; exit 1; }
+          echo "[assemble] R221-T 测速链 OK：iperf3=y + jsonfilter=y（点测速时单次 3s 单流，零常驻）"
+          # 🔴 R431 · #75 真因：顶层 .config 的 CONFIG_KERNEL_* 只对 Config-kernel.in
+          grep -qxF 'CONFIG_LEDS_TRIGGER_NETDEV=y' target/linux/qualcommax/config-6.18 \
+            || { echo "::error::R431 LED netdev 内核模板缺 CONFIG_LEDS_TRIGGER_NETDEV=y（无线流量闪灯失效）"; exit 1; }
+          echo "[assemble] R431 LED OK：target config-6.18 已固化 CONFIG_LEDS_TRIGGER_NETDEV=y（备份 netdev 形态落点）"
+          # 🔴 R416 · 界面取数链（仿 U-Boot AP / 网桥界面 13 段真值）依赖闭环：
+          for q in iw iwinfo jsonfilter ubus uhttpd-mod-ubus; do
+            grep -qxF "CONFIG_PACKAGE_$q=y" .config || { echo "::error::R416 取数链依赖 CONFIG_PACKAGE_$q 未进 .config（界面速率/频段/信号读不出来）"; exit 1; }
+          done
+                    echo "[assemble] R416 取数链 OK：iw/iwinfo/jsonfilter/ubus/uhttpd-mod-ubus 五件 =y"
+          # 🔴 R435 · 主题仓 R413 新增 net_interfaces()/net_routes()：ip -4 addr/route + awk
+          #   （iproute2 ALTERNATIVES:=300:/sbin/ip:/usr/libexec/ip-full），此处钉死不漂移。
+          grep -qxF 'CONFIG_PACKAGE_ip-full=y' .config || { echo "::error::R435 ip-full 未进 .config（主题仓 R413 网络页接口/路由表永远 --）"; exit 1; }
+          echo "[assemble] R435 ip-full=y：R413 网络页接口/路由真值可读 ✅"
+          # 🔴 R417：rpcd 是 /usr/libexec/rpcd/ztjm 的注册守护进程（luci-base 依赖会 select，
+          grep -qxF 'CONFIG_PACKAGE_rpcd=y' .config || { echo "::error::R417 rpcd 未进 .config（ubus 对象 ztjm 注册不了，测速按钮点了不出值）"; exit 1; }
+          echo "[assemble] R417 测速链 OK：rpcd=y（ubus 对象 ztjm 可注册）"
+          # 🔴 R221-M 满速保证（R221-O 扩到整链）：R211 四项 + 6.6 段 12 项都查不到 ECM，
+          if grep -qE '^CONFIG_PACKAGE_(kmod-ppp|kmod-pppoe|kmod-pppox|ppp|ppp-mod-pppoe)=[ym]$' .config; then
+            echo "[assemble] R221-O ECM→PPPoE 链真值：$(grep -E '^CONFIG_PACKAGE_(kmod-ppp|kmod-pppoe|kmod-pppox|ppp|ppp-mod-pppoe)=[ym]$' .config | tr '\n' ' ')"
+            grep -qE '^CONFIG_PACKAGE_kmod-qca-nss-ecm=[ym]$' .config || { echo "::error::R221-M ECM 不在却放行其依赖件（NSS 加速掉档），禁止编译"; exit 1; }
+            grep -qxF 'CONFIG_PACKAGE_kmod-qca-nss-drv-pppoe=y' .config && { echo "::error::R221-M NSS PPPoE 配套驱动被拉回，禁止编译"; exit 1; }
+            grep -qE '^CONFIG_PACKAGE_(ppp|ppp-mod-pppoe)=y$' .config && { echo "::error::R221-O 用户态 ppp 落 =y（进镜像），禁止编译"; exit 1; }
+            echo "[assemble] R221-M 满速链 OK：ECM 在 + R211 四项在 + 12.2/LOW 未破"
+          fi
+          echo "[assemble] R221-J 禁拉：PPP/VPN/隧道类 0 个（=y/=m 均无） + 文件传输 luci-app-filebrowser 在 ✅"
+
+      - name: Download sources
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GITHUB_WORKSPACE: ${{ github.workspace }}
+        run: |
+          #   再 make download；旧版 stage-vendor-dl.sh 在仓里但 workflow 从没调用它。
+          # 🔴 R438 / #79 真因根治：R437 兜底把 backports-$(PKG_SOURCE_VERSION).tar.zst
+          #   现改为「兜底脚本永不判红、唯一裁判是 make download -j1 的 rc」：
+          #   兜底只尽力补齐（|| true），复核成功即编译、复核仍失败才在下载步
+          #   ::error::R437 早停给缺件名，绝不拖进 make world。详见 §9.31。
+          sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/stage-vendor-dl.sh" . "$GITHUB_WORKSPACE" || true
+          # 🔴 R441：用户把大源码包放 Releases 固定 tag `vendor-dl` 后，这里按清单
+          #   sha256 校验预取进 dl/，9 套 job 直接命中本地（拉不到只 warning，仍走外网 + R438 兜底）。
+          sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/fetch-release-dl.sh" . "$GITHUB_WORKSPACE" || true
+          set -o pipefail
+          if make download -j8 2>&1 | tee /tmp/nwrt-download.log | tail -80; then
+            echo "[dl] make download 完成"
+          else
+            echo "::warning::make download 有告警继续（不阻断，错误行如下，完整日志见 artifact）"
+            grep -nE 'Download failed|make.*\*\*\*|Error [0-9]+|error:|404|503|failed|No such|unable' /tmp/nwrt-download.log | tail -40 || true
+            sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/prefetch-dl-critical.sh" . "$GITHUB_WORKSPACE" || true
+            if make download -j1 2>&1 | tee -a /tmp/nwrt-download.log | tail -80; then
+              echo "[dl] R437 兜底后 make download -j1 完成（关键源码包已拉齐）"
+            else
+              echo "::error::R437 关键源码包仍未拉齐：禁止进编译（旧链会拖 2 小时才炸，这里直接给缺件名）"
+              grep -nE 'Download failed|make.*\*\*\*|Error [0-9]+|404|503|unable' /tmp/nwrt-download.log | tail -40 || true
+              exit 1
+            fi
+          fi
+          set +o pipefail
+
+      - name: 编译
+        if: steps.gate.outputs.go == 'true'
+        id: compile
+        env:
+          GITHUB_WORKSPACE: ${{ github.workspace }}
+        run: |
+          # 🔴 R432/R433：删重复 defconfig 管道；探测型赋值统一 `|| true`（#77 实证）。
+          #   .config 由 Assemble 步产出，本步直接进 make。详见 §9.26/§9.27。
+          echo "[compile] R432 .config 由 Assemble 步两次 defconfig 生成，本步不重复 defconfig"
+          # R431 内核 config 合并实证：定位到才硬验（找不到属早期正常，仅 warning）
+          _KCFG=$(find build_dir -maxdepth 5 -type f -path '*/linux-*/.config' 2>/dev/null | head -1) || true
+          if [ -n "$_KCFG" ]; then
+            grep -qxF 'CONFIG_LEDS_TRIGGER_NETDEV=y' "$_KCFG" \
+              || { echo "::error::R431 内核 .config 未带入 LED netdev trigger（闪黄失效）"; exit 1; }
+            echo "[kernel] R431 内核 .config 实证：CONFIG_LEDS_TRIGGER_NETDEV=y ✅"
+          else
+            echo "::warning::R431 暂未定位 build_dir kernel .config（编译早期属正常），模板已由 Assemble 钉死"
+          fi
+          set -o pipefail
+          LOG=/tmp/vs010-6.18-build.log
+          : > "$LOG"
+          if make -j$(nproc) 2>&1 | tee "$LOG"; then
+            echo "[compile] 首轮 -j$(nproc) 成功"
+          else
+            echo "[compile] 首轮失败：再装配一次仓内离线包并 -j1 降级重试"
+            sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/stage-vendor-dl.sh" . "$GITHUB_WORKSPACE" || true
+            # R437 下载兜底（保留三次重试语义）
+            sh "$GITHUB_WORKSPACE/nwrt/scripts/ci/prefetch-dl-critical.sh" . "$GITHUB_WORKSPACE" || true
+            if make -j1 2>&1 | tee -a "$LOG"; then
+              echo "[compile] -j1 重试成功"
+            elif make -j1 V=s 2>&1 | tee -a "$LOG"; then
+              echo "[compile] -j1 V=s 重试成功"
+            else
+              echo "::group::[compile 失败摘要] 错误行（最后 100 条）"
+              grep -nE 'make(\[[0-9]+\])?: \*\*\*|Error [0-9]+|error:|fatal error|No rule to make|not found|undefined reference|Package .* is missing|missing separator|No space left on device|Killed|Cannot allocate memory|Collected errors|check_data_file_clashes|Cannot install package|Download failed|unable to execute' "$LOG" | tail -100 || true
+              echo "::endgroup::"
+              echo "::group::[compile 失败摘要] 完整日志最后 120 行"
+              tail -n 120 "$LOG"
+              echo "::endgroup::"
+              grep -E 'make(\[[0-9]+\])?: \*\*\*|error:|Error [0-9]+' "$LOG" | tail -8 | while IFS= read -r l; do echo "::error::$l"; done || true
+              echo "::error::编译失败，上面两段 + Annotations 错误行 + compile-log artifact 就是定位依据"
+              exit 1
+            fi
+          fi
+          # ── R221-Q · 产物 rootfs 层硬断言（此前所有门禁只验编译期 files/，从没验过 make 出来的根文件系统）──
+          #   prepare_rootfs(...,$(TOPDIR)/files) 在 apk 装包之后覆盖（R221-Q 实证）。
+          ROOT="$(find build_dir -maxdepth 3 -type d -name 'root-*' 2>/dev/null | head -1)" || true
+          PKG_TRACK="$(sed -n 's/^ZTJM_PACKAGE_TRACK=//p' "$GITHUB_WORKSPACE/openwrt/ztjm-latest/release-stamp.txt" 2>/dev/null | head -1)" || true
+          if [ -n "$ROOT" ] && [ -d "$ROOT" ]; then
+            if [ "$PKG_TRACK" = "mode" ]; then
+              case "${{ matrix.mode }}" in
+                ap) MP=ap.htm ;; wds-master|wds-client) MP=wds.htm ;; *) MP=ap.htm ;;
+              esac
+              for q in www/ztjm.html www/luci-static/ztjm/$MP www/cgi-bin/ztjm-data www/cgi-bin/ztjm-entry \
+                       etc/config/ztjm etc/config/uhttpd etc/config/wireless \
+                       usr/lib/ztjm/ztjm-entry-index.html etc/init.d/nwrt-entry-heal; do
+                [ -s "$ROOT/$q" ] || { echo "::error::R407 产物 rootfs 缺 $q（mode 轨真值没进固件）"; exit 1; }
+              done
+              grep -q 'ztjm-entry' "$ROOT/www/ztjm.html" || { echo "::error::R407 产物 rootfs 的 /www/ztjm.html 未指向分流 CGI"; exit 1; }
+              grep -qF "/luci-static/ztjm/$MP" "$ROOT/www/cgi-bin/ztjm-entry" || { echo "::error::R407 产物 rootfs 的 ztjm-entry 未固化到 $MP（拉错模式包）"; exit 1; }
+              grep -qF "list index_page 'ztjm.html'" "$ROOT/etc/config/uhttpd" || { echo "::error::R407 产物 rootfs uhttpd 根入口未固化 ztjm.html"; exit 1; }
+              grep -qF 'config wifi-device' "$ROOT/etc/config/wireless" || { echo "::error::R407 产物 rootfs 缺编译期 radio 段"; exit 1; }
+              # 🔴 R415 边界：以下只验【产物 squashfs 里的出厂默认 wireless】，防默认值写错；
+                                  ! grep -qE "option htmode '(VHT|HT|NOHT|11a|11g|11ac|11n)" "$ROOT/etc/config/wireless" \
+                || { echo "::error::R415 出厂默认 wireless 混入非 AX 的 htmode（仅验默认值，不约束用户）"; exit 1; }
+              grep -qF "option htmode 'HE160'" "$ROOT/etc/config/wireless" || { echo "::error::R408 产物 rootfs 5G 未固化 HE160"; exit 1; }
+              grep -qF "option htmode 'HE40'" "$ROOT/etc/config/wireless" || { echo "::error::R408 产物 rootfs 2.4G 未固化 HE40"; exit 1; }
+              echo "[rootfs] R415 出厂默认实证：wireless HE160/HE40（仅默认值，运行期不锁） ✅"
+              # 🔴 R415 边界：WDS 只开 5G / AP 双频全开只作【出厂默认】；用户后台可改可保存。
+              case "${{ matrix.mode }}" in ap) D24=0 ;; wds-master|wds-client) D24=1 ;; *) D24=0 ;; esac
+              python3 "$GITHUB_WORKSPACE/nwrt/scripts/ci/check-dualband.py" "$ROOT/etc/config/wireless" "$D24" \
+                || { echo "::error::R408 补记 产物 rootfs 双频开闭与模式不符（WDS 只开 5G / AP 双频全开）"; exit 1; }
+              for q in usr/sbin/ztjm-role etc/rc.d/S96ztjm-role etc/uci-defaults/34_ztjm-entry-guard; do
+                [ ! -s "$ROOT/$q" ] || { echo "::error::R407 产物 rootfs 混入 $q（R405 零配置/无切换引擎）"; exit 1; }
+              done
+              echo "[rootfs] R407 mode 轨实证：v1.0.62 模式包界面 + ztjm.html 入口 + 固件仓 uhttpd/wireless/conffile + S02 自愈全在固件里 ✅"
+            else
+            for q in www/index.html www/luci-static/ztjm/ap.htm www/cgi-bin/ztjm-data \
+                     etc/config/ztjm usr/sbin/ztjm-role etc/rc.d/S96ztjm-role \
+                     usr/lib/ztjm/ztjm-entry-index.html etc/init.d/nwrt-entry-heal; do
+              [ -s "$ROOT/$q" ] || { echo "::error::R221-Q 产物 rootfs 缺 $q（主题界面没进固件，非实机条件问题）"; exit 1; }
+            done
+            grep -q 'ztjm-entry' "$ROOT/www/index.html" || { echo "::error::R221-Q 产物 rootfs 的 /www/index.html 未指向分流 CGI"; exit 1; }
+            echo "[rootfs] R221-Q 产物层实证：34 项关键件 + ztjm-entry 根入口 + S02 自愈都在固件里 ✅"
+            fi
+                              for q in usr/bin/openssl etc/init.d/nwrt-wifi-heal; do
+            [ -s "$ROOT/$q" ] || { echo "::error::R221-X 产物 rootfs 缺 $q（openssl-util / S97 没进固件，密码校验或无线自愈必然失效）"; exit 1; }
+          done
+          [ -L "$ROOT/etc/rc.d/S97nwrt-wifi-heal" ] || { echo "::error::R221-X 产物 rootfs 缺 S97 软链（开机不自愈）"; exit 1; }
+          echo "[rootfs] R221-X 实证：usr/bin/openssl + S97 无线自愈（含软链）都在固件里 ✅"
+          [ -L "$ROOT/etc/rc.d/S50uhttpd" ] || { echo "::error::R421 产物 rootfs 缺 S50uhttpd 开机自启软链（apk 镜像无 postinst，网页界面/CGI 全断）"; exit 1; }
+          [ "$(readlink "$ROOT/etc/rc.d/S50uhttpd")" = '../init.d/uhttpd' ] || { echo "::error::R421 S50uhttpd 软链目标错误"; exit 1; }
+          grep -qF 'svc_enable uhttpd' "$ROOT/etc/init.d/nwrt-entry-heal" || { echo "::error::R421 S02 缺 uhttpd/rpcd 幂等 enable 兜底"; exit 1; }
+          grep -qF '/sbin/wifi detect' "$ROOT/etc/init.d/nwrt-wifi-heal" || { echo "::error::R421 S97 缺 wifi detect 驱动 path 回填"; exit 1; }
+          grep -qF 'R421 VAP 已落地' "$ROOT/etc/init.d/nwrt-wifi-heal" || { echo "::error::R421 S97 缺 VAP 有限重试"; exit 1; }
+          echo "[rootfs] R421 双链实证：S50uhttpd 自启 + S02 enable 兜底 + S97 path 回填/有限重试 ✅"
+          [ -s "$ROOT/etc/rc.local" ] || { echo "::error::R422 产物 rootfs 缺 /etc/rc.local（备份形态 wifi up 开机保险没进固件）"; exit 1; }
+          grep -qF 'sleep 10' "$ROOT/etc/rc.local" || { echo "::error::R422 rc.local 缺延时（射频 probe 未就绪就 wifi up）"; exit 1; }
+          grep -qF 'wifi up' "$ROOT/etc/rc.local" || { echo "::error::R422 rc.local 缺 wifi up"; exit 1; }
+          for q in 'nwrt-wifi-bringup.lock' ') >/dev/null 2>&1 &'; do
+            grep -qF "$q" "$ROOT/etc/rc.local" || { echo "::error::R448 rc.local 缺 $q（单链收敛形态被破坏）"; exit 1; }
+          done
+          for q in 'locked_heal' 'R448 VAP 已由开机链落地'; do
+            grep -qF "$q" "$ROOT/etc/init.d/nwrt-wifi-heal" || { echo "::error::R448 S97 缺 $q"; exit 1; }
+          done
+          if [ "$PKG_TRACK" = "mode" ]; then
+            ! grep -qE "^config[[:space:]]+wifi-iface[[:space:]]+'" "$ROOT/etc/config/wireless" \
+              || { echo "::error::R422 产物 wireless 混入具名 wifi-iface（主题 CGI @wifi-iface[N] 枚举为 0，界面数值全 --）"; exit 1; }
+            [ "$(grep -c '^config wifi-iface' "$ROOT/etc/config/wireless")" = "2" ] \
+              || { echo "::error::R422 产物 wireless 匿名 iface 段数不是 2"; exit 1; }
+          fi
+          echo "[rootfs] R422 备份形态实证（R442 时序修正）：rc.local 等 phy + sleep 10 + wifi up + 匿名 iface 契约（界面可枚举）✅"
+          if [ "$PKG_TRACK" = "mode" ]; then
+            _U="$ROOT/etc/config/uhttpd"; _D="$ROOT/etc/uci-defaults/99-nwrt-mode-profile"
+            for q in "option home '/www'" "option max_requests '8'" "option max_connections '64'" "option max_requests_per_source '4'" \
+                     "option script_timeout '15'" "option network_timeout '15'" \
+                     "option http_keepalive '10'" "option tcp_keepalive '1'" "option ubus_prefix '/ubus'"; do
+              grep -qF "$q" "$_U" || { echo "::error::R423 产物 uhttpd 缺备份同款键 $q（界面/主题加载与轮询响应无保证）"; exit 1; }
+            done
+            ! grep -qE "redirect_https|listen_https|lua_prefix|option cert|option key" "$_U" \
+              || { echo "::error::R423 产物 uhttpd 混入 5.4 QSDK 证书/HTTPS 跳转项（界面加载失败或超时）"; exit 1; }
+            for q in "network.lan.force_link='1'" "network.lan.delegate='0'" \
+                     "network.lan.igmp_snooping='0'" "network.lan.multicast_querier='0'" \
+                     'network.lan.stp="$MODE_STP"' 'luci.ccache.enable' "luci.ccache='internal'"; do
+              grep -qF "$q" "$_D" || { echo "::error::R423 产物 uci-defaults 缺备份同款键 $q（桥/STP/ccache 未固化）"; exit 1; }
+            done
+            [ -s "$ROOT/etc/config/luci" ] || { echo "::error::R425 缺 luci 配置"; exit 1; }
+            grep -qF "luci.ccache='internal'" "$_D" || { echo "::error::R425 缺 ccache 可建段"; exit 1; }
+            echo "[rootfs] R425 四链实证：并发+ccache+桥/STP+luci ✅"
+            for q in "uci -q set system.nwrt_green.trigger='default-on'" "uci -q set system.nwrt_traffic.trigger='netdev'" "uci -q set system.nwrt_traffic.mode='link tx rx'"; do grep -qF "$q" "$_D" || { echo "::error::R428 缺备份 LED UCI 键 $q"; exit 1; }; done
+            for q in 'echo netdev > "$R/trigger"' 'echo 1 > "$R/tx"' 'echo 1 > "$R/rx"' 'echo 0 > "$R/link"'; do grep -qF "$q" "$ROOT/etc/init.d/nwrt-led-wifi" || { echo "::error::R428 缺 LED netdev 绑定键 $q"; exit 1; }; done
+            grep -qF '"$IFC" > "$R/device_name"' "$ROOT/etc/hotplug.d/net/90-nwrt-led-wifi" || { echo "::error::R428 缺 hotplug device_name 回填"; exit 1; }
+            echo "[rootfs] R428 LED 实证：UCI config led 两段 + S98 netdev 预挂 + hotplug 回填 ✅"
+            _LI="$ROOT/etc/init.d/nwrt-led-wifi"; _LH="$ROOT/etc/hotplug.d/net/90-nwrt-led-wifi"
+            for q in 'echo none > "$G/trigger"' 'echo netdev > "$R/trigger"' 'echo 1 > "$R/tx"' 'echo 1 > "$R/rx"' 'echo 0 > "$R/link"'; do grep -qF "$q" "$_LI" || { echo "::error::R429 闪黄灯分路缺键 $q"; exit 1; }; done
+            grep -qF 'echo none > "$G/trigger"' "$_LH" || { echo "::error::R429 hotplug 未保绿常亮（会闪绿灯而非黄灯）"; exit 1; }
+            grep -qF "uci -q set system.nwrt_traffic.name='无线数据·闪黄（红+绿合成）'" "$_D" || { echo "::error::R429 UCI 段名仍用旧'黄绿交替'口径"; exit 1; }
+            echo "[rootfs] R429 闪黄灯实证：绿 none 常亮不闪 + 红 netdev 随包亮灭 = 红绿同亮视觉黄 ✅"
+          fi
+                              [ -s "$ROOT/www/luci-static/resources/view/system/filebrowser.js" ] \
+            || { echo "::error::R417 产物 rootfs 缺 filebrowser ucode 页面（文件传输插件装了但用不了）"; exit 1; }
+          grep -rq 'filebrowser' "$ROOT/usr/share/luci/menu.d" 2>/dev/null \
+            || { echo "::error::R417 产物 rootfs 缺 filebrowser 菜单（/cgi-bin/luci/admin/system/filebrowser 无入口）"; exit 1; }
+          [ -s "$ROOT/www/cgi-bin/luci" ] \
+            || { echo "::error::R417 产物 rootfs 缺 /www/cgi-bin/luci（LuCI 路由断了，文件传输入口 404）"; exit 1; }
+          echo "[rootfs] R417 文件传输实证：ucode 页面 + 菜单 + /cgi-bin/luci 路由三件齐 ✅"
+          [ -s "$ROOT/usr/bin/iperf3" ] || { echo "::error::R221-T 产物 rootfs 缺 usr/bin/iperf3（测速能力没进固件）"; exit 1; }
+          # 🔴 R417：jsonfilter 升硬断言（测速 -J 的 sum_received/sum_sent 精确解析靠它）；
+          [ -s "$ROOT/usr/bin/jsonfilter" ] || { echo "::error::R417 产物 rootfs 缺 usr/bin/jsonfilter（测速 -J 解析降级，点测速数值不准）"; exit 1; }
+          [ -s "$ROOT/usr/bin/timeout" ] || echo "::warning::R221-T 产物 rootfs 缺 usr/bin/timeout（测速走无 timeout 兜底分支，不影响主链）"
+          echo "[rootfs] R221-T 测速链实证：usr/bin/iperf3 在固件里 ✅（对端 -s 由 R221-U S99 自带）"
+          # R221-U · 产物层测速服务端实证（R221-T 只验了客户端二进制）
+          [ -x "$ROOT/etc/init.d/nwrt-iperf3-server" ] || { echo "::error::R221-U 产物 rootfs 缺 S99 测速服务端（主/客点测速会报对端未运行 iperf3 -s）"; exit 1; }
+          [ -L "$ROOT/etc/rc.d/S99nwrt-iperf3-server" ] || { echo "::error::R221-U 产物 rootfs 缺 S99 软链（开机不自启）"; exit 1; }
+          echo "[rootfs] R221-U 测速服务端实证：S99 iperf3 -s 在固件里 ✅（主/客互为客户/服务端）"
+          for q in etc/ztjm/role etc/ztjm/mode-locked etc/config/ztjm; do
+            [ -s "$ROOT/$q" ] || { echo "::error::R222-A 产物 rootfs 缺 $q（模式出厂真值没进固件）"; exit 1; }
+          done
+          [ "$(cat "$ROOT/etc/ztjm/mode-locked")" = '${{ matrix.mode }}' ] || { echo "::error::R222-A 产物 rootfs 模式与矩阵不符"; exit 1; }
+          echo "[rootfs] R222-A 模式真值实证：${{ matrix.mode }} 的 role / mode-locked / conffile 都在固件里 ✅"
+          for q in etc/ztjm/mode-profile.env etc/uci-defaults/99-nwrt-mode-profile; do
+            [ -s "$ROOT/$q" ] || { echo "::error::R222-B 产物 rootfs 缺 $q（本仓模式 uci 真值没进固件）"; exit 1; }
+          done
+          [ -x "$ROOT/etc/uci-defaults/99-nwrt-mode-profile" ] || { echo "::error::R222-B 产物 rootfs 模式 uci-defaults 不可执行"; exit 1; }
+          grep -qF "MODE_ID='${{ matrix.mode }}'" "$ROOT/etc/ztjm/mode-profile.env" || { echo "::error::R222-B 产物 rootfs 模式 ID 不符"; exit 1; }
+          grep -qF 'network.lan.ipaddr="$MODE_IP"' "$ROOT/etc/uci-defaults/99-nwrt-mode-profile" || { echo "::error::R222-B 产物 rootfs 缺 network 真值下发"; exit 1; }
+          # R449 · v1.0.72 零 admin 面板 / ?admin=1 登录闸 / 互通菜单与系统更新通道实证，归口 STEP16 的 check-ztjm-data-chain.sh（已接 || exit 1）
+          echo "[rootfs] R222-B 配置自有实证：${{ matrix.mode }} 的 mode-profile.env + 99-nwrt-mode-profile 都在固件里 ✅"
+          # 🔴 R417 · 测速链产物层实证（mode 轨补链四件 + rpcd 守护 + 单流真值口径）
+          # 🔴 R419 / #72 编译失败真因修复：上游 package/system/rpcd/Makefile:60 把二进制装到
+                              [ -s "$ROOT/sbin/rpcd" ] || { echo "::error::R419 产物 rootfs 缺 /sbin/rpcd（上游 rpcd 装的是 /sbin/rpcd，ubus 对象 ztjm 无人注册）"; exit 1; }
+          [ -s "$ROOT/etc/init.d/rpcd" ] || { echo "::error::R419 产物 rootfs 缺 etc/init.d/rpcd（rpcd 不自启，测速 ubus 对象注册不了）"; exit 1; }
+          echo "[rootfs] R419 rpcd 真实路径实证：/sbin/rpcd + /etc/init.d/rpcd（非 /usr/sbin/rpcd）✅"
+          if [ "$PKG_TRACK" = "mode" ]; then
+            for q in usr/sbin/nwrt-speed usr/libexec/rpcd/ztjm usr/share/rpcd/acl.d/ztjm-speed.json www/cgi-bin/ztjm-role; do
+              [ -s "$ROOT/$q" ] || { echo "::error::R417 产物 rootfs 缺 $q（mode 轨点测速不出桥接速率）"; exit 1; }
+            done
+            for q in usr/sbin/nwrt-speed usr/libexec/rpcd/ztjm www/cgi-bin/ztjm-role; do
+              [ -x "$ROOT/$q" ] || { echo "::error::R417 产物 rootfs $q 不可执行"; exit 1; }
+            done
+            grep -qF '"speed":' "$ROOT/usr/libexec/rpcd/ztjm" || { echo "::error::R417 ubus 对象未声明 speed"; exit 1; }
+            grep -qF '"unauthenticated"' "$ROOT/usr/share/rpcd/acl.d/ztjm-speed.json" || { echo "::error::R417 ACL 未放行未登录 session"; exit 1; }
+            grep -qF 'iperf3 -c' "$ROOT/usr/sbin/nwrt-speed" || { echo "::error::R417 执行器缺 iperf3 -c 真值采集"; exit 1; }
+            echo "[rootfs] R417 测速链实证：rpcd + ubus ztjm.speed + ACL + CGI 兜底 + nwrt-speed 全在固件里 ✅"
+            # 🔴 R420 · 24 小时制 + 同步浏览器时间产物层实证
+            grep -qF 'timesync' "$ROOT/www/cgi-bin/ztjm-role" || { echo "::error::R420 产物 rootfs CGI 缺 timesync（同步浏览器时间按钮点了必失败）"; exit 1; }
+            grep -qF '"timezone":"Asia/Shanghai"' "$ROOT/www/cgi-bin/ztjm-role" || { echo "::error::R420 产物 rootfs CGI 缺 24 小时制时区口径"; exit 1; }
+            grep -qF 'time-browser-synced' "$ROOT/etc/init.d/nwrt-buildtime" || { echo "::error::R420 产物 rootfs S01 缺标记守卫（浏览器时间重启回滚）"; exit 1; }
+            echo "[rootfs] R420 时间链实证：CGI timesync + Asia/Shanghai 24 小时制 + S01 不回滚守卫 ✅"
+          else
+            echo "[rootfs] R417 suite 轨：主题包自带 ztjm-role 全套，本仓不注入补链文件"
+          fi
+          # 🔴 R416/R435 取数链实证：真接 rc，防「数值全 --」只成 annotation
+          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/check-ztjm-data-chain.sh" "$ROOT" || exit 1
+
+          else
+            echo "::warning::R221-Q 未定位到 build_dir/root-*（上游目录布局变化），跳过产物层断言；编译期 files/ 回读仍全绿"
+          fi
+          echo "status=success" >> $GITHUB_OUTPUT
+
+      - name: 定位产物并改名（一套两包：factory=UBOOT / sysupgrade=SYS）
         if: steps.gate.outputs.go == 'true'
         id: art
         run: |
-          set -eu
-          sh "$GITHUB_WORKSPACE/tools/rename-uboot-sys.sh" '${{ matrix.device }}' '${{ needs.meta.outputs.stamp }}' '${{ matrix.mode }}'
-          cp "$GITHUB_WORKSPACE/openwrt/files/etc/ztjm-pkgs-release" "$GITHUB_WORKSPACE/ztjm-version.txt"
-          ls -lh "$GITHUB_WORKSPACE/out"
-          # 下载页说明：写进本次 run 的 Summary（下载 artifact 的页面直接可见）
-          {
-            # R437：旧口径把 RELEASE_NOTES.md 全文（264K）塞进 Summary，日志过乱已退役；
-            #   完整历史由 roll-update-log.py 单独放进 release/完整更新历史.md 随包发布，
-            #   Summary 只留本次构建要点 + 最近两次更新（后者由 step-summary.md 追加）。
-            echo "## 本次构建"
-            echo "- 完整更新历史：见本 Release 附件 完整更新历史.md（含 RELEASE_NOTES.md 归档口径）"
-            echo "- 系统版本: 24.10（opkg/ipk/Lua LuCI 用户态口径） / 内核: 5.4 QSDK11.5（5.4.164 / QSDK 11.5.0.5）+ NSS 12.2-156"
-            echo "- 时间: ${{ needs.meta.outputs.stamp }}（北京时间 YYYYMMDDHHmm，R406 六段式第五段，9 套共用）"
-            echo "- 产物名前缀: ${{ steps.art.outputs.tag }}-<UBOOT.ubi|SYS.bin>（版本号 5.4.213；不带大小标识）"
-            echo "- 模式: ${{ matrix.mode }} / UBOOT: ${{ steps.art.outputs.uboot }} / SYS: ${{ steps.art.outputs.sys }}"
-            echo "- 主题包版本戳:"
-            sed 's/^/  /' openwrt/files/etc/ztjm-pkgs-release
-          } >> "$GITHUB_STEP_SUMMARY"
+          set -e
+          DEV="${{ matrix.device }}"
+          ROOT="$(cd .. && pwd)"
+          #   UBOOT=U-Boot 救援页首次刷(.ubi, UBI 卷) / SYS=系统内升级(.bin)；不带大小标识。
+          STAMP="${{ needs.meta.outputs.stamp }}"
+          [ -n "$STAMP" ] || { echo "::error::R410 meta.outputs.stamp 为空（产物名时间锚点缺失，拒编）"; exit 1; }
+          case "$STAMP" in
+            [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;;
+            *) echo "::error::R410 meta.outputs.stamp='$STAMP' 不是 12 位 YYYYMMDDHHmm（拒编）"; exit 1 ;;
+          esac
+          echo "[art] R410 产物名时间锚点：$STAMP（meta.outputs.stamp 契约 OK）"
+          case "${{ matrix.mode }}" in
+            ap) MSLUG=AP ;; wds-master) MSLUG=W-Z ;; wds-client) MSLUG=W-K ;;
+            *) echo "::error::R406 未知模式，无法定模式名段"; exit 1 ;;
+          esac
+          TAG="${DEV}-6.18-${MSLUG}-6.18.64-${STAMP}"
+          mkdir -p "$ROOT/out"
+          # ★ R175 参考 5.4 仓 r29.31：一次 make 的 bin/targets 里两类镜像都收，
+          #   target/linux/qualcommax/image/Makefile:35 是 IMAGES += factory.ubi，
+          #   上游 CI「Check the output」同样是 for s in factory.ubi sysupgrade.bin。
+          #   R175 起本仓只认 *-factory.bin → 真 make 成功后「定位产物」必报
+          #   🔴 R213 / 刷机后无法开机根因修复：上游 factory 是 UBI 卷镜像（append-ubi），
+          #   必须【保留 .ubi 扩展名】交给 U-Boot 救援页按 UBI 卷写入；R204 的「仅改扩展名
+          FF=$(find bin/targets -type f \( -name '*-factory.ubi' -o -name '*-factory.bin' \) 2>/dev/null | sort | head -5) || true
+          if [ -z "$FF" ]; then
+            echo "::error::未找到 factory(UBOOT 刷机) 产物"
+            find bin/targets -type f -name '*.bin' 2>/dev/null | head -20 || true
+            exit 1
+          fi
+          # 🔴 R413 双包保证①：UBOOT 恰好 1 份，且只能是 Device/UbiFit 的 .ubi UBI 卷镜像。
+          #   U-Boot 救援页 failsafe_validate_image 认 fw_type=14 (UBI Firmware)，
+          NF=$(echo "$FF" | wc -l)
+          [ "$NF" = "1" ] || { echo "::error::R413 UBOOT 候选 $NF 份（应恰好 1），拒绝多产/漏产"; echo "$FF"; exit 1; }
+          F=$(echo "$FF" | head -1) || true
+          case "$F" in
+            *-factory.ubi) ;;
+            *) echo "::error::R413 UBOOT 来源是 $(basename "$F")（非 factory.ubi UBI 卷镜像，U-Boot 救援页不认）"; exit 1 ;;
+          esac
+          [ "$(head -c4 "$F")" = "UBI#" ] || { echo "::error::R413 UBOOT 头 4 字节非 UBI#（不是 UBI 卷镜像，U-Boot 救援页刷不了）"; exit 1; }
+          cp "$F" "$ROOT/out/${TAG}-UBOOT.ubi"
+          echo "· $(basename "$F") -> ${TAG}-UBOOT.ubi  ($(du -h "$F" | cut -f1))  [UBOOT 刷机包]"
+          echo "  [art] 来源为上游 factory.ubi（Device/UbiFit UBI 卷镜像），扩展名保留 .ubi，U-Boot 救援页按 UBI 卷写入"
+          SU=$(find bin/targets -type f -name '*-sysupgrade.bin' 2>/dev/null | sort | head -5) || true
+          #   UBI 卷镜像不是 sysupgrade 镜像，拿去 sysupgrade 会判 Image check failed，
+          if [ -z "$SU" ]; then
+            echo "::error::R413 无原生 sysupgrade.bin，拒绝复制 factory 伪装系统升级包（保证 SYS 能正常升级）"
+            find bin/targets -type f \( -name '*.bin' -o -name '*.ubi' \) 2>/dev/null | head -20 || true
+            exit 1
+          fi
+          NS=$(echo "$SU" | wc -l)
+          [ "$NS" = "1" ] || { echo "::error::R413 SYS 候选 $NS 份（应恰好 1），拒绝多产/漏产"; echo "$SU"; exit 1; }
+          S=$(echo "$SU" | head -1) || true
+          [ -s "$S" ] || { echo "::error::R413 原生 sysupgrade.bin 为空文件（无法升级）"; exit 1; }
+          if cmp -s "$F" "$S"; then echo "::error::R413 SYS 与 UBOOT 逐字节相同（不是两类镜像）"; exit 1; fi
+          cp "$S" "$ROOT/out/${TAG}-SYS.bin"
+          echo "· $(basename "$S") -> ${TAG}-SYS.bin  ($(du -h "$S" | cut -f1))  [系统内升级包·原生]"
+          echo "[art] R413 双包实证：UBOOT=UBI# 卷镜像恰好 1 份 / SYS=原生 sysupgrade.bin 恰好 1 份 / 两者逐字节不同"
+          echo "[art] ✅ 本套 $DEV 共 2 份：UBOOT 刷机包 1 + SYS 升级包 1"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
-      - name: 上传本套（本模式 UBOOT + 系统升级专用包 两份）
+      - name: 上传本套（factory+sysupgrade 2 份）
         if: steps.gate.outputs.go == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: '${{ steps.art.outputs.tag }}'
-          path: |
-            out/
-            ztjm-version.txt
+          name: ${{ matrix.device }}-${{ matrix.mode }}-6.18-${{ needs.meta.outputs.stamp }}
+          path: ${{ github.workspace }}/out
           if-no-files-found: error
+          retention-days: 30
 
-  release:
-    name: 下载页与 Release（一个页面全找齐 · 介绍页可点直链）
+      - name: Upload compile log on failure（R181 · 页面截断也能定位）
+        if: failure() && steps.gate.outputs.go == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: compile-log-${{ matrix.device }}-${{ matrix.mode }}-${{ github.run_id }}
+          path: |
+            /tmp/vs010-6.18-build.log
+            /tmp/nwrt-download.log
+            /tmp/nwrt-assemble.log
+            /tmp/nwrt-gen-config.log
+            /tmp/nwrt-defconfig.log
+            /tmp/nwrt-defconfig2.log
+          retention-days: 14
+          if-no-files-found: ignore
+
+  summary:
+    name: 3 机型 × 3 模式 / 18 份汇总
+    needs: [meta, build]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      # R446：日志显示收敛 —— 汇总只读 更新日志.md 的最近两条，详细历史不进页面。
+      - name: Checkout 本仓（读最近两次更新日志）
+        uses: actions/checkout@v4
+      - name: 写汇总（一眼看懂 · 最近两次更新）
+        run: |
+          {
+            echo "## ✅ 一眼看懂（下载必读）"
+            echo ""
+            echo "| 项 | 真值 |"
+            echo "| --- | --- |"
+            echo "| 固件 | 3 机型 × 3 模式 × 2 类 = **18 份**；刷哪个包就是哪个模式，输 IP 直接进该模式界面 |"
+            echo "| 刷前 | 先刷 64 位 U-Boot；\`-UBOOT.ubi\` 写进不用的槽并从该槽启动；首次不勾保留配置 |"
+            echo "| 地址 | AP / WDS 主 \`172.10.10.241\`、WDS 客 \`.242\`（/22）；本机不发 DHCP，电脑手动设 \`172.10.10.x/22\` |"
+            echo "| 登录 | \`root / admin\`（出厂 shadow 固化）；后台可改密、可操作 |"
+            echo "| 无线 | 出厂 AX（5G HE160 / 2.4G HE40）；rc.local 回填 path 前置 + S97 单链自愈 |"
+            echo "| 时间 | 开机墙钟 = 本轮编译北京时间（精确到分 · 24 小时制）；可同步浏览器时间 |"
+            echo "| 内存 | zram + 内核回收口径（swappiness/vfs_cache_pressure/min_free_kbytes），零新增常驻 |"
+            echo "| 下载 | [Releases](https://github.com/${{ github.repository }}/releases/latest) 页内 \`default.html\` 直接点 18 个直链；Actions Artifacts 只是中间产物 |"
+            echo ""
+            echo "### 📌 最近两次更新（本次 / 上次）"
+            echo ""
+            sed -n '/^## 本次更新/,$p' "$GITHUB_WORKSPACE/更新日志.md"
+            echo ""
+            echo "完整历史与逐项口径见 [更新日志-完整.md](https://github.com/${{ github.repository }}/blob/h3c-magic/更新日志-完整.md)；构建结果：\`${{ needs.build.result }}\`。"
+          } >> "$GITHUB_STEP_SUMMARY"
+  publish:
+    name: 发布到 Releases（3 机型 × 3 模式 / 18 份固件）
     needs: [meta, build]
     if: ${{ needs.build.result == 'success' }}
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     permissions:
       contents: write
       actions: read
     steps:
-      - name: 检出干净仓
+      # R221：publish job 原本没有 checkout，$GITHUB_WORKSPACE/nwrt/scripts/ci/make-release-page.py
+      #   必然不存在 → 生成下载页 step exit 1（run 51555808854 的 1 error）。
+      - name: Checkout 本仓（取下载页生成器）
         uses: actions/checkout@v4
-
-      - name: 合并三机型 × 三模式产物
+      #   也就不再有「3 个同名元数据 + xargs 批量上传 → 422 → 123」的结构性根因。
+      - name: 合并 9 套产物（5.4 式 · 一棵扁平树 · 介绍页可点直链）
         uses: actions/download-artifact@v4
         with:
-          pattern: '*-5.4-*'
+          pattern: '*-6.18-${{ needs.meta.outputs.stamp }}'
           path: out-all
           merge-multiple: true
-
-      - name: 18 包发布闸（三机型 × 三模式全覆盖 · 两包语义内容级校验）
-        run: |
-          set -eu
-          # 🔴 R412：download-artifact 后先判「18 包齐 + UBOOT 是 UBI 卷 / SYS 是 sysupgrade-tar」，
-          #   缺任一机型/模式/用途或两包内容不对，当场停编不发 Release（不再少包也发版）。
-          python3 tools/test-release-bundle.py --dir out-all/out
-
       - name: 生成下载页（HTML / Release 正文 / Summary 三处可点直链）
         id: page
+        env:
+          TAG: 25.12-6.18.64-${{ needs.meta.outputs.batch }}
         run: |
           set -eu
-          TAG="24.10-5.4.213-${{ needs.meta.outputs.stamp }}"
-          STAMP='${{ needs.meta.outputs.build_stamp }}'
-          ZTJM="$(grep '^ZTJM_TAG=' out-all/ztjm-version.txt 2>/dev/null | head -1 | cut -d= -f2 || true)"
-          python3 tools/make-download-page.py \
-            --out-dir out-all/out --release-dir release \
-            --repo '${{ github.repository }}' --run-id '${{ github.run_id }}' \
-            --tag "$TAG" --build-stamp "$STAMP" \
-            --build-time "$(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M:%S CST')" \
-            --ztjm-version "$ZTJM" --updates 交付/更新速览.md
-          # R437：完整历史单独成文件随包发布，每次编译重生成一次（主页/下载页只留最近两次）
-          python3 tools/roll-update-log.py --updates 交付/更新速览.md \
-            --history 变更日志.md --out release/完整更新历史.md
-          # R412：下载页/校验和文件产出后再核一次 sha 与 18 包逐字节一致
-          python3 tools/test-release-bundle.py --dir out-all/out --sha release/sha256sums-all.txt
+          # R218 下载页修复：对齐 5.4 仓 tools/make-download-page.py 的「介绍页可点直链」体验。
+          ZTJM="$(grep -hE '^ZTJM_(PKG_)?TAG=' out-all/ztjm-version.txt 2>/dev/null | head -1 | cut -d= -f2 || true)"
+          [ -n "$ZTJM" ] || echo "::warning::R221-P out/ztjm-version.txt 无 tag 字段；页面将回退到中性口径"
+          python3 "$GITHUB_WORKSPACE/nwrt/scripts/ci/make-release-page.py" \
+            --out-dir out-all --release-dir release \
+            --repo "${{ github.repository }}" --run-id "${{ github.run_id }}" \
+            --tag "$TAG" \
+            --build-time "${{ needs.meta.outputs.build_disp }}" \
+            --ztjm-version "$ZTJM"
           cat release/step-summary.md >> "$GITHUB_STEP_SUMMARY"
+          echo "[page] ✅ 一个 Release 全找齐（卡片页 / Release 正文 / Summary 三处可点直链）"
+          echo "[page] 🔴 R406 命名：产物 <机型>-6.18-<AP|W-Z|W-K>-6.18.64-<YYYYMMDDHHmm>-{UBOOT.ubi,SYS.bin}；不带大小标识；tag 仅作下载直链"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "[page] ✅ 一个 Release 全找齐: $TAG"
-
-      - name: 发布 Release（介绍页里直接点下载）
+      - name: 发布 Release（5.4 式 · 一次 create 带上全部资产 · 介绍页里直接点下载）
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -eu
+          set -o pipefail
+          # 🔴 R221-W / 发布失败收口：严格照 5.4 仓 release job 认定代码，页面资产集合沿用
+          #   default.html + sha256sums-all.txt + download-summary.json（中文页不上传）。
+          #   **18 份**（3 机型 × 3 模式 × 2 类）；页面资产沿用 #63 成功集合的 3 件（不含中文页）。
+          #   #64 / #67 两次 publish step exit 1 的共同新增项是把生成器两份同内容页面
+          #   （固件下载页.html 中文名 + default.html）一起塞进 gh release create；
+          #   R221-P 已定调正文/汇总/卡片页一律链 default.html（ASCII 稳定可达），
+          #   没有 ASSETS 数组 / 机型循环 / find / UBI# 计数 / --repo / view / upload / clobber。
           TAG="${{ steps.page.outputs.tag }}"
-          gh release create "$TAG" \
-            --title "5.4 干净版 · 三机型 × 三模式 UBOOT + SYS · Run ${{ github.run_id }}" \
+          for f in release/release-body.md release/default.html release/sha256sums-all.txt release/download-summary.json; do
+            [ -s "$f" ] || { echo "::error::R221-W 发布资产缺失：$f"; exit 1; }
+          done
+          if ! gh release create "$TAG" \
+            --title "VS010-6.18 · OpenWrt 25.12 / Linux 6.18.64 · ${TAG}" \
             --notes-file release/release-body.md \
-            out-all/out/*.ubi out-all/out/*-SYS.bin release/固件下载页.html release/sha256sums-all.txt release/完整更新历史.md
-          echo "[release] ✅ $TAG 介绍页与下载页直链已发布"
+            out-all/*.ubi out-all/*-SYS.bin \
+            release/default.html release/sha256sums-all.txt release/download-summary.json \
+            2>&1 | tee /tmp/gh-release-create.log; then
+            echo "::error::R221-W gh release create 失败：$(tail -12 /tmp/gh-release-create.log | tr '\n' ' ')"
+            exit 1
+          fi
+          echo "[release] ✅ $TAG 已发布到 https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG（5.4 同款一条 create / 18 份固件 + 3 件页面资产）"
+  keep-five:
+    needs: [build, publish]
+    if: ${{ always() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: 编译成功后只留5条固件目录/编译条目
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KEEP: ${{ vars.KEEP_RELEASES || 5 }}
+          MODE: all
+        run: |
+          bash "$GITHUB_WORKSPACE/nwrt/scripts/ci/keep-five.sh"

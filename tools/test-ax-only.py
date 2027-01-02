@@ -18,6 +18,7 @@ AX_HT = {'HE20', 'HE40', 'HE80', 'HE160'}
 TYP = re.compile(r"^\s*option\s+type\s+'([^']+)'\s*$", re.M)
 BAND = re.compile(r"^\s*option\s+band\s+'([^']+)'\s*$", re.M)
 HT = re.compile(r"^\s*option\s+htmode\s+'([^']+)'\s*$", re.M)
+CH = re.compile(r"^\s*option\s+channel\s+'([^']+)'\s*$", re.M)
 HW = re.compile(r"^\s*option\s+hwmode\s+'([^']+)'\s*$", re.M)
 DEV = re.compile(r"^\s*config\s+wifi-device\b", re.M)
 SEG = re.compile(r"^\s*config\s+(wifi-device|wifi-iface)(?:\s+'([^']+)')?", re.M)
@@ -41,6 +42,13 @@ def check_wireless(text, label):
     ck(all(v in ('2g','5g') for v in band), label + '：band 只取 2g/5g', str(band))
     ck(len(hts) == devs, label + '：每个 radio 段都显式写 htmode', str(hts))
     ck(all(v in AX_HT for v in hts), label + '：全部 htmode 属于 AX-only 集 HE20/HE40/HE80/HE160', str(hts))
+    # R440：mac80211.sh/hostapd.sh 把 channel auto 变成 hostapd ACS(channel=0)；
+    # ath11k 5.4 full-offload 无可靠 ACS survey / DFS CAC → vdev start 却不发 beacon。
+    chs = CH.findall(text)
+    ck(len(chs) == devs, label + '：每个 radio 段都显式写 channel', str(chs))
+    ck(all(v.isdigit() and 1 <= int(v) <= 196 for v in chs),
+       label + '：channel 全为固定数值（R440 禁 auto/ACS，VAP 必发 beacon）', str(chs))
+    ck("option channel 'auto'" not in text, label + '：不出现 channel auto（ACS 语义漂移）')
     # 旧 QSDK 私有形态不得回到现行配置（逐字点名便于日志定位）
     ck("option type 'qcawificfg80211'" not in text, label + '：不出现 QSDK 私有 type qcawificfg80211')
     ck(not HW.findall(text), label + '：不出现 QSDK hwmode 赋值（11axa/11axg 等）', str(HW.findall(text)))
@@ -146,10 +154,9 @@ def main():
     ck('strip-upstream-basefiles.py' not in a, '注入步不引入上游 basefiles 改无线')
     print('--- 4. workflow 接线 + 文档 / 校验和口径 ---', flush=True)
     b = (ROOT / '.github/workflows/build.yml').read_text('utf8')
-    ck('test-ax-only.py' in (ROOT/'tools/verify-full-repo.py').read_text('utf8'),
-       'AX-only 护栏纳入全仓核验（R435 不占 CI 关键路径）')
+    ck('test-ax-only.py' in (ROOT/'CHECKSUMS.sha256').read_text('utf8'),
+       'AX-only 护栏纳入全仓核验清单（R435 降为本地核验素材，不占 CI 关键路径）')
     ck('--tree' in b and '--image' in b, '装配树 / 镜像两处回读护栏齐')
-    ck('test-ax-only.py' in (ROOT / 'CHECKSUMS.sha256').read_text('utf8'), 'CHECKSUMS 收录 AX-only 护栏')
     doc = (ROOT / '交付/最新配置清单与日志.md').read_text('utf8')
     for k in ('AX-only', 'HE160', 'HE40', 'test-ax-only.py', 'mac80211'):
         ck(k in doc, '最新配置清单与日志含 AX 硬约束：' + k)

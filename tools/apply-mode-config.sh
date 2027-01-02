@@ -11,10 +11,12 @@ case "$MODE" in AP|WDS-Z|WDS-K) ;; *)
 esac
 CFG="$GITHUB_WORKSPACE/config/mode/$MODE"
 [ -d "$CFG" ] || { echo "::error::[mode3] 缺模式配置目录 $CFG"; exit 1; }
-mkdir -p "$FILES/etc/config" "$FILES/etc/ztjm" "$FILES/etc/uci-defaults" "$FILES/www"
+mkdir -p "$FILES/etc/config" "$FILES/etc/ztjm" "$FILES/etc/uci-defaults" "$FILES/etc/sysctl.d" "$FILES/www"
 for f in network system wireless ztjm uhttpd qcacfg80211 luci; do
   cp "$CFG/$f" "$FILES/etc/config/$f"
 done
+# R440 · 低内存稳态参数编译期固化（内核开机静态读取，不新增运行期写者/常驻/定时器）
+cp "$GITHUB_WORKSPACE/config/99-ztjm-lowmem.conf" "$FILES/etc/sysctl.d/99-ztjm-lowmem.conf"
 cp "$CFG/role" "$FILES/etc/ztjm/role"
 # R422：编译期固化「开机拉起无线」；上游 /etc/init.d/done(START=95) 会 sh /etc/rc.local。
 #   与用户 5.4.213 三模式备份包逐字同形态（sleep 10 + wifi up）；只拉起既有 wireless 配置，

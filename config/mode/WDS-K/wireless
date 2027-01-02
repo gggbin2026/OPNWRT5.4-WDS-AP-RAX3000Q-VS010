@@ -9,12 +9,15 @@
 #   wifi-iface 仍匿名段（R415 主题仓 @wifi-iface[N] 枚举口径）；device 名 wifi0/wifi1 不变，
 #   w5_iface() 先读 band 5g 命中 5G 段；不写 ifname，由 mac80211.sh 生成 wlan0/wlan1。
 #   频段开关：AP 2.4G+5G 双频全开；WDS 主/客 2.4G radio 与 iface 均显式 disabled=1，只开 5G。
+#   R440 · channel 固定 6(2.4G) / 36(5G)：R433 换栈时把 QSDK 私有脚本的 'auto' 照搬了过来，
+#   但 mac80211.sh/hostapd.sh 把 auto 翻译成 hostapd ACS(channel=0)，ath11k 5.4 full-offload
+#   无可靠 ACS survey / 160MHz DFS CAC → vdev 能 start(日志 bss color)却不发 beacon → 搜不到信号。
 config wifi-device 'wifi0'
 	option type 'mac80211'
 	option path 'platform/soc/c000000.wifi'
 	option band '2g'
 	option country 'CN'
-	option channel 'auto'
+	option channel '6'
 	option htmode 'HE40'
 	option txpower '28'
 	option disabled '1'
@@ -33,7 +36,7 @@ config wifi-device 'wifi1'
 	option path 'platform/soc/soc:wifi1@c000000'
 	option band '5g'
 	option country 'CN'
-	option channel 'auto'
+	option channel '36'
 	option htmode 'HE160'
 	option txpower '28'
 	option disabled '0'

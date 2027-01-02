@@ -71,6 +71,8 @@ def check_mode(m, get, tag):
        '%s %s 桥/组播真值不退（R423）'%(tag,m))
     ck("option type 'mac80211'" in w and "option htmode 'HE160'" in w and "option htmode 'HE40'" in w,
        '%s %s R433 AX-only 双 radio（mac80211 + HE160/HE40）仍在'%(tag,m))
+    ck("option channel '6'" in w and "option channel '36'" in w and "option channel 'auto'" not in w,
+       '%s %s R440 固定信道 6/36（禁 hostapd ACS，VAP 必发 beacon）'%(tag,m))
     ck('wifi up' in get('rc.local') and "option enable '1'" in get('qcacfg80211'),
        '%s %s 开机拉起无线链仍在（R422）'%(tag,m))
 
@@ -81,6 +83,15 @@ def check_repo():
     for m in MODES: check_mode(m, source(m), 'src')
     a = read(ROOT/'tools/apply-mode-config.sh')
     ck('ztjm uhttpd qcacfg80211 luci' in a, 'apply-mode-config 落 luci（ccache 进装配树）')
+    lm = read(ROOT/'config/99-ztjm-lowmem.conf')
+    for k,v in (('vm.vfs_cache_pressure','200'),('vm.watermark_scale_factor','150'),('vm.swappiness','80')):
+        ck('%s=%s'%(k,v) in lm, 'R440 低内存稳态参数 %s=%s（编译期固化）'%(k,v))
+    lmc = '\n'.join(x for x in lm.splitlines() if not x.lstrip().startswith('#'))
+    ck('drop_caches' not in lmc and 'echo ' not in lmc and 'sleep' not in lmc
+       and len([x for x in lmc.splitlines() if x.strip()]) == 3,
+       'R440 sysctl 恰 3 项静态参数、零运行期写者/零定时清理（不制造卡顿）')
+    ck('cp "$GITHUB_WORKSPACE/config/99-ztjm-lowmem.conf" "$FILES/etc/sysctl.d/99-ztjm-lowmem.conf"' in a,
+       'apply-mode-config 编译期落 /etc/sysctl.d/99-ztjm-lowmem.conf')
     ck('test-slim-profile.py' in read(ROOT/'tools/verify-full-repo.py'), '本桩纳入 SELFTESTS')
     ck('test-slim-profile.py' in read(ROOT/'CHECKSUMS.sha256'), '本桩纳入校验清单（R435 不占 CI 关键路径）')
     for d in ['README.md','RELEASE_NOTES.md','配置与模式清单.md','变更日志.md']:
@@ -117,6 +128,14 @@ def main():
                 p = (base/'etc/rc.local') if f=='rc.local' else (base/'etc/config'/f)
                 return read(p) if p.is_file() else ''
             check_mode(m, get, tag)
+        s = base/'etc/sysctl.d/99-ztjm-lowmem.conf'
+        ck(s.is_file(), '%s R440 低内存 sysctl 已进装配树'%tag)
+        if s.is_file():
+            t = read(s)
+            ck(all(x in t for x in ('vm.vfs_cache_pressure=200','vm.watermark_scale_factor=150','vm.swappiness=80')),
+               '%s R440 三项参数回读一致'%tag)
+            tc = '\n'.join(x for x in t.splitlines() if not x.lstrip().startswith('#'))
+            ck('drop_caches' not in tc and 'echo ' not in tc, '%s R440 装配树无运行期清理动作'%tag)
     print('[slim] 231 =y / KEEP 全在位 / 依赖链未误砍 / uhttpd 六项 / ccache 只取性能项。', flush=True)
     print('RESULT: %s (%d checks, %d failed)'%('FAIL' if fail else 'PASS',total,len(fail)))
     return 1 if fail else 0

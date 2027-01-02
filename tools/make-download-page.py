@@ -195,7 +195,7 @@ def main():
          '<title>5.4 干净版 · 固件下载页 · %s</title>' % html.escape(a.build_stamp or a.run_id),
          '<style>%s</style></head><body><div class="wrap">' % CSS,
          '<h1>5.4 干净版 · 固件下载页</h1>',
-         '<div class="kv"><b>🟢 现行速览（R433）</b>：现行速览：管理 172.10.10.241/22（客 .242）· 登录 root / admin（admin 是密码）· 无线 mac80211 AX，5G HE160 · UBOOT 首次刷、SYS 升级，首次刷别勾保留配置。</div>',
+         '<div class="kv"><b>🟢 现行速览（R433）· R441 定版现行值</b>：管理 172.10.10.241/22（客 .242）· 登录 root / admin（admin 是密码）· 无线 mac80211 AX（固定信道 6/36），5G HE160 · UBOOT 首次刷、SYS 升级，首次刷别勾保留配置。</div>',
          UH,
          '<div class="sub">一次编译、三台机器、<b>一个 Release 全找齐</b> · 仓库 <code>%s</code> · '
          'Run <code>%s</code> · <b>构建批次 <code>%s</code></b> · %s · 页面生成 %s</div>'
@@ -246,7 +246,7 @@ def main():
 
     # ③ Release 介绍页正文（表格里 [下载](直链) 可点）
     M = ['## 5.4 干净版 · 3 机型 × 3 模式各 UBOOT + SYS 两包 · 本次产出 %d 份固件' % fw_count, '',
-         '> 🟢 **现行速览（R433）**：现行速览：管理 172.10.10.241/22（客 .242）· 登录 root / admin（admin 是密码）· 无线 mac80211 AX，5G HE160 · UBOOT 首次刷、SYS 升级，首次刷别勾保留配置。', '']
+         '> 🟢 **现行速览（R433）· R441 定版现行值**：管理 172.10.10.241/22（客 .242）· 登录 root / admin（admin 是密码）· 无线 mac80211 AX（固定信道 6/36），5G HE160 · UBOOT 首次刷、SYS 升级，首次刷别勾保留配置。', '']
     if UM: M += [UM, '']
     M += ['| 机型 | 模式 | UBOOT 首次刷 | SYS 系统内升级 | 大小 | SHA256 |', '|---|---|---|---|---|---|']
     for d in (devs or ORDER):
@@ -294,7 +294,7 @@ def main():
 
     # ④ Actions 汇总页（表格里 [下载](直链) 可点）
     S = ['## ✅ 固件下载页已生成（一个 Release · %d 个机型 / %d 个直链）' % (len(devs), fw_count), '',
-         '🟢 **现行速览（R433）**：现行速览：管理 172.10.10.241/22（客 .242）· 登录 root / admin（admin 是密码）· 无线 mac80211 AX，5G HE160 · UBOOT 首次刷、SYS 升级，首次刷别勾保留配置。', '']
+         '🟢 **现行速览（R433）· R441 定版现行值**：管理 172.10.10.241/22（客 .242）· 登录 root / admin（admin 是密码）· 无线 mac80211 AX（固定信道 6/36），5G HE160 · UBOOT 首次刷、SYS 升级，首次刷别勾保留配置。', '']
     if UM: S += [UM, '']
     S += ['- Release tag：`%s` · [下载页 HTML](%s) · [全量校验和](%s)'
          % (a.tag, base + quote('固件下载页.html'), base + quote('sha256sums-all.txt')),

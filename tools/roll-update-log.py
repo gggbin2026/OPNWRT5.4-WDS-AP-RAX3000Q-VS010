@@ -46,12 +46,12 @@ def render(history_text, secs):
     tag, tail, items = secs[0]
     out = [
         '# 完整更新历史（随本 Release 包发布）', '',
-        '> 本文件收全部历轮日志，不占主页 / 下载页版面；主页与下载页只显示 `交付/更新速览.md` 的最近两次更新。', '',
+        '> 本文件收全部历轮日志（四本文档曾逐字重复，现合并为一份），不占主页 / 下载页版面；主页与下载页只显示 `交付/更新速览.md` 的最近两次更新。', '',
         '## 本次随包追加', '',
         '**%s%s**' % (tag, tail), '',
     ]
     out += ['- ' + x for x in items]
-    out += ['', '---', '', '## 历轮完整归档（变更日志.md 全文）', '', history_text.rstrip(), '']
+    out += ['', '---', '', '## 历轮完整归档（去重合并后的唯一一份，非现行口径）', '', history_text.rstrip(), '']
     return '\n'.join(out)
 
 
@@ -71,7 +71,7 @@ def selfcheck():
     ck(len(secs) == 2 and secs[0][0] == '本次更新' and secs[1][0] == '上一次更新', '恰好本次 + 上一次两段')
     ck(all(1 <= len(s[2]) <= 4 for s in secs), '每段 1~4 条，言简意赅')
     ck(all(len(x) <= 120 for s in secs for x in s[2]), '每条 <=120 字')
-    hist = (ROOT / '变更日志.md').read_text('utf8')
+    hist = (ROOT / '归档' / '历轮完整记录.md').read_text('utf8')
     doc = render(hist, secs)
     ck('完整归档' in doc and '本次随包追加' in doc, '输出含归档全文与本次追加')
     ck(all(x in doc for x in secs[0][2]), '本次条目全部进入包内历史文件')
@@ -107,7 +107,10 @@ def main():
     ap.add_argument('--out', required=True)
     a = ap.parse_args()
     secs = parse_updates(pathlib.Path(a.updates).read_text('utf8'))
-    hist = pathlib.Path(a.history).read_text('utf8')
+    hist_path = pathlib.Path(a.history)
+    # R443：历轮章节已合并去重到归档，完整历史用归档全文（不再用精简后的变更日志.md）
+    arch = ROOT / '归档' / '历轮完整记录.md'
+    hist = (arch.read_text('utf8') if arch.is_file() else hist_path.read_text('utf8'))
     out = pathlib.Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(render(hist, secs), 'utf8')

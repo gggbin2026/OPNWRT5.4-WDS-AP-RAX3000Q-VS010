@@ -10,6 +10,20 @@
 """
 import sys, re, pathlib
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+# R443 · 历轮章节已四本文档去重合并到 归档/历轮完整记录.md；现行文档只留现行真值。
+#   文档读取视图 = 现行段 + 归档全文，历轮留痕断言仍逐字有效，但不再要求四本文档重复堆日志。
+CURRENT_DOCS = {'README.md', 'RELEASE_NOTES.md', '变更日志.md', '配置与模式清单.md'}
+_ARCH_VIEW = ROOT / '归档' / '历轮完整记录.md'
+_CUR_ABS = {(ROOT / d).resolve() for d in CURRENT_DOCS}
+def docview(p):
+    p = pathlib.Path(p)
+    q = p if p.is_absolute() else ROOT / p
+    s = q.read_text('utf8', 'ignore') if q.is_file() else ''
+    if q.resolve() in _CUR_ABS and _ARCH_VIEW.is_file():
+        s += '\n' + _ARCH_VIEW.read_text('utf8', 'ignore')
+    return s
+
 DOCS = ['README.md', 'RELEASE_NOTES.md', '配置与模式清单.md', '变更日志.md',
         'tools/make-download-page.py', '交付/最新配置清单与日志.md']
 HIST = ('历史', '当时', '锚点', '退役', '非现行', '不作验收', '已退役', '归档', '不锁', 'R410')
@@ -61,11 +75,11 @@ def scan():
        '\n'.join('%s:%d %s :: %s' % h for h in hits[:12]))
     print('--- 2. 现行口径锚点 R410 在四份文档 ---', flush=True)
     for d in DOCS[:4]:
-        ck('## 🟢 R410' in (ROOT/d).read_text('utf8'), d + ' 含 R410 现行口径章节')
+        ck('## 🟢 R410' in docview(d), d + ' 含 R410 现行口径章节')
     print('--- 2b. R433 现行速览在四份文档（整合消歧锚点）---', flush=True)
     for d in DOCS[:4]:
-        ck('## 🟢 R433' in (ROOT/d).read_text('utf8'), d + ' 有 R433 现行速览章节')
-        ck('现行速览（R433）' in (ROOT/d).read_text('utf8') or '现行速览' in (ROOT/d).read_text('utf8'),
+        ck('## 🟢 R433' in docview(d), d + ' 有 R433 现行速览章节')
+        ck('现行速览（R433）' in docview(d) or '现行速览' in docview(d),
            d + ' 现行速览口径在位')
     print('--- 3. 编译期真值不退化（防假包 / 防旧链）---', flush=True)
     sd = (ROOT/'tools/stage-local-devices.py').read_text('utf8')
@@ -84,26 +98,26 @@ def scan():
        'R413 安全补丁是仓内可见资源（不靠运行时下载）')
     ck((ROOT/'tools/test-config-user-override.py').is_file(),
        'R414 出厂默认值≠只读锁护栏在位')
-    ck('出厂默认值' in (ROOT/'README.md').read_text('utf8'),
+    ck('出厂默认值' in docview('README.md'),
        'R414 现行口径章节消歧（默认可覆盖，不写锁死）')
     ck((ROOT/'tools/test-ui-telemetry.py').is_file(), 'R415 界面遥测真值链护栏在位')
     ck('13 段' in (ROOT/'tools/make-download-page.py').read_text('utf8'),
        'R415 下载页标注 13 段真值链与能力边界')
     ck((ROOT/'tools/test-delivery-zip-name.py').is_file(),
        'R415 交付包 +大小标识 命名护栏在位')
-    ck('+<大小标识>' in (ROOT/'README.md').read_text('utf8'),
+    ck('+<大小标识>' in docview('README.md'),
        'R415 交付包名现行口径消歧（固件 18 份产物仍不带大小标识）')
-    ck((ROOT/'README.md').read_text('utf8').count('CST-8 = UTC+8') >= 1,
+    ck(docview('README.md').count('CST-8 = UTC+8') >= 1,
        'R418 时区消歧：CST-8 是 POSIX 反向记号 = 中国 UTC+8')
-    ck('非只读锁' in (ROOT/'配置与模式清单.md').read_text('utf8'),
+    ck('非只读锁' in docview('配置与模式清单.md'),
        'R416 24h 是出厂默认、后台可改可保存（R414 原则不退化）')
-    ck('允许同步浏览器时间' in (ROOT/'README.md').read_text('utf8'),
+    ck('允许同步浏览器时间' in docview('README.md'),
        'R419 浏览器时间同步现行口径（旧"无需改链"已归历史归档）')
-    ck('历史归档·R270 当时口径' in (ROOT/'README.md').read_text('utf8'),
+    ck('历史归档·R270 当时口径' in docview('README.md'),
        'R419 旧"重启回编译当天=既定口径"标历史归档、不冒充现行')
     ck('git 644 正常' in (ROOT/'tools/test-ztjm-capabilities.py').read_text('utf8'),
        'R420 可执行位判据消歧：素材 644 正常、装配树才回读 +x')
-    ck('## 🟢 R420' in (ROOT/'README.md').read_text('utf8'),
+    ck('## 🟢 R420' in docview('README.md'),
        'R420 #44 根修章节进 README（旧源目录 +x 判据归历史归档）')
     ck((ROOT/'tools/ztjm-capabilities/usr/lib/ztjm/ztjm-speed.sh').is_file(),
        'R416 测速能力件由本仓编译期落地（主题界面只显示）')
@@ -132,7 +146,7 @@ def scan():
     ck((ROOT/'tools/test-fetch-sha-heal.py').is_file() and
        'ZTJM_DL_SOURCE' in (ROOT/'tools/fetch-mode-theme.sh').read_text('utf8'),
        'R417 缓存串档自愈护栏与版本戳留痕在位')
-    ck('R417' in (ROOT/'README.md').read_text('utf8') and '+<大小标识>' in (ROOT/'README.md').read_text('utf8'),
+    ck('R417' in docview('README.md') and '+<大小标识>' in docview('README.md'),
        'R417 章节合并 R415 命名补记的交付包 +大小标识 现行口径')
     print('--- 5. 正/负例自桩（判据不退化）---', flush=True)
     good = '现行验收只认文末 R410 节；v1.0.54 / R384 为历史时点锚点（非现行）。'

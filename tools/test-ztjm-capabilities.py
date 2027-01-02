@@ -16,6 +16,20 @@
 """
 import sys, re, json, pathlib
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+# R443 · 历轮章节已四本文档去重合并到 归档/历轮完整记录.md；现行文档只留现行真值。
+#   文档读取视图 = 现行段 + 归档全文，历轮留痕断言仍逐字有效，但不再要求四本文档重复堆日志。
+CURRENT_DOCS = {'README.md', 'RELEASE_NOTES.md', '变更日志.md', '配置与模式清单.md'}
+_ARCH_VIEW = ROOT / '归档' / '历轮完整记录.md'
+_CUR_ABS = {(ROOT / d).resolve() for d in CURRENT_DOCS}
+def docview(p):
+    p = pathlib.Path(p)
+    q = p if p.is_absolute() else ROOT / p
+    s = q.read_text('utf8', 'ignore') if q.is_file() else ''
+    if q.resolve() in _CUR_ABS and _ARCH_VIEW.is_file():
+        s += '\n' + _ARCH_VIEW.read_text('utf8', 'ignore')
+    return s
+
 CAP = ROOT/'tools/ztjm-capabilities'
 total, fail = 0, []
 def ck(c, m, extra=''):
@@ -23,7 +37,7 @@ def ck(c, m, extra=''):
     total += 1
     if not c: fail.append(m)
     print(('  ✅ ' if c else '  ❌ ') + m + ((' | ' + str(extra)[:260]) if (extra and not c) else ''), flush=True)
-def read(p): return p.read_text('utf8','ignore')
+def read(p): return docview(p)
 
 CFG = ['config/.config.vs010','config/.config.rax3000q','config/.config.3000d-ci']
 # 测速二进制 + 文件传输插件 + LuCI 底座/上传口

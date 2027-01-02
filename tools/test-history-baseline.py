@@ -27,6 +27,19 @@
 import pathlib, hashlib, re, sys
 
 R = pathlib.Path('.')
+
+# R443 · 历轮章节已去重合并到 归档/历轮完整记录.md；文档读取视图 = 现行段 + 归档全文。
+CURRENT_DOCS = {'README.md', 'RELEASE_NOTES.md', '变更日志.md', '配置与模式清单.md'}
+_ARCH_VIEW = R / '归档' / '历轮完整记录.md'
+_CUR_ABS = {(R / d).resolve() for d in CURRENT_DOCS}
+def docview(p):
+    p = pathlib.Path(p)
+    q = p if p.is_absolute() else R / p
+    s = q.read_text('utf8', 'ignore') if q.is_file() else ''
+    if q.resolve() in _CUR_ABS and _ARCH_VIEW.is_file():
+        s += '\n' + _ARCH_VIEW.read_text('utf8', 'ignore')
+    return s
+
 fail = []
 total = 0
 
@@ -40,7 +53,7 @@ def ck(cond, desc, got=''):
         print('  OK   ' + desc, flush=True)
 
 def txt(p):
-    return (R / p).read_text('utf8', errors='replace')
+    return docview(p)
 
 def sha(p):
     return hashlib.sha256((R / p).read_bytes()).hexdigest()

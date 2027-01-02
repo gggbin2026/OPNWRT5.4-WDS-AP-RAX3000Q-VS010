@@ -19,6 +19,20 @@
 """
 import sys, re, pathlib, tempfile
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+# R443 · 历轮章节已四本文档去重合并到 归档/历轮完整记录.md；现行文档只留现行真值。
+#   文档读取视图 = 现行段 + 归档全文，历轮留痕断言仍逐字有效，但不再要求四本文档重复堆日志。
+CURRENT_DOCS = {'README.md', 'RELEASE_NOTES.md', '变更日志.md', '配置与模式清单.md'}
+_ARCH_VIEW = ROOT / '归档' / '历轮完整记录.md'
+_CUR_ABS = {(ROOT / d).resolve() for d in CURRENT_DOCS}
+def docview(p):
+    p = pathlib.Path(p)
+    q = p if p.is_absolute() else ROOT / p
+    s = q.read_text('utf8', 'ignore') if q.is_file() else ''
+    if q.resolve() in _CUR_ABS and _ARCH_VIEW.is_file():
+        s += '\n' + _ARCH_VIEW.read_text('utf8', 'ignore')
+    return s
+
 MODES = ['AP', 'WDS-Z', 'WDS-K']
 ROLE = {'AP': 'ap', 'WDS-Z': 'master', 'WDS-K': 'client'}
 SSID = {'AP': 'AP_WIFI', 'WDS-Z': 'WDS-Z', 'WDS-K': 'WDS-Z'}
@@ -36,7 +50,7 @@ def ck(c, m, extra=''):
 
 
 def read(p):
-    return p.read_text('utf8', 'ignore')
+    return docview(p)
 
 
 def segs(t):

@@ -75,6 +75,12 @@ def check_mode(m, get, tag):
        '%s %s R440 固定信道 6/36（禁 hostapd ACS，VAP 必发 beacon）'%(tag,m))
     ck('wifi up' in get('rc.local') and "option enable '1'" in get('qcacfg80211'),
        '%s %s 开机拉起无线链仍在（R422）'%(tag,m))
+    z = get('ztjm')
+    ck("option poll_interval '10'" in z,
+       '%s %s R444 取数间隔 10s（主题仓 R306 合法 3~60；默认 5s 密集 fork 减半）'%(tag,m))
+    v = re.search(r"option poll_interval '([0-9]+)'", z)
+    ck(bool(v) and 3 <= int(v.group(1)) <= 60,
+       '%s %s R444 poll_interval 在主题仓合法区间 3~60（非法值前端会回落 5s）'%(tag,m))
 
 def source(m): return lambda f: read(ROOT/'config/mode'/m/f)
 
@@ -110,11 +116,13 @@ def check_negative():
         ck("option mediaurlbase" in l, '负例：照抄备份 argon 皮 → 判红')
         g = read(ROOT/'config/.config.vs010').replace('CONFIG_PACKAGE_ip-tiny=y','# CONFIG_PACKAGE_ip-tiny is not set')
         ck('CONFIG_PACKAGE_ip-tiny=y' not in g, '负例：误砍遥测依赖 ip-tiny → 判红')
+        z = read(ROOT/'config/mode/WDS-Z/ztjm').replace("\toption poll_interval '10'\n",'')
+        ck("option poll_interval '10'" not in z, '负例：删 R444 取数间隔 → 判红')
     # 四条负例各自必须被桩逻辑覆盖（以构造串重新喂 check 片段）
     ck('# CONFIG_PACKAGE_coremark is not set' not in read(ROOT/'config/.config.vs010').replace('# CONFIG_PACKAGE_coremark is not set','CONFIG_PACKAGE_coremark=y'),
        '负例构造：coremark 回 =y 可被软精简断言捕获')
     globals()['fail'] = fail[:before]   # 负例不计入正式结果
-    globals()['total'] -= 4
+    globals()['total'] -= 5
 
 def main():
     print('--- R424 丝滑归因 / 软精简 / 备份性能真值护栏 ---', flush=True)

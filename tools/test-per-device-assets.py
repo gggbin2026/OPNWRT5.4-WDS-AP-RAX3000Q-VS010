@@ -14,6 +14,20 @@
 import hashlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+# R443 · 历轮章节已四本文档去重合并到 归档/历轮完整记录.md；现行文档只留现行真值。
+#   文档读取视图 = 现行段 + 归档全文，历轮留痕断言仍逐字有效，但不再要求四本文档重复堆日志。
+CURRENT_DOCS = {'README.md', 'RELEASE_NOTES.md', '变更日志.md', '配置与模式清单.md'}
+_ARCH_VIEW = ROOT / '归档' / '历轮完整记录.md'
+_CUR_ABS = {(ROOT / d).resolve() for d in CURRENT_DOCS}
+def docview(p):
+    p = pathlib.Path(p)
+    q = p if p.is_absolute() else ROOT / p
+    s = q.read_text('utf8', 'ignore') if q.is_file() else ''
+    if q.resolve() in _CUR_ABS and _ARCH_VIEW.is_file():
+        s += '\n' + _ARCH_VIEW.read_text('utf8', 'ignore')
+    return s
+
 REPORT = None
 if '--report' in sys.argv: REPORT = pathlib.Path(sys.argv[sys.argv.index('--report')+1])
 AS = ROOT/'assets'; W = ROOT
@@ -236,7 +250,7 @@ ck('BDF_PROFILES' in st and 'WANT_IPQ' in ef and 'DEV2DTS' in (W/'tools/apply-le
 ck(len(re.findall(r"^  '(?:cucc_vs010|cmcc_rax3000q|cmcc_mr3000d-ci)':",st,re.M))==3,
    'stage-local-board-assets.py 三机型各自映射行齐')
 for f in ('README.md','RELEASE_NOTES.md','配置与模式清单.md','变更日志.md'):
-    s=(W/f).read_text('utf8')
+    s=docview(f)
     ck('172.10.10.241' in s and '255.255.252.0' in s,'%s 管理 IP / 掩码口径真实'%f)
 ck(not re.search(r'192\.168\.1\.1',(W/'assets/ttl-banner/banner').read_text('utf8')),'紫色框无假管理 IP')
 

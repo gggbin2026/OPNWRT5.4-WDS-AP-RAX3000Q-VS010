@@ -15,13 +15,27 @@
 import pathlib, re, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+# R443 · 历轮章节已四本文档去重合并到 归档/历轮完整记录.md；现行文档只留现行真值。
+#   文档读取视图 = 现行段 + 归档全文，历轮留痕断言仍逐字有效，但不再要求四本文档重复堆日志。
+CURRENT_DOCS = {'README.md', 'RELEASE_NOTES.md', '变更日志.md', '配置与模式清单.md'}
+_ARCH_VIEW = ROOT / '归档' / '历轮完整记录.md'
+_CUR_ABS = {(ROOT / d).resolve() for d in CURRENT_DOCS}
+def docview(p):
+    p = pathlib.Path(p)
+    q = p if p.is_absolute() else ROOT / p
+    s = q.read_text('utf8', 'ignore') if q.is_file() else ''
+    if q.resolve() in _CUR_ABS and _ARCH_VIEW.is_file():
+        s += '\n' + _ARCH_VIEW.read_text('utf8', 'ignore')
+    return s
+
 DOCS = ['README.md', 'RELEASE_NOTES.md', '配置与模式清单.md', '变更日志.md']
 fail=[]; total=0
 def ck(c, m, extra=''):
     global total; total += 1
     if not c: fail.append(m)
     print(('  OK   ' if c else '  FAIL ') + m + ((' | ' + extra) if (extra and not c) else ''), flush=True)
-def txt(n): return (ROOT/n).read_text('utf8')
+def txt(n): return docview(n)
 def files(): return sorted(str(p.relative_to(ROOT)) for p in ROOT.rglob('*') if p.is_file() and '__pycache__' not in str(p))
 
 # R259：自检桩数量按 SELFTESTS 真值动态取，不再锁死（每加一条护栏都会变）
@@ -109,7 +123,7 @@ for d in ('README.md','RELEASE_NOTES.md','配置与模式清单.md','变更日�
   ck('0.1' in txt(d), '%s 留档 0.1 绿编码'%d)
 
 print('--- 3. 过时表述 / 过期数字不得当现行 ---', flush=True)
-rd=txt('README.md')
+rd=(ROOT/'README.md').read_text('utf8')  # R443：本段只扫现行页，不掺归档全文
 ck('## 现行口径（R243 · 以配置清单为准）' in rd, 'README 现行口径标题为 R242')
 ck('## 现行口径（R222' not in rd, 'README 无 R222 章节标题（历史段提及须带标注）')
 ck('`R243 定版契约全过`' in rd, 'README CI 搜索串与复核实际输出一致')

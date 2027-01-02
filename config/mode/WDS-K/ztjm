@@ -14,3 +14,7 @@ config ztjm 'global'
 	option country 'CN'
 	option timezone 'Asia/Shanghai'
 	option time_format '24h'
+	# R444 · 主题仓 R306 合法项(3~60)，ztjm-data 读 ztjm.global.poll_interval 随响应下发；
+	#   默认 5s 一次密集取数(fork uci/iwinfo/ip/awk)，改 10s → 取数 CGI 频率减半、CPU 峰值减半；
+	#   不改前端链式 setTimeout/inflight 闸/隐藏页停表，界面真值照常、仅刷新间隔变长。
+	option poll_interval '10'

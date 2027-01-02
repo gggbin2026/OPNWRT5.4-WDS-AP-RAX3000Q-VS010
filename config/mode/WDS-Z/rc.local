@@ -1,0 +1,51 @@
+# Put your custom commands here that should be executed once
+# the system init finished. By default this file does nothing.
+
+sleep 10
+wifi up
+
+# R439 · 单次 wifi up + 晚到兜底（不再打断正在初始化的 ath11k vdev）
+#   #52 实机日志：wifi up 后 VAP 立刻建 netdev 并入桥（~60s），但 ath11k QSDK
+#   双射频 vdev 还要 +30s(2.4G) / +90s(5G) 才 bss color、operstate=up。
+#   R433 的「sleep 5 后 operstate!=up 就再 wifi up」正落在这个窗口里，把 vdev
+#   拆掉重建（60~76s 反复 left/enter promiscuous、ifindex 从 7/8 涨到 14/15），
+#   5G 被反复重置到 151s 才起来；WDS 只开 5G，每次都撞最慢的那个射频，
+#   就成了「WDS 模式无线一直起不来」。
+#   现判据只看「VAP 压根有没有被建出来」：正常情形第一次循环即退出、零阻塞；
+#   仅当 wifi up 彻底没生效才等满上限补一次，且只补一次、退出即结束。
+#   全程只读 sysfs，不改配置、不启常驻、不新增定时器。
+n=0
+while [ "$n" -lt 50 ]; do
+	if [ -d /sys/class/net/wlan0/phy80211 ] || [ -d /sys/class/net/wlan1/phy80211 ]; then break; fi
+	n=$((n + 1))
+	sleep 2
+done
+if [ "$n" -ge 50 ]; then
+	logger -t ztjm-wifi 'R439 兜底：VAP 始终未出现，补一次 wifi up'
+	wifi up
+fi
+
+# R426 · 无线流量闪黄灯（用户口径：红绿同亮=黄，有无线流量时闪黄灯）
+#   参考 5.4.213 备份 config led netdev 形态（trigger netdev / tx rx 闪），按本仓灯色合成适配：
+#     绿灯 label = mesh / yellow:system  → DTS default-state=on，恒亮（本段不切它）
+#     红灯 label = pwr / blue:system     → DTS default-state=off，由本段切 netdev trigger
+#     三机型 DTS 语义：绿(0,1) / 红(1,0) / 黄(1,1)（顺序 pwr,mesh 或 red,green）
+#     → 绿灯恒亮时红灯随 tx/rx 亮灭，合成「平时绿灯 · 有收发包闪黄灯」。
+#   mode 只取 'tx rx' 不取 link：备份 'link tx rx' 会让红灯链路 up 时常亮成黄常亮；
+#     这里红灯只在有收发包时亮、平时灭，才是「闪黄灯」而非「黄常亮」。
+#   R425 的绿灯 netdev 闪法已被本节取代；不写亮度值、不动四别名、
+#   不动绿灯 trigger、零 uci、零 reload、非常驻。
+R_LED=''
+for L in pwr 'blue:system'; do
+	[ -e "/sys/class/leds/$L/trigger" ] && R_LED="$L" && break
+done
+DEV=''
+for D in wlan1 ath1 wlan0 ath0 br-lan; do
+	[ -d "/sys/class/net/$D" ] && DEV="$D" && break
+done
+if [ -n "$R_LED" ] && [ -n "$DEV" ] && grep -qw netdev "/sys/class/leds/$R_LED/trigger"; then
+	echo netdev > "/sys/class/leds/$R_LED/trigger"
+	echo "$DEV" > "/sys/class/leds/$R_LED/device"
+	echo 'tx rx' > "/sys/class/leds/$R_LED/mode"
+fi
+exit 0

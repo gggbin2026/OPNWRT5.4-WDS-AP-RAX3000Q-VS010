@@ -1,0 +1,32 @@
+#!/bin/sh
+# R416 起 · 固件仓编译期固化：ubus 对象 ztjm（主题界面主路径）。
+#   R430 对齐主题仓 v1.0.69 ztjm.js 三条 ubus call：
+#     ztjm speed {"ip":...}   → ztjm-speed.sh client（三页 data-tool="speed"）
+#     ztjm ping  {"ip":...}   → ztjm-net-tools.sh ping（Ping 窗口「开始」）
+#     ztjm kick  {"mac":...}  → ztjm-net-tools.sh kick（客户端表「退出」）
+#   方法名必须与前端一字不差；只声明这三个方法，不碰旧合包引擎的 role/config 能力。
+run() { [ -x "$1" ] || { printf '{"ok":false,"err":"能力件 %s 未装进镜像"}' "$1"; exit 0; }; "$@"; }
+case "$1" in
+  list)
+    printf '{"speed":{"params":{"ip":"string"}},"ping":{"params":{"ip":"string"}},"kick":{"params":{"mac":"string"}}}\n'
+    ;;
+  call)
+    read -r input
+    case "$2" in
+      speed)
+        ip="$(printf '%s' "$input" | jsonfilter -e '@.ip' 2>/dev/null)"
+        run /usr/lib/ztjm/ztjm-speed.sh client "$ip" 2>/dev/null
+        ;;
+      ping)
+        ip="$(printf '%s' "$input" | jsonfilter -e '@.ip' 2>/dev/null)"
+        run /usr/lib/ztjm/ztjm-net-tools.sh ping "$ip" 2>/dev/null
+        ;;
+      kick)
+        mac="$(printf '%s' "$input" | jsonfilter -e '@.mac' 2>/dev/null)"
+        run /usr/lib/ztjm/ztjm-net-tools.sh kick "$mac" 2>/dev/null
+        ;;
+      *) printf '{"ok":false,"err":"unknown method"}' ;;
+    esac
+    ;;
+esac
+exit 0

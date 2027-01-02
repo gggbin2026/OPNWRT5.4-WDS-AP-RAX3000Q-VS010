@@ -1,0 +1,4 @@
+# R433 · 5.4.213 备份包同款兼容占位，现行 mac80211 树无消费者；
+#   不参与无线启动判据（真判据 = rc.local wifi up + etc/config/wireless）。
+config qcacfg80211 'config'
+	option enable '1'
